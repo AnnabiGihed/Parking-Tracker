@@ -31,7 +31,8 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
   number, plate, sector and validity dates). The card stays on your phone, in encrypted storage. It warns you 30 days
   before the card expires, with a link to e-mail the renewal.
 - **Live position** (📍): follows your GPS and shows **FREE ✓** / **PAY** as you drive. Your phone vibrates when the
-  status changes.
+  status changes (after two accurate checks in a row, at most once a minute, and only while the app is on screen). The
+  position stops when the app goes to the background.
 - **Pin**: tap anywhere on the map (or search an address) to check that spot. You can drag the pin.
 - **Nearest free spot** (🟢): the closest street surface covered by your card, computed from live data, with Waze /
   Google Maps buttons.
@@ -46,7 +47,9 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car
   is, checks the spot live and notifies you ("Free for you here", "Paid parking" with the price and the nearest free
   spot, "Reserved space"…) even when the app isn't on screen. It runs as a foreground location service with a small
-  persistent notification; allow location **all the time** for it to work reliably.
+  persistent notification; allow location **all the time** for it to work reliably. Allow **Physical activity** too:
+  the phone then tells the app when you start driving, and the GPS runs only during the trip. Without it the app checks
+  your position every minute at low power, which costs more battery and misses very short trips.
 - **Parking timer**: notification 10 minutes before the end and at the end; it survives a restart of the phone.
 - **Pay** buttons open 4411 / EasyPark / Seety: paying itself happens in those apps.
 

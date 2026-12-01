@@ -9,12 +9,12 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Receives the two system broadcasts after which the app must put its background work back (ADR-0002): the end of the
-///              boot, when the phone has forgotten every alarm and the parking alert service, and the change of the permission for
-///              exact alarms, after which the system cancels the exact alarms. It schedules the alarms of the saved parking timer
-///              again through <see cref="TimerRestorer"/> and, after a boot, starts the parking alert service when the alerts are on
-///              and the location is allowed all the time. It is not exported; the system can still call it for these two actions. It
-///              holds no logic of its own.
+/// Purpose     : Receives the system broadcasts after which the app must put its background work back (ADR-0002, ADR-0033): the end of
+///              the boot and the replacement of the app by an update, when the phone has forgotten the parking alert service and the
+///              activity transition registration, and the change of the permission for exact alarms, after which the system cancels
+///              the exact alarms. It schedules the alarms of the saved parking timer again through <see cref="TimerRestorer"/> and,
+///              after a boot or an update, starts the parking alert service when the alerts are on and the location is allowed all the
+///              time. It is not exported; the system can still call it for these actions. It holds no logic of its own.
 /// </summary>
 /// <remarks>
 /// This class depends on Android, so it cannot be unit-tested on a PC; the logic is in <see cref="TimerRestorer"/> and
@@ -23,7 +23,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// at the next launch of the app.
 /// </remarks>
 [BroadcastReceiver(Name = "be.parkingtracker.app.BootReceiver", Enabled = true, Exported = false)]
-[IntentFilter(new[] { Intent.ActionBootCompleted, ExactAlarmPermissionChangedAction })]
+[IntentFilter(new[] { Intent.ActionBootCompleted, Intent.ActionMyPackageReplaced, ExactAlarmPermissionChangedAction })]
 public sealed partial class BootReceiver : BroadcastReceiver
 {
 	#region Constants
@@ -41,7 +41,7 @@ public sealed partial class BootReceiver : BroadcastReceiver
 	{
 		var action = intent?.Action;
 		var services = IPlatformApplication.Current?.Services;
-		if (services is null || (!IsBoot(action) && !string.Equals(action, ExactAlarmPermissionChangedAction, StringComparison.Ordinal)))
+		if (services is null || (!IsStartUp(action) && !string.Equals(action, ExactAlarmPermissionChangedAction, StringComparison.Ordinal)))
 		{
 			return;
 		}
@@ -54,11 +54,11 @@ public sealed partial class BootReceiver : BroadcastReceiver
 
 	#region Private Helpers
 	/// <summary>
-	/// Schedules the alarms of the saved timer again and, after a boot, applies the switch of the parking alerts. A failure is
+	/// Schedules the alarms of the saved timer again and, after a boot or an update, applies the switch of the parking alerts. A failure is
 	/// logged; the broadcast is always finished.
 	/// </summary>
 	/// <param name="services">The root provider of the app.</param>
-	/// <param name="action">The broadcast received; after a boot the alert service is started too.</param>
+	/// <param name="action">The broadcast received; after a boot or an update the alert service is started too.</param>
 	/// <param name="pending">The handle that keeps the process alive; finished at the end.</param>
 	/// <returns>A task that completes when the work ended.</returns>
 	private static async Task RestoreAsync(IServiceProvider services, string? action, PendingResult? pending)
@@ -66,7 +66,7 @@ public sealed partial class BootReceiver : BroadcastReceiver
 		try
 		{
 			await services.GetRequiredService<TimerRestorer>().RestoreAsync().ConfigureAwait(false);
-			if (IsBoot(action))
+			if (IsStartUp(action))
 			{
 				await services.GetRequiredService<IParkingAlertCoordinator>().ApplyAsync().ConfigureAwait(false);
 			}
@@ -82,11 +82,16 @@ public sealed partial class BootReceiver : BroadcastReceiver
 	}
 
 	/// <summary>
-	/// Tells whether a broadcast is the end of the phone's start-up.
+	/// Tells whether a broadcast means that the parking alert service must be started again: the end of the phone's start-up or the
+	/// replacement of the app by an update, which both end the service and the activity transition registration.
 	/// </summary>
 	/// <param name="action">The action of the broadcast.</param>
-	/// <returns><see langword="true"/> for <see cref="Intent.ActionBootCompleted"/>.</returns>
-	private static bool IsBoot(string? action) => string.Equals(action, Intent.ActionBootCompleted, StringComparison.Ordinal);
+	/// <returns><see langword="true"/> for <see cref="Intent.ActionBootCompleted"/> and <see cref="Intent.ActionMyPackageReplaced"/>.</returns>
+	private static bool IsStartUp(string? action)
+	{
+		return string.Equals(action, Intent.ActionBootCompleted, StringComparison.Ordinal)
+			|| string.Equals(action, Intent.ActionMyPackageReplaced, StringComparison.Ordinal);
+	}
 	#endregion
 
 	#region Logging

@@ -69,9 +69,14 @@ public sealed class SpotChecker : IDisposable
 	private CheckRecord? lastCheck;
 
 	/// <summary>
-	/// The status of the last answer about the user's position, to tell the user when it changes.
+	/// Decides when a change of the status of the user's position is announced.
 	/// </summary>
-	private SpotStatus? lastStatus;
+	private readonly CoverageAnnouncer announcer = new();
+
+	/// <summary>
+	/// Whether the app is off screen, when nothing is announced.
+	/// </summary>
+	private bool inBackground;
 
 	/// <summary>
 	/// The answer the status block shows.
@@ -241,8 +246,20 @@ public sealed class SpotChecker : IDisposable
 	{
 		lock (gate)
 		{
-			lastStatus = null;
+			announcer.Reset();
 			lastCheck = null;
+		}
+	}
+
+	/// <summary>
+	/// Tells the checker that the app went off screen or came back: nothing is announced while it is off screen.
+	/// </summary>
+	/// <param name="value"><see langword="true"/> when the app is off screen.</param>
+	public void SetInBackground(bool value)
+	{
+		lock (gate)
+		{
+			inBackground = value;
 		}
 	}
 
@@ -296,7 +313,7 @@ public sealed class SpotChecker : IDisposable
 
 			isChecking = false;
 			Apply(decision, source, accuracyMetres);
-			announcement = Announcement(decision, source);
+			announcement = Announcement(decision, source, accuracyMetres);
 		}
 
 		changed();
@@ -409,27 +426,26 @@ public sealed class SpotChecker : IDisposable
 	}
 
 	/// <summary>
-	/// Works out whether the user is told that the answer about their own position changed from covered to not covered or back,
-	/// and remembers the status. The caller holds the lock.
+	/// Works out whether the user is told that the answer about their own position changed from covered to not covered or back, by
+	/// the <see cref="CoverageAnnouncer"/>. The caller holds the lock.
 	/// </summary>
 	/// <param name="decision">The decision just shown.</param>
 	/// <param name="source">Whether the place is the user's position or a pin.</param>
-	/// <returns>The message for the toast, or <see langword="null"/> when nothing changed.</returns>
-	private string? Announcement(SpotDecision decision, CheckSource source)
+	/// <param name="accuracyMetres">The accuracy of the position in metres, or <see langword="null"/>.</param>
+	/// <returns>The message for the toast, or <see langword="null"/> when nothing is announced.</returns>
+	private string? Announcement(SpotDecision decision, CheckSource source, double? accuracyMetres)
 	{
-		if (source != CheckSource.Me || decision.Status == SpotStatus.Unknown)
+		if (source != CheckSource.Me)
 		{
 			return null;
 		}
 
-		string? message = null;
-		if (lastStatus is { } previous && previous != decision.Status)
+		return announcer.Observe(decision.Status, accuracyMetres, clock.GetUtcNow(), inBackground) switch
 		{
-			message = decision.Status == SpotStatus.Free ? "🟢 You are now in a spot covered by your card" : "🔴 Not covered here";
-		}
-
-		lastStatus = decision.Status;
-		return message;
+			SpotStatus.Free => "🟢 You are now in a spot covered by your card",
+			SpotStatus.Pay => "🔴 Not covered here",
+			_ => null,
+		};
 	}
 
 	/// <summary>

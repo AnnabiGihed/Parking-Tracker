@@ -46,6 +46,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
 		services.AddSingleton(Substitute.For<INotifier>());
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
+		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		var referenceData = Substitute.For<IReferenceData>();
 		referenceData.GetReferenceData().Returns(Result.Success(new ReferenceDataSet([], [], [])));
 		services.AddSingleton(referenceData);
@@ -76,6 +77,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
 		services.AddSingleton(Substitute.For<INotifier>());
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
+		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		services.AddSingleton(Substitute.For<IReferenceData>());
 		services.AddSingleton(Substitute.For<INetworkStatus>());
 		services.AddSingleton(Substitute.For<IPlacesStore>());

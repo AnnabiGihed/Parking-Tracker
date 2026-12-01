@@ -12,6 +12,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The app now asks for Android's "Physical activity" permission when you switch the parking alerts on. With it the
+  phone's activity recognition tells the app when you start driving, so the GPS stays off until then; without it the
+  alerts still work, with a low-power position every minute, and the app tells you what that costs in battery
+  (ADR-0033). The permission is also declared in the manifest, and the parking alert service starts again after an
+  app update.
+
 - The privacy notice at <https://parking.pivotsoftwares.com/privacy> now says that your places, vehicle and card
   follow your account in one encrypted document on the server, what that encryption protects, and that sign-out saves
   and then removes them from the phone (ADR-0032, now accepted).
@@ -116,6 +122,22 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- Parking alerts no longer fire while you sit at home or walk: a trip now counts only after 30 seconds at driving speed
+  and 300 m from where it began (or an "in a vehicle" signal from the phone, 15 seconds and 300 m), positions worse than
+  25 m and impossible speeds are ignored, a stop in a tunnel or an underground car park is no parking, and one stop is
+  reported once, with 10 minutes before the next report (ADR-0033). A parking alert replaces the previous one instead of
+  piling up.
+- The phone no longer vibrates again and again while you stand near the edge of a zone: a change between covered and
+  not covered is announced only when two accurate checks in a row show it, at most once a minute and never while the
+  app is off screen, and a move smaller than the accuracy of the position no longer starts a new check.
+- Without the "Physical activity" permission the app now notices that you started driving (250 m in 3 minutes), where it
+  never did before, so parking alerts work in that case too; very short drives may still be missed.
+- A parked phone whose position wobbles by a few metres is no longer taken for moving, so the parking is found three
+  minutes after you stop; a single wrong speed reading no longer counts as a moving car, and drives without a speed
+  reading are still recognised.
+- Battery: the background service asks for the GPS only while a trip is likely (from an "in a vehicle" signal until the
+  stop is reported) instead of every second all day, and the live position on the screen stops when the app goes to
+  the background and asks for a position every 2 seconds instead of every second.
 - The map is faster on phones: following your position no longer pans, reloads and redraws the layers on every fix,
   panning inside the area already loaded no longer fetches the layers again, unchanged layers are not redrawn, and the
   map tiles redraw only when the map stops.

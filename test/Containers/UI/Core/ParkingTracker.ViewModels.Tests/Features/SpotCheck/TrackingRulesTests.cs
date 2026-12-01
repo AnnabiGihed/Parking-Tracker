@@ -75,7 +75,7 @@ public sealed class TrackingRulesTests
 	}
 
 	/// <summary>
-	/// Verifies the 8 metre rule.
+	/// Verifies the 8 metre rule for an accurate fix.
 	/// </summary>
 	/// <param name="metres">How far the user moved.</param>
 	/// <param name="expected">Whether another check follows.</param>
@@ -85,7 +85,24 @@ public sealed class TrackingRulesTests
 	[InlineData(9, true)]
 	public void ShouldRecheck_Move_ShouldCheckFromEightMetres(double metres, bool expected)
 	{
-		TrackingRules.ShouldRecheck(LastCheck(), Fix(metres), Now).Should().Be(expected);
+		TrackingRules.ShouldRecheck(LastCheck(), Fix(metres, accuracy: 5), Now).Should().Be(expected);
+	}
+
+	/// <summary>
+	/// Verifies that a move smaller than the accuracy of the fix is jitter: it needs the accuracy in metres, not only 8.
+	/// </summary>
+	/// <param name="metres">How far the user moved.</param>
+	/// <param name="accuracy">The accuracy of the new fix in metres.</param>
+	/// <param name="expected">Whether another check follows.</param>
+	[Theory]
+	[InlineData(20, 25, false)]
+	[InlineData(24, 25, false)]
+	[InlineData(26, 25, true)]
+	[InlineData(9, 8, true)]
+	[InlineData(7, 3, false)]
+	public void ShouldRecheck_MoveWithinTheAccuracy_ShouldNeedMoreThanTheAccuracy(double metres, double accuracy, bool expected)
+	{
+		TrackingRules.ShouldRecheck(LastCheck(), Fix(metres, accuracy), Now).Should().Be(expected);
 	}
 
 	/// <summary>

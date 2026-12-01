@@ -66,6 +66,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public CoverageVibrator Vibrator { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the visibility of the app, whose changes stop and start the following of the position on the screen.
+	/// </summary>
+	[Inject]
+	public AppVisibility Visibility { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the coordinator that starts and stops the background service of the parking alerts.
 	/// </summary>
 	[Inject]
@@ -115,6 +121,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public ProfileSyncTrigger ProfileSync { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the one-time question for the physical activity, asked once the alerts run and the app is on screen.
+	/// </summary>
+	[Inject]
+	public ActivityPermissionPrompter ActivityPrompt { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the clock that times the wait before the notification question.
 	/// </summary>
 	[Inject]
@@ -127,6 +139,13 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public ILogger<PlatformRelay> Logger { get; set; } = null!;
 	#endregion
 
+	#region Fields
+	/// <summary>
+	/// Lets one stop or start of the position following run at a time, so that a quick off and on cannot cross.
+	/// </summary>
+	private readonly SemaphoreSlim followGate = new(1, 1);
+	#endregion
+
 	#region Lifecycle Methods
 	/// <inheritdoc />
 	protected override void OnInitialized()
@@ -135,6 +154,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		Resume.Resumed += OnResumed;
 		Spot.CoverageChanged += OnCoverageChanged;
 		Watcher.ParkedOnScreen += OnParkedOnScreen;
+		Visibility.Changed += OnVisibilityChanged;
 		_ = StartAlertsAsync();
 
 		// Resolving the trigger starts it listening for changes; a sync that cannot run (signed out) does nothing.
@@ -150,6 +170,8 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		Resume.Resumed -= OnResumed;
 		Spot.CoverageChanged -= OnCoverageChanged;
 		Watcher.ParkedOnScreen -= OnParkedOnScreen;
+		Visibility.Changed -= OnVisibilityChanged;
+		followGate.Dispose();
 	}
 	#endregion
 
@@ -189,11 +211,38 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			ProfileSync.RequestNow();
 			await Permission.RefreshAsync().ConfigureAwait(false);
 			await Car.LoadAsync().ConfigureAwait(false);
-			await Alerts.ApplyAsync().ConfigureAwait(false);
+			await ActivityPrompt.AskOnceAsync(await Alerts.ApplyAsync().ConfigureAwait(false)).ConfigureAwait(false);
 		}
 		catch (Exception exception)
 		{
 			LogResumeFailed(Logger, exception);
+		}
+	}
+
+	/// <summary>
+	/// Stops following the position when the app goes off screen and follows it again when it comes back, so that the GPS does not
+	/// run in the pocket and no coverage change is announced there (ADR-0033).
+	/// </summary>
+	/// <param name="sender">The visibility of the app.</param>
+	/// <param name="e">Whether the app is on screen now.</param>
+	private async void OnVisibilityChanged(object? sender, ValueEventArgs<bool> e)
+	{
+		try
+		{
+			await followGate.WaitAsync().ConfigureAwait(false);
+			try
+			{
+				// The state now, not the one of the event: a quick off and on ends with the app on screen.
+				await (Visibility.IsVisible ? Spot.ResumeFromBackgroundAsync() : Spot.PauseForBackgroundAsync()).ConfigureAwait(false);
+			}
+			finally
+			{
+				followGate.Release();
+			}
+		}
+		catch (Exception exception)
+		{
+			LogVisibilityChangeFailed(Logger, exception);
 		}
 	}
 
@@ -250,7 +299,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 				await Notifier.RequestPermissionAsync().ConfigureAwait(false);
 			}
 
-			await Alerts.ApplyAsync().ConfigureAwait(false);
+			await ActivityPrompt.AskOnceAsync(await Alerts.ApplyAsync().ConfigureAwait(false)).ConfigureAwait(false);
 		}
 		catch (Exception exception)
 		{
@@ -291,6 +340,14 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// <param name="exception">What went wrong.</param>
 	[LoggerMessage(Level = LogLevel.Error, Message = "Reading the location permission after resume failed")]
 	private static partial void LogResumeFailed(ILogger logger, Exception exception);
+
+	/// <summary>
+	/// Logs that stopping or starting the following of the position after a change of visibility failed.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">What went wrong.</param>
+	[LoggerMessage(Level = LogLevel.Error, Message = "Stopping or starting the position after a change of visibility failed")]
+	private static partial void LogVisibilityChangeFailed(ILogger logger, Exception exception);
 
 	/// <summary>
 	/// Logs that playing the vibration failed.

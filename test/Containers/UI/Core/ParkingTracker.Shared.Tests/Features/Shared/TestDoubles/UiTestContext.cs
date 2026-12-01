@@ -91,6 +91,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Alarms);
 		Services.AddSingleton(Notifier);
 		Services.AddSingleton(AlertCoordinator);
+		Services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 
 		// The migration of the previous version's data has finished before a screen is shown, unless a test says otherwise.
 		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");

@@ -79,8 +79,9 @@ internal sealed class UiFixture : IDisposable
 		Search = new SearchViewModel(Sender, Spot, Toast);
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Notifier.AreAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
+		ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<TimerReminder>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
-		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator);
+		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
@@ -195,6 +196,11 @@ internal sealed class UiFixture : IDisposable
 	/// Gets the substitute for the notifications; it allows them.
 	/// </summary>
 	public INotifier Notifier { get; } = Substitute.For<INotifier>();
+
+	/// <summary>
+	/// Gets the substitute for the physical activity permission; it is granted.
+	/// </summary>
+	public IActivityRecognitionPermissions ActivityPermissions { get; } = Substitute.For<IActivityRecognitionPermissions>();
 
 	/// <summary>
 	/// Gets the substitute for the coordinator of the background service.

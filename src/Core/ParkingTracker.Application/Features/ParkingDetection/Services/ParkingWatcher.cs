@@ -11,8 +11,11 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Services;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Joins the pure <see cref="ParkingDetector"/> to the mediator for the background service: the service passes every
-///              fix to <see cref="Observe"/> and runs <see cref="RunAsync"/>, which looks every 15 seconds whether the user has
-///              parked; when so it sends a <see cref="HandleParkedCommand"/>. The service lives outside the scope of the web view,
+///              fix to <see cref="Observe"/> and every activity transition to <see cref="ObserveActivity"/>, and runs
+///              <see cref="RunAsync"/>, which looks every 15 seconds whether the user has parked; when so it sends a
+///              <see cref="HandleParkedCommand"/>, once per stop: the stop is acknowledged before the command is sent, and a
+///              report holds the next one back for 10 minutes. A fix older than 30 seconds (a cached one) is dropped on arrival.
+///              It also tells the service how closely to follow the position (<see cref="DecideMode"/>). The service lives outside the scope of the web view,
 ///              so the command is sent from a scope of its own, created from the root provider. When the app is on screen no
 ///              notification is sent; <see cref="ParkedOnScreen"/> tells the screen instead. A failure of one look is logged and
 ///              the next look goes on.
@@ -51,6 +54,11 @@ public sealed partial class ParkingWatcher
 	/// The detector, replaced by <see cref="Reset"/>.
 	/// </summary>
 	private ParkingDetector detector = new();
+
+	/// <summary>
+	/// The mode that the service reported last.
+	/// </summary>
+	private int appliedMode;
 	#endregion
 
 	#region Constructors
@@ -73,33 +81,153 @@ public sealed partial class ParkingWatcher
 
 	#region Events
 	/// <summary>
+	/// Occurs after an activity transition was recorded, so that the service looks for a parking and for the mode at once: while the
+	/// position is not followed no loop runs.
+	/// </summary>
+	public event EventHandler? ActivityObserved;
+
+	/// <summary>
+	/// Occurs after each look of <see cref="RunAsync"/>, so that the service can decide whether to go on following the position.
+	/// </summary>
+	public event EventHandler? Looked;
+
+	/// <summary>
+	/// Occurs after a stop was handled, whether or not the handling worked, so that the service stops following the position.
+	/// </summary>
+	public event EventHandler? ParkingReported;
+
+	/// <summary>
 	/// Occurs, on a thread of the background loop, when a stop was found and handled while the app was on screen: the car is saved
 	/// and the listener shows a message and checks the place, as the first version did instead of notifying.
 	/// </summary>
 	public event EventHandler<ParkedOnScreenEventArgs>? ParkedOnScreen;
 	#endregion
 
-	#region Public Methods
+	#region Properties
 	/// <summary>
-	/// Passes a fix of the device to the detector.
+	/// Gets a value indicating whether the detector saw an in-vehicle transition and no exit since.
 	/// </summary>
-	/// <param name="fix">The fix.</param>
-	public void Observe(GpsFix fix)
+	public bool IsInVehicle
 	{
-		lock (gate)
+		get
 		{
-			detector.Observe(fix);
+			lock (gate)
+			{
+				return detector.IsInVehicle;
+			}
 		}
 	}
 
 	/// <summary>
-	/// Forgets everything seen so far, for example when the service starts again.
+	/// Gets the mode the background service reported last.
+	/// </summary>
+	public ParkingTrackingMode AppliedMode => (ParkingTrackingMode)Volatile.Read(ref appliedMode);
+	#endregion
+
+	#region Public Methods
+	/// <summary>
+	/// Records the mode the background service is in, for the logs and the debug hooks, and logs the change with its reason.
+	/// </summary>
+	/// <param name="mode">The mode now in effect.</param>
+	/// <param name="reason">Why the service changed to it.</param>
+	public void NoteAppliedMode(ParkingTrackingMode mode, string reason)
+	{
+		ArgumentNullException.ThrowIfNull(reason);
+		Volatile.Write(ref appliedMode, (int)mode);
+		LogModeChanged(logger, mode, reason);
+	}
+
+	/// <summary>
+	/// Describes what the detector knows and waits for.
+	/// </summary>
+	/// <returns>The snapshot at this moment.</returns>
+	public ParkingDetectorSnapshot Describe()
+	{
+		lock (gate)
+		{
+			return detector.Describe(clock.GetUtcNow());
+		}
+	}
+
+	/// <summary>
+	/// Passes a fix of the device to the detector, unless it is older than <see cref="ParkingDetector.MaxFixAge"/>: the device hands
+	/// out a cached fix when a request starts, and a cached fix says nothing about where the phone is now.
+	/// </summary>
+	/// <param name="fix">The fix.</param>
+	public void Observe(GpsFix fix)
+	{
+		ArgumentNullException.ThrowIfNull(fix);
+		if (clock.GetUtcNow() - fix.Time > ParkingDetector.MaxFixAge)
+		{
+			return;
+		}
+
+		ObserveCached(fix);
+	}
+
+	/// <summary>
+	/// Passes a fix to the detector whatever its age: the last known position, which only tells where a trip began.
+	/// </summary>
+	/// <param name="fix">The fix.</param>
+	public void ObserveCached(GpsFix fix)
+	{
+		ArgumentNullException.ThrowIfNull(fix);
+		bool confirmed;
+		lock (gate)
+		{
+			var before = detector.IsTripConfirmed;
+			detector.Observe(fix);
+			confirmed = !before && detector.IsTripConfirmed;
+		}
+
+		if (confirmed)
+		{
+			LogTripConfirmed(logger, fix.Point.Latitude, fix.Point.Longitude);
+		}
+	}
+
+	/// <summary>
+	/// Passes a change of the physical activity to the detector and tells the listeners.
+	/// </summary>
+	/// <param name="transition">The change, with the moment it happened.</param>
+	public void ObserveActivity(MotionTransition transition)
+	{
+		ArgumentNullException.ThrowIfNull(transition);
+		lock (gate)
+		{
+			detector.ObserveActivity(transition);
+		}
+
+		ActivityObserved?.Invoke(this, EventArgs.Empty);
+	}
+
+	/// <summary>
+	/// Decides how closely the position is followed now.
+	/// </summary>
+	/// <param name="activeSince">When a low-power wake-up started the close following, or <see langword="null"/> when none did.</param>
+	/// <returns>The mode the service should be in.</returns>
+	public ParkingTrackingMode DecideMode(DateTimeOffset? activeSince)
+	{
+		lock (gate)
+		{
+			return ParkingModeRule.Decide(detector.IsInVehicle, detector.LastDrivingEvidence, activeSince, clock.GetUtcNow());
+		}
+	}
+
+	/// <summary>
+	/// Forgets everything seen so far, for example when the service starts again, except when the last report was made.
 	/// </summary>
 	public void Reset()
 	{
 		lock (gate)
 		{
+			// The cooldown survives a restart of the service, so that switching the alerts off and on does not repeat a report.
+			var reported = detector.LastReport;
 			detector = new ParkingDetector();
+			if (reported is { } at)
+			{
+				detector.RestoreLastReport(at);
+			}
 		}
 	}
 
@@ -113,16 +241,69 @@ public sealed partial class ParkingWatcher
 		GpsFix? parked;
 		lock (gate)
 		{
-			parked = detector.GetParkedFix(clock.GetUtcNow());
+			var now = clock.GetUtcNow();
+			parked = detector.GetParkedFix(now);
 			if (parked is null)
 			{
+				if (logger.IsEnabled(LogLevel.Debug))
+				{
+#pragma warning disable CA1873 // Guarded by IsEnabled above; the analyzer does not see through the generated method.
+					LogLook(logger, detector.Describe(now).Waiting);
+#pragma warning restore CA1873
+				}
+
 				return false;
 			}
 
 			// Acknowledged before the handling, so that a slow answer cannot announce the same stop twice.
-			detector.AcknowledgeParked();
+			detector.AcknowledgeParked(clock.GetUtcNow());
 		}
 
+		LogParkedFound(logger, parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres);
+		try
+		{
+			return await HandleAsync(parked, cancellationToken).ConfigureAwait(false);
+		}
+		finally
+		{
+			// After the handling: the service stops following the position now, which must not cut a command that is on its way.
+			ParkingReported?.Invoke(this, EventArgs.Empty);
+		}
+	}
+
+	/// <summary>
+	/// Looks every <see cref="CheckEvery"/> until cancelled; an exception of one look is logged and does not end the loop.
+	/// </summary>
+	/// <param name="cancellationToken">Ends the loop.</param>
+	/// <returns>A task that completes when cancelled.</returns>
+	public async Task RunAsync(CancellationToken cancellationToken)
+	{
+		using var timer = new PeriodicTimer(CheckEvery, clock);
+		try
+		{
+			while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+			{
+				// Not cancelled with the loop: the service ends the loop when the trip is over, and a stop that was found must still be handled.
+				await CheckSafelyAsync(CancellationToken.None).ConfigureAwait(false);
+				Looked?.Invoke(this, EventArgs.Empty);
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			// Cancelling is how the service ends the loop.
+		}
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Sends the command for a stop that was found and tells the screen when the app is on it.
+	/// </summary>
+	/// <param name="parked">Where the car stands.</param>
+	/// <param name="cancellationToken">Cancels the handling.</param>
+	/// <returns>A task with <see langword="true"/> when the stop was handled.</returns>
+	private async Task<bool> HandleAsync(GpsFix parked, CancellationToken cancellationToken)
+	{
 		using var scope = scopes.CreateScope();
 		var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 		var command = new HandleParkedCommand(parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres);
@@ -141,29 +322,6 @@ public sealed partial class ParkingWatcher
 		return true;
 	}
 
-	/// <summary>
-	/// Looks every <see cref="CheckEvery"/> until cancelled; an exception of one look is logged and does not end the loop.
-	/// </summary>
-	/// <param name="cancellationToken">Ends the loop.</param>
-	/// <returns>A task that completes when cancelled.</returns>
-	public async Task RunAsync(CancellationToken cancellationToken)
-	{
-		using var timer = new PeriodicTimer(CheckEvery, clock);
-		try
-		{
-			while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
-			{
-				await CheckSafelyAsync(cancellationToken).ConfigureAwait(false);
-			}
-		}
-		catch (OperationCanceledException)
-		{
-			// Cancelling is how the service ends the loop.
-		}
-	}
-	#endregion
-
-	#region Private Helpers
 	/// <summary>
 	/// Runs one look and logs what goes wrong, so that the loop survives it.
 	/// </summary>
@@ -187,6 +345,42 @@ public sealed partial class ParkingWatcher
 	#endregion
 
 	#region Logging
+	/// <summary>
+	/// Logs that a trip was confirmed.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="latitude">Where the confirming fix was.</param>
+	/// <param name="longitude">Where the confirming fix was.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Trip confirmed at {Latitude}, {Longitude}")]
+	private static partial void LogTripConfirmed(ILogger logger, double latitude, double longitude);
+
+	/// <summary>
+	/// Logs a change of mode of the background service.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="mode">The new mode.</param>
+	/// <param name="reason">Why.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Mode is now {Mode}: {Reason}")]
+	private static partial void LogModeChanged(ILogger logger, ParkingTrackingMode mode, string reason);
+
+	/// <summary>
+	/// Logs a look that found no parking, with what the detector waits for.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="waiting">What the detector waits for.</param>
+	[LoggerMessage(Level = LogLevel.Debug, Message = "No parking yet: {Waiting}")]
+	private static partial void LogLook(ILogger logger, string waiting);
+
+	/// <summary>
+	/// Logs that a parking was found.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="latitude">Where the car stands.</param>
+	/// <param name="longitude">Where the car stands.</param>
+	/// <param name="accuracy">The accuracy in metres.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Parking found at {Latitude}, {Longitude} (accuracy {Accuracy} m)")]
+	private static partial void LogParkedFound(ILogger logger, double latitude, double longitude, double accuracy);
+
 	/// <summary>
 	/// Logs that handling a stop failed.
 	/// </summary>

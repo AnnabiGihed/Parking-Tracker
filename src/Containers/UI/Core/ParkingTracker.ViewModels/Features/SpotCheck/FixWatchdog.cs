@@ -75,6 +75,19 @@ public sealed class FixWatchdog : IDisposable
 	}
 
 	/// <summary>
+	/// Stops the timer, for example while the app is off screen; <see cref="Start"/> starts it again. Stopping a stopped
+	/// watchdog does nothing.
+	/// </summary>
+	public void Stop()
+	{
+		lock (gate)
+		{
+			timer?.Dispose();
+			timer = null;
+		}
+	}
+
+	/// <summary>
 	/// Judges what the periodic look should do.
 	/// </summary>
 	/// <param name="isTracking">Whether the position of the user is followed.</param>

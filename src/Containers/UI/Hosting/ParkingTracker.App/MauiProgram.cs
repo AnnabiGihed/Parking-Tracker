@@ -26,6 +26,11 @@ public static class MauiProgram
 		builder.UseMauiApp<HostApplication>();
 		builder.Services.AddMauiBlazorWebView();
 		builder.Logging.AddDebug();
+#if DEBUG
+		// The Debug provider above logs only with a debugger attached; this one writes to logcat, for the parking categories at debug level.
+		builder.Logging.AddFilter("ParkingTracker", LogLevel.Debug);
+		builder.Logging.AddProvider(new Features.Shared.LogcatLoggerProvider());
+#endif
 
 		IServiceInstaller[] installers =
 		[
