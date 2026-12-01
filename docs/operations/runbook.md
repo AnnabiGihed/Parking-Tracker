@@ -90,7 +90,7 @@ the API reads them as the settings named in brackets: `secrets/app/token_signing
 Google subject, so a lost or changed key orphans every account and the erasure log. The pull request that adds these
 secrets needs `provision.sh` from its branch run on the server before it is merged, or the deployment that follows
 fails at start. The Google Web client identifiers are configuration, not secrets: `appsettings.Production.json` holds
-the development client; add the production client there when it exists.
+the production client (release builds) and the development client (debug builds).
 
 It creates two more secrets for the encrypted account profiles (ADR-0032), owner uid 1654, mode 0400:
 `secrets/app/profile_key_current` (32 random bytes in base64, `Profiles__Keys__Current`) and `secrets/app/profile_key_previous`

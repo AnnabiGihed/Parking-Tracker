@@ -160,7 +160,12 @@ public sealed class AuthenticationStartupTests
 	[Fact]
 	public void Start_ProductionWithoutAnAudience_ShouldFail()
 	{
-		var settings = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Authentication:Google:Audiences:0"] = string.Empty };
+		// appsettings.Production.json lists the production and the development Web clients; both entries are blanked.
+		var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
+		{
+			["Authentication:Google:Audiences:0"] = string.Empty,
+			["Authentication:Google:Audiences:1"] = string.Empty,
+		};
 		var act = () => FailedStart.Start(() => new ApiFactory("Production", UnreachableConnection, settings: settings));
 
 		act.Should().Throw<OptionsValidationException>().WithMessage("*Authentication:Google:Audiences*");

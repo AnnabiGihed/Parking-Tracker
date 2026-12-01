@@ -13,7 +13,7 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `ReverseProxy:Key` | none | yes | The key the shared Caddy adds to every request; Production refuses to start without it (ADR-0029) |
 | `Authentication:Google:MetadataAddress` | Google's OpenID Connect metadata address | no | Where the signing keys of Google are read; outside Development it must be Google's |
 | `Authentication:Google:ValidIssuers` | `accounts.google.com`, `https://accounts.google.com` | no | The issuers of a Google ID token; outside Development they must be Google's |
-| `Authentication:Google:Audiences` | none in `appsettings.json`; the development Web client in `appsettings.Production.json` | no | The Google client identifiers an ID token may be meant for; outside Development at least one is required |
+| `Authentication:Google:Audiences` | none in `appsettings.json`; the production and the development Web clients in `appsettings.Production.json` | no | The Google client identifiers an ID token may be meant for; outside Development at least one is required |
 | `Tokens:Issuer` | `https://localhost`; `https://api.parking.pivotsoftwares.com` in Production | no | The issuer of the API access tokens; outside Development an https address |
 | `Tokens:SigningKeys:Current` | none | yes | The P-256 private key (PEM) that signs the access tokens; outside Development it is required |
 | `Tokens:SigningKeys:Previous` | empty | yes | The key of the rotation before, accepted for validation only; empty when there is none |
@@ -58,7 +58,7 @@ Android host; they are separate from the API settings above and contain no secre
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `GoogleWebClientId` | Development Web client ID (Debug and Release until S9) | The Google Web client ID for Credential Manager; empty hides the account entry |
+| `GoogleWebClientId` | Production Web client ID for Release builds, development Web client ID for the others; `-p:GoogleWebClientId=...` overrides it | The Google Web client ID for Credential Manager; empty hides the account entry |
 | `ApiBaseUrl` | `https://api.parking.pivotsoftwares.com/` | The account API base address, ending with a slash |
 
 Override either property with `-p:GoogleWebClientId=...` or `-p:ApiBaseUrl=...` on the Android build command. The API's

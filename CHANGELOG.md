@@ -70,6 +70,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Release builds of the app now sign in with the Web client of the production Google project, whose consent screen is
+  published and which holds the release key's Android client. Debug builds keep the development project. The API
+  accepts ID tokens for both Web clients. Releases before this one can no longer sign in, because the release key's
+  Android client moved to the production project; update the app.
 - The parking card moved from the map screen to the connected account: the round card button next to the search bar and
   the card line in the bottom sheet are gone, and the card is now reached from Menu > Account > Parking card, which
   reads "No card yet — add it" until a card is saved. A card that expires soon shows its warning under that entry, and
@@ -77,8 +81,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - The side menu is one Account section in builds that can sign in: an account line at the top (Sign in, or Account with
   the start of your account id), a label that says whether the entries are on this phone only or saved with your
   account, and Sign out and Delete account at the bottom while signed in. Delete account opens the confirmation.
-- Release builds now offer the Account entry and Google sign-in (until S9 through the development Google project, which
-  holds an Android client for the release key). The entry is called "Account".
+- Release builds now offer the Account entry and Google sign-in (at first through the development Google project, which
+  held an Android client for the release key). The entry is called "Account".
 - The card, car and welcome screens open as the same bottom sheets as the other screens, with the Android back button
   closing them (the welcome screen still cannot be dismissed).
 - Form fields (text, drop-down, number and date) share one look in the app colours, in light and dark.
