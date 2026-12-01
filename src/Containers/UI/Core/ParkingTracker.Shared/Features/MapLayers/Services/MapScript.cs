@@ -86,6 +86,14 @@ public sealed class MapScript : IAsyncDisposable, IDisposable
 	public ValueTask SetViewAtLeastAsync(GeoPoint center, int minimumZoom) => Call("setViewAtLeast", center.Latitude, center.Longitude, minimumZoom);
 
 	/// <summary>
+	/// Follows the user: pans the map, without animation, only when the place lies outside the inner part of the current view, so that
+	/// a fix every second does not move, redraw or reload the map.
+	/// </summary>
+	/// <param name="center">The place to keep in view.</param>
+	/// <returns>A task that completes when the call was made.</returns>
+	public ValueTask FollowToAsync(GeoPoint center) => Call("followTo", center.Latitude, center.Longitude);
+
+	/// <summary>
 	/// Zooms the map so that two places are visible.
 	/// </summary>
 	/// <param name="first">The first place.</param>

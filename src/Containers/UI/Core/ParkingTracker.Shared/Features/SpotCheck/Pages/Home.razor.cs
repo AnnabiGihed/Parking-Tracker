@@ -139,6 +139,11 @@ public sealed partial class Home : ComponentBase, IDisposable
 	/// Whether the zone image was last shown.
 	/// </summary>
 	private bool drawnZoneImage;
+
+	/// <summary>
+	/// What the markup of this page shows that comes from the view models, as last rendered: picker open, car present, following.
+	/// </summary>
+	private (bool Picking, bool HasCar, bool Tracking) renderedKey;
 	#endregion
 
 	#region Lifecycle Methods
@@ -312,7 +317,14 @@ public sealed partial class Home : ComponentBase, IDisposable
 		_ = InvokeAsync(async () =>
 		{
 			await SyncMapAsync();
-			StateHasChanged();
+
+			// The parts of the page own their own updates; only what Home itself shows renders it again, so a fix every second does not.
+			var key = (Picker.IsActive, Car.Car is not null, Spot.IsTracking);
+			if (key != renderedKey)
+			{
+				renderedKey = key;
+				StateHasChanged();
+			}
 		});
 	}
 
@@ -453,6 +465,13 @@ public sealed partial class Home : ComponentBase, IDisposable
 		if (request.OnlyZoomIn && request.Zoom is { } minimumZoom)
 		{
 			await script.SetViewAtLeastAsync(request.Center, minimumZoom);
+			return;
+		}
+
+		if (request.Zoom is null)
+		{
+			// A follow request arrives with every fix; the script pans only when the user nears the edge of the view.
+			await script.FollowToAsync(request.Center);
 			return;
 		}
 
