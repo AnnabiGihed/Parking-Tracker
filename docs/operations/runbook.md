@@ -92,6 +92,18 @@ secrets needs `provision.sh` from its branch run on the server before it is merg
 fails at start. The Google Web client identifiers are configuration, not secrets: `appsettings.Production.json` holds
 the production client (release builds) and the development client (debug builds).
 
+Each Google project holds the Android client of one signing key, for the package `be.parkingtracker.app`. Google
+matches a key's SHA-1 in one project only, so check the fingerprint before moving or creating a client:
+
+| Project | Signing key | SHA-1 |
+| --- | --- | --- |
+| Production | Release key (CI secret `ANDROID_KEYSTORE_BASE64`, `CN=Parking Tracker`) | `BB:C8:8F:60:BD:A1:77:C3:D0:1C:7C:82:B5:25:B0:C8:B8:7A:36:09` |
+| Development | Debug key of the developer PC (`%LOCALAPPDATA%\Xamarin\Mono for Android\debug.keystore`) | `D9:7B:E4:7F:12:E4:79:40:72:EB:41:76:C8:18:F8:7D:94:4B:63:D0` |
+
+A sign-in that reports no Google account on a phone that has one usually means the SHA-1 of the installed APK is not
+registered in the project of the Web client the build uses. Read the APK's fingerprint with
+`keytool -printcert -jarfile <apk>` (or from `META-INF/*.RSA` inside it) and compare.
+
 It creates two more secrets for the encrypted account profiles (ADR-0032), owner uid 1654, mode 0400:
 `secrets/app/profile_key_current` (32 random bytes in base64, `Profiles__Keys__Current`) and `secrets/app/profile_key_previous`
 (empty, `Profiles__Keys__Previous`; there is no rotation of the profile key yet). In Production the API refuses to start without
