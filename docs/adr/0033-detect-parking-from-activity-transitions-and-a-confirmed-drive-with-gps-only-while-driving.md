@@ -1,6 +1,6 @@
 # ADR-0033: Detect parking from activity transitions and a confirmed drive, with GPS only while driving
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: Gihed Annabi
 - Supersedes in part: ADR-0002

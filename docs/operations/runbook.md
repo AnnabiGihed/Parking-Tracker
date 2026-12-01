@@ -86,7 +86,7 @@ the API reads them as the settings named in brackets: `secrets/app/token_signing
 `Tokens__SigningKeys__Current`), `secrets/app/token_signing_key_previous.pem` (empty until the first rotation,
 `Tokens__SigningKeys__Previous`) and `secrets/app/subject_hash_key` (32 random bytes in base64,
 `Accounts__SubjectHashKey`). In Production the API refuses to start without the current key and the subject hash key
-(ADR-0014). **Copy `subject_hash_key` to the password manager now:** the account identity is the keyed hash of the
+(ADR-0014). **Copy `subject_hash_key` on paper now and keep it offline:** the account identity is the keyed hash of the
 Google subject, so a lost or changed key orphans every account and the erasure log. The pull request that adds these
 secrets needs `provision.sh` from its branch run on the server before it is merged, or the deployment that follows
 fails at start. The Google Web client identifiers are configuration, not secrets: `appsettings.Production.json` holds
@@ -107,7 +107,7 @@ registered in the project of the Web client the build uses. Read the APK's finge
 It creates two more secrets for the encrypted account profiles (ADR-0032), owner uid 1654, mode 0400:
 `secrets/app/profile_key_current` (32 random bytes in base64, `Profiles__Keys__Current`) and `secrets/app/profile_key_previous`
 (empty, `Profiles__Keys__Previous`; there is no rotation of the profile key yet). In Production the API refuses to start without
-the current key. **Copy `profile_key_current` to the password manager now:** losing it makes every stored profile unreadable.
+the current key. **Copy `profile_key_current` on paper now and keep it offline:** losing it makes every stored profile unreadable.
 The same rule holds as for the other secrets: run `provision.sh` from the branch on the server before the pull request is merged.
 
 The apex, `https://parking.pivotsoftwares.com`, serves the privacy notice: `/privacy` answers with the page,
@@ -279,7 +279,7 @@ refresh. A container that reaches its limit is restarted by Docker; raising a li
   minutes (the life of an access token) before rotating again. A refresh token does not depend on the key. If the
   current key leaks, rotate twice, 15 minutes apart, to retire it.
 - **Subject hash key:** never. A new key gives every user a new account hash, orphans the accounts and the erasure log
-  and makes an erased user appear new. Restore the file from the password manager if it is lost; without a copy the
+  and makes an erased user appear new. Restore the file from the paper copy if it is lost; without a copy the
   accounts of the old key cannot be matched again.
 - **Image read token:** replace `secrets/ghcr_token` (root, 0400); the next deployment uses it.
 - **Deploy key:** create a new pair, run `provision.sh --deploy-key` with the new public key, and replace
