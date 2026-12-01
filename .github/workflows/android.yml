@@ -108,11 +108,16 @@ jobs:
           -p:ApplicationVersion="$VERSION_CODE" -p:ApplicationDisplayVersion="1.0.$VERSION_CODE"
           -o "$RUNNER_TEMP/publish-plain"
 
+      # Google matches the Android client by signing key: the debug key's client is in the development project, so this
+      # APK takes the development Web client, not the production one that Release builds default to.
       - name: Publish the Release APK (debug key, no release key for this run)
         if: env.SIGN_RELEASE != 'true'
+        env:
+          GOOGLE_DEVELOPMENT_WEB_CLIENT_ID: 1055999651780-ttrl5injs8ooc3dp84u67umpfcqgut49.apps.googleusercontent.com
         run: >
           dotnet publish "$APP_PROJECT" -f net10.0-android -c Release --no-restore
           -p:ApplicationVersion="$VERSION_CODE" -p:ApplicationDisplayVersion="1.0.$VERSION_CODE"
+          -p:GoogleWebClientId="$GOOGLE_DEVELOPMENT_WEB_CLIENT_ID"
           -o "$RUNNER_TEMP/publish-plain"
 
       - name: Keep the Release APK
