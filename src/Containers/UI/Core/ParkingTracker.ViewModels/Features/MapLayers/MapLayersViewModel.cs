@@ -89,6 +89,11 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 	/// Counts the loads, so that an older answer is dropped.
 	/// </summary>
 	private int sequence;
+
+	/// <summary>
+	/// What the last load without failures covered, or <see langword="null"/> when nothing is shown from a load.
+	/// </summary>
+	private LoadedArea? loaded;
 	#endregion
 
 	#region Constructors
@@ -162,7 +167,7 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 	{
 		view = (bounds, zoom);
 		debounce?.Dispose();
-		debounce = clock.CreateTimer(OnRefreshTimer, null, LayerRules.Debounce, Timeout.InfiniteTimeSpan);
+		debounce = clock.CreateTimer(OnDebounceTimer, null, LayerRules.Debounce, Timeout.InfiniteTimeSpan);
 	}
 
 	/// <summary>
@@ -199,6 +204,7 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		}
 
 		var mine = ++sequence;
+		loaded = null;
 		var active = LayerRules.ActiveAt(Switches, zoom);
 		ZoneImageVisible = network.IsOnline && LayerRules.ShowsZoneImage(Switches, zoom);
 		if (!network.IsOnline)
@@ -212,10 +218,16 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		ClearInactive(active);
 		StatusText = "loading live…";
 		NotifyChanged();
-		var failures = await LoadAsync(bounds.Pad(LoadPadding), zoom, active, mine).ConfigureAwait(false);
+		var box = bounds.Pad(LoadPadding);
+		var failures = await LoadAsync(box, zoom, active, mine).ConfigureAwait(false);
 		if (mine != sequence)
 		{
 			return;
+		}
+
+		if (failures.Count == 0)
+		{
+			loaded = new LoadedArea(box, active, LayerRules.NeedsHouseNumbers(zoom), clock.GetLocalNow());
 		}
 
 		StatusText = failures.Count > 0 ? "some layers failed: " + string.Join("; ", failures) : OkText(zoom);
@@ -254,6 +266,20 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Starts a load when the map stood still, unless the view lies inside the area that is already loaded and drawn.
+	/// </summary>
+	/// <param name="state">Not used.</param>
+	private void OnDebounceTimer(object? state)
+	{
+		if (view is var (bounds, zoom) && !LayerRules.IsReloadNeeded(loaded, bounds, Switches, zoom, clock.GetLocalNow()))
+		{
+			return;
+		}
+
+		_ = RefreshAsync();
+	}
+
 	/// <summary>
 	/// Starts a load when a timer fires; the load handles its own failures.
 	/// </summary>

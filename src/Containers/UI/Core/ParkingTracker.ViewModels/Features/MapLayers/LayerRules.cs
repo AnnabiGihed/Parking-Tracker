@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.ViewModels.Features.Shared;
 
 namespace ParkingTracker.ViewModels.Features.MapLayers;
 
@@ -91,5 +92,32 @@ public static class LayerRules
 	/// <param name="zoom">The zoom level of the map.</param>
 	/// <returns><see langword="true"/> from zoom 16.</returns>
 	public static bool NeedsHouseNumbers(double zoom) => zoom >= HouseNumberMinZoom;
+
+	/// <summary>
+	/// Tells whether the layers must be loaded again after the map moved, so that panning inside the area that is already loaded
+	/// (and drawn) does not fetch and redraw everything.
+	/// </summary>
+	/// <param name="loaded">What the last load covered, or <see langword="null"/> when nothing was loaded yet.</param>
+	/// <param name="bounds">The area the map shows now.</param>
+	/// <param name="switches">The switches of the user.</param>
+	/// <param name="zoom">The zoom level of the map now.</param>
+	/// <param name="now">The current time.</param>
+	/// <returns><see langword="true"/> when the view leaves the loaded area, the active layers or the house-number need changed, or the load is older than <see cref="RefreshInterval"/>.</returns>
+	public static bool IsReloadNeeded(LoadedArea? loaded, MapBounds bounds, LayerSettings switches, double zoom, DateTimeOffset now)
+	{
+		ArgumentNullException.ThrowIfNull(bounds);
+		ArgumentNullException.ThrowIfNull(switches);
+		if (loaded is null)
+		{
+			return true;
+		}
+
+		var inside = bounds.South >= loaded.Box.South && bounds.North <= loaded.Box.North
+			&& bounds.West >= loaded.Box.West && bounds.East <= loaded.Box.East;
+		return !inside
+			|| loaded.Active != ActiveAt(switches, zoom)
+			|| loaded.HouseNumbers != NeedsHouseNumbers(zoom)
+			|| now - loaded.At >= RefreshInterval;
+	}
 	#endregion
 }

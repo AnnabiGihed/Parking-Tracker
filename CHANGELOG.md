@@ -112,6 +112,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The map is faster on phones: following your position no longer pans, reloads and redraws the layers on every fix,
+  panning inside the area already loaded no longer fetches the layers again, unchanged layers are not redrawn, and the
+  map tiles redraw only when the map stops.
 - A signed-in request with a body, such as a JSON `PUT`, is sent again once after the server refuses an expired access
   token, like requests without a body already were. Bodies over 64 KB, or streams that cannot be read twice, are sent
   once and the refusal is returned as before.

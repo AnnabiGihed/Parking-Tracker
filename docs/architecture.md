@@ -123,7 +123,7 @@ Leaflet map. Leaflet 1.9.4 is shipped in `wwwroot/lib` instead of loaded from un
 
 | Direction | Calls |
 | --- | --- |
-| C# to JS | `init(element, view, callbacks)`, `setView`, `setViewAtLeast`, `fitBounds`, `setMe(lat, lon, accuracy)`, `setPin`, `setCar`, `openCarPopup`, `setTarget`, `drawSurfaces(layer, items)`, `drawPoints(layer, items)`, `showZonesWms(on)`, `clear(layer)` |
+| C# to JS | `init(element, view, callbacks)`, `setView`, `setViewAtLeast`, `followTo(lat, lon)`, `fitBounds`, `setMe(lat, lon, accuracy)`, `setPin`, `setCar`, `openCarPopup`, `setTarget`, `drawSurfaces(layer, items)`, `drawPoints(layer, items)`, `showZonesWms(on)`, `clear(layer)` |
 | JS to C# (`DotNetObjectReference`, `[JSInvokable]`) | `OnMapClick(lat, lon)`, `OnPinMoved(lat, lon)`, `OnViewChanged(south, west, north, east, zoom)`, `OnPopupAction(kind, id)` |
 | Housekeeping | `observeSheet(element)` keeps `--sheet-h` equal to the bottom sheet height; `dispose()` removes the map and every reference, and the component disposes the module and the `DotNetObjectReference` |
 
@@ -133,6 +133,13 @@ Payloads are compact: polygons as arrays of `[lat, lon]` rounded to 6 decimals, 
 
 Texts from services never become markup in the script: a marker label is set with `textContent` (and escaped by C#), and the popup
 buttons are handled by one delegated click listener on the map container, registered in `init` and removed in `dispose()`.
+Speed on a phone: while following, `followTo` pans (without animation) only when the user leaves the inner 60 % of the
+view, so a fix every second neither moves nor redraws the map. After the map stops, `MapLayersViewModel` reloads the
+layers only when `LayerRules.IsReloadNeeded` says so: the view left the padded area of the last load, the active layers or
+the house-number need changed, or the load is two minutes old (the periodic timer and explicit refreshes always reload).
+`drawSurfaces` and `drawPoints` skip a layer whose items equal the last ones drawn, polygons and dots share one canvas
+renderer, and the tile layers redraw only when the map stops (`updateWhenZooming: false`, `keepBuffer: 4`).
+
 The position source (`ILocationTracker`) may raise its events on any thread and must keep delivering fixes while the device
 stands still, because the main screen reports a lost signal after 15 seconds without a fix.
 
