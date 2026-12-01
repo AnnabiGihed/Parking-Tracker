@@ -2,6 +2,8 @@ using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Zones;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.Zones;
@@ -71,6 +73,6 @@ internal sealed class MobilityLayersClient : IMobilityLayersClient
 	/// </summary>
 	/// <param name="what">Short description of the request, used in error messages.</param>
 	/// <returns>The call description.</returns>
-	private SourceCall Call(string what) => new(SourceKind.Mobility, what, timeouts.Request);
+	private SourceCall Call(string what) => new(UpstreamService.Mobility, what, timeouts.Request);
 	#endregion
 }

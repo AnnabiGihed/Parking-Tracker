@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
 

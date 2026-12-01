@@ -1,5 +1,6 @@
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.Sectors;
@@ -49,13 +50,13 @@ internal sealed class CityDocumentsClient : ICityDocumentsClient
 	/// <inheritdoc />
 	public Task<Result<DocumentHeaders>> GetHeadersAsync(string url, CancellationToken cancellationToken)
 	{
-		return SourceHttp.HeadAsync(client, new SourceCall(SourceKind.City, What, timeouts.Request), url, cancellationToken);
+		return DocumentHttp.HeadAsync(client, new SourceCall(UpstreamService.City, What, timeouts.Request), url, cancellationToken);
 	}
 
 	/// <inheritdoc />
 	public Task<Result<DownloadedDocument>> DownloadAsync(string url, CancellationToken cancellationToken)
 	{
-		return SourceHttp.DownloadAsync(client, new SourceCall(SourceKind.City, What, timeouts.Download), url, cancellationToken);
+		return DocumentHttp.DownloadAsync(client, new SourceCall(UpstreamService.City, What, timeouts.Download), url, cancellationToken);
 	}
 	#endregion
 }

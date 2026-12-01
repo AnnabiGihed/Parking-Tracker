@@ -7,6 +7,9 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Features.Zones;
+using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Zones;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
@@ -57,25 +60,25 @@ internal sealed class FixtureSources : IParkingBrusselsClient, IAddressPointsCli
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<ZoneSurface>>> GetZonesAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.Zones(box)).Read(SourceKind.ParkingBrussels, ZoneSurfaceParser.What, ZoneSurfaceParser.Parse));
+		return Task.FromResult(Get(SourceRequests.Zones(box)).Read(UpstreamService.ParkingBrussels, ZoneSurfaceParser.What, ZoneSurfaceParser.Parse));
 	}
 
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<ReservedSpace>>> GetSpacesAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.Spaces(box)).Read(SourceKind.ParkingBrussels, ReservedSpaceParser.What, ReservedSpaceParser.Parse));
+		return Task.FromResult(Get(SourceRequests.Spaces(box)).Read(UpstreamService.ParkingBrussels, ReservedSpaceParser.What, ReservedSpaceParser.Parse));
 	}
 
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<SectorMaille>>> GetMaillesAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.Mailles(box)).Read(SourceKind.ParkingBrussels, SectorMailleParser.What, SectorMailleParser.Parse));
+		return Task.FromResult(Get(SourceRequests.Mailles(box)).Read(UpstreamService.ParkingBrussels, SectorMailleParser.What, SectorMailleParser.Parse));
 	}
 
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<MailleOption>>> GetMailleOptionsAsync(CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.MailleList()).Read(SourceKind.ParkingBrussels, SectorMailleParser.What, MailleOptionParser.Parse));
+		return Task.FromResult(Get(SourceRequests.MailleList()).Read(UpstreamService.ParkingBrussels, SectorMailleParser.What, MailleOptionParser.Parse));
 	}
 	#endregion
 
@@ -83,7 +86,7 @@ internal sealed class FixtureSources : IParkingBrusselsClient, IAddressPointsCli
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<AddressPoint>>> GetAddressPointsAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.AddressPoints(box)).Read(SourceKind.Urbis, AddressPointParser.What, AddressPointParser.Parse));
+		return Task.FromResult(Get(SourceRequests.AddressPoints(box)).Read(UpstreamService.Urbis, AddressPointParser.What, AddressPointParser.Parse));
 	}
 	#endregion
 
@@ -92,7 +95,7 @@ internal sealed class FixtureSources : IParkingBrusselsClient, IAddressPointsCli
 	public Task<Result<IReadOnlyDictionary<string, ParkingRule>>> GetRulesAsync(string? code, DateTimeOffset now, CancellationToken cancellationToken)
 	{
 		var response = Get(SourceRequests.Rules(code));
-		return Task.FromResult(response.Read(SourceKind.ParkingRules, ParkingRuleParser.What, json => ParkingRuleParser.Parse(json, now)));
+		return Task.FromResult(response.Read(UpstreamService.ParkingRules, ParkingRuleParser.What, json => ParkingRuleParser.Parse(json, now)));
 	}
 	#endregion
 
@@ -100,26 +103,26 @@ internal sealed class FixtureSources : IParkingBrusselsClient, IAddressPointsCli
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<WorkItem>>> GetWorksAsync(GeoBox box, DateTimeOffset now, CancellationToken cancellationToken)
 	{
-		var sites = Get(SourceRequests.Roadworks(box)).Read(SourceKind.Mobility, WorkItemParser.RoadworksWhat, json => WorkItemParser.ParseRoadworks(json, now));
+		var sites = Get(SourceRequests.Roadworks(box)).Read(UpstreamService.Mobility, WorkItemParser.RoadworksWhat, json => WorkItemParser.ParseRoadworks(json, now));
 		if (sites.IsFailure)
 		{
 			return Task.FromResult(sites);
 		}
 
-		var events = Get(SourceRequests.TrafficEvents(box)).Read(SourceKind.Mobility, WorkItemParser.EventsWhat, json => WorkItemParser.ParseEvents(json, now));
+		var events = Get(SourceRequests.TrafficEvents(box)).Read(UpstreamService.Mobility, WorkItemParser.EventsWhat, json => WorkItemParser.ParseEvents(json, now));
 		return Task.FromResult(events.IsFailure ? events : Result.Success<IReadOnlyList<WorkItem>>([.. sites.Value, .. events.Value]));
 	}
 
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<CarPark>>> GetCarParksAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.CarParks(box)).Read(SourceKind.Mobility, CarParkParser.What, CarParkParser.Parse));
+		return Task.FromResult(Get(SourceRequests.CarParks(box)).Read(UpstreamService.Mobility, CarParkParser.What, CarParkParser.Parse));
 	}
 
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<ChargingPoint>>> GetChargersAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(Get(SourceRequests.Chargers(box)).Read(SourceKind.Mobility, ChargingPointParser.What, ChargingPointParser.Parse));
+		return Task.FromResult(Get(SourceRequests.Chargers(box)).Read(UpstreamService.Mobility, ChargingPointParser.What, ChargingPointParser.Parse));
 	}
 	#endregion
 
@@ -137,7 +140,7 @@ internal sealed class FixtureSources : IParkingBrusselsClient, IAddressPointsCli
 		var response = GetRecorded(url, "GET");
 		var result = response.Status is >= 200 and < 300
 			? Result.Success(new DownloadedDocument(response.IsPdf, response.BodySha256!))
-			: Result.Failure<DownloadedDocument>(SourceFailures.HttpStatus(SourceKind.City, "bruxelles.be", response.Status));
+			: Result.Failure<DownloadedDocument>(SourceFailures.HttpStatus(UpstreamService.City, "bruxelles.be", response.Status));
 		return Task.FromResult(result);
 	}
 	#endregion

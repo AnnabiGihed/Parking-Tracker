@@ -1,6 +1,8 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.PaidHours;
@@ -41,7 +43,7 @@ internal sealed class ParkingRulesClient : IParkingRulesClient
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyDictionary<string, ParkingRule>>> GetRulesAsync(string? code, DateTimeOffset now, CancellationToken cancellationToken)
 	{
-		return SourceHttp.GetAsync(client, new SourceCall(SourceKind.ParkingRules, ParkingRuleParser.What, timeouts.Request), SourceRequests.Rules(code), json => ParkingRuleParser.Parse(json, now), cancellationToken);
+		return SourceHttp.GetAsync(client, new SourceCall(UpstreamService.ParkingRules, ParkingRuleParser.What, timeouts.Request), SourceRequests.Rules(code), json => ParkingRuleParser.Parse(json, now), cancellationToken);
 	}
 	#endregion
 }

@@ -35,3 +35,4 @@
 | 31 | [Keep one vehicle profile on the phone](0031-keep-one-vehicle-profile-on-the-phone.md) | Proposed |
 | 32 | [Keep the driver's profile with the account, encrypted on the server](0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) | Accepted |
 | 33 | [Detect parking from activity transitions and a confirmed drive, with GPS only while driving](0033-detect-parking-from-activity-transitions-and-a-confirmed-drive-with-gps-only-while-driving.md) | Accepted |
+| 34 | [Share the upstream parsers in a domain-only infrastructure project](0034-share-the-upstream-parsers-in-a-domain-only-infrastructure-project.md) | Proposed |
