@@ -86,7 +86,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(context));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().Be("Add your residents' parking card first (card button, top right).");
+		decision.Detail.Should().Be("Add your residents' parking card first (Menu > Account > Parking card).");
 		script.Asked.Should().BeEmpty();
 	}
 

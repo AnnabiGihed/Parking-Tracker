@@ -370,8 +370,8 @@ backup rules can exclude the encrypted card file alone.
 
 The screens are split in two projects. `ParkingTracker.ViewModels` holds everything that is not markup and needs no
 browser: the tracking rules (a fix older than 15 s is ignored; a new check after 8 m, 30 s or the first accurate fix; the
-nearest-spot search again after 60 m or 60 s, always for a pin), the status block per verdict, the card line with the
-30-day expiry warning, the layer zoom levels (zone image zoomed out, street colours from 15, house-number detail from 16,
+nearest-spot search again after 60 m or 60 s, always for a pin), the status block per verdict, the card summary (shown in the
+menu) with the 30-day expiry warning, the layer zoom levels (zone image zoomed out, street colours from 15, house-number detail from 16,
 spaces from 17), the 700 ms layer debounce and the official-list recheck. View models send queries through `ISender` and
 use the ports; they have no MAUI type. `ParkingTracker.Shared` holds the Razor page, the components, `style.css`, the icon
 component and `wwwroot/js/map.js`; every component sits in its own folder with a code-behind. The map module and its

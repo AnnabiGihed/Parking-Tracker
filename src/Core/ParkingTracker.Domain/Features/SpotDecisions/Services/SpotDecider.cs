@@ -81,7 +81,7 @@ public static class SpotDecider
 		var context = question.Context;
 		if (context.Card is null)
 		{
-			return SpotDecision.CantVerify("Add your residents' parking card first (card button, top right).");
+			return SpotDecision.CantVerify("Add your residents' parking card first (Menu > Account > Parking card).");
 		}
 
 		var cardState = CardState.Evaluate(context.Card.Period, DateOnly.FromDateTime(question.Now.DateTime));

@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
@@ -103,6 +104,38 @@ public sealed class MenuViewModelTests
 
 	#region Text Tests
 	/// <summary>
+	/// Verifies that a card that expires soon shows the pill and the warning under the parking card, and flags it as a warning.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task CardText_CardExpiresSoon_ShouldAddTheWarningToThePill()
+	{
+		using var ui = new UiFixture();
+		ui.Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(null, DateOnly.FromDateTime(ui.Clock.GetLocalNow().DateTime).AddDays(10)), [], [], []));
+		var (menu, _, _, _) = await ArrangeAsync(ui);
+		await ui.Card.RefreshLineAsync();
+
+		menu.IsCardWarning.Should().BeTrue();
+		menu.CardText.Should().StartWith(ui.Card.Line.Pill).And.Contain("Expires in 10 day(s)");
+	}
+
+	/// <summary>
+	/// Verifies that a card with plenty of validity shows the pill alone and no warning.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task CardText_CardValidForLong_ShouldShowThePillAlone()
+	{
+		using var ui = new UiFixture();
+		ui.Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(null, DateOnly.FromDateTime(ui.Clock.GetLocalNow().DateTime).AddDays(300)), [], [], []));
+		var (menu, _, _, _) = await ArrangeAsync(ui);
+		await ui.Card.RefreshLineAsync();
+
+		menu.IsCardWarning.Should().BeFalse();
+		menu.CardText.Should().Be(ui.Card.Line.Pill);
+	}
+
+	/// <summary>
 	/// Verifies that places and card that are not set read "Not set".
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -114,7 +147,7 @@ public sealed class MenuViewModelTests
 
 		menu.HomeText.Should().Be("Not set");
 		menu.WorkText.Should().Be("Not set");
-		menu.CardText.Should().Be("Not set");
+		menu.CardText.Should().Be(MenuViewModel.NoCardText);
 		menu.VehicleText.Should().Be("Not set");
 	}
 

@@ -3,7 +3,7 @@ namespace ParkingTracker.ViewModels.Features.Card;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The colour of the dot on the card button.
+/// Purpose     : The state of the saved card: none, valid or needing attention.
 /// </summary>
 public enum CardDot
 {

@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
@@ -105,7 +106,7 @@ public sealed class AppMenuTests : UiTestContext
 		host.Find("#appMenu .app-menu-name").TextContent.Should().Be("Parking Tracker");
 		host.FindAll("#appMenu .app-menu-item").Should().HaveCount(5);
 		host.FindAll("#appMenu .app-menu-title").Select(title => title.TextContent).Should().Equal("Home", "Work", "Favourite places", "My vehicle", "Parking card");
-		host.FindAll("#appMenu .app-menu-sub").Select(text => text.TextContent).Should().Equal("Not set", "Not set", "None yet", "Not set", "Not set");
+		host.FindAll("#appMenu .app-menu-sub").Select(text => text.TextContent).Should().Equal("Not set", "Not set", "None yet", "Not set", "No card yet — add it");
 	}
 
 	/// <summary>
@@ -120,7 +121,7 @@ public sealed class AppMenuTests : UiTestContext
 
 		var host = await OpenMenuAsync();
 
-		host.FindAll("#appMenu .app-menu-sub").Select(text => text.TextContent).Should().Equal("Rue de la Loi 1", "Not set", "None yet", "Not set", "Not set");
+		host.FindAll("#appMenu .app-menu-sub").Select(text => text.TextContent).Should().Equal("Rue de la Loi 1", "Not set", "None yet", "Not set", "No card yet — add it");
 	}
 	#endregion
 
@@ -306,6 +307,23 @@ public sealed class AppMenuTests : UiTestContext
 
 		await host.WaitForAssertionAsync(() => Resolve<FavouritesViewModel>().IsOpen.Should().BeTrue());
 		await host.WaitForAssertionAsync(() => host.FindAll("#appMenu").Should().BeEmpty());
+	}
+
+	/// <summary>
+	/// Verifies that a card that expires soon shows its warning under the parking card, in the warning style.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Card_ExpiresSoon_ShouldShowTheWarningUnderTheEntry()
+	{
+		Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 27)), [], [], [], "B000-000-001", "1ABC234"));
+		await Resolve<CardViewModel>().RefreshLineAsync();
+		var host = await OpenMenuAsync();
+
+		var sub = host.Find("#menuCard .app-menu-sub");
+
+		sub.TextContent.Should().Contain("Expires in 10 day(s)");
+		sub.ClassList.Should().Contain("warn");
 	}
 
 	/// <summary>

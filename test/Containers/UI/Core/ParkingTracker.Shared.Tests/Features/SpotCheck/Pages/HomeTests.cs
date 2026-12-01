@@ -43,7 +43,7 @@ public sealed class HomeTests : UiTestContext
 
 	#region Page Tests
 	/// <summary>
-	/// Verifies the layout of the page: map, search bar, card button, controls, call to action, sheet and its parts.
+	/// Verifies the layout of the page: map, search bar, controls, call to action, sheet and its parts.
 	/// </summary>
 	[Fact]
 	public void Render_Page_ShouldLayOutTheControlsOfTheFirstVersion()
@@ -54,12 +54,12 @@ public sealed class HomeTests : UiTestContext
 
 		cut.Find("#map").Should().NotBeNull();
 		cut.Find("#searchInput").GetAttribute("placeholder").Should().Be("Search a street or address");
-		cut.Find("#cardBtn").Should().NotBeNull();
+		cut.FindAll("#cardBtn, #cardLine").Should().BeEmpty();
 		cut.Find("#layersBtn").Should().NotBeNull();
 		cut.Find("#carBtn").Should().NotBeNull();
 		cut.Find("#trackBtn").Should().NotBeNull();
 		cut.Find("#findBtn").TextContent.Should().Be("Find free parking");
-		cut.FindAll("#sheet #cardLine, #sheet #status, #sheet #liveLine, #sheet #nearest, #sheet #permBanner").Should().HaveCount(5);
+		cut.FindAll("#sheet #status, #sheet #liveLine, #sheet #nearest, #sheet #permBanner").Should().HaveCount(4);
 		cut.Find("#carChip").ClassList.Should().Contain("hidden");
 	}
 

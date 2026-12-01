@@ -29,7 +29,6 @@
     <section id="sheet" class="sheet @(sheetCompact ? "compact" : string.Empty)" aria-live="polite" @ref="sheet">
         <button id="sheetHandle" class="handle" type="button" aria-label="Expand or collapse" @onclick="OnToggleSheet"></button>
         <PermissionBanner />
-        <CardLine />
         <TimerLine />
         <StatusBlock />
         <LiveChips />
