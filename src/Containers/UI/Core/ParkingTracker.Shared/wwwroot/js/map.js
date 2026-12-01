@@ -37,6 +37,8 @@ let target = null;
 let sheetObserver = null;
 let popupClickHandler = null;
 const groups = {};
+const drawn = {};
+let renderer = null;
 
 const svg = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATH[name]}"/></svg>`;
 const divIcon = (cls, html, size, anchor) => L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: size, iconAnchor: anchor });
@@ -82,6 +84,22 @@ function group(name) {
   return groups[name];
 }
 
+/** A cheap signature of what a layer shows: the length of its JSON and a 32-bit hash of it, so an unchanged layer is not rebuilt. */
+function signature(items) {
+  const text = JSON.stringify(items);
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash}`;
+}
+
+/** True when the layer already shows these items; otherwise remembers them as drawn. */
+function unchanged(key, items) {
+  const sig = signature(items);
+  if (drawn[key] === sig) return true;
+  drawn[key] = sig;
+  return false;
+}
+
 function styleFor(item) {
   if (item.style === 'area') return { color: '#1d4ed8', weight: 3, dashArray: '8 6', fill: false, interactive: false };
   if (item.style === 'work') return { color: '#ea580c', weight: 2, dashArray: '4 3', fillColor: '#fb923c', fillOpacity: 0.25 };
@@ -103,12 +121,13 @@ function drop(marker) {
 export async function init(element, view, callbackTarget) {
   await ensureLeaflet();
   callbacks = callbackTarget;
-  map = L.map(element, { zoomControl: false, preferCanvas: true, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
+  renderer = L.canvas();
+  map = L.map(element, { zoomControl: false, preferCanvas: true, renderer, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
   L.tileLayer(TILE_URL, {
-    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · parking.brussels',
+    maxZoom: 19, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · parking.brussels',
   }).addTo(map);
   zonesWms = L.tileLayer.wms(WMS_URL, {
-    layers: 'ParkingBrussels:regulation_zones', format: 'image/png', transparent: true, opacity: 0.75, maxZoom: 19, attribution: 'zones © parking.brussels',
+    layers: 'ParkingBrussels:regulation_zones', format: 'image/png', transparent: true, opacity: 0.75, maxZoom: 19, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4, attribution: 'zones © parking.brussels',
   });
   map.on('click', (e) => report('OnMapClick', e.latlng.lat, e.latlng.lng));
   map.on('moveend', () => {
@@ -136,6 +155,15 @@ export function setView(lat, lon, zoom) {
 /** Moves the map and zooms in to at least minZoom; a map that is already closer keeps its zoom level. */
 export function setViewAtLeast(lat, lon, minZoom) {
   map.setView([lat, lon], Math.max(map.getZoom(), minZoom));
+}
+
+/** Follows the user: pans without animation, and only when the place is outside the inner 60 % of the view. */
+export function followTo(lat, lon) {
+  const b = map.getBounds();
+  const dLat = (b.getNorth() - b.getSouth()) * 0.2;
+  const dLon = (b.getEast() - b.getWest()) * 0.2;
+  const inside = lat >= b.getSouth() + dLat && lat <= b.getNorth() - dLat && lon >= b.getWest() + dLon && lon <= b.getEast() - dLon;
+  if (!inside) map.panTo([lat, lon], { animate: false });
 }
 
 export function fitBounds(lat1, lon1, lat2, lon2) {
@@ -195,21 +223,23 @@ export function setTarget(lat, lon) {
 
 /** Replaces the areas of a layer. items = [{ style, shape, popup }]; shape = polygons of rings of [lat, lon]. */
 export function drawSurfaces(layer, items) {
+  if (unchanged(`s:${layer}`, items)) return;
   const g = group(layer);
   g.clearLayers();
   for (const item of items) {
-    const polygon = L.polygon(item.shape, styleFor(item)).addTo(g);
+    const polygon = L.polygon(item.shape, { ...styleFor(item), renderer }).addTo(g);
     if (item.popup) polygon.bindPopup(item.popup);
   }
 }
 
 /** Replaces the markers of a layer. items = [{ lat, lon, style, label, popup }]. */
 export function drawPoints(layer, items) {
+  if (unchanged(`p:${layer}`, items)) return;
   const g = group(layer);
   g.clearLayers();
   for (const item of items) {
     if (item.style === 'space') {
-      L.circleMarker([item.lat, item.lon], { radius: 2.5, color: '#334155', weight: 1, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(g);
+      L.circleMarker([item.lat, item.lon], { radius: 2.5, color: '#334155', weight: 1, fillColor: '#fff', fillOpacity: 1, interactive: false, renderer }).addTo(g);
       continue;
     }
     const marker = L.marker([item.lat, item.lon], { icon: poiIcon(item.label || '') }).addTo(g);
@@ -223,6 +253,8 @@ export function showZonesWms(on) {
 }
 
 export function clear(layer) {
+  delete drawn[`s:${layer}`];
+  delete drawn[`p:${layer}`];
   if (groups[layer]) groups[layer].clearLayers();
 }
 
@@ -245,4 +277,6 @@ export function dispose() {
   callbacks = null;
   zonesWms = me = meAccuracy = pin = candidate = car = target = null;
   for (const name of Object.keys(groups)) delete groups[name];
+  for (const name of Object.keys(drawn)) delete drawn[name];
+  renderer = null;
 }
