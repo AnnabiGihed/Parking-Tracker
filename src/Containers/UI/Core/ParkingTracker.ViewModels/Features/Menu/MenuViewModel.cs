@@ -26,6 +26,11 @@ public sealed class MenuViewModel : ViewModelBase
 	public const string NotSetText = "Not set";
 
 	/// <summary>
+	/// What the parking card entry shows while there is no card; the card is reached only from the menu, so it says where to add it.
+	/// </summary>
+	public const string NoCardText = "No card yet — add it";
+
+	/// <summary>
 	/// What a place shows when it was saved from a position on the map and has no address in words.
 	/// </summary>
 	public const string PositionText = "Saved from the map";
@@ -183,9 +188,27 @@ public sealed class MenuViewModel : ViewModelBase
 	public string VehicleText => vehicle.SummaryText;
 
 	/// <summary>
-	/// Gets the text under the parking card: the card summary line, or <see cref="NotSetText"/> when there is no card.
+	/// Gets the text under the parking card: the card summary line (followed by the warning, for instance that the card expires soon),
+	/// or <see cref="NoCardText"/> when there is no card.
 	/// </summary>
-	public string CardText => card.Line.Dot == CardDot.None ? NotSetText : card.Line.Pill;
+	public string CardText
+	{
+		get
+		{
+			var line = card.Line;
+			if (line.Dot == CardDot.None)
+			{
+				return NoCardText;
+			}
+
+			return line.DetailIsWarning ? $"{line.Pill} · {line.Detail}" : line.Pill;
+		}
+	}
+
+	/// <summary>
+	/// Gets a value indicating whether the text under the parking card is a warning (the card is expiring, expired or unreadable).
+	/// </summary>
+	public bool IsCardWarning => card.Line.DetailIsWarning;
 
 	/// <summary>
 	/// Gets a value indicating whether the menu offers the account entry: only a build that can sign in with Google (one built with a Google Web client ID).

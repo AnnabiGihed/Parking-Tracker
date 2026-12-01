@@ -18,8 +18,8 @@ namespace ParkingTracker.Shared.Tests.Features.Card.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Component tests for the card line, the card button and the card dialog: the dialog saves a typed card through the
-///              settings store, shows the areas of a municipality with areas, has the scan button and fills the fields it found, and the card line warns before expiry.
+/// Purpose     : Component tests for the card dialog: it saves a typed card through the
+///              settings store, shows the areas of a municipality with areas, has the scan button and fills the fields it found, and warns before expiry with a Renew link.
 /// </summary>
 public sealed class CardDialogTests : UiTestContext
 {
@@ -150,6 +150,55 @@ public sealed class CardDialogTests : UiTestContext
 		cut.Find("#cardNumber").GetAttribute("value").Should().Be("B012-345-678");
 		cut.Find("#cardPlate").GetAttribute("value").Should().Be("1ABC234");
 		cut.Find("#scanStatus").TextContent.Should().Be("Filled: number, plate. Please double-check.");
+	}
+	#endregion
+
+	#region Renewal Tests
+	/// <summary>
+	/// Verifies that a card that expires within 30 days shows the warning and a Renew link that goes through the launcher.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_CardExpiresSoon_ShouldWarnAndOpenTheRenewalEmail()
+	{
+		Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 27)), [], [], [], "B000-000-001", "1ABC234"));
+		var cut = RenderInDialogHost<CardDialog>();
+		await cut.InvokeAsync(() => Resolve<CardViewModel>().RefreshLineAsync());
+		await cut.InvokeAsync(() => Resolve<CardViewModel>().OpenAsync());
+
+		cut.Find("#cardWarning").TextContent.Should().Contain("Expires in 10 day(s)");
+		await cut.Find("#renewCardLink").ClickAsync();
+
+		await Launcher.Received(1).OpenAsync(new Uri("mailto:circulation.dem@brucity.be?subject=Renouvellement%20carte%20riverain%20B000-000-001"), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a card with plenty of validity left shows neither the warning nor the Renew link.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_CardValidForLong_ShouldNotWarn()
+	{
+		Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(null, new DateOnly(2027, 1, 1)), [], [], []));
+		var cut = RenderInDialogHost<CardDialog>();
+		await cut.InvokeAsync(() => Resolve<CardViewModel>().RefreshLineAsync());
+		await cut.InvokeAsync(() => Resolve<CardViewModel>().OpenAsync());
+
+		cut.FindAll("#cardWarning").Should().BeEmpty();
+		cut.FindAll("#renewCardLink").Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that without a card the dialog shows no warning.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_NoCard_ShouldNotWarn()
+	{
+		var cut = RenderInDialogHost<CardDialog>();
+		await cut.InvokeAsync(() => Resolve<CardViewModel>().OpenAsync());
+
+		cut.FindAll("#cardWarning").Should().BeEmpty();
 	}
 	#endregion
 
@@ -326,57 +375,6 @@ public sealed class CardDialogTests : UiTestContext
 		cut.Find("#cardFrom").GetAttribute("value").Should().Be(from);
 		cut.Find("#cardTo").GetAttribute("value").Should().Be(to);
 		cut.FindComponents<RadzenDatePicker<DateTime?>>().Should().OnlyContain(picker => !picker.Instance.AllowInput);
-	}
-	#endregion
-
-	#region Card Line Tests
-	/// <summary>
-	/// Verifies that without a card the line offers to add one and that the link opens the dialog.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task CardLine_NoCard_ShouldOfferToAddOneAndOpenTheDialog()
-	{
-		var cut = Render<CardLine>();
-
-		cut.Find(".pill").TextContent.Should().Be("No card yet");
-		await cut.Find("#addCardLink").ClickAsync();
-
-		await Task.Yield();
-		Resolve<CardViewModel>().IsOpen.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that a card that expires within 30 days shows the warning and a renewal link that goes through the launcher.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task CardLine_ExpiresSoon_ShouldWarnAndOpenTheRenewalEmail()
-	{
-		Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 27)), [], [], [], "B000-000-001", "1ABC234"));
-		var cut = Render<CardLine>();
-		await cut.InvokeAsync(() => Resolve<CardViewModel>().RefreshLineAsync());
-
-		cut.Find(".warn").TextContent.Should().Contain("Expires in 10 day(s)");
-		await cut.Find(".warn a").ClickAsync();
-
-		await Launcher.Received(1).OpenAsync(new Uri("mailto:circulation.dem@brucity.be?subject=Renouvellement%20carte%20riverain%20B000-000-001"), Arg.Any<CancellationToken>());
-	}
-
-	/// <summary>
-	/// Verifies the colour of the dot on the card button.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task CardButton_Card_ShouldColourTheDot()
-	{
-		var cut = Render<CardButton>();
-		cut.Find("#cardDot").ClassList.Should().Contain("none");
-
-		Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(null, new DateOnly(2027, 1, 1)), [], [], []));
-		await cut.InvokeAsync(() => Resolve<CardViewModel>().RefreshLineAsync());
-
-		cut.Find("#cardDot").ClassList.Should().NotContain("none").And.NotContain("bad");
 	}
 	#endregion
 

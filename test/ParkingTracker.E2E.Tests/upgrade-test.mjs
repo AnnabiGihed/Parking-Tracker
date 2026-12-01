@@ -164,7 +164,7 @@ async function checkMigratedData(app, report) {
   await sleep(5000);
   const welcome = await app.evaluate('!!document.querySelector(\'#welcomeDialog\')');
   check('The welcome dialog is not shown for a migrated card', welcome === false);
-  const cardLine = await app.evaluate('document.querySelector(\'#cardLine\')?.innerText || document.body.innerText.slice(0, 200)');
+  const cardLine = await app.evaluate('document.querySelector(\'#sheet\')?.innerText || document.body.innerText.slice(0, 200)');
   report.screenText = cardLine;
   screenshot('after-upgrade');
 }

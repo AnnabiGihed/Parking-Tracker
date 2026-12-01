@@ -43,7 +43,7 @@
         </RadzenPanelMenuItem>
         <RadzenPanelMenuItem id="menuCard" Click="OnCardAsync">
             <Template>
-                <span class="app-menu-item"><Icon Name="card" /><span class="app-menu-text"><span class="app-menu-title">Parking card</span><span class="app-menu-sub">@ViewModel.CardText</span></span></span>
+                <span class="app-menu-item"><Icon Name="card" /><span class="app-menu-text"><span class="app-menu-title">Parking card</span><span class="app-menu-sub @(ViewModel.IsCardWarning ? "warn" : string.Empty)">@ViewModel.CardText</span></span></span>
             </Template>
         </RadzenPanelMenuItem>
     </RadzenPanelMenu>

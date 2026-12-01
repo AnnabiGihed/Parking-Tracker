@@ -5,6 +5,16 @@
 <DialogBridge ViewModel="ViewModel" Title="My parking card">
     <RadzenTemplateForm TItem="CardViewModel" Data="ViewModel" Submit="OnSaveAsync" id="cardForm">
         <RadzenStack Gap="0.75rem">
+            @if (ViewModel.Line.DetailIsWarning || ViewModel.Line.RenewalLink is not null)
+            {
+                <div id="cardWarning" class="card-renew" role="status">
+                    <span>@ViewModel.Line.Detail</span>
+                    @if (ViewModel.Line.RenewalLink is not null)
+                    {
+                        <a href="#" id="renewCardLink" @onclick="OnRenewAsync" @onclick:preventDefault>Renew</a>
+                    }
+                </div>
+            }
             <RadzenButton id="scanBtn" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Outlined" class="scan" Disabled="ViewModel.IsScanning" Click="OnScanAsync">
                 <Icon Name="camera" />
                 <span><b>Scan my card</b><small>Take a photo, we fill in the fields</small></span>

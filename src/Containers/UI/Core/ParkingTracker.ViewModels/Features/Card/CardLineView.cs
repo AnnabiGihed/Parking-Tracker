@@ -3,9 +3,9 @@ namespace ParkingTracker.ViewModels.Features.Card;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : What the card line of the bottom sheet and the dot on the card button show.
+/// Purpose     : The state of the saved card that the Parking card menu entry and the card dialog show.
 /// </summary>
-/// <param name="Dot">The colour of the dot on the card button.</param>
+/// <param name="Dot">The state of the saved card.</param>
 /// <param name="Pill">The text of the pill: where the card is valid, with the plate.</param>
 /// <param name="Detail">The text on the right: validity or a warning; empty when there is no card.</param>
 /// <param name="DetailIsWarning">Whether <paramref name="Detail"/> is a warning.</param>

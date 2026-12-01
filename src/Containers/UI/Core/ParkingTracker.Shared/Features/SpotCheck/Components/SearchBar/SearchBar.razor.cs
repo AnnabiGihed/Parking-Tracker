@@ -11,7 +11,7 @@ namespace ParkingTracker.Shared.Features.SpotCheck.Components;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The search bar at the top of the screen: the menu button that opens the side menu, a text box that
-///              looks an address up through the <see cref="SearchViewModel"/> on submit, and the card button at its end. When
+///              looks an address up through the <see cref="SearchViewModel"/> on submit. When
 ///              the search finds several places, the list of matches opens under the bar.
 /// </summary>
 public sealed partial class SearchBar : ViewModelComponent<SearchViewModel>

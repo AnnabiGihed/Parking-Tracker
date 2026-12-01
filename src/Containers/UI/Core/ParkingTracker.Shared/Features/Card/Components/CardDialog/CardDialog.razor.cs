@@ -52,6 +52,12 @@ public sealed partial class CardDialog : ViewModelComponent<CardViewModel>
 	private Task OnMunicipalityChangedAsync(string? municipalityId) => ViewModel.SelectMunicipalityAsync(municipalityId ?? string.Empty);
 
 	/// <summary>
+	/// Handles "Renew": opens the e-mail to the City that asks for the renewal.
+	/// </summary>
+	/// <returns>A task that completes when the e-mail link was handed to the launcher.</returns>
+	private Task OnRenewAsync() => ViewModel.OpenRenewalAsync();
+
+	/// <summary>
 	/// Handles a new sector in the drop-down.
 	/// </summary>
 	/// <param name="sectorId">The identifier of the sector.</param>
