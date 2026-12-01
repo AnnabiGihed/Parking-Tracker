@@ -41,9 +41,9 @@ internal static class ParkingNotifications
 	public const int WatchNotificationId = 28351;
 
 	/// <summary>
-	/// The first id of the parking alerts; the last three digits come from the clock, so that two alerts in a row both stay.
+	/// The one id of the parking alerts: a new alert replaces the previous one instead of stacking (ADR-0033).
 	/// </summary>
-	public const int AlertIdBase = 4300;
+	public const int AlertId = 4300;
 
 	/// <summary>
 	/// The title of the permanent notice and of the app in the timer reminders.

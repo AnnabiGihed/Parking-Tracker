@@ -1,0 +1,37 @@
+# Phone test: parking detection, vibration and battery
+
+An emulator cannot reproduce real motion, GPS drift or activity transitions, so run this test on a real Android phone
+after each change to parking detection (ADR-0033). It takes one normal day plus one short drive.
+
+## Before you start
+
+1. Install the release APK, sign in, save a parking card, and turn on parking alerts.
+2. Allow location **all the time**, notifications, and **Physical activity** when the app asks.
+3. In Android settings, note the app's battery use (Settings > Battery > App usage) and reset it if the phone allows.
+
+## Checks
+
+1. **Sitting still, app on screen.** Open the map, let it follow you, and sit indoors for 15 minutes.
+   Expected: at most one vibration, when the first spot check finishes, and no "parked" message.
+2. **Phone in your pocket.** With the app in the background, sit or walk at home for an hour.
+   Expected: no vibration and no notification apart from the permanent "Watching where you park" notice.
+3. **Walking outside.** Walk for 10 minutes past paid and free streets.
+   Expected: no parking alert. With the app on screen, a vibration only when you clearly cross from a free to a paid
+   zone (or back), at most one a minute.
+4. **Drive, then park.** Drive at least 1 km, stop at a few traffic lights, then park and walk away.
+   Expected: no alert at the lights; one "parked" notification about a minute after you walk away, or after 3 minutes
+   if you stay in the car; the car icon is where you parked.
+5. **Staying near the car.** Stay within a few streets of the car for 30 minutes after check 4.
+   Expected: no second notification.
+6. **Short trip.** Drive for about 2 minutes (about 800 m) and park again.
+   Expected: one new notification for the new place.
+7. **Battery.** At the end of the day, open the battery screen.
+   Expected: Parking Tracker is not among the top consumers.
+8. **Without the activity permission.** Refuse "Physical activity" (Settings > Apps > Parking Tracker > Permissions)
+   and repeat check 4.
+   Expected: parking is still detected, possibly later, and never twice.
+
+## If a check fails
+
+Note the check number, the time, roughly where you were and whether you were walking, sitting or driving, and take a
+screenshot of the notifications. That is enough to replay the case in a test of the decision logic.

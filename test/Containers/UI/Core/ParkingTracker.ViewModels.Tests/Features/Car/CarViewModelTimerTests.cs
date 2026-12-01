@@ -56,6 +56,57 @@ public sealed class CarViewModelTimerTests
 	}
 
 	/// <summary>
+	/// Verifies that switching the alerts on asks for the physical activity when it is not granted, and says nothing when it is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SetAlerts_OnWithActivityNotGranted_ShouldAskForIt()
+	{
+		using var ui = new UiFixture();
+		ui.ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(false);
+		ui.ActivityPermissions.RequestAsync(Arg.Any<CancellationToken>()).Returns(true);
+		ui.AlertCoordinator.ApplyAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+		await ui.Car.SetAlertsAsync(true);
+
+		await ui.ActivityPermissions.Received(1).RequestAsync(Arg.Any<CancellationToken>());
+		ui.Toast.Message.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a refusal of the physical activity is not an error: the alerts still start and the user is told what it costs.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SetAlerts_OnWithActivityRefused_ShouldStillApplyAndTellTheUser()
+	{
+		using var ui = new UiFixture();
+		ui.ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(false);
+		ui.ActivityPermissions.RequestAsync(Arg.Any<CancellationToken>()).Returns(false);
+		ui.AlertCoordinator.ApplyAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+		await ui.Car.SetAlertsAsync(true);
+
+		await ui.AlertCoordinator.Received(1).ApplyAsync(Arg.Any<CancellationToken>());
+		ui.Toast.Message.Should().Be("Allow “Physical activity” in the app settings so alerts use less battery");
+	}
+
+	/// <summary>
+	/// Verifies that an already granted physical activity is not asked again, and that switching the alerts off never asks.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SetAlerts_ActivityAlreadyGrantedOrOff_ShouldNotAsk()
+	{
+		using var ui = new UiFixture();
+
+		await ui.Car.SetAlertsAsync(true);
+		await ui.Car.SetAlertsAsync(false);
+
+		await ui.ActivityPermissions.DidNotReceive().RequestAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
 	/// Verifies that switching the alerts off saves them, stops the service and does not ask for a permission or complain.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

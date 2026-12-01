@@ -1,4 +1,5 @@
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.ViewModels.Features.Shared;
 
 namespace ParkingTracker.App.Features.Shared;
 
@@ -23,13 +24,27 @@ public sealed class AppVisibility : IAppVisibility
 	public bool IsVisible => visible;
 	#endregion
 
+	#region Events
+	/// <summary>
+	/// Occurs when the app came on screen or went off screen; the flag is <see langword="true"/> when it is on screen now. The
+	/// on-screen position following stops and starts with it, so that the GPS does not run while the phone is in a pocket.
+	/// </summary>
+	public event EventHandler<ValueEventArgs<bool>>? Changed;
+	#endregion
+
 	#region Public Methods
 	/// <summary>
 	/// Records that the window became active: the app is in front of the user.
 	/// </summary>
 	public void MarkVisible()
 	{
+		if (visible)
+		{
+			return;
+		}
+
 		visible = true;
+		Changed?.Invoke(this, new ValueEventArgs<bool>(true));
 	}
 
 	/// <summary>
@@ -37,7 +52,13 @@ public sealed class AppVisibility : IAppVisibility
 	/// </summary>
 	public void MarkHidden()
 	{
+		if (!visible)
+		{
+			return;
+		}
+
 		visible = false;
+		Changed?.Invoke(this, new ValueEventArgs<bool>(false));
 	}
 	#endregion
 }

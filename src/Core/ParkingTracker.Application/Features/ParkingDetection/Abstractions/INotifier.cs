@@ -26,7 +26,7 @@ public interface INotifier
 	Task<bool> RequestPermissionAsync(CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// Shows one parking alert; each call shows a new notification, so that two parkings in a row both stay visible.
+	/// Shows one parking alert; a new alert replaces the previous one, so that a wrong alert cannot pile up with the next.
 	/// </summary>
 	/// <param name="title">The title, for example <c>Paid parking</c> with an icon in front.</param>
 	/// <param name="body">The text under the title.</param>

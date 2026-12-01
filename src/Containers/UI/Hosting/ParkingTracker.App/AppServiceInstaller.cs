@@ -68,6 +68,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 #if TEST_HOOKS
 		// Scoped like the view models it reads, so that the hooks see the same card line the screen shows.
 		services.AddScoped<TestHookService>();
+		services.AddSingleton<ParkingDetectionHooks>();
 #endif
 	}
 	#endregion
@@ -183,6 +184,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		// service and the receivers live outside the scope of the web view and reach them from the root provider.
 		services.AddSingleton<INotifier, AndroidNotifier>();
 		services.AddSingleton<IAlarmScheduler, AndroidAlarmScheduler>();
+		services.AddSingleton<IActivityRecognitionPermissions, MauiActivityRecognitionPermissions>();
 		services.AddSingleton<ParkingServiceState>();
 		services.AddSingleton<IParkingWatchService, AndroidParkingWatchService>();
 

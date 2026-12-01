@@ -27,12 +27,12 @@ public sealed class TestHookScriptTests
 	}
 
 	/// <summary>
-	/// Verifies that the hooks are the eleven the emulator tests call.
+	/// Verifies that the hooks are the ones the emulator tests call, with the two of the parking detection.
 	/// </summary>
 	[Fact]
-	public void Hooks_ShouldBeTheElevenOfTheEmulatorTests()
+	public void Hooks_ShouldBeTheOnesOfTheEmulatorTests()
 	{
-		TestHookScript.Hooks.Select(h => h.JsName).Should().Equal("setCard", "getCard", "decide", "freeSpots", "officialList", "platformStatus", "screenState", "startTimer", "parseCardText", "getCar", "migration", "dbMigration");
+		TestHookScript.Hooks.Select(h => h.JsName).Should().Equal("setCard", "getCard", "decide", "freeSpots", "officialList", "platformStatus", "screenState", "startTimer", "parseCardText", "getCar", "migration", "dbMigration", "injectTransition", "parkingState");
 	}
 	#endregion
 }

@@ -35,6 +35,13 @@
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <!--
+    Physical activity (ADR-0033): activity recognition tells the app when a car trip starts, so the GPS stays off until then. It is
+    a runtime permission from Android 10; before that Google Play services read it with an install-time permission. The receiver
+    of the transitions is declared by attribute (not exported).
+  -->
+  <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+  <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" android:maxSdkVersion="28" />
+  <!--
     Card photo scan (ADR-0003): the camera permission is asked when the user taps "Scan my card"; without a camera the photo picker
     is used. The photo is read on the device and deleted. MAUI declares its own file provider for the camera's output.
   -->

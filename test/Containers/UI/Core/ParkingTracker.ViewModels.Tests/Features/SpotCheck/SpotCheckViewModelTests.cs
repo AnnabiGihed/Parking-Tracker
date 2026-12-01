@@ -24,6 +24,15 @@ namespace ParkingTracker.ViewModels.Tests.Features.SpotCheck;
 /// </summary>
 public sealed class SpotCheckViewModelTests
 {
+	#region Test Infrastructure
+	/// <summary>
+	/// Gives a place that is further from the test place by about 33 metres for each step, far enough for a new check.
+	/// </summary>
+	/// <param name="steps">How many steps.</param>
+	/// <returns>The place.</returns>
+	private static GeoPoint Further(int steps) => new(UiFixture.Here.Latitude + (0.0003 * steps), UiFixture.Here.Longitude);
+	#endregion
+
 	#region Fix Tests
 	/// <summary>
 	/// Verifies that a fix older than 15 seconds is ignored: no position, no check.
@@ -603,11 +612,12 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that a change from covered to not covered while following is announced once.
+	/// Verifies that a change from covered to not covered while following is not announced by the first check that shows it, and
+	/// is announced once by the second.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Check_StatusChangesWhileFollowing_ShouldAnnounceTheChange()
+	public async Task Check_StatusChangesWhileFollowing_ShouldAnnounceAfterTwoChecksOnly()
 	{
 		using var ui = new UiFixture();
 		ui.AnswerSearches();
@@ -617,18 +627,45 @@ public sealed class SpotCheckViewModelTests
 		ui.Toast.Message.Should().BeEmpty();
 
 		ui.AnswerChecks(UiFixture.InZone(Verdict.Pay));
-		ui.RaiseFix(ui.FixNow(new GeoPoint(UiFixture.Here.Latitude + 0.0003, UiFixture.Here.Longitude)));
+		ui.RaiseFix(ui.FixNow(Further(1)));
+		ui.Toast.Message.Should().BeEmpty("one check is not enough: the position may only jitter");
 
+		ui.RaiseFix(ui.FixNow(Further(2)));
 		ui.Toast.Message.Should().Be("🔴 Not covered here");
 	}
 
 	/// <summary>
-	/// Verifies that the change from covered to not covered raises <c>CoverageChanged</c> with <see langword="false"/>, and that the first
-	/// answer raises nothing, so that the host vibrates only on a real change.
+	/// Verifies that an answer that flips back after one check, as at a zone edge with a jittering position, is never announced.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Check_StatusChangesWhileFollowing_ShouldRaiseCoverageChanged()
+	public async Task Check_StatusFlipsBackAfterOneCheck_ShouldAnnounceNothing()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerSearches();
+		var changes = new List<bool>();
+		ui.Spot.CoverageChanged += (_, e) => changes.Add(e.Value);
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Free));
+		await ui.Spot.StartTrackingAsync();
+		ui.RaiseFix(ui.FixNow());
+
+		for (var step = 1; step <= 6; step++)
+		{
+			ui.AnswerChecks(UiFixture.InZone(step % 2 == 1 ? Verdict.Pay : Verdict.Free));
+			ui.RaiseFix(ui.FixNow(Further(step)));
+		}
+
+		changes.Should().BeEmpty();
+		ui.Toast.Message.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the change raises <c>CoverageChanged</c> with <see langword="false"/> once, after the second check, and that the
+	/// first answer raises nothing, so that the host vibrates only on a real change.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_StatusChangesWhileFollowing_ShouldRaiseCoverageChangedOnce()
 	{
 		using var ui = new UiFixture();
 		ui.AnswerSearches();
@@ -640,9 +677,143 @@ public sealed class SpotCheckViewModelTests
 		changes.Should().BeEmpty();
 
 		ui.AnswerChecks(UiFixture.InZone(Verdict.Pay));
-		ui.RaiseFix(ui.FixNow(new GeoPoint(UiFixture.Here.Latitude + 0.0003, UiFixture.Here.Longitude)));
+		ui.RaiseFix(ui.FixNow(Further(1)));
+		ui.RaiseFix(ui.FixNow(Further(2)));
+		ui.RaiseFix(ui.FixNow(Further(3)));
 
 		changes.Should().Equal(false);
+	}
+
+	/// <summary>
+	/// Verifies that a second change within a minute waits, and is announced by the next check after the minute.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_SecondChangeWithinAMinute_ShouldWaitForTheMinute()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerSearches();
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Free));
+		var changes = new List<bool>();
+		ui.Spot.CoverageChanged += (_, e) => changes.Add(e.Value);
+		await ui.Spot.StartTrackingAsync();
+		ui.RaiseFix(ui.FixNow());
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Pay));
+		ui.RaiseFix(ui.FixNow(Further(1)));
+		ui.RaiseFix(ui.FixNow(Further(2)));
+		changes.Should().Equal(false);
+
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Free));
+		ui.RaiseFix(ui.FixNow(Further(3)));
+		ui.RaiseFix(ui.FixNow(Further(4)));
+		changes.Should().Equal(false);
+
+		ui.Clock.Advance(CoverageAnnouncer.MinimumGap);
+		ui.RaiseFix(ui.FixNow(Further(5)));
+
+		changes.Should().Equal(false, true);
+	}
+
+	/// <summary>
+	/// Verifies that a change confirmed while the app is off screen is neither announced nor kept for the return.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_StatusChangesInTheBackground_ShouldAnnounceNothing()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerSearches();
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Free));
+		var changes = new List<bool>();
+		ui.Spot.CoverageChanged += (_, e) => changes.Add(e.Value);
+		await ui.Spot.StartTrackingAsync();
+		ui.RaiseFix(ui.FixNow());
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Pay));
+		await ui.Spot.PauseForBackgroundAsync();
+
+		await ui.Spot.RecheckAsync();
+		await ui.Spot.RecheckAsync();
+		await ui.Spot.ResumeFromBackgroundAsync();
+		ui.RaiseFix(ui.FixNow(Further(5)));
+		ui.RaiseFix(ui.FixNow(Further(6)));
+
+		changes.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the tracker stops when the app goes off screen and starts again when it comes back, and that the user is
+	/// still followed.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task PauseAndResume_WhileFollowing_ShouldStopAndRestartTheTracker()
+	{
+		using var ui = new UiFixture();
+		await ui.Spot.StartTrackingAsync();
+		ui.Tracker.ClearReceivedCalls();
+
+		await ui.Spot.PauseForBackgroundAsync();
+
+		await ui.Tracker.Received(1).StopAsync(Arg.Any<CancellationToken>());
+		ui.Spot.IsTracking.Should().BeTrue();
+
+		await ui.Spot.ResumeFromBackgroundAsync();
+
+		await ui.Tracker.Received(1).StartAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the periodic look stops while the app is off screen: no lost signal and no check in the pocket.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Pause_WhileFollowing_ShouldStopThePeriodicLook()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(UiFixture.InZone(Verdict.Pay));
+		await ui.Spot.StartTrackingAsync();
+		ui.RaiseFix(ui.FixNow());
+		await ui.Spot.PauseForBackgroundAsync();
+		ui.Sender.ClearReceivedCalls();
+
+		ui.Clock.Advance(TimeSpan.FromMinutes(2));
+
+		await ui.Sender.DidNotReceive().Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+		ui.Spot.Status.Detail.Should().NotContain("Lost the GPS signal");
+	}
+
+	/// <summary>
+	/// Verifies that an app that was not following the user starts nothing when it goes off screen and comes back.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task PauseAndResume_NotFollowing_ShouldNotTouchTheTracker()
+	{
+		using var ui = new UiFixture();
+
+		await ui.Spot.PauseForBackgroundAsync();
+		await ui.Spot.ResumeFromBackgroundAsync();
+
+		await ui.Tracker.DidNotReceive().StopAsync(Arg.Any<CancellationToken>());
+		await ui.Tracker.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that following stopped by the user while the app is off screen is not resumed by the return.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Resume_AfterTheUserStoppedFollowing_ShouldNotRestartTheTracker()
+	{
+		using var ui = new UiFixture();
+		await ui.Spot.StartTrackingAsync();
+		await ui.Spot.PauseForBackgroundAsync();
+		await ui.Spot.StopTrackingAsync();
+		ui.Tracker.ClearReceivedCalls();
+
+		await ui.Spot.ResumeFromBackgroundAsync();
+
+		await ui.Tracker.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

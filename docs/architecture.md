@@ -44,7 +44,7 @@ Assumptions:
 | Correctness | Same answers as `live.js` on recorded data; never FREE without live confirmation | 3.2, 6.3 |
 | Honesty | Any missing source, GPS worse than ±25 m or older than 15 s, or offline gives CAN'T VERIFY | 5.2 |
 | Latency | One check stays within the current per-source timeouts (12 s, 30 s for City PDFs) | 5.2 |
-| Background | Parking alert within about 2.5 minutes of stopping, app off screen | ADR-0002 |
+| Background | Parking alert within about 4 minutes of stopping, app off screen, GPS on only during a trip | ADR-0002, ADR-0033 |
 | Update safety | The new APK installs over v1.0.11 and keeps the card | 7, ADR-0004 |
 | Release safety | No release unless the build and the version and certificate guards pass; the emulator test runs on a developer PC before the merge (ADR-0027) | 6.3, 7 |
 | Privacy | Card and car data stay on the phone; only coordinates and bounding boxes go to the public APIs | 6.1 |
@@ -401,7 +401,12 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
 - `ParkingTrackerLocationService` (`[Service]`, foreground service of type `location`, not exported) shows the permanent
   notice (channel `com.equimaps.capacitor_background_geolocation` and notification id 28351 as the first version, title
   "Parking Tracker", text "Watching where you park, to tell you if it is free or paid.") and lets a
-  `BackgroundLocationSession` follow the fused provider (high accuracy, 1 s, 5 m). When the system refuses the
+  `BackgroundLocationSession` follow the position in two modes (ADR-0033): idle (no GPS when the Google Play services
+  activity transitions are registered, which `ActivityTransitionReceiver` passes on; else balanced power every 60 s and
+  100 m, switching to active when two fixes show 250 m of movement) and active (fused provider, high accuracy, 2 s, no
+  minimum distance, plus the 15 s loop), which `ParkingModeRule` decides from the detector. The "Physical activity"
+  permission (`IActivityRecognitionPermissions`, `MauiActivityRecognitionPermissions`) is asked when the alerts are
+  switched on. When the system refuses the
   foreground start (`ForegroundServiceStartNotAllowedException` on Android 12+, or a `SecurityException`) the service
   logs it, stops itself and is not sticky. The session only passes each fix to `ParkingWatcher` (Application,
   `Features/ParkingDetection/Services`), which owns the Domain `ParkingDetector`, looks every 15 seconds whether the
@@ -454,7 +459,8 @@ error: ..."), which is saved and notified like any other answer.
 | `SectorMaille`, `ReservedSpace`, `AddressPoint`, `AssignedAddress`, `WorkItem` | records | Live data from the other sources; `AddressAssigner` ties address points to the street surface they face (corner ambiguity and number outliers left out) |
 | `DecisionContext`, `SpotQuestion`, `DecisionStep` | records | What a decision knows (card, municipality, street lists, official-list status), the question (place, accuracy, moment, online) and the chain of steps described above |
 | `SurfaceStatus`, `SurfaceKind`, `FreeSpot` | records, enum | Per-surface status for the map layer and the nearest covered spots (`AreaDecider`) |
-| `ParkingDetector` | class | Fed `GpsFix` values and asked `GetParkedFix(now)` and told `AcknowledgeParked()`; no clock inside. Parked after driving above 20 km/h when the phone stays within 15 m of where it stopped for 2 minutes, or stood still for 20 seconds and then stayed at walking pace (≤ 9 km/h) for 3 minutes (the user walked away; the car's stop is reported) |
+| `ParkingDetector` | class | Fed good `GpsFix` values (≤ 25 m) and `MotionTransition` values, asked `GetParkedFix(now)` and told `AcknowledgeParked(now)`; no clock inside. A trip counts when confirmed (30 s at 5.5 m/s and 300 m, or an in-vehicle transition, 15 s and 300 m). After it the user has parked when walking starts after leaving the vehicle, when the phone stays within 25 m for 3 minutes while fixes keep coming, or when it stood still for 20 s and then stayed at walking pace for 3 minutes and got 40 m away; the car's stop is reported, once, with a 10 minute cooldown (ADR-0033) |
+| `MotionActivity`, `MotionTransition` | enum, record | The physical activities the detection uses (in a vehicle, on a bicycle, walking, running, still) and one change of them with the moment it happened |
 | `SpotDecision`, `Verdict`, `SpotStatus` | record, enums | Verdict (headline and colour), plain-text detail, notes, tariff, the zone reading (surface, rule, why the rule is missing) and the reserved space; `CantVerify` carries why in its detail |
 | `ParkedCar`, `ParkingTimer`, `LayerSettings` | records | Same JSON as `pt.car`, `pt.timer` and `pt.layers`; `ParkingTimer` plans the two reminders |
 | `CarPark`, `ChargingPoint`, `MailleOption`, `AddressMatch` | records | Map layer markers, the sector list of the card form and the address search answer (point, full name, short label and locality); values are kept as the services wrote them because the map only prints them |
@@ -534,13 +540,13 @@ sequenceDiagram
     participant M as Pivot mediator
     participant N as INotifier
     participant PR as PlatformRelay
-    G->>S: fix every ~1 s or 5 m
+    G->>S: fix every 2 s (active mode only)
     S->>W: Observe(fix)
     W->>PD: Observe(fix)
     loop every 15 s
         W->>PD: GetParkedFix(now)
     end
-    PD-->>W: Parked (drove, then 2 min still)
+    PD-->>W: Parked (confirmed trip, then walking, or 3 min still)
     W->>M: Send(HandleParkedCommand), own scope from the root provider
     M->>M: decide spot (a failure becomes can't verify), save pt.car
     alt app not on screen
@@ -551,6 +557,9 @@ sequenceDiagram
         W-->>PR: ParkedOnScreen, PlatformRelay shows a toast and checks the place
     end
 ```
+
+The activity transitions (`ActivityTransitionReceiver`) reach `ParkingWatcher.ObserveActivity` the same way; the watcher
+drops a fix older than 30 seconds and the session switches between idle and active by `ParkingWatcher.DecideMode`.
 
 The service starts when parking alerts are on and the location is allowed all the time, and stops when either is not
 true (`ParkingAlertCoordinator`); it keeps running when the app goes to the background. As in the first version, the car

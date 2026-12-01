@@ -34,6 +34,8 @@ public static class TestHookScript
 		("getCar", "GetCar"),
 		("migration", "Migration"),
 		("dbMigration", "DbMigration"),
+		("injectTransition", "InjectTransition"),
+		("parkingState", "ParkingState"),
 	];
 	#endregion
 

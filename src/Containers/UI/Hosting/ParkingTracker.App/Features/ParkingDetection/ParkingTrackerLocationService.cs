@@ -5,6 +5,7 @@ using Android.OS;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.ApplicationModel;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 
 namespace ParkingTracker.App.Features.ParkingDetection;
@@ -14,7 +15,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// Date        : 11-2026
 /// Purpose     : The foreground service of type <c>location</c> (ADR-0002) that keeps the app alive while it is off screen so that
 ///              parking is noticed: it shows the small permanent notice, then lets a <see cref="BackgroundLocationSession"/> follow the
-///              position for the <see cref="ParkingWatcher"/>. It runs in the process of the app but outside the web view, so it takes
+///              position for the <see cref="ParkingWatcher"/> only while a car trip is likely (ADR-0033). It runs in the process of the app but outside the web view, so it takes
 ///              its services from the root provider of the app. It is not exported. When the system restarts it with the alerts off or
 ///              the permission gone, or refuses to let it run in the foreground, it logs that and stops itself. Starting and
 ///              stopping it is the job of <see cref="AndroidParkingWatchService"/>.
@@ -144,7 +145,7 @@ public sealed partial class ParkingTrackerLocationService : Service
 				return;
 			}
 
-			var started = new BackgroundLocationSession(services.GetRequiredService<ParkingWatcher>(), services.GetRequiredService<ILogger<BackgroundLocationSession>>(), this);
+			var started = new BackgroundLocationSession(services.GetRequiredService<ParkingWatcher>(), services.GetRequiredService<ILogger<BackgroundLocationSession>>(), this, services.GetRequiredService<IActivityRecognitionPermissions>());
 			await MainThread.InvokeOnMainThreadAsync(() => started.StartAsync()).ConfigureAwait(false);
 			session = started;
 			if (state is not { IsRunning: true })

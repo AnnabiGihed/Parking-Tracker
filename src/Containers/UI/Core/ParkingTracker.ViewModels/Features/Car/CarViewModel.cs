@@ -80,6 +80,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	private readonly IParkingAlertCoordinator alertCoordinator;
 
 	/// <summary>
+	/// Asks for the permission to read the physical activity, which lets the alerts keep the GPS off until a car trip starts.
+	/// </summary>
+	private readonly IActivityRecognitionPermissions activity;
+
+	/// <summary>
 	/// Writes the time left again every 30 seconds.
 	/// </summary>
 	private readonly ITimer refreshTimer;
@@ -97,8 +102,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="alarms">Schedules and cancels the reminders of the timer.</param>
 	/// <param name="notifier">Asks for the permission to show notifications.</param>
 	/// <param name="alertCoordinator">Starts and stops the background service that follows the alerts switch.</param>
+	/// <param name="activity">Asks for the permission to read the physical activity.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -108,6 +114,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(alarms);
 		ArgumentNullException.ThrowIfNull(notifier);
 		ArgumentNullException.ThrowIfNull(alertCoordinator);
+		ArgumentNullException.ThrowIfNull(activity);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -116,6 +123,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.alarms = alarms;
 		this.notifier = notifier;
 		this.alertCoordinator = alertCoordinator;
+		this.activity = activity;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
@@ -308,7 +316,8 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 	/// <summary>
 	/// Switches the parking alerts on or off and starts or stops the background service to match. Switching them on also asks for
-	/// the permission to show notifications and, when the service cannot run yet, says that the location must be allowed all the time.
+	/// the permission to show notifications and for the physical activity (without it the alerts still work but use more battery,
+	/// which the user is told) and, when the service cannot run yet, says that the location must be allowed all the time.
 	/// </summary>
 	/// <param name="enabled">Whether the alerts are on.</param>
 	/// <returns>A task that completes when the switch is saved and the service follows it.</returns>
@@ -317,15 +326,21 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		await settings.SaveAlertsEnabledAsync(enabled).ConfigureAwait(false);
 		AlertsEnabled = enabled;
 		NotifyChanged();
+		var activityRefused = false;
 		if (enabled)
 		{
 			await notifier.RequestPermissionAsync().ConfigureAwait(false);
+			activityRefused = !await activity.IsGrantedAsync().ConfigureAwait(false) && !await activity.RequestAsync().ConfigureAwait(false);
 		}
 
 		var running = await alertCoordinator.ApplyAsync().ConfigureAwait(false);
 		if (enabled && !running)
 		{
 			toast.Show("Allow location \u201Call the time\u201D so alerts also work in the background");
+		}
+		else if (activityRefused)
+		{
+			toast.Show("Allow \u201CPhysical activity\u201D in the app settings so alerts use less battery");
 		}
 	}
 

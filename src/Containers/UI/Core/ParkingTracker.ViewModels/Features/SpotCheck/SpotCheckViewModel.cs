@@ -77,6 +77,12 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	private bool isFollowSuspended;
 
 	/// <summary>
+	/// Whether the tracker was stopped because the app went off screen while the user was followed; the following goes on when the
+	/// app comes back.
+	/// </summary>
+	private bool isPausedInBackground;
+
+	/// <summary>
 	/// The last usable fix of the user.
 	/// </summary>
 	private PositionFix? me;
@@ -282,10 +288,60 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		lock (gate)
 		{
 			isTracking = false;
+			isPausedInBackground = false;
 		}
 
 		NotifyChanged();
 		await tracker.StopAsync(cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Stops the tracker and the periodic look while the app is off screen, so that the GPS does not run in the pocket, and keeps
+	/// that the user was followed. Nothing is announced while the app is off screen.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the tracker stopped.</returns>
+	public async Task PauseForBackgroundAsync(CancellationToken cancellationToken = default)
+	{
+		bool stop;
+		lock (gate)
+		{
+			stop = isTracking && !isPausedInBackground;
+			isPausedInBackground |= isTracking;
+		}
+
+		checker.SetInBackground(true);
+		if (!stop)
+		{
+			return;
+		}
+
+		watchdog.Stop();
+		await tracker.StopAsync(cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Follows the user again when the app comes back, if the user was followed when it went off screen.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the tracker accepted the start.</returns>
+	public async Task ResumeFromBackgroundAsync(CancellationToken cancellationToken = default)
+	{
+		bool restart;
+		lock (gate)
+		{
+			restart = isPausedInBackground && isTracking;
+			isPausedInBackground = false;
+		}
+
+		checker.SetInBackground(false);
+		if (!restart)
+		{
+			return;
+		}
+
+		watchdog.Start();
+		await tracker.StartAsync(cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -547,6 +603,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		lock (gate)
 		{
 			isTracking = false;
+			isPausedInBackground = false;
 		}
 
 		if (hasPin)

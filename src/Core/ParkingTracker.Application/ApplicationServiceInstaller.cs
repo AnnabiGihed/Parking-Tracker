@@ -44,6 +44,7 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 		// stateless; the host reaches all three from the root provider, outside the scope of the web view.
 		services.AddSingleton<ParkingWatcher>();
 		services.AddSingleton<IParkingAlertCoordinator, ParkingAlertCoordinator>();
+		services.AddSingleton<ActivityPermissionPrompter>();
 		services.AddSingleton<TimerRestorer>();
 
 		if (includeConventionBasedRegistration)

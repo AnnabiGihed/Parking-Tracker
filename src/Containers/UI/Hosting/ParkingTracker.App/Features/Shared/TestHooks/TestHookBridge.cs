@@ -30,6 +30,11 @@ public sealed class TestHookBridge
 	/// The move of the card, car and timer into the device database.
 	/// </summary>
 	private readonly SettingsToDatabaseMigration databaseMigration;
+
+	/// <summary>
+	/// The parking detection hooks: inject an activity transition and read the detector state.
+	/// </summary>
+	private readonly ParkingDetectionHooks parking;
 	#endregion
 
 	#region Constructors
@@ -39,9 +44,12 @@ public sealed class TestHookBridge
 	/// <param name="hooks">The service that does the work.</param>
 	/// <param name="migration">The migration of the saved data of the previous version.</param>
 	/// <param name="databaseMigration">The move of the card, car and timer into the device database.</param>
+	/// <param name="parking">The parking detection hooks.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration)
+	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration, ParkingDetectionHooks parking)
 	{
+		ArgumentNullException.ThrowIfNull(parking);
+		this.parking = parking;
 		ArgumentNullException.ThrowIfNull(hooks);
 		ArgumentNullException.ThrowIfNull(migration);
 		ArgumentNullException.ThrowIfNull(databaseMigration);
@@ -137,6 +145,22 @@ public sealed class TestHookBridge
 	/// <returns>A task with the JSON of the marker, or <see langword="null"/> while the move has not finished.</returns>
 	[JSInvokable("DbMigration")]
 	public Task<string?> DbMigration() => databaseMigration.ReadMarkerAsync();
+
+	/// <summary>
+	/// Hands an activity transition that happened now to the parking detection.
+	/// </summary>
+	/// <param name="activity">The activity: InVehicle, OnBicycle, Walking, Running or Still.</param>
+	/// <param name="entered">Whether the activity started or ended.</param>
+	/// <returns>The state of the parking detection after it.</returns>
+	[JSInvokable("InjectTransition")]
+	public ParkingStateAnswer InjectTransition(string activity, bool entered) => parking.InjectTransition(activity, entered);
+
+	/// <summary>
+	/// Reads the mode of the background service and what the parking detector knows and waits for.
+	/// </summary>
+	/// <returns>The state of the parking detection.</returns>
+	[JSInvokable("ParkingState")]
+	public ParkingStateAnswer ParkingState() => parking.ParkingState();
 
 	/// <summary>
 	/// Reads what the main screen holds: tracking, position, headline and busy state.

@@ -10,8 +10,11 @@ namespace ParkingTracker.Domain.Tests.Features.ParkingDetection.Services;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Unit tests for <see cref="ParkingDetector"/> with synthetic tracks: <c>parkDetector</c> and the "parked"
-///              check of app.js (driving from 5.5 m/s, still for 120 s, last drive within 20 minutes).
+/// Purpose     : Unit tests for <see cref="ParkingDetector"/> (ADR-0033) with outings built by <see cref="FixSequence"/>: a phone that sits
+///              with jittering fixes, walks or runs never parks; a confirmed car trip, short or long, with or without activity
+///              transitions, is reported once, at the place where the car stopped, by the still, walk-away or activity path; red
+///              lights, jams, a lone "left the vehicle", a tunnel and a bicycle are not parkings; a report is not repeated and the
+///              next one waits ten minutes.
 /// </summary>
 public sealed class ParkingDetectorTests
 {
@@ -27,76 +30,50 @@ public sealed class ParkingDetectorTests
 	private const double Longitude = 4.35;
 
 	/// <summary>
-	/// Degrees of latitude that make about 100 m.
+	/// The speed of a calm walk in metres per second.
 	/// </summary>
-	private const double HundredMetres = 0.0009;
+	private const double WalkingPace = 1.4;
 	#endregion
 
 	#region Static Instances
 	/// <summary>
-	/// The moment the fixes start.
+	/// The moment the outings start.
 	/// </summary>
 	private static readonly DateTimeOffset Start = RuleBuilder.At("2026-11-16T10:00:00Z");
 	#endregion
 
 	#region Test Infrastructure
 	/// <summary>
-	/// Creates a GPS fix at the given offset from the start of the track.
+	/// Starts an outing at the place and moment the tests share.
 	/// </summary>
-	/// <param name="seconds">Seconds after the start of the track.</param>
-	/// <param name="speed">Speed in metres per second.</param>
-	/// <param name="latitude">Latitude in degrees.</param>
-	/// <returns>GPS fix.</returns>
-	private static GpsFix Fix(int seconds, double speed, double latitude = Latitude)
-	{
-		return new GpsFix(new GeoPoint(latitude, Longitude), 8, speed, Start.AddSeconds(seconds));
-	}
+	/// <returns>An empty sequence.</returns>
+	private static FixSequence Outing() => new(Start, new GeoPoint(Latitude, Longitude));
 
 	/// <summary>
-	/// Creates a GPS fix without a speed reading.
+	/// Replays an outing as the background watcher does: events arrive in order, every 15 seconds the detector is asked whether the
+	/// user parked, and every parking it reports is acknowledged.
 	/// </summary>
-	/// <param name="seconds">Seconds after the start of the track.</param>
-	/// <param name="latitude">Latitude in degrees.</param>
-	/// <returns>GPS fix without speed.</returns>
-	private static GpsFix FixWithoutSpeed(int seconds, double latitude)
-	{
-		return new GpsFix(new GeoPoint(latitude, Longitude), 8, null, Start.AddSeconds(seconds));
-	}
-
-	/// <summary>
-	/// Creates a track that starts at the start place and time and first drives a minute at 30 km/h.
-	/// </summary>
-	/// <returns>Track after a minute of driving.</returns>
-	private static SimulatedTrack DriveIntoTown()
-	{
-		return new SimulatedTrack(Start, new GeoPoint(Latitude, Longitude)).Move(60, 30);
-	}
-
-	/// <summary>
-	/// Replays a track as the background watcher does: the fixes arrive in time order, every 15 seconds the detector is
-	/// asked whether the user parked, and every parking it reports is acknowledged.
-	/// </summary>
-	/// <param name="track">The track to replay.</param>
-	/// <param name="secondsAfterTrack">How long to keep looking once the track ended.</param>
+	/// <param name="outing">The outing to replay.</param>
+	/// <param name="secondsAfter">How long to keep looking once the outing ended.</param>
 	/// <returns>The parkings reported, with the moment of the look that found each.</returns>
-	private static List<(DateTimeOffset Time, GpsFix Fix)> Watch(SimulatedTrack track, int secondsAfterTrack = 0)
+	private static List<(DateTimeOffset Time, GpsFix Fix)> Watch(FixSequence outing, int secondsAfter = 0)
 	{
 		var detector = new ParkingDetector();
 		var reports = new List<(DateTimeOffset Time, GpsFix Fix)>();
 		var next = 0;
-		var end = track.Now.AddSeconds(secondsAfterTrack);
+		var end = outing.Now.AddSeconds(secondsAfter);
 		for (var now = Start; now <= end; now = now.AddSeconds(15))
 		{
-			for (; next < track.Fixes.Count && track.Fixes[next].Time <= now; next++)
+			for (; next < outing.Events.Count && outing.Events[next].Arrival <= now; next++)
 			{
-				detector.Observe(track.Fixes[next]);
+				Feed(detector, outing.Events[next]);
 			}
 
 			var parked = detector.GetParkedFix(now);
 			if (parked is not null)
 			{
 				reports.Add((now, parked));
-				detector.AcknowledgeParked();
+				detector.AcknowledgeParked(now);
 			}
 		}
 
@@ -104,179 +81,511 @@ public sealed class ParkingDetectorTests
 	}
 
 	/// <summary>
-	/// Moves along a stretch of stop-and-go traffic: rolling at 5 and 10 km/h with a short stop in between, repeated.
+	/// Hands one event of an outing to the detector.
 	/// </summary>
-	/// <param name="track">The track to extend.</param>
-	/// <param name="minutes">How many minutes the slow traffic lasts.</param>
-	/// <returns>The extended track.</returns>
-	private static SimulatedTrack CrawlInTraffic(SimulatedTrack track, int minutes)
+	/// <param name="detector">The detector.</param>
+	/// <param name="item">The event.</param>
+	private static void Feed(ParkingDetector detector, TrackEvent item)
 	{
-		for (var minute = 0; minute < minutes; minute++)
+		if (item.Fix is not null)
 		{
-			track.Move(20, 5).Stand(10).Move(20, 10).Stand(10);
+			detector.Observe(item.Fix);
 		}
 
-		return track;
+		if (item.Transition is not null)
+		{
+			detector.ObserveActivity(item.Transition);
+		}
+	}
+
+	/// <summary>
+	/// Hands a whole outing to a detector at once.
+	/// </summary>
+	/// <param name="outing">The outing.</param>
+	/// <returns>The detector that has seen everything.</returns>
+	private static ParkingDetector Replay(FixSequence outing)
+	{
+		var detector = new ParkingDetector();
+		foreach (var item in outing.Events)
+		{
+			Feed(detector, item);
+		}
+
+		return detector;
+	}
+
+	/// <summary>
+	/// Drives a trip that the in-vehicle transition announces 20 seconds late, from a stand where the phone was already followed.
+	/// </summary>
+	/// <param name="outing">The outing to extend.</param>
+	/// <param name="driveSeconds">How long the car drives at 30 km/h.</param>
+	/// <returns>The extended outing.</returns>
+	private static FixSequence DriveWithTransition(FixSequence outing, int driveSeconds)
+	{
+		return outing.Stand(40).Drive(20, 30).Enter(MotionActivity.InVehicle, secondsLate: 20).Drive(driveSeconds - 20, 30);
+	}
+
+	/// <summary>
+	/// Asserts that a report names the place where the car stopped.
+	/// </summary>
+	/// <param name="report">The reported fix.</param>
+	/// <param name="spot">Where the car stopped.</param>
+	private static void ShouldBeAt(GpsFix report, GeoPoint spot)
+	{
+		GeoMath.Distance(report.Point, spot).Should().BeLessThanOrEqualTo(ParkingDetector.StillRadius);
 	}
 	#endregion
 
-	#region Traffic Tests
+	#region Phone That Does Not Drive Tests
 	/// <summary>
-	/// Verifies that five minutes of stop-and-go traffic at 5 to 10 km/h, then driving on, is never taken for a parking.
+	/// Verifies that a phone sitting indoors for an hour never parks, however far the fixes jump and without a device speed.
 	/// </summary>
-	[Fact]
-	public void GetParkedFix_SlowTraffic_ShouldNeverReportParked()
-	{
-		var track = CrawlInTraffic(DriveIntoTown(), 5).Move(60, 30);
-
-		Watch(track).Should().BeEmpty();
-	}
-
-	/// <summary>
-	/// Verifies that rolling slowly to a red light, waiting there and driving on is never taken for a parking.
-	/// </summary>
-	/// <param name="redSeconds">How long the light stays red.</param>
+	/// <param name="jumpMetres">How far each fix jumps.</param>
 	[Theory]
+	[InlineData(30)]
+	[InlineData(45)]
 	[InlineData(60)]
-	[InlineData(90)]
-	public void GetParkedFix_SlowTrafficThenRedLight_ShouldNeverReportParked(int redSeconds)
+	public void Watch_SittingStillWithJumpingFixes_ShouldNeverReportParked(double jumpMetres)
 	{
-		var track = CrawlInTraffic(DriveIntoTown(), 2).Move(10, 8).Stand(redSeconds).Move(10, 10).Move(60, 30);
+		var outing = Outing().WithoutDeviceSpeed().WithAccuracy(10).Jitter(3600, jumpMetres);
 
-		Watch(track).Should().BeEmpty();
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that fixes with poor accuracy are no evidence at all, even when the device claims a driving speed.
+	/// </summary>
+	[Fact]
+	public void Watch_SittingStillWithPoorAccuracyAndClaimedSpeed_ShouldNeverReportParked()
+	{
+		var outing = Outing().WithAccuracy(45).Jitter(1800, 60, claimedSpeed: 20);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a device speed that claims driving while the position only jumps a few dozen metres never confirms a trip: the
+	/// trip needs 300 m.
+	/// </summary>
+	[Fact]
+	public void Watch_SittingStillWithGoodAccuracyAndClaimedDrivingSpeed_ShouldNeverReportParked()
+	{
+		var outing = Outing().WithAccuracy(10).Jitter(3600, 50, claimedSpeed: 15);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a speed above 55 m/s is a glitch and counts for nothing.
+	/// </summary>
+	[Fact]
+	public void Watch_GlitchSpeed_ShouldNeverReportParked()
+	{
+		var outing = Outing().Jitter(1800, 20, claimedSpeed: 80).Stand(600);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that twenty minutes of walking, with and without a device speed, never parks.
+	/// </summary>
+	/// <param name="withDeviceSpeed">Whether the fixes carry the speed of the device.</param>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void Watch_WalkingTwentyMinutes_ShouldNeverReportParked(bool withDeviceSpeed)
+	{
+		var outing = Outing();
+		if (!withDeviceSpeed)
+		{
+			outing.WithoutDeviceSpeed();
+		}
+
+		outing.Walk(1200, WalkingPace).Stand(300);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that running never parks.
+	/// </summary>
+	[Fact]
+	public void Watch_RunningTwentyMinutes_ShouldNeverReportParked()
+	{
+		var outing = Outing().Move(1200, 3.2).Stand(300);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that fixes with poor accuracy during a real drive do not make a trip.
+	/// </summary>
+	[Fact]
+	public void Watch_DriveWithPoorAccuracy_ShouldNeverReportParked()
+	{
+		var outing = Outing().WithAccuracy(40).Drive(300, 30).Stand(600);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a bicycle at 7 m/s with the bicycle activity known is not a car trip.
+	/// </summary>
+	[Fact]
+	public void Watch_BicycleAtSevenMetresPerSecond_ShouldNeverReportParked()
+	{
+		var outing = Outing().Enter(MotionActivity.OnBicycle).Move(1200, 7).Stand(600);
+
+		Watch(outing).Should().BeEmpty();
 	}
 	#endregion
 
-	#region Real Parking Tests
+	#region Still Path Tests
 	/// <summary>
-	/// Verifies that a car parked after slow traffic, with the user staying near it, is reported once, two minutes after it
-	/// stopped and where it stands.
+	/// Verifies that a car trip followed by three minutes at the same place is reported once, three minutes after it stopped and
+	/// where it stopped.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_ParkedAndStayingNearTheCar_ShouldReportOnceAtTheCar()
+	public void Watch_DriveThenStillForThreeMinutes_ShouldReportOnceAtTheCar()
 	{
-		var track = CrawlInTraffic(DriveIntoTown(), 1).Move(15, 8);
-		var parkedAt = track.Now;
-		var spot = track.Position;
-		track.Stand(300);
+		var outing = Outing().Drive(300, 30);
+		var parkedAt = outing.Now;
+		var spot = outing.Position;
+		outing.Stand(400);
 
-		var reports = Watch(track);
+		var reports = Watch(outing);
 
 		reports.Should().ContainSingle();
-		(reports[0].Time - parkedAt).Should().BeGreaterThanOrEqualTo(ParkingDetector.StillFor - TimeSpan.FromSeconds(15))
-			.And.BeLessThanOrEqualTo(ParkingDetector.StillFor + TimeSpan.FromSeconds(15));
-		GeoMath.Distance(reports[0].Fix.Point, spot).Should().BeLessThanOrEqualTo(ParkingDetector.MovementThreshold);
+		(reports[0].Time - parkedAt).Should().BeGreaterThanOrEqualTo(ParkingDetector.StillFor)
+			.And.BeLessThanOrEqualTo(ParkingDetector.StillFor + TimeSpan.FromSeconds(30));
+		ShouldBeAt(reports[0].Fix, spot);
 	}
 
 	/// <summary>
-	/// Verifies that a car parked by a user who then walks away is reported once, where the car stands, not where the
-	/// user walked to.
+	/// Verifies that a parked phone whose fixes scatter a few metres and carry no device speed is still reported after three minutes:
+	/// the speed derived from the scatter must not look like movement, which would restart the still time again and again (found on
+	/// the emulator, where speed 0 is reported as no speed).
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_ParkedAndWalkingAway_ShouldReportOnceAtTheCar()
+	public void Watch_ParkedWithScatteringFixesAndNoDeviceSpeed_ShouldReportOnceAfterThreeMinutes()
 	{
-		var track = DriveIntoTown().Move(10, 10);
-		var spot = track.Position;
-		track.Stand(30).Move(600, 5).Stand(300);
+		var outing = Outing().Drive(300, 30);
+		var parkedAt = outing.Now;
+		var spot = outing.Position;
+		outing.WithoutDeviceSpeed().Scatter(400, 8);
 
-		var reports = Watch(track);
+		var reports = Watch(outing);
 
 		reports.Should().ContainSingle();
-		GeoMath.Distance(reports[0].Fix.Point, spot).Should().BeLessThanOrEqualTo(ParkingDetector.MovementThreshold);
+		(reports[0].Time - parkedAt).Should().BeGreaterThanOrEqualTo(ParkingDetector.StillFor)
+			.And.BeLessThanOrEqualTo(ParkingDetector.StillFor + TimeSpan.FromSeconds(30));
+		ShouldBeAt(reports[0].Fix, spot);
+	}
+
+	/// <summary>
+	/// Verifies that a parked phone whose scattering fixes now and then report a speed of 4 m/s (the provider derives it from the scatter)
+	/// is still reported once: a single fast reading is no vehicle (found on the emulator, where the still time restarted every 90 s).
+	/// </summary>
+	[Fact]
+	public void Watch_ParkedWithOccasionalSpeedSpikes_ShouldReportOnceAfterThreeMinutes()
+	{
+		var outing = Outing().Drive(300, 30);
+		var spot = outing.Position;
+		outing.Scatter(400, 6, spikeSpeed: 4);
+
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		ShouldBeAt(reports[0].Fix, spot);
+	}
+
+	/// <summary>
+	/// Verifies that two fast readings in a row are a vehicle: driving off from a stop restarts the still time.
+	/// </summary>
+	[Fact]
+	public void Watch_TwoFastFixesInARow_ShouldRestartTheStillTime()
+	{
+		var outing = Outing().Drive(300, 30).Stand(100).Move(4, 3).Stand(100);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a drive at about 30 km/h with no device speed and a poor accuracy of 10 or 15 m still confirms the trip: the
+	/// speed derived from the positions must stay above driving speed after the accuracy is taken off.
+	/// </summary>
+	/// <param name="accuracy">The accuracy of every fix in metres.</param>
+	[Theory]
+	[InlineData(10)]
+	[InlineData(15)]
+	public void Watch_DriveAtEightMetresPerSecondWithoutDeviceSpeedAndPoorAccuracy_ShouldConfirmTheTripAndReport(double accuracy)
+	{
+		var outing = Outing().WithoutDeviceSpeed().WithAccuracy(accuracy).Move(180, 8).Stand(400);
+
+		Watch(outing).Should().ContainSingle();
+	}
+
+	/// <summary>
+	/// Verifies that a phone sitting with jumps of 30 to 60 m and an accuracy of 15 m never confirms a trip without a device speed.
+	/// </summary>
+	/// <param name="jumpMetres">How far each fix jumps.</param>
+	[Theory]
+	[InlineData(30)]
+	[InlineData(60)]
+	public void Watch_SittingWithJumpsAndPoorAccuracyWithoutDeviceSpeed_ShouldNeverReportParked(double jumpMetres)
+	{
+		var outing = Outing().WithoutDeviceSpeed().WithAccuracy(15).Jitter(3600, jumpMetres).Scatter(600, 10);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a drive without a device speed, fixes every 2 seconds at 12 m/s, still counts as driving and confirms the trip.
+	/// </summary>
+	[Fact]
+	public void Watch_DriveWithoutDeviceSpeed_ShouldStillConfirmTheTripAndReport()
+	{
+		var outing = Outing().WithoutDeviceSpeed().Move(180, 12).Stand(400);
+
+		Watch(outing).Should().ContainSingle();
+	}
+
+	/// <summary>
+	/// Verifies that a car stopped for less than three minutes is not parked yet.
+	/// </summary>
+	[Fact]
+	public void Watch_DriveThenStillForTwoMinutes_ShouldNotReport()
+	{
+		var outing = Outing().Drive(300, 30).Stand(150);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a short trip of 500 to 800 m, a minute or two, is reported once, with and without an in-vehicle transition.
+	/// </summary>
+	/// <param name="withTransition">Whether the platform reported the in-vehicle transition, 20 seconds late.</param>
+	/// <param name="driveSeconds">How long the car drives at 30 km/h: 60 s is 500 m, 96 s is 800 m.</param>
+	[Theory]
+	[InlineData(false, 60)]
+	[InlineData(false, 96)]
+	[InlineData(true, 60)]
+	[InlineData(true, 96)]
+	public void Watch_ShortTripThenParked_ShouldReportExactlyOnceAtTheCar(bool withTransition, int driveSeconds)
+	{
+		var outing = withTransition ? DriveWithTransition(Outing(), driveSeconds) : Outing().Stand(40).Drive(driveSeconds, 30);
+		var spot = outing.Position;
+		if (withTransition)
+		{
+			outing.Leave(MotionActivity.InVehicle);
+		}
+
+		outing.Stand(600);
+
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		ShouldBeAt(reports[0].Fix, spot);
+	}
+
+	/// <summary>
+	/// Verifies that a car stopped three minutes in a jam while the phone knows it is in a vehicle is not reported.
+	/// </summary>
+	[Fact]
+	public void Watch_StillForThreeMinutesWhileInVehicle_ShouldNotReport()
+	{
+		var outing = DriveWithTransition(Outing(), 120).Stand(300);
+
+		Watch(outing).Should().BeEmpty();
 	}
 	#endregion
 
-	#region Parked Tests
+	#region Walk-Away Path Tests
 	/// <summary>
-	/// Verifies that after driving the user is parked once the phone has been still for 120 seconds, not before.
+	/// Verifies that a user who parks and walks away is reported once, at the car and not where the user walked to.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_DroveThenStill_ShouldReportParkedAfterTwoMinutes()
+	public void Watch_DriveThenWalkAway_ShouldReportOnceAtTheCar()
 	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
-		var stopped = Fix(30, 0);
-		detector.Observe(stopped);
+		var outing = Outing().Drive(180, 30);
+		var spot = outing.Position;
+		outing.Stand(30).Walk(300, WalkingPace);
 
-		detector.GetParkedFix(Start.AddSeconds(119)).Should().BeNull();
-		detector.GetParkedFix(Start.AddSeconds(120)).Should().BeSameAs(stopped);
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		ShouldBeAt(reports[0].Fix, spot);
 	}
 
 	/// <summary>
-	/// Verifies that asking twice gives the same answer: the query does not change the detector.
+	/// Verifies that stop-and-go traffic at 5 to 10 km/h, then driving on, is never taken for a parking.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_AskedTwice_ShouldReportTheSameFix()
+	public void Watch_SlowStopAndGoTraffic_ShouldNeverReportParked()
 	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
+		var outing = Outing().Drive(120, 30);
+		for (var minute = 0; minute < 5; minute++)
+		{
+			outing.Drive(20, 5).Stand(10).Drive(20, 10).Stand(10);
+		}
 
-		var first = detector.GetParkedFix(Start.AddSeconds(130));
+		outing.Drive(60, 30);
 
-		first.Should().NotBeNull();
-		detector.GetParkedFix(Start.AddSeconds(131)).Should().BeSameAs(first);
+		Watch(outing).Should().BeEmpty();
 	}
 
 	/// <summary>
-	/// Verifies that after the parking is acknowledged it is not reported again.
+	/// Verifies that a jam that creeps at walking pace, with stops of more than 20 seconds, is not a parking while the phone knows it
+	/// is in a vehicle.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_AfterAcknowledging_ShouldNotReportAgain()
+	public void Watch_JamCreepingAtWalkingPaceWhileInVehicle_ShouldNeverReportParked()
 	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
-		detector.GetParkedFix(Start.AddSeconds(130)).Should().NotBeNull();
+		var outing = DriveWithTransition(Outing(), 120);
+		for (var round = 0; round < 8; round++)
+		{
+			outing.Stand(25).Move(40, 1);
+		}
 
-		detector.AcknowledgeParked();
+		Watch(outing).Should().BeEmpty();
+	}
+	#endregion
 
-		detector.GetParkedFix(Start.AddSeconds(200)).Should().BeNull();
+	#region Activity Path Tests
+	/// <summary>
+	/// Verifies that leaving the vehicle and starting to walk reports the parking at the car, well before the still path would.
+	/// </summary>
+	[Fact]
+	public void Watch_VehicleExitThenWalkingEnter_ShouldReportAtTheCarBeforeThreeMinutes()
+	{
+		var outing = DriveWithTransition(Outing(), 180);
+		var spot = outing.Position;
+		var parkedAt = outing.Now;
+		outing.Stand(30).Leave(MotionActivity.InVehicle, secondsLate: 20).Stand(10).Enter(MotionActivity.Walking).Walk(120, WalkingPace);
+
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		(reports[0].Time - parkedAt).Should().BeLessThan(ParkingDetector.StillFor);
+		ShouldBeAt(reports[0].Fix, spot);
 	}
 
 	/// <summary>
-	/// Verifies that driving again after an acknowledged parking makes the next stop count.
+	/// Verifies that the walking transition arriving before the late vehicle exit still reports once, at the car.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_DrivingAgainAfterAcknowledging_ShouldReportTheNextStop()
+	public void Watch_WalkingEnterArrivesBeforeVehicleExit_ShouldReportOnceAtTheCar()
 	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
-		detector.AcknowledgeParked();
-		detector.Observe(Fix(300, 10, Latitude + HundredMetres));
+		var outing = DriveWithTransition(Outing(), 180);
+		var spot = outing.Position;
+		outing.Stand(30).Enter(MotionActivity.Walking).Leave(MotionActivity.InVehicle, secondsLate: 40).Walk(120, WalkingPace);
 
-		detector.GetParkedFix(Start.AddSeconds(430)).Should().NotBeNull();
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		ShouldBeAt(reports[0].Fix, spot);
 	}
 
 	/// <summary>
-	/// Verifies that moving more than 15 m restarts the two minutes.
+	/// Verifies that a car left in an underground car park, where the fixes stop, is found through the walking transition and
+	/// reported where the last fix was.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_MovedAfterDriving_ShouldRestartTheStillTime()
+	public void Watch_UndergroundCarParkThenWalkingEnter_ShouldReportTheLastPlaceOfTheDrive()
 	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
-		detector.Observe(Fix(60, 0, Latitude + HundredMetres));
+		var outing = DriveWithTransition(Outing(), 180);
+		var ramp = outing.Position;
+		outing.Gap(300).Leave(MotionActivity.InVehicle, secondsLate: 240).Enter(MotionActivity.Walking, secondsLate: 200).Gap(60);
 
-		detector.GetParkedFix(Start.AddSeconds(150)).Should().BeNull();
-		detector.GetParkedFix(Start.AddSeconds(180)).Should().NotBeNull();
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		ShouldBeAt(reports[0].Fix, ramp);
 	}
 
 	/// <summary>
-	/// Verifies that a small move of 15 m or less does not count as movement.
+	/// Verifies that the vehicle exit alone is never a parking: it also happens at a red light, and the car drives on.
 	/// </summary>
 	[Fact]
-	public void GetParkedFix_DriftWithinFifteenMetres_ShouldNotRestartTheStillTime()
+	public void Watch_VehicleExitAlone_ShouldNeverReportParked()
 	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
-		detector.Observe(Fix(60, 0, Latitude + (HundredMetres * 0.1)));
+		var outing = DriveWithTransition(Outing(), 120).Stand(20).Leave(MotionActivity.InVehicle).Stand(100).Drive(60, 30);
 
-		detector.GetParkedFix(Start.AddSeconds(120)).Should().NotBeNull();
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a "still" transition alone is never a parking either.
+	/// </summary>
+	[Fact]
+	public void Watch_StillEnterAlone_ShouldNeverReportParked()
+	{
+		var outing = DriveWithTransition(Outing(), 120).Stand(30).Enter(MotionActivity.Still).Drive(60, 30);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the activity path reports for 20 minutes after the last driving evidence and not for longer.
+	/// </summary>
+	[Fact]
+	public void GetParkedFix_ActivityPathAfterTwentyMinutes_ShouldNotReport()
+	{
+		var outing = DriveWithTransition(Outing(), 180).Stand(30);
+		var exit = outing.Now;
+		outing.Leave(MotionActivity.InVehicle).Enter(MotionActivity.Walking);
+		var detector = Replay(outing);
+
+		detector.GetParkedFix(exit.AddMinutes(19)).Should().NotBeNull();
+		detector.GetParkedFix(exit.AddMinutes(20)).Should().BeNull();
 	}
 	#endregion
 
 	#region Not Parked Tests
 	/// <summary>
-	/// Verifies that a phone that never drove is never parked, and that without any fix nothing is reported.
+	/// Verifies that a red light of 60 or 90 seconds, then driving on, is never taken for a parking, with and without an
+	/// in-vehicle transition.
+	/// </summary>
+	/// <param name="redSeconds">How long the light stays red.</param>
+	/// <param name="withTransition">Whether the platform reported the in-vehicle transition.</param>
+	[Theory]
+	[InlineData(60, false)]
+	[InlineData(90, false)]
+	[InlineData(60, true)]
+	[InlineData(90, true)]
+	public void Watch_RedLightThenDrivingOn_ShouldNeverReportParked(int redSeconds, bool withTransition)
+	{
+		var outing = withTransition ? DriveWithTransition(Outing(), 120) : Outing().Drive(120, 30);
+
+		outing.Drive(10, 8).Stand(redSeconds).Drive(10, 10).Drive(60, 30);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that four minutes without fixes in a tunnel are not stillness, so a drive through it is not a parking.
+	/// </summary>
+	[Fact]
+	public void Watch_TunnelWithoutFixesWhileDriving_ShouldNeverReportParked()
+	{
+		var outing = Outing().Drive(120, 30).Gap(240).Drive(120, 30);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a fix gap of four minutes at the place of the stop is not stillness: nothing proves the phone stayed.
+	/// </summary>
+	[Fact]
+	public void Watch_FixesStopAfterTheStop_ShouldNotReport()
+	{
+		var outing = Outing().Drive(300, 30).Stand(20).Gap(600);
+
+		Watch(outing).Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a phone that never drove, or that has seen no fix, is never parked.
 	/// </summary>
 	[Fact]
 	public void GetParkedFix_NeverDroveOrNoFix_ShouldReturnNull()
@@ -284,87 +593,178 @@ public sealed class ParkingDetectorTests
 		var detector = new ParkingDetector();
 		detector.GetParkedFix(Start).Should().BeNull();
 
-		detector.Observe(Fix(0, 1.5));
+		var walked = Replay(Outing().Walk(120, WalkingPace).Stand(600));
 
-		detector.GetParkedFix(Start.AddMinutes(10)).Should().BeNull();
-	}
-
-	/// <summary>
-	/// Verifies that driving 5.4 m/s is not driving and 5.5 m/s is.
-	/// </summary>
-	[Fact]
-	public void GetParkedFix_SpeedAroundTheDrivingThreshold_ShouldCountFromFivePointFive()
-	{
-		var slow = new ParkingDetector();
-		slow.Observe(Fix(0, 5.4));
-		var fast = new ParkingDetector();
-		fast.Observe(Fix(0, 5.5));
-
-		slow.GetParkedFix(Start.AddSeconds(130)).Should().BeNull();
-		fast.GetParkedFix(Start.AddSeconds(130)).Should().NotBeNull();
-	}
-
-	/// <summary>
-	/// Verifies that the last driving fix must be less than 20 minutes ago.
-	/// </summary>
-	[Fact]
-	public void GetParkedFix_LastDriveTwentyMinutesAgo_ShouldNotReport()
-	{
-		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, 10));
-
-		detector.GetParkedFix(Start.AddMinutes(20).AddSeconds(-1)).Should().NotBeNull();
-
-		var late = new ParkingDetector();
-		late.Observe(Fix(0, 10));
-		late.GetParkedFix(Start.AddMinutes(20)).Should().BeNull();
+		walked.GetParkedFix(Start.AddMinutes(30)).Should().BeNull();
 	}
 	#endregion
 
-	#region Derived Speed Tests
+	#region Report Once Tests
 	/// <summary>
-	/// Verifies that without a device speed the speed between two fixes is used: about 100 m in 5 seconds is driving.
+	/// Verifies that a parking is reported once, however long the phone stays at the place.
 	/// </summary>
 	[Fact]
-	public void Observe_NoDeviceSpeed_ShouldDeriveTheSpeedFromThePositions()
+	public void Watch_StayingForAnHourAfterParking_ShouldReportOnlyOnce()
+	{
+		var outing = Outing().Drive(300, 30).Stand(3600);
+
+		Watch(outing).Should().ContainSingle();
+	}
+
+	/// <summary>
+	/// Verifies that after the acknowledgement the same stop is not reported again.
+	/// </summary>
+	[Fact]
+	public void GetParkedFix_AfterAcknowledging_ShouldNotReportAgain()
+	{
+		var outing = Outing().Drive(300, 30).Stand(400);
+		var detector = Replay(outing);
+		detector.GetParkedFix(outing.Now).Should().NotBeNull();
+
+		detector.AcknowledgeParked(outing.Now);
+
+		detector.GetParkedFix(outing.Now.AddMinutes(30)).Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that a second stop shortly after the first waits until ten minutes have passed since the report.
+	/// </summary>
+	[Fact]
+	public void Watch_SecondStopWithinTenMinutes_ShouldWaitForTheCooldown()
+	{
+		var outing = Outing().Drive(300, 30).Stand(400).Drive(120, 30).Stand(600);
+
+		var reports = Watch(outing);
+
+		reports.Should().HaveCount(2);
+		(reports[1].Time - reports[0].Time).Should().BeGreaterThanOrEqualTo(ParkingDetector.Cooldown);
+	}
+
+	/// <summary>
+	/// Verifies that a second trip an hour later is reported without delay.
+	/// </summary>
+	[Fact]
+	public void Watch_SecondStopAfterTheCooldown_ShouldReportAtOnce()
+	{
+		var outing = Outing().Drive(300, 30).Stand(3600).Drive(300, 30);
+		var secondStop = outing.Now;
+		outing.Stand(400);
+
+		var reports = Watch(outing);
+
+		reports.Should().HaveCount(2);
+		(reports[1].Time - secondStop).Should().BeLessThanOrEqualTo(ParkingDetector.StillFor + TimeSpan.FromSeconds(30));
+	}
+	#endregion
+
+	#region Restart And Late Transition Tests
+	/// <summary>
+	/// Verifies that a vehicle exit that arrives late, after the stop it belongs to was reported, is no driving evidence: it must not
+	/// keep the position followed or start a trip.
+	/// </summary>
+	[Fact]
+	public void ObserveActivity_LateVehicleExitAfterAcknowledging_ShouldCreateNoDrivingEvidence()
+	{
+		var outing = DriveWithTransition(Outing(), 120).Stand(30).Enter(MotionActivity.Walking).Walk(60, WalkingPace);
+		var detector = Replay(outing);
+		detector.GetParkedFix(outing.Now).Should().NotBeNull();
+		detector.AcknowledgeParked(outing.Now);
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, outing.Now.AddSeconds(-40)));
+
+		detector.LastDrivingEvidence.Should().BeNull();
+		detector.IsInVehicle.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a vehicle whose exit the platform never reported does not block the next parking forever: the report ends it.
+	/// </summary>
+	[Fact]
+	public void Watch_VehicleExitMissedBeforeAReport_ShouldStillReportTheNextStopByStillness()
+	{
+		var outing = DriveWithTransition(Outing(), 120).Stand(30).Enter(MotionActivity.Walking).Walk(60, WalkingPace).Gap(700);
+		outing.Drive(300, 30).Stand(600);
+
+		var reports = Watch(outing);
+
+		reports.Should().HaveCount(2);
+	}
+
+	/// <summary>
+	/// Verifies that a cached last-known position from long before the in-vehicle transition is not the start of the trip: the trip
+	/// starts at the next real fix, so a drive of 170 m is no confirmed trip.
+	/// </summary>
+	[Fact]
+	public void Observe_CachedFixLongBeforeTheVehicleEnter_ShouldNotBecomeTheTripStart()
 	{
 		var detector = new ParkingDetector();
-		detector.Observe(FixWithoutSpeed(0, Latitude));
-		detector.Observe(FixWithoutSpeed(5, Latitude + HundredMetres));
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+		detector.Observe(new GpsFix(new GeoPoint(Latitude + 0.05, Longitude), 10, null, Start.AddMinutes(-20)));
+		var outing = Outing().Drive(20, 30).Leave(MotionActivity.InVehicle).Stand(400);
+		foreach (var item in outing.Events)
+		{
+			Feed(detector, item);
+		}
 
-		detector.GetParkedFix(Start.AddSeconds(125)).Should().NotBeNull();
+		detector.GetParkedFix(outing.Now).Should().BeNull();
 	}
 
 	/// <summary>
-	/// Verifies that a negative device speed is replaced the same way.
+	/// Verifies that a cached last-known position from shortly before the in-vehicle transition is the start of the trip, so a drive of
+	/// 500 m is a confirmed trip.
 	/// </summary>
 	[Fact]
-	public void Observe_NegativeDeviceSpeed_ShouldDeriveTheSpeedFromThePositions()
+	public void Observe_CachedFixShortlyBeforeTheVehicleEnter_ShouldBeTheTripStart()
 	{
 		var detector = new ParkingDetector();
-		detector.Observe(Fix(0, -1));
-		detector.Observe(Fix(5, -1, Latitude + HundredMetres));
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+		detector.Observe(new GpsFix(new GeoPoint(Latitude, Longitude), 10, null, Start.AddMinutes(-5)));
+		var outing = Outing().Drive(60, 30).Leave(MotionActivity.InVehicle).Stand(400);
+		foreach (var item in outing.Events)
+		{
+			Feed(detector, item);
+		}
 
-		detector.GetParkedFix(Start.AddSeconds(125)).Should().NotBeNull();
+		detector.GetParkedFix(outing.Now).Should().NotBeNull();
+	}
+	#endregion
+
+	#region Activity State Tests
+	/// <summary>
+	/// Verifies that the detector knows it is in a vehicle from the enter until the exit, whatever order they arrive in.
+	/// </summary>
+	[Fact]
+	public void IsInVehicle_EnterAndExit_ShouldFollowTheLatestByTime()
+	{
+		var detector = new ParkingDetector();
+		detector.IsInVehicle.Should().BeFalse();
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+		detector.IsInVehicle.Should().BeTrue();
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, Start.AddMinutes(5)));
+		detector.IsInVehicle.Should().BeFalse();
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start.AddMinutes(2)));
+		detector.IsInVehicle.Should().BeFalse("the exit is later than that late enter");
 	}
 
 	/// <summary>
-	/// Verifies that a slow walk without a device speed is not driving, and that a fix that is not newer cannot derive a speed.
+	/// Verifies that the last driving evidence is the latest driving fix or transition.
 	/// </summary>
 	[Fact]
-	public void Observe_SlowOrNotNewerFixWithoutSpeed_ShouldNotCountAsDriving()
+	public void LastDrivingEvidence_DriveAndTransitions_ShouldBeTheLatestMoment()
 	{
-		var walking = new ParkingDetector();
-		walking.Observe(FixWithoutSpeed(0, Latitude));
-		walking.Observe(FixWithoutSpeed(100, Latitude + HundredMetres));
-		var sameTime = new ParkingDetector();
-		sameTime.Observe(FixWithoutSpeed(0, Latitude));
-		sameTime.Observe(FixWithoutSpeed(0, Latitude + HundredMetres));
+		var detector = new ParkingDetector();
+		detector.LastDrivingEvidence.Should().BeNull();
 
-		walking.GetParkedFix(Start.AddSeconds(300)).Should().BeNull();
-		sameTime.GetParkedFix(Start.AddSeconds(300)).Should().BeNull();
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+
+		detector.LastDrivingEvidence.Should().Be(Start);
 	}
+	#endregion
 
+	#region Guard Tests
 	/// <summary>
 	/// Verifies that a missing fix is refused.
 	/// </summary>
@@ -372,6 +772,17 @@ public sealed class ParkingDetectorTests
 	public void Observe_Null_ShouldThrow()
 	{
 		var act = () => new ParkingDetector().Observe(null!); // exercising the guard clause
+
+		act.Should().Throw<ArgumentNullException>();
+	}
+
+	/// <summary>
+	/// Verifies that a missing transition is refused.
+	/// </summary>
+	[Fact]
+	public void ObserveActivity_Null_ShouldThrow()
+	{
+		var act = () => new ParkingDetector().ObserveActivity(null!); // exercising the guard clause
 
 		act.Should().Throw<ArgumentNullException>();
 	}

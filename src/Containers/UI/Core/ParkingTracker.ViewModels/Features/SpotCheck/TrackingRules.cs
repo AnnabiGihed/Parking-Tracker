@@ -9,7 +9,7 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The rules of the first version of the screen that decide when a fix is used and when the spot is checked again:
-///              a fix older than 15 seconds is ignored, a new check follows a move of 8 metres, 30 seconds without a check, or
+///              a fix older than 15 seconds is ignored, a new check follows a move of 8 metres (or the accuracy of the fix when that is larger), 30 seconds without a check, or
 ///              the first accurate fix after an inaccurate one; the nearest-spot search is repeated after 60 metres or 60
 ///              seconds, and always for a pin. Pure code with no clock of its own, so it can be tested with fixed moments.
 /// </summary>
@@ -64,7 +64,7 @@ public static class TrackingRules
 	/// <param name="fix">The new fix.</param>
 	/// <param name="now">The current moment.</param>
 	/// <returns><see langword="true"/> when the last check was not of the user's position, the user moved
-	/// <see cref="RecheckMetres"/>, <see cref="RecheckInterval"/> passed, or the accuracy became good enough for an answer.</returns>
+	/// <see cref="RecheckMetres"/> or the accuracy of the fix when that is larger, <see cref="RecheckInterval"/> passed, or the accuracy became good enough for an answer.</returns>
 	public static bool ShouldRecheck(CheckRecord? last, GpsFix fix, DateTimeOffset now)
 	{
 		ArgumentNullException.ThrowIfNull(fix);
@@ -73,7 +73,8 @@ public static class TrackingRules
 			return true;
 		}
 
-		var moved = GeoMath.Distance(fix.Point, last.Point) >= RecheckMetres;
+		// A position that moves less than its own accuracy is jitter, not a move: indoors it would flip the answer at a zone edge.
+		var moved = GeoMath.Distance(fix.Point, last.Point) >= Math.Max(RecheckMetres, fix.AccuracyMetres);
 		var old = now - last.Time >= RecheckInterval;
 		var better = last.AccuracyMetres > SpotDecider.MaxGpsAccuracyMetres && fix.AccuracyMetres <= SpotDecider.MaxGpsAccuracyMetres;
 		return moved || old || better;

@@ -8,7 +8,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The <see cref="INotifier"/> of the phone over <c>NotificationCompat</c> (ADR-0002). Alerts go to their own channel and a
+/// Purpose     : The <see cref="INotifier"/> of the phone over <c>NotificationCompat</c> (ADR-0002). Alerts go to their own channel, share one notification id so that a new alert replaces the previous one, and a
 ///              tap opens the app. Before Android 13 notifications need no question, so asking only reads whether the user switched
 ///              them off in the settings; from Android 13 the runtime permission is asked in the system dialog, on the main thread.
 /// </summary>
@@ -17,25 +17,6 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// </remarks>
 public sealed class AndroidNotifier : INotifier
 {
-	#region Fields
-	/// <summary>
-	/// The clock whose milliseconds make the id of each alert different.
-	/// </summary>
-	private readonly TimeProvider clock;
-	#endregion
-
-	#region Constructors
-	/// <summary>
-	/// Initializes a new instance of the <see cref="AndroidNotifier"/> class.
-	/// </summary>
-	/// <param name="clock">The clock whose milliseconds make the id of each alert different.</param>
-	public AndroidNotifier(TimeProvider clock)
-	{
-		ArgumentNullException.ThrowIfNull(clock);
-		this.clock = clock;
-	}
-	#endregion
-
 	#region INotifier Implementation
 	/// <inheritdoc />
 	public Task<bool> AreAllowedAsync(CancellationToken cancellationToken = default)
@@ -64,8 +45,8 @@ public sealed class AndroidNotifier : INotifier
 	/// <inheritdoc />
 	public Task NotifyAsync(string title, string body, CancellationToken cancellationToken = default)
 	{
-		var id = ParkingNotifications.AlertIdBase + (int)(clock.GetUtcNow().ToUnixTimeMilliseconds() % 1000);
-		ParkingNotifications.Show(Platform.AppContext, id, ParkingNotifications.AlertsChannelId, title, body);
+		// One fixed id: a new alert replaces the previous one, so a wrong alert cannot pile up with the next.
+		ParkingNotifications.Show(Platform.AppContext, ParkingNotifications.AlertId, ParkingNotifications.AlertsChannelId, title, body);
 		return Task.CompletedTask;
 	}
 	#endregion
