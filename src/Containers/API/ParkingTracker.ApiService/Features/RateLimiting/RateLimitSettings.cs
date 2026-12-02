@@ -4,8 +4,8 @@ namespace ParkingTracker.ApiService.Features.RateLimiting;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The names and limits of the rate limits, in one place: the health policy, the per-address policy of the session endpoints,
-///              the per-address policy of the refresh endpoint, the per-account policy of the authenticated endpoints and the per-account policy of
-///              the profile endpoints.
+///              the per-address policy of the refresh endpoint, the per-account policy of the authenticated endpoints, the per-account policy of
+///              the profile endpoints and the per-account policy of the data endpoints.
 /// </summary>
 public static class RateLimitSettings
 {
@@ -35,6 +35,12 @@ public static class RateLimitSettings
 	/// The name of the policy of the profile endpoints, per account.
 	/// </summary>
 	public const string ProfilePolicyName = "profile";
+
+	/// <summary>
+	/// The name of the policy of the read-only data endpoints, per account: the numbers of <see cref="AccountPolicyName"/> in a bucket of
+	/// its own, so reading map data never uses up the sign-out or the account endpoints.
+	/// </summary>
+	public const string DataPolicyName = "data";
 
 	/// <summary>
 	/// The number of requests the whole API handles at once; more are refused, none waits.

@@ -20,5 +20,13 @@ public interface ICoverageAreaRepository : IAsyncCommandRepository<CoverageArea,
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>A task with the area and its datasets, or <see langword="null"/> when there is none.</returns>
 	Task<CoverageArea?> FindByCodeAsync(AreaCode code, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Lists every area with its published datasets for a read: the areas are not tracked, so a caller that only evaluates their
+	/// freshness neither pays for change tracking nor can save a change by accident.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with the areas ordered by code; empty when none was created yet.</returns>
+	Task<IReadOnlyList<CoverageArea>> ListAsync(CancellationToken cancellationToken = default);
 	#endregion
 }

@@ -9,7 +9,7 @@ namespace ParkingTracker.ApiService.Features.OpenApi;
 /// Date        : 11-2026
 /// Purpose     : Gives each problem response of an operation the example that belongs to its status (docs-api-contracts R10): the
 ///              refused sign-in on the 401 of <c>createSession</c>, a plain 401 on the others, the refusal of the limit on 429, the lost save on 409,
-///              the missing profile on 404, the failed and the missing precondition on 412 and 428, the profile that cannot be read on 500 and
+///              the missing profile on 404, the box with too many rows on 413 of the data endpoints, the stale data on 503, the refused bounding box or other query value on 400 of the data endpoints, the failed and the missing precondition on 412 and 428, the profile that cannot be read on 500 and
 ///              the body that is too large on 413.
 /// </summary>
 public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
@@ -29,6 +29,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	/// The operation whose 401 is the refused refresh.
 	/// </summary>
 	private const string RefreshOperationId = "refreshSession";
+
+	/// <summary>
+	/// The name of the bounding box parameter of the data endpoints.
+	/// </summary>
+	private const string BoundingBoxParameter = "bbox";
 	#endregion
 
 	#region Static Instances
@@ -45,8 +50,19 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		["413"] = new JsonObject { ["title"] = "Request body too large", ["status"] = 413 },
 		["428"] = new JsonObject { ["type"] = "Profile.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." },
 		["429"] = new JsonObject { ["title"] = "Too many requests", ["status"] = 429 },
+		["503"] = new JsonObject { ["type"] = "parking-data-stale", ["title"] = "Parking data is out of date", ["status"] = 503, ["detail"] = "Parking data is out of date: ixelles Zones Stale." },
 		["500"] = new JsonObject { ["type"] = "Profile.Unreadable", ["title"] = "Internal Server Error", ["status"] = 500 },
 	};
+
+	/// <summary>
+	/// The example of a refused bounding box on the data endpoints.
+	/// </summary>
+	private static readonly JsonObject BoundingBoxRefused = new() { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["BoundingBox"] = new JsonArray("The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude.") } };
+
+	/// <summary>
+	/// The example of a box that holds more rows than one answer may carry.
+	/// </summary>
+	private static readonly JsonObject BoxTooLarge = new() { ["type"] = "box-too-large", ["title"] = "Too many rows in the box", ["status"] = 413, ["detail"] = "The bounding box holds more rows than one answer carries. Send a smaller box." };
 
 	/// <summary>
 	/// The example of the refused sign-in.
@@ -75,7 +91,7 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 			if (response is OpenApiResponse concrete
 				&& concrete.Content is not null
 				&& concrete.Content.TryGetValue(ProblemMediaType, out var media)
-				&& ExampleOf(status, operation.OperationId) is { } example)
+				&& ExampleOf(status, operation) is { } example)
 			{
 				media.Example = example.DeepClone();
 			}
@@ -88,10 +104,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	/// Picks the example of a problem response.
 	/// </summary>
 	/// <param name="status">The status code of the response.</param>
-	/// <param name="operationId">The operation the response belongs to.</param>
+	/// <param name="operation">The operation the response belongs to.</param>
 	/// <returns>The example, or <see langword="null"/> when the status has none.</returns>
-	private static JsonObject? ExampleOf(string status, string? operationId)
+	private static JsonObject? ExampleOf(string status, OpenApiOperation operation)
 	{
+		var operationId = operation.OperationId;
 		if (string.Equals(status, "401", StringComparison.Ordinal) && string.Equals(operationId, SignInOperationId, StringComparison.Ordinal))
 		{
 			return SignInRefused;
@@ -102,7 +119,47 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 			return RefreshRefused;
 		}
 
+		if (DataParameterOf(operation) is { } parameter)
+		{
+			if (string.Equals(status, "400", StringComparison.Ordinal))
+			{
+				return ValidationExample(parameter);
+			}
+
+			if (string.Equals(status, "413", StringComparison.Ordinal) && string.Equals(parameter, BoundingBoxParameter, StringComparison.Ordinal))
+			{
+				return BoxTooLarge;
+			}
+		}
+
 		return ByStatus.GetValueOrDefault(status);
+	}
+
+	/// <summary>
+	/// Finds the query parameter of a data endpoint that a problem is about: the box first, then the municipality, the code and the moment.
+	/// </summary>
+	/// <param name="operation">The operation.</param>
+	/// <returns>The name of the parameter, or <see langword="null"/> when the operation has none of them.</returns>
+	private static string? DataParameterOf(OpenApiOperation operation)
+	{
+		string[] known = [BoundingBoxParameter, "municipality", "code", "at"];
+		return known.FirstOrDefault(name => operation.Parameters?.Any(parameter => string.Equals(parameter.Name, name, StringComparison.Ordinal)) == true);
+	}
+
+	/// <summary>
+	/// Builds the example of a refused query value.
+	/// </summary>
+	/// <param name="parameter">The name of the parameter.</param>
+	/// <returns>The example.</returns>
+	private static JsonObject ValidationExample(string parameter)
+	{
+		if (string.Equals(parameter, BoundingBoxParameter, StringComparison.Ordinal))
+		{
+			return BoundingBoxRefused;
+		}
+
+		var key = $"{char.ToUpperInvariant(parameter[0])}{parameter[1..]}";
+		return new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { [key] = new JsonArray($"The {parameter} value is not valid.") } };
 	}
 	#endregion
 }

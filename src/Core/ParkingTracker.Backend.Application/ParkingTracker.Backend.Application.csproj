@@ -8,6 +8,8 @@
     <ProjectReference Include="..\ParkingTracker.Domain\ParkingTracker.Domain.csproj" />
     <!-- The v1 transport records of the API; the profile document is validated and stored from them. -->
     <ProjectReference Include="..\ParkingTracker.Contracts\ParkingTracker.Contracts.csproj" />
+    <!-- Domain-only parsers shared with the phone (ADR-0034): the server applies the same InForce time filter to the stored validity texts. -->
+    <ProjectReference Include="..\..\Infrastructure\ParkingTracker.Infrastructure.Upstream\ParkingTracker.Infrastructure.Upstream.csproj" />
   </ItemGroup>
 
   <ItemGroup>

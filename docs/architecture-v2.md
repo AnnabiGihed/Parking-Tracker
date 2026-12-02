@@ -1056,7 +1056,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
 | `GET /address-points?bbox=` | signed-in user | address points and `freshness` |
-| `GET /parking-rules?code=` | signed-in user | rules by code (all when omitted) and `freshness` |
+| `GET /parking-rules?code=&at=` | signed-in user | rules in force at `at` (now when omitted), by code (all when omitted), and `freshness` |
 | `GET /works?bbox=&at=` | signed-in user | roadworks and events active at `at` |
 | `GET /car-parks?bbox=`, `GET /charging-points?bbox=` | signed-in user | map markers and `asOf` |
 | `GET /official-lists/status` | signed-in user | City document status (Ok, Changed, Unverified) and checked at |
@@ -1078,6 +1078,38 @@ read context that joins `published_datasets` to the row tables, so a query never
 breaking change creates `v2` beside `v1`, and `v1` stays until the last app version that uses it is below 5 % of
 active installs. The full operation descriptions, schemas and examples follow `docs-api-contracts` and live in the
 OpenAPI document, not here.
+
+As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no admin):
+
+- **Box.** `bbox` is `minLon,minLat,maxLon,maxLat`, inside the Brussels box (50.75 to 50.93, 4.23 to 4.49, edges
+  included), minimum below maximum, at most 0.08 degrees of longitude by 0.05 degrees of latitude (about 5.6 km by
+  5.5 km). Anything else is `400` with a validation problem that never repeats the box.
+- **Row cap.** A box answers at most as many rows as the phone asks upstream for the same layer: 3000 street
+  surfaces, 5000 of every other box layer (spaces, mailles, address points, works, car parks, charging points). The
+  server reads one row more than the cap; when that row exists the answer is `413` with the problem type
+  `box-too-large` and no body about the box, so the phone sends a smaller box instead of drawing truncated data. A
+  box with exactly the cap is served.
+- **Time.** `at` is an ISO 8601 moment with an offset (one without is read as UTC) and defaults to now; it is read as
+  text by the validator, so a value that is not a moment is `400` without being echoed. Rules and works
+  use `ParkingRuleParser.InForce`, `WorkItemParser.RoadworksInForce` and `EventsInForce` of ADR-0034 on the stored
+  validity texts, with the moment in Brussels time.
+- **Freshness.** Every answer carries `freshness` (`areaCode`, `source`, `verifiedAt`, `status`) for each dataset
+  used. Any dataset that is Stale, Failing or Missing, or no published dataset at all, is `503` with the problem type
+  `parking-data-stale`. The areas have no outline in the server, so every area that published the source counts, not
+  only the areas the box touches (3.3, 10.2). Known gap until S6 pull request 8: a box that crosses into an area
+  with no published dataset (another municipality than the Bruxelles pilot) answers with the rows it has instead of
+  `503` Missing; pull request 8 stores the UrbIS area outlines and makes any box touching an uncovered area `503`. No
+  phone reads these endpoints before S9. Car parks and charging points use their 7 days, roadworks 3 hours, the
+  City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the statuses.
+- **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
+  (the box, the code, and the moment: the exact instant when `at` is given, the minute when it defaults to now); `Cache-Control: private, max-age=300`; `304` for a matching
+  `If-None-Match` (weak tags, lists and `*` accepted), decided after the freshness check so stale data is never `304`.
+  `503` is `no-store`; `/freshness` is `private, no-cache`.
+- **Limit.** The `data` policy: a token bucket per account of 120 requests per minute with a burst of 30, its own
+  bucket apart from `/me` and the profile.
+- **Official documents.** `GET /official-lists/status` returns the stored fingerprints and when they were checked; the
+  phone decides Ok or Changed by comparing them with the fingerprints its lists were built from, and the stale `503`
+  is its Unverified.
 
 ### 5.6 Jobs design and run history
 

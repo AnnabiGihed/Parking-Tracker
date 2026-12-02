@@ -122,6 +122,1188 @@
         ]
       }
     },
+    "/api/v1/freshness": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the freshness of every area",
+        "description": "Returns, for every coverage area, the sources its refresh jobs publish with the moment each was last verified and its status: Fresh, Stale, Failing or Missing. It answers whatever the statuses are, and is not cached. Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getFreshness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshnessReportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/official-lists/status": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the official City documents as last checked",
+        "description": "Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than seven hours is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getOfficialListsStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficialListsStatusResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/car-parks": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the car parks of a box",
+        "description": "Returns the published car parks inside the bounding box bbox as map markers, with asOf (when the data was last verified) and the freshness of the dataset. Fresh for seven days; older data is 503 with the problem type parking-data-stale. Same box limits and caching as the zones. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getCarParks",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarParksResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/charging-points": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the charging points of a box",
+        "description": "Returns the published charging points inside the bounding box bbox as map markers, with asOf (when the data was last verified) and the freshness of the dataset. Fresh for seven days; older data is 503 with the problem type parking-data-stale. Same box limits and caching as the zones. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getChargingPoints",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChargingPointsResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/parking-rules": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the parking rules in force",
+        "description": "Returns the parking rules in force at the moment at (ISO 8601 with an offset, for example 2026-12-02T09:30:00+01:00; a value without an offset is read as UTC; now when omitted), for the zone code or for every code when it is omitted. When several rules of a code are in force, the one that started last wins. The answer carries the freshness of the rules dataset; stale, failing or missing data is 503 with the problem type parking-data-stale. The ETag changes with the snapshot and with the exact at, or with the minute when at is omitted. Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getParkingRules",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkingRulesResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Code": [
+                      "The code value is not valid."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/works": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the roadworks active at a moment",
+        "description": "Returns the roadworks and events that intersect the bounding box bbox and are active at the moment at (ISO 8601 with an offset; a value without an offset is read as UTC; now when omitted). Roadworks are compared by the Brussels date of the moment, events by their start and end instants. Same box limits, caching and 503 rule as the zones; roadworks are fresh for three hours. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getWorks",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorksResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/zones": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the street surfaces of a box",
+        "description": "Returns the published street surfaces that intersect the bounding box bbox, with their zone and the freshness of every dataset used. Geometries are in EPSG:3857 as upstream sent them. The box is minLon,minLat,maxLon,maxLat in EPSG:4326, inside the Brussels region and at most 0.08 degrees of longitude by 0.05 degrees of latitude (400 otherwise). When a dataset is stale, failing or missing, the answer is 503 with the problem type parking-data-stale. The ETag is a hash of the snapshots served; a matching If-None-Match answers 304. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getZones",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonesResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reserved-spaces": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the reserved spaces of a box",
+        "description": "Returns the published on-street spaces inside the bounding box bbox with their reservation type and the freshness of the dataset. Same box limits, caching and 503 rule as the zones. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getReservedSpaces",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservedSpacesResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailles": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the mailles of a box",
+        "description": "Returns the published mailles that intersect the bounding box bbox, geometries in EPSG:3857, with the freshness of every dataset used. Same box limits, caching and 503 rule as the zones. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getMailles",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaillesResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mailles/options": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the maille options of a municipality",
+        "description": "Returns one option per zone code of the published mailles of the municipality, for the card form. A municipality with no published mailles answers 503 like data that is not fresh. Same caching and 503 rule as the zones. Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getMailleOptions",
+        "parameters": [
+          {
+            "name": "municipality",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailleOptionsResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The municipality value is not valid."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/address-points": {
+      "get": {
+        "tags": [
+          "Parking data"
+        ],
+        "summary": "Get the address points of a box",
+        "description": "Returns the published address points inside the bounding box bbox, positions in EPSG:3857, with the freshness of every dataset used. Same box limits, caching and 503 rule as the zones. A box with more rows than the cap of its source (3000 street surfaces, 5000 of every other layer) is 413 with the problem type box-too-large (send a smaller box). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getAddressPoints",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressPointsResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "box-too-large",
+                  "title": "Too many rows in the box",
+                  "status": 413,
+                  "detail": "The bounding box holds more rows than one answer carries. Send a smaller box."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/profile": {
       "get": {
         "tags": [
@@ -662,6 +1844,262 @@
   },
   "components": {
     "schemas": {
+      "AddressPointResponse": {
+        "required": [
+          "houseLetter",
+          "houseNumber",
+          "text",
+          "x",
+          "y"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "houseNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "houseLetter": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AddressPointsResponse": {
+        "required": [
+          "addressPoints",
+          "freshness"
+        ],
+        "type": "object",
+        "properties": {
+          "addressPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddressPointResponse"
+            }
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "addressPoints": [
+            {
+              "text": "Rue de la Loi",
+              "houseNumber": 16,
+              "houseLetter": "",
+              "x": 484600.5,
+              "y": 6593000.25
+            }
+          ],
+          "freshness": [
+            {
+              "areaCode": "bruxelles",
+              "source": "AddressPoints",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "CarParkResponse": {
+        "required": [
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "string",
+            "nullable": true
+          },
+          "disabledCapacity": {
+            "type": "string",
+            "nullable": true
+          },
+          "operator": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxHeight": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarParksResponse": {
+        "required": [
+          "asOf",
+          "carParks",
+          "freshness"
+        ],
+        "type": "object",
+        "properties": {
+          "carParks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarParkResponse"
+            }
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "carParks": [
+            {
+              "latitude": 50.8467,
+              "longitude": 4.3525,
+              "name": "Parking Centre",
+              "address": "Place de la Bourse 1",
+              "capacity": "500",
+              "disabledCapacity": "10",
+              "operator": "Interparking",
+              "phone": null,
+              "maxHeight": "2.0 m"
+            }
+          ],
+          "asOf": "2026-12-02T03:00:00+00:00",
+          "freshness": [
+            {
+              "areaCode": "region",
+              "source": "CarParks",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "ChargingPointResponse": {
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "operator": {
+            "type": "string",
+            "nullable": true
+          },
+          "points": {
+            "type": "string",
+            "nullable": true
+          },
+          "power": {
+            "type": "string",
+            "nullable": true
+          },
+          "standard": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChargingPointsResponse": {
+        "required": [
+          "asOf",
+          "chargingPoints",
+          "freshness"
+        ],
+        "type": "object",
+        "properties": {
+          "chargingPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChargingPointResponse"
+            }
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "chargingPoints": [
+            {
+              "latitude": 50.8467,
+              "longitude": 4.3525,
+              "operator": "Blue Corner",
+              "points": "2",
+              "power": "22 kW",
+              "standard": "Type 2",
+              "type": "AC"
+            }
+          ],
+          "asOf": "2026-12-02T03:00:00+00:00",
+          "freshness": [
+            {
+              "areaCode": "region",
+              "source": "Chargers",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
       "CreateSessionRequest": {
         "required": [
           "idToken"
@@ -675,6 +2113,215 @@
         "additionalProperties": false,
         "example": {
           "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>"
+        }
+      },
+      "FreshnessEntryResponse": {
+        "required": [
+          "areaCode",
+          "source",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "areaCode": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "areaCode": "ixelles",
+          "source": "Zones",
+          "verifiedAt": "2026-12-02T03:00:00+00:00",
+          "status": "Fresh"
+        }
+      },
+      "FreshnessReportResponse": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "entries": [
+            {
+              "areaCode": "ixelles",
+              "source": "Zones",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            },
+            {
+              "areaCode": "region",
+              "source": "Works",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "MailleOptionResponse": {
+        "required": [
+          "zoneCode"
+        ],
+        "type": "object",
+        "properties": {
+          "zoneCode": {
+            "type": "string"
+          },
+          "nameFrench": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "MailleOptionsResponse": {
+        "required": [
+          "freshness",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailleOptionResponse"
+            }
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "options": [
+            {
+              "zoneCode": "A1",
+              "nameFrench": "Maille A1"
+            }
+          ],
+          "freshness": [
+            {
+              "areaCode": "bruxelles",
+              "source": "Mailles",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "MailleResponse": {
+        "required": [
+          "polygons",
+          "zoneCode"
+        ],
+        "type": "object",
+        "properties": {
+          "zoneCode": {
+            "type": "string"
+          },
+          "nameFrench": {
+            "type": "string",
+            "nullable": true
+          },
+          "polygons": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "MaillesResponse": {
+        "required": [
+          "freshness",
+          "mailles"
+        ],
+        "type": "object",
+        "properties": {
+          "mailles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailleResponse"
+            }
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "mailles": [
+            {
+              "zoneCode": "A1",
+              "nameFrench": "Maille A1",
+              "polygons": [
+                [
+                  [
+                    [
+                      484500,
+                      6592900
+                    ],
+                    [
+                      484700,
+                      6592900
+                    ],
+                    [
+                      484700,
+                      6593100
+                    ],
+                    [
+                      484500,
+                      6592900
+                    ]
+                  ]
+                ]
+              ]
+            }
+          ],
+          "freshness": [
+            {
+              "areaCode": "bruxelles",
+              "source": "Mailles",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
         }
       },
       "MeResponse": {
@@ -710,6 +2357,218 @@
           "lastSeenOn": "2026-11-20",
           "activeSessionCount": 1
         }
+      },
+      "OfficialDocumentResponse": {
+        "required": [
+          "length",
+          "sha256",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "eTag": {
+            "type": "string",
+            "nullable": true
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastModified": {
+            "type": "string",
+            "nullable": true
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OfficialListsStatusResponse": {
+        "required": [
+          "checkedAt",
+          "documents",
+          "freshness"
+        ],
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficialDocumentResponse"
+            }
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "documents": [
+            {
+              "url": "https://www.bruxelles.be/sector-list.pdf",
+              "eTag": "\"abc\"",
+              "length": 123456,
+              "lastModified": "Tue, 01 Dec 2026 08:00:00 GMT",
+              "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          ],
+          "checkedAt": "2026-12-02T06:00:00+00:00",
+          "freshness": [
+            {
+              "areaCode": "bruxelles",
+              "source": "CityDocuments",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "ParkingRuleResponse": {
+        "required": [
+          "code",
+          "paidDays",
+          "paidOnHolidays"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "zoneType": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "paidDays": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startHour": {
+            "type": "string",
+            "nullable": true
+          },
+          "endHour": {
+            "type": "string",
+            "nullable": true
+          },
+          "paidOnHolidays": {
+            "type": "boolean"
+          },
+          "charge60": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "freeTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "maxTime": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ParkingRulesResponse": {
+        "required": [
+          "at",
+          "freshness",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParkingRuleResponse"
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "rules": [
+            {
+              "code": "A1",
+              "zoneType": "Payable",
+              "name": "Zone A1",
+              "paidDays": [
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday"
+              ],
+              "startHour": "09:00",
+              "endHour": "18:00",
+              "paidOnHolidays": false,
+              "charge60": 2.5,
+              "freeTime": null,
+              "maxTime": 120,
+              "fee": null
+            }
+          ],
+          "at": "2026-12-02T09:30:00+01:00",
+          "freshness": [
+            {
+              "areaCode": "region",
+              "source": "Rules",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "PointResponse": {
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "ProblemDetails": {
         "type": "object",
@@ -1066,6 +2925,68 @@
           "refreshToken": "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE"
         }
       },
+      "ReservedSpaceResponse": {
+        "required": [
+          "latitude",
+          "longitude",
+          "reservationType"
+        ],
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservationType": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReservedSpacesResponse": {
+        "required": [
+          "freshness",
+          "spaces"
+        ],
+        "type": "object",
+        "properties": {
+          "spaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservedSpaceResponse"
+            }
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "spaces": [
+            {
+              "latitude": 50.8467,
+              "longitude": 4.3525,
+              "reservationType": 4
+            }
+          ],
+          "freshness": [
+            {
+              "areaCode": "bruxelles",
+              "source": "Spaces",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
       "SessionResponse": {
         "required": [
           "accessToken",
@@ -1148,6 +3069,236 @@
           }
         },
         "additionalProperties": {}
+      },
+      "WorkItemResponse": {
+        "required": [
+          "by",
+          "kind",
+          "link",
+          "title",
+          "where"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointResponse"
+            },
+            "nullable": true
+          },
+          "polygons": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                }
+              }
+            },
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "by": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorksResponse": {
+        "required": [
+          "at",
+          "freshness",
+          "works"
+        ],
+        "type": "object",
+        "properties": {
+          "works": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItemResponse"
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "works": [
+            {
+              "kind": "Works",
+              "points": [
+                {
+                  "latitude": 50.8467,
+                  "longitude": 4.3525
+                }
+              ],
+              "polygons": null,
+              "title": "Resurfacing",
+              "where": "Rue de la Loi",
+              "to": "2026-12-20",
+              "from": "2026-12-01",
+              "by": "Brussels Mobility",
+              "link": ""
+            }
+          ],
+          "at": "2026-12-02T09:30:00+01:00",
+          "freshness": [
+            {
+              "areaCode": "region",
+              "source": "Works",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "ZoneSurfaceResponse": {
+        "required": [
+          "dutchName",
+          "frenchName",
+          "municipality",
+          "polygons"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "frenchName": {
+            "type": "string"
+          },
+          "dutchName": {
+            "type": "string"
+          },
+          "municipality": {
+            "type": "string"
+          },
+          "colourCode": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "zoneCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "polygons": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ZonesResponse": {
+        "required": [
+          "freshness",
+          "zones"
+        ],
+        "type": "object",
+        "properties": {
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZoneSurfaceResponse"
+            }
+          },
+          "freshness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "zones": [
+            {
+              "id": "Z-1",
+              "frenchName": "Rue de la Loi",
+              "dutchName": "Wetstraat",
+              "municipality": "Bruxelles",
+              "colourCode": 3,
+              "zoneCode": "A1",
+              "polygons": [
+                [
+                  [
+                    [
+                      484500,
+                      6592900
+                    ],
+                    [
+                      484700,
+                      6592900
+                    ],
+                    [
+                      484700,
+                      6593100
+                    ],
+                    [
+                      484500,
+                      6592900
+                    ]
+                  ]
+                ]
+              ]
+            }
+          ],
+          "freshness": [
+            {
+              "areaCode": "bruxelles",
+              "source": "Zones",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
       }
     },
     "securitySchemes": {
@@ -1162,6 +3313,9 @@
   "tags": [
     {
       "name": "Account"
+    },
+    {
+      "name": "Parking data"
     },
     {
       "name": "Profile"

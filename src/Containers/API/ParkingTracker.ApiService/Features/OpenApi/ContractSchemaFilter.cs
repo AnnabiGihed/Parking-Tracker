@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.Contracts.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Contracts.Features.Sessions;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -62,6 +63,80 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["card"] = null,
 			["cleared"] = new JsonObject { ["work"] = "2026-11-20T09:00:00+00:00" },
 		},
+		[typeof(FreshnessEntryResponse)] = FreshnessEntry("ixelles", "Zones"),
+		[typeof(FreshnessReportResponse)] = new JsonObject { ["entries"] = new JsonArray(FreshnessEntry("ixelles", "Zones"), FreshnessEntry("region", "Works")) },
+		[typeof(ZonesResponse)] = new JsonObject
+		{
+			["zones"] = new JsonArray(new JsonObject
+			{
+				["id"] = "Z-1",
+				["frenchName"] = "Rue de la Loi",
+				["dutchName"] = "Wetstraat",
+				["municipality"] = "Bruxelles",
+				["colourCode"] = 3,
+				["zoneCode"] = "A1",
+				["polygons"] = Polygon(),
+			}),
+			["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Zones")),
+		},
+		[typeof(ReservedSpacesResponse)] = new JsonObject { ["spaces"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["reservationType"] = 4 }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Spaces")) },
+		[typeof(MaillesResponse)] = new JsonObject { ["mailles"] = new JsonArray(new JsonObject { ["zoneCode"] = "A1", ["nameFrench"] = "Maille A1", ["polygons"] = Polygon() }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Mailles")) },
+		[typeof(MailleOptionsResponse)] = new JsonObject { ["options"] = new JsonArray(new JsonObject { ["zoneCode"] = "A1", ["nameFrench"] = "Maille A1" }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Mailles")) },
+		[typeof(AddressPointsResponse)] = new JsonObject { ["addressPoints"] = new JsonArray(new JsonObject { ["text"] = "Rue de la Loi", ["houseNumber"] = 16, ["houseLetter"] = string.Empty, ["x"] = 484600.5, ["y"] = 6593000.25 }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "AddressPoints")) },
+		[typeof(ParkingRulesResponse)] = new JsonObject
+		{
+			["rules"] = new JsonArray(new JsonObject
+			{
+				["code"] = "A1",
+				["zoneType"] = "Payable",
+				["name"] = "Zone A1",
+				["paidDays"] = new JsonArray("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"),
+				["startHour"] = "09:00",
+				["endHour"] = "18:00",
+				["paidOnHolidays"] = false,
+				["charge60"] = 2.5,
+				["freeTime"] = null,
+				["maxTime"] = 120,
+				["fee"] = null,
+			}),
+			["at"] = "2026-12-02T09:30:00+01:00",
+			["freshness"] = new JsonArray(FreshnessEntry("region", "Rules")),
+		},
+		[typeof(WorksResponse)] = new JsonObject
+		{
+			["works"] = new JsonArray(new JsonObject
+			{
+				["kind"] = "Works",
+				["points"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525 }),
+				["polygons"] = null,
+				["title"] = "Resurfacing",
+				["where"] = "Rue de la Loi",
+				["to"] = "2026-12-20",
+				["from"] = "2026-12-01",
+				["by"] = "Brussels Mobility",
+				["link"] = string.Empty,
+			}),
+			["at"] = "2026-12-02T09:30:00+01:00",
+			["freshness"] = new JsonArray(FreshnessEntry("region", "Works")),
+		},
+		[typeof(CarParksResponse)] = new JsonObject
+		{
+			["carParks"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["name"] = "Parking Centre", ["address"] = "Place de la Bourse 1", ["capacity"] = "500", ["disabledCapacity"] = "10", ["operator"] = "Interparking", ["phone"] = null, ["maxHeight"] = "2.0 m" }),
+			["asOf"] = "2026-12-02T03:00:00+00:00",
+			["freshness"] = new JsonArray(FreshnessEntry("region", "CarParks")),
+		},
+		[typeof(ChargingPointsResponse)] = new JsonObject
+		{
+			["chargingPoints"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["operator"] = "Blue Corner", ["points"] = "2", ["power"] = "22 kW", ["standard"] = "Type 2", ["type"] = "AC" }),
+			["asOf"] = "2026-12-02T03:00:00+00:00",
+			["freshness"] = new JsonArray(FreshnessEntry("region", "Chargers")),
+		},
+		[typeof(OfficialListsStatusResponse)] = new JsonObject
+		{
+			["documents"] = new JsonArray(new JsonObject { ["url"] = "https://www.bruxelles.be/sector-list.pdf", ["eTag"] = "\"abc\"", ["length"] = 123456, ["lastModified"] = "Tue, 01 Dec 2026 08:00:00 GMT", ["sha256"] = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }),
+			["checkedAt"] = "2026-12-02T06:00:00+00:00",
+			["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "CityDocuments")),
+		},
 		[typeof(ProblemDetails)] = new JsonObject { ["type"] = "Error.Code", ["title"] = "Short title of the problem", ["status"] = 400, ["detail"] = "What went wrong, without private data." },
 	};
 	#endregion
@@ -95,6 +170,30 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Builds the example of one freshness entry.
+	/// </summary>
+	/// <param name="area">The area code.</param>
+	/// <param name="source">The source.</param>
+	/// <returns>The example.</returns>
+	private static JsonObject FreshnessEntry(string area, string source)
+	{
+		return new JsonObject { ["areaCode"] = area, ["source"] = source, ["verifiedAt"] = "2026-12-02T03:00:00+00:00", ["status"] = "Fresh" };
+	}
+
+	/// <summary>
+	/// Builds the example of a surface: one polygon of one ring of EPSG:3857 positions.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonArray Polygon()
+	{
+		return new JsonArray(new JsonArray(new JsonArray(
+			new JsonArray(484500.0, 6592900.0),
+			new JsonArray(484700.0, 6592900.0),
+			new JsonArray(484700.0, 6593100.0),
+			new JsonArray(484500.0, 6592900.0))));
+	}
+
 	/// <summary>
 	/// Tells whether a property of a contract record may be <see langword="null"/>, so it is not listed as required.
 	/// </summary>

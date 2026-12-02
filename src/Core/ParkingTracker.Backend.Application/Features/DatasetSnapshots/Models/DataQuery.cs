@@ -12,4 +12,5 @@ namespace ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 /// </summary>
 /// <param name="Area">The area to read, or <see langword="null"/> for every area.</param>
 /// <param name="Box">The bounding box in EPSG:4326, or <see langword="null"/> for every row; ignored by sources whose rows have no geometry.</param>
-public sealed record DataQuery(AreaCode? Area = null, GeoBox? Box = null);
+/// <param name="RowLimit">The most rows to return, or <see langword="null"/> for no limit; the reader reads one more to tell whether the limit was exceeded.</param>
+public sealed record DataQuery(AreaCode? Area = null, GeoBox? Box = null, int? RowLimit = null);

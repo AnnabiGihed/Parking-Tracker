@@ -146,11 +146,11 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 	/// <typeparam name="TRow">The row type of the table.</typeparam>
 	/// <typeparam name="TResult">The type the rows are turned into.</typeparam>
 	/// <param name="source">The source whose published datasets are read.</param>
-	/// <param name="query">The area and the box to read.</param>
+	/// <param name="query">The area, the box and the row limit to read; one row more than the limit is read to tell that it was exceeded.</param>
 	/// <param name="spatialFilter">Makes the filter of rows that intersect a rectangle, or <see langword="null"/> for a table without geometry.</param>
 	/// <param name="toResult">Turns a stored row into its result.</param>
 	/// <param name="cancellationToken">Cancels the read.</param>
-	/// <returns>The rows and the datasets.</returns>
+	/// <returns>The rows (at most the limit) with <see cref="PublishedRows{TRow}.Exceeded"/> set when there were more, and the datasets.</returns>
 	private async Task<PublishedRows<TResult>> ReadAsync<TRow, TResult>(
 		SourceKind source,
 		DataQuery query,
@@ -182,10 +182,14 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 			rows = rows.Where(spatialFilter(SnapshotGeometry.ToRectangle(box)));
 		}
 
-		var stored = await rows.OrderBy(row => row.SnapshotId).ThenBy(row => row.Ordinal).ToListAsync(cancellationToken).ConfigureAwait(false);
+		var ordered = rows.OrderBy(row => row.SnapshotId).ThenBy(row => row.Ordinal);
+		var limit = query.RowLimit;
+		var stored = await (limit is { } cap ? ordered.Take(cap + 1) : ordered).ToListAsync(cancellationToken).ConfigureAwait(false);
+		var exceeded = limit is { } maximum && stored.Count > maximum;
 		return new PublishedRows<TResult>(
-			[.. stored.Select(toResult)],
-			[.. sources.Select(found => new PublishedSource(found.AreaCode, found.SnapshotId, found.VerifiedAtUtc))]);
+			[.. stored.Take(limit ?? stored.Count).Select(toResult)],
+			[.. sources.Select(found => new PublishedSource(found.AreaCode, found.SnapshotId, found.VerifiedAtUtc))],
+			exceeded);
 	}
 
 	/// <summary>

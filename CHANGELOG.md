@@ -36,6 +36,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   account asks "Remove and continue" or "Cancel" (which signs that account out and keeps the data). Deleting the
   account now also removes its data from the phone, and the account sheet shows a retry when that fails.
 - Step 3 of the phone database schema adds the `sync_state` table that the profile sync uses.
+- The API's read-only parking data endpoints, which the app will use from S9: `GET /api/v1/zones`,
+  `/reserved-spaces`, `/mailles` (and `/mailles/options`), `/address-points`, `/parking-rules` (`code`, `at`), `/works`
+  (`bbox`, `at`), `/car-parks`, `/charging-points`, `/official-lists/status` and `/freshness`. Every answer says how
+  fresh each dataset is, a stale or missing dataset answers `503`, and unchanged answers are `304` through a strong
+  `ETag`. Signed-in drivers only, limited per account to 120 requests per minute with a burst of 30.
 - The API's profile endpoints, which the app will use to sync the places, vehicle and residents' card: `GET
   /api/v1/me/profile` (the decrypted document with the revision as a strong `ETag`, `304` for a matching
   `If-None-Match`, `404` when there is none) and `PUT /api/v1/me/profile` (`If-Match` with the revision, or

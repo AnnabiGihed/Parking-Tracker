@@ -11,4 +11,5 @@ namespace ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 /// <typeparam name="TRow">The type of the rows.</typeparam>
 /// <param name="Rows">The rows, in the order of their snapshot and position.</param>
 /// <param name="Sources">The published datasets that were read, ordered by area code.</param>
-public sealed record PublishedRows<TRow>(IReadOnlyList<TRow> Rows, IReadOnlyList<PublishedSource> Sources);
+/// <param name="Exceeded"><see langword="true"/> when the query had a row limit and more rows matched; <paramref name="Rows"/> then holds the first rows up to the limit.</param>
+public sealed record PublishedRows<TRow>(IReadOnlyList<TRow> Rows, IReadOnlyList<PublishedSource> Sources, bool Exceeded = false);
