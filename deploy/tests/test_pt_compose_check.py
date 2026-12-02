@@ -40,6 +40,12 @@ ACCEPTED_CONFIG = {
     "secrets": {"api_connection": {"name": "parking-tracker_api_connection", "file": f"{SECRETS}/app/api_connection"}},
     "x-hardened": {"read_only": True},
 }
+JOBS_SERVICE = {**ACCEPTED_SERVICE, "networks": {"data": None, "egress": None}}
+EGRESS_CONFIG = {
+    **ACCEPTED_CONFIG,
+    "services": {"api": ACCEPTED_SERVICE, "jobs": JOBS_SERVICE},
+    "networks": {**ACCEPTED_CONFIG["networks"], "egress": {"name": "parking-tracker_egress", "ipam": {}}},
+}
 
 
 def config_with(**service_changes: object) -> dict:
@@ -144,6 +150,56 @@ class TopLevelTests(unittest.TestCase):
                 self.assertTrue(refused(config))
 
 
+class EgressTests(unittest.TestCase):
+    """What the check accepts and refuses on the outbound network."""
+
+    @staticmethod
+    def egress_config(service: str = "jobs", networks: dict | None = None) -> dict:
+        """Return the egress configuration with one service named `service` on the given networks."""
+        config = copy.deepcopy(EGRESS_CONFIG)
+        del config["services"]["jobs"]
+        config["services"][service] = {**copy.deepcopy(JOBS_SERVICE), "networks": networks or {"data": None, "egress": None}}
+        return config
+
+    def test_jobs_on_data_and_egress_is_accepted(self) -> None:
+        self.assertEqual(pt_compose_check.config_findings(EGRESS_CONFIG), [])
+
+    def test_shadow_on_egress_is_accepted(self) -> None:
+        self.assertEqual(pt_compose_check.config_findings(self.egress_config("shadow")), [])
+
+    def test_other_services_on_egress_are_refused(self) -> None:
+        for name in ("api", "migrator", "postgres", "admin"):
+            with self.subTest(service=name):
+                config = copy.deepcopy(EGRESS_CONFIG)
+                config["services"].pop("api", None)
+                config["services"][name] = {**copy.deepcopy(JOBS_SERVICE)}
+                self.assertTrue(refused(config))
+
+    def test_a_service_on_egress_and_web_is_refused(self) -> None:
+        config = self.egress_config(networks={"egress": None, "web": None})
+        self.assertTrue(refused(config))
+
+    def test_an_internal_egress_network_is_refused(self) -> None:
+        config = copy.deepcopy(EGRESS_CONFIG)
+        config["networks"]["egress"]["internal"] = True
+        self.assertTrue(refused(config))
+
+    def test_an_egress_network_with_a_foreign_name_or_driver_options_is_refused(self) -> None:
+        for change in ({"name": "raidmanager-prod_default"}, {"external": True},
+                       {"driver_opts": {"com.docker.network.bridge.name": "br0"}},
+                       {"ipam": {"config": [{"subnet": "10.0.0.0/8"}]}}):
+            with self.subTest(change=change):
+                config = copy.deepcopy(EGRESS_CONFIG)
+                config["networks"]["egress"].update(change)
+                self.assertTrue(refused(config))
+
+    def test_another_outbound_network_is_refused(self) -> None:
+        config = copy.deepcopy(EGRESS_CONFIG)
+        config["networks"]["outside"] = {"name": "parking-tracker_outside", "ipam": {}}
+        config["services"]["jobs"]["networks"] = {"data": None, "outside": None}
+        self.assertTrue(refused(config))
+
+
 class RawTests(unittest.TestCase):
     """The check of the unrendered file."""
 
@@ -198,7 +254,8 @@ class RepositoryComposeFileTests(unittest.TestCase):
         if shutil.which("docker") is None:
             self.skipTest("docker is not installed")
         env = dict(os.environ, PT_SECRETS=SECRETS, API_IMAGE="api@sha256:" + "0" * 64,
-                   MIGRATOR_IMAGE="migrator@sha256:" + "0" * 64)
+                   MIGRATOR_IMAGE="migrator@sha256:" + "0" * 64, JOBS_IMAGE="jobs@sha256:" + "0" * 64,
+                   RELEASE="sha-0123456789ab")
         result = subprocess.run(
             ["docker", "compose", "-f", str(DEPLOY_DIR / "compose.yaml"), "--profile", "migrate", "config",
              "--format", "json", "--no-env-resolution"],

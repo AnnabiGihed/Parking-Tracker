@@ -10,7 +10,8 @@ namespace ParkingTracker.Testing.PostgreSql;
 /// Date        : 11-2026
 /// Purpose     : A throw-away PostgreSQL server with PostGIS for the tests that need the real database (ADR-0025). It creates the two
 ///              roles the server has: an owner that migrates and a less-privileged role that the API serves with, so a test that
-///              forgets a grant fails here and not in production. Each test takes its own database, so tests do not share state.
+///              forgets a grant fails here and not in production. The jobs role and the shadow role (which cannot sign in) exist
+///              too, and the server policy of <c>roles.sql</c> and <c>grants.sql</c> can be applied to a database. Each test takes its own database, so tests do not share state.
 ///              The role passwords are generated for the run; nothing secret is stored.
 /// </summary>
 public sealed class PostgisServer : IAsyncLifetime
@@ -30,6 +31,21 @@ public sealed class PostgisServer : IAsyncLifetime
 	/// The name of the less-privileged role.
 	/// </summary>
 	public const string ApiRole = "pt_api";
+
+	/// <summary>
+	/// The name of the role of the jobs host.
+	/// </summary>
+	public const string JobsRole = "pt_jobs";
+
+	/// <summary>
+	/// The name of the role of the shadow comparison, which cannot sign in yet.
+	/// </summary>
+	public const string ShadowRole = "pt_shadow";
+
+	/// <summary>
+	/// The line of <c>roles.sql</c> after which the statements apply to the application database.
+	/// </summary>
+	private const string ConnectLine = "\\connect parkingdata";
 	#endregion
 
 	#region Fields
@@ -49,6 +65,11 @@ public sealed class PostgisServer : IAsyncLifetime
 	private readonly string apiPassword = Guid.NewGuid().ToString("N");
 
 	/// <summary>
+	/// The generated password of the jobs role.
+	/// </summary>
+	private readonly string jobsPassword = Guid.NewGuid().ToString("N");
+
+	/// <summary>
 	/// The number of databases made so far, used to give each a unique name.
 	/// </summary>
 	private int databaseCounter;
@@ -61,7 +82,8 @@ public sealed class PostgisServer : IAsyncLifetime
 		await container.StartAsync().ConfigureAwait(false);
 		await RunSqlAsync(
 			"postgres",
-			$"CREATE ROLE {OwnerRole} LOGIN NOSUPERUSER PASSWORD '{ownerPassword}'; CREATE ROLE {ApiRole} LOGIN NOSUPERUSER PASSWORD '{apiPassword}';").ConfigureAwait(false);
+			$"CREATE ROLE {OwnerRole} LOGIN NOSUPERUSER PASSWORD '{ownerPassword}'; CREATE ROLE {ApiRole} LOGIN NOSUPERUSER PASSWORD '{apiPassword}';"
+			+ $" CREATE ROLE {JobsRole} LOGIN NOSUPERUSER PASSWORD '{jobsPassword}'; CREATE ROLE {ShadowRole} NOLOGIN NOSUPERUSER;").ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
@@ -80,7 +102,7 @@ public sealed class PostgisServer : IAsyncLifetime
 	{
 		var name = NextName();
 		await RunSqlAsync("postgres", $"CREATE DATABASE {name};").ConfigureAwait(false);
-		return new TestDatabase(name, Connect(name, "postgres", "postgres"), string.Empty, string.Empty);
+		return new TestDatabase(name, Connect(name, "postgres", "postgres"), string.Empty, string.Empty, string.Empty);
 	}
 
 	/// <summary>
@@ -96,14 +118,75 @@ public sealed class PostgisServer : IAsyncLifetime
 		await RunSqlAsync(name, "CREATE EXTENSION postgis;").ConfigureAwait(false);
 		await RunSqlAsync(
 			name,
-			$"REVOKE ALL ON DATABASE {name} FROM PUBLIC; GRANT CONNECT ON DATABASE {name} TO {ApiRole}; GRANT USAGE ON SCHEMA public TO {ApiRole};"
+			$"REVOKE ALL ON DATABASE {name} FROM PUBLIC; GRANT CONNECT ON DATABASE {name} TO {ApiRole}, {JobsRole}, {ShadowRole}; GRANT USAGE ON SCHEMA public TO {ApiRole};"
 			+ $" ALTER DEFAULT PRIVILEGES FOR ROLE {OwnerRole} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {ApiRole};"
 			+ $" ALTER DEFAULT PRIVILEGES FOR ROLE {OwnerRole} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {ApiRole};").ConfigureAwait(false);
 		return new TestDatabase(
 			name,
 			Connect(name, "postgres", "postgres"),
 			Connect(name, OwnerRole, ownerPassword),
-			Connect(name, ApiRole, apiPassword));
+			Connect(name, ApiRole, apiPassword),
+			Connect(name, JobsRole, jobsPassword));
+	}
+
+	/// <summary>
+	/// Applies the policy of the server to a database made with roles: the part of <c>roles.sql</c> that follows its connect line,
+	/// then <c>grants.sql</c> whole, both as the superuser, the way <c>pt-deploy-root</c> runs them. A database made by
+	/// <see cref="CreateDatabaseWithRolesAsync"/> keeps the broad default grants of the API role until this runs.
+	/// </summary>
+	/// <param name="database">The migrated database.</param>
+	/// <param name="rolesSql">The text of <c>roles.sql</c>.</param>
+	/// <param name="grantsSql">The text of <c>grants.sql</c>.</param>
+	/// <returns>A task that completes when both scripts have run.</returns>
+	/// <exception cref="InvalidOperationException">The connect line is missing, or a script failed; the message holds the server's answer.</exception>
+	public async Task ApplyServerPolicyAsync(TestDatabase database, string rolesSql, string grantsSql)
+	{
+		ArgumentNullException.ThrowIfNull(database);
+		ArgumentNullException.ThrowIfNull(rolesSql);
+		ArgumentNullException.ThrowIfNull(grantsSql);
+		var start = rolesSql.IndexOf(ConnectLine, StringComparison.Ordinal);
+		if (start < 0)
+		{
+			throw new InvalidOperationException("roles.sql has no connect line to the application database.");
+		}
+
+		foreach (var script in new[] { rolesSql[(start + ConnectLine.Length)..], grantsSql })
+		{
+			var (exitCode, stderr) = await RunPsqlAsync(database, script, new Dictionary<string, string>(StringComparer.Ordinal)).ConfigureAwait(false);
+			if (exitCode != 0)
+			{
+				throw new InvalidOperationException($"The test server refused the policy: {stderr}");
+			}
+		}
+	}
+
+	/// <summary>
+	/// Runs a SQL text as the superuser in a database through <c>psql</c> with <c>ON_ERROR_STOP</c>, the way the server scripts do.
+	/// The text is copied into the container as a file, because the container exec takes no standard input.
+	/// </summary>
+	/// <param name="database">The database to run in.</param>
+	/// <param name="sql">The SQL text.</param>
+	/// <param name="variables">The psql variables to set.</param>
+	/// <returns>The exit code and the standard error of <c>psql</c>.</returns>
+	public async Task<(long? ExitCode, string Stderr)> RunPsqlAsync(TestDatabase database, string sql, IReadOnlyDictionary<string, string> variables)
+	{
+		ArgumentNullException.ThrowIfNull(database);
+		ArgumentNullException.ThrowIfNull(sql);
+		ArgumentNullException.ThrowIfNull(variables);
+		var path = $"/tmp/{Guid.NewGuid():N}.sql";
+		await container.CopyAsync(System.Text.Encoding.UTF8.GetBytes(sql), path).ConfigureAwait(false);
+		var command = new List<string> { "psql", "--username", "postgres", "--dbname", database.Name, "--set", "ON_ERROR_STOP=1" };
+		foreach (var (key, value) in variables)
+		{
+			command.Add("--set");
+			command.Add($"{key}={value}");
+		}
+
+		command.Add("--quiet");
+		command.Add("--file");
+		command.Add(path);
+		var result = await container.ExecAsync(command).ConfigureAwait(false);
+		return (result.ExitCode, result.Stderr);
 	}
 	#endregion
 

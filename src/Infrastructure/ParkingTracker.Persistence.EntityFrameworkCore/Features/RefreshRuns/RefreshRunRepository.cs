@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
 using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;
@@ -30,6 +31,16 @@ internal sealed class RefreshRunRepository : BaseAsyncCommandRepository<RefreshR
 	{
 		ArgumentNullException.ThrowIfNull(id);
 		return DbContext.Set<RefreshRun>().Include(run => run.Fetches).FirstOrDefaultAsync(run => run.Id == id, ct);
+	}
+
+	/// <inheritdoc />
+	public async Task<IReadOnlyList<RefreshRun>> ListRunningAsync(CancellationToken cancellationToken = default)
+	{
+		return await DbContext.Set<RefreshRun>()
+			.Include(run => run.Fetches)
+			.Where(run => run.Status == RunStatus.Running)
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
 	}
 	#endregion
 }

@@ -1,0 +1,151 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
+using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.RefreshJobs.Features.Hosting;
+using ParkingTracker.RefreshJobs.Features.Startup;
+using ParkingTracker.Testing.PostgreSql;
+using Pivot.Framework.Domain.Repositories;
+
+namespace ParkingTracker.RefreshJobs.Tests.Features.Startup;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : Tests for the start-up work of the jobs host (architecture 5.6) on a real PostGIS database, run as the role
+///              <c>pt_jobs</c>: a run left running becomes abandoned, the pilot areas are seeded with their schedules by the host
+///              actor, a second start neither duplicates an area nor overwrites a changed schedule, and a host that cannot sign in
+///              fails to start and changes nothing.
+/// </summary>
+[Collection(PostgisServerGroup.Name)]
+public sealed class StartupWorkTests
+{
+	#region Fields
+	/// <summary>
+	/// The shared server.
+	/// </summary>
+	private readonly PostgisServer server;
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="StartupWorkTests"/> class.
+	/// </summary>
+	/// <param name="server">The shared server.</param>
+	public StartupWorkTests(PostgisServer server)
+	{
+		this.server = server;
+	}
+	#endregion
+
+	#region Abandon Tests
+	/// <summary>
+	/// Verifies that a run left running is abandoned at start-up and a finished run is left as it was.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithARunLeftRunning_ShouldMarkItAbandonedBeforeHangfireStarts()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero));
+		var running = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var finished = RefreshRun.Start(AreaCode.Create("region").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		finished.Fail(FailureCode.SourceMissing, clock).IsSuccess.Should().BeTrue();
+		using (var owner = harness.CreateOwnerServices())
+		{
+			await owner.GetRequiredService<IRefreshRunRepository>().AddAsync(running);
+			await owner.GetRequiredService<IRefreshRunRepository>().AddAsync(finished);
+			(await owner.GetRequiredService<IUnitOfWork>().SaveChangesAsync()).IsSuccess.Should().BeTrue();
+		}
+
+		await harness.StartAsync();
+
+		using var read = harness.CreateOwnerServices();
+		var repository = read.GetRequiredService<IRefreshRunRepository>();
+		var abandoned = (await repository.FindByIdAsync(running.Id))!;
+		abandoned.Status.Should().Be(RunStatus.Abandoned);
+		abandoned.Period.FinishedAtUtc.Should().NotBeNull();
+		abandoned.FailureCode.Should().Be(FailureCode.Abandoned);
+		var untouched = (await repository.FindByIdAsync(finished.Id))!;
+		untouched.Status.Should().Be(RunStatus.Failed);
+		untouched.FailureCode.Should().Be(FailureCode.SourceMissing);
+	}
+	#endregion
+
+	#region Seed Tests
+	/// <summary>
+	/// Verifies that an empty database gets the two pilot areas with their schedules, stamped with the actor of the host.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_OnAnEmptyDatabase_ShouldSeedRegionAndBruxellesWithTheirSchedules()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(2L);
+		(await harness.ScalarAsync("SELECT \"Audit_CreatedBy\" FROM coverage_areas WHERE \"Code\" = 'region'")).Should().Be(JobsCurrentUser.Actor);
+		using var read = harness.CreateOwnerServices();
+		var areas = read.GetRequiredService<ICoverageAreaRepository>();
+		var region = (await areas.FindByCodeAsync(AreaCode.Region))!;
+		region.Kind.Should().Be(AreaKind.Region);
+		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks]);
+		var city = (await areas.FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
+		city.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.CityDocuments]);
+		foreach (var seed in PilotCoverageAreas.All)
+		{
+			var stored = string.Equals(seed.Code, "region", StringComparison.Ordinal) ? region : city;
+			stored.Schedules.Should().BeEquivalentTo(seed.Schedules);
+		}
+	}
+
+	/// <summary>
+	/// Verifies that a second start does not duplicate an area and does not overwrite a schedule that was changed.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_Twice_ShouldNotDuplicateAreasNorOverwriteAChangedSchedule()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.StopAsync();
+		using (var owner = harness.CreateOwnerServices())
+		{
+			var city = (await owner.GetRequiredService<ICoverageAreaRepository>().FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
+			city.ChangeSchedule(RefreshJob.Daily, RefreshSchedule.Create("0 4 * * *", enabled: true).Value, DateTimeOffset.UtcNow).IsSuccess.Should().BeTrue();
+			(await owner.GetRequiredService<IUnitOfWork>().SaveChangesAsync()).IsSuccess.Should().BeTrue();
+		}
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(2L);
+		using var read = harness.CreateOwnerServices();
+		var kept = (await read.GetRequiredService<ICoverageAreaRepository>().FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
+		kept.Schedules[RefreshJob.Daily].CronExpression.Should().Be("0 4 * * *");
+	}
+	#endregion
+
+	#region Failure Tests
+	/// <summary>
+	/// Verifies that a host given the role that cannot sign in (the shadow role) fails to start and leaves the database as it was. The test server accepts any password, so the role, not a wrong password, makes the sign-in fail.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithARoleThatCannotSignIn_ShouldFail()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(
+			server,
+			connectionOf: database => new NpgsqlConnectionStringBuilder(database.JobsConnectionString) { Username = PostgisServer.ShadowRole }.ConnectionString);
+
+		var act = async () => await harness.StartAsync().ConfigureAwait(false);
+
+		_ = await act.Should().ThrowAsync<Exception>();
+		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(0L);
+	}
+	#endregion
+}

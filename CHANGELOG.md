@@ -36,6 +36,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   account asks "Remove and continue" or "Cancel" (which signs that account out and keeps the data). Deleting the
   account now also removes its data from the phone, and the account sheet shows a retry when that fails.
 - Step 3 of the phone database schema adds the `sync_state` table that the profile sync uses.
+- The server's jobs host, with its own container image: it runs Hangfire with two workers on PostgreSQL, drains the
+  outbox, marks runs left running as abandoned, seeds the pilot areas (the region and Bruxelles) with their schedules and
+  runs a heartbeat job that the deployment waits for. It refreshes nothing yet, so the app sees no change. Each database
+  role now gets rights per table after every migration, and the monthly restore test runs real checks (ADR-0035).
 - The API's read-only parking data endpoints, which the app will use from S9: `GET /api/v1/zones`,
   `/reserved-spaces`, `/mailles` (and `/mailles/options`), `/address-points`, `/parking-rules` (`code`, `at`), `/works`
   (`bbox`, `at`), `/car-parks`, `/charging-points`, `/official-lists/status` and `/freshness`. Every answer says how

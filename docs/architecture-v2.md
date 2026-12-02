@@ -237,7 +237,11 @@ retire this deviation.
 **Accepted negatives:** a community storage package; jobs take only primitive arguments; Quartz stays in the
 dependency graph through Pivot's messaging package.
 
-ADR: [0013](adr/0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md).
+The jobs host installs and upgrades the `hangfire` schema at start-up as `pt_jobs`, its owner; `roles.sql` creates the
+empty schema ([ADR-0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md)).
+
+ADR: [0013](adr/0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md),
+[0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md).
 
 ### 3.7 Authentication: Google directly, API-issued tokens, no Keycloak
 
@@ -659,7 +663,7 @@ deploy/                                           S4   compose.yaml, Caddy block
 src/
   Containers/
     API/ParkingTracker.ApiService                 S4   ASP.NET Core, Pivot Containers.API, health, Dockerfile, sign-in (S5)
-    Jobs/ParkingTracker.RefreshJobs               new  Hangfire server, recurring jobs, outbox drain, Dockerfile
+    Jobs/ParkingTracker.RefreshJobs               S6   Hangfire server, recurring jobs, outbox drain, Dockerfile
     Aspire/Defaults/ParkingTracker.ServiceDefaults  S4   OpenTelemetry, health checks, resilience (server hosts)
     Aspire/Hosting/ParkingTracker.AppHost         S4   local composition only, never deployed
     UI/
@@ -703,7 +707,7 @@ All `Pivot.Framework.*` packages stay pinned together at 2.1.0 in `Directory.Pac
 | Persistence.EntityFrameworkCore | `Infrastructure.Persistence.PostgreSQL` (brings `.EntityFrameworkCore`) | `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite` |
 | Persistence.Device | none (Pivot's `Domain` through `ParkingTracker.Domain`) | `sqlite-net-pcl` (brings SQLitePCLRaw 3 and the native SQLite library) |
 | ApiService | `Containers.API`, `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Scalar.AspNetCore` |
-| RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Hangfire.AspNetCore`, `Hangfire.PostgreSql` |
+| RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore` | `Hangfire.Core`, `Hangfire.NetCore`, `Hangfire.PostgreSql` |
 | AdminWeb | `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Hangfire.AspNetCore`, `Hangfire.PostgreSql` (dashboard only, no server) |
 | App (MAUI) | as today, plus the device persistence | `Radzen.Blazor`, the AndroidX Credentials and Google Identity bindings (to verify, A6) |
 
@@ -1031,7 +1035,11 @@ and returns the datasets read with their `VerifiedAtUtc` so a caller can tell a 
 
 Hangfire's tables live in the schema `hangfire` and are managed by `Hangfire.PostgreSql`. The inbox table that
 `AddInboxSupport` creates holds the idempotency keys of "run now" (5.5). Database roles (7.2): `pt_owner` owns the
-schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs.
+schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs. Since
+S6 pull request 6 those rights are per table: `deploy/sql/grants.sql` revokes and grants them again after every
+migration, in one transaction, and `pt_shadow` (the shadow comparison of pull request 9) exists without a login until
+then. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION LIMIT 10`, and no `CREATE` right on the database or
+on `public`.
 
 ### 5.5 API contract outline (v1)
 
@@ -1179,7 +1187,10 @@ Rules:
 - **Concurrency.** `DisableConcurrentExecution` per area; an `HttpClient` handler allows 2 concurrent requests per
   upstream host; the user agent stays `ParkingTracker/1.0`, with today's per-source timeouts.
 - **Start-up.** The Jobs host synchronises every recurring job from the `CoverageArea` schedules (idempotent
-  `AddOrUpdate`, removes unknown IDs) and marks runs left `Running` as `Abandoned`.
+  `AddOrUpdate`, removes unknown IDs) and marks runs left `Running` as `Abandoned`. Pull request 6 delivers the first
+  steps: it abandons the runs left `Running`, seeds the pilot areas (`region` and `bruxelles`, with their schedules;
+  defaults that never overwrite what the admin changed) and registers the `heartbeat` recurring job. It runs as the
+  first hosted service, so it ends before Hangfire and the outbox drain start.
 - **Run history.** The `RefreshRun` and `SourceFetch` rows are the history the admin app shows (runs, steps,
   durations, rows, bytes, failure codes, published or rejected snapshot). Hangfire's own history is kept 30 days for
   the dashboard only; the domain history is kept 400 days.
@@ -1584,7 +1595,7 @@ also needs. A short data-protection note goes with ADR-0015. Upstream attributio
 | Need | Choice |
 | --- | --- |
 | Logs | Serilog (a Pivot `Containers.API` dependency) to the console in compact JSON; Docker's `local` log driver with rotation; read with `docker compose logs` |
-| Health | `/health/live` and `/health/ready` (PostgreSQL through Pivot's `AddPostgreSqlHealthCheck`) on the API and the admin app; `/health/data` on the API is unhealthy when any area is older than 36 h |
+| Health | `/health/live` and `/health/ready` (PostgreSQL through Pivot's `AddPostgreSqlHealthCheck`) on the API and the admin app; `/health/data` on the API is unhealthy when any area is older than 36 h; the jobs host has no HTTP endpoint, its Hangfire server heartbeat and the `heartbeat` job are in the database, read by the deploy gate and by `status` |
 | Job facts | Durations, failures, row counts and freshness are domain data in PostgreSQL, shown by the admin app; they do not depend on telemetry |
 | Admin alerts | `GET /admin/alerts` feeds an alert banner and list in the admin app (stale area, failed run, rejected dataset); e-mail later (decided by default, 10.2) |
 | Uptime | An external monitor every 5 minutes on `/health/ready`, a keyword check on `/health/data`, and TLS expiry; alerts by e-mail and phone push |
@@ -1604,7 +1615,7 @@ with the API's own tokens.
 
 Server hosts read non-secret defaults from `appsettings.json` and secrets from files mounted at `/run/secrets`
 (`AddKeyPerFile`): the database passwords per role, the token signing keys, the subject hash key, the proxy key
-(ADR-0029), the admin client secret and the allow-list. The token signing keys are two P-256 files, current and
+(ADR-0029), the jobs host's connection string (`jobs_connection`, role `pt_jobs`), the optional dead-man URL of the refresh (`deadman_refresh_url`, empty until the owner fills it), the admin client secret and the allow-list. The token signing keys are two P-256 files, current and
 previous (`token_signing_key_current.pem` and `token_signing_key_previous.pem`, empty until the first rotation, mounted
 as `Tokens__SigningKeys__Current` and `Tokens__SigningKeys__Previous`), with the JWK thumbprint as `kid`;
 `provision.sh --rotate-signing-key` moves the current key to the previous one and makes a new current key. The subject
@@ -1665,9 +1676,13 @@ Checked once from outside after provisioning: no Parking Tracker port is publish
 | `jobs` | `ghcr.io/<owner>/parking-tracker-jobs` | `data`, `egress` (no inbound) | 288 MB | `pt_jobs`: writes snapshots, runs, areas, the outbox drain state and the `hangfire` schema |
 | `admin` | `ghcr.io/<owner>/parking-tracker-admin` | `web` (alias `parking-admin`), `data` | 160 MB | `pt_admin_hangfire`: the `hangfire` schema only |
 | `migrator` | `ghcr.io/<owner>/parking-tracker-migrator` (profile `migrate`, one-shot) | `data` | 128 MB | `pt_owner`: owns the schema |
-| `postgres` | `postgis/postgis` major 17, pinned by digest; `shared_buffers` 48 MB, `max_connections` 30 | `data` (internal, never published) | 256 MB | superuser for administration only |
+| `postgres` | `postgis/postgis` major 17, pinned by digest; `shared_buffers` 48 MB, `max_connections` 40 | `data` (internal, never published) | 256 MB | superuser for administration only |
 
-`web` is the server's external network to the shared Caddy. The running total is 928 MB; the hosts use the workstation
+`web` is the server's external network to the shared Caddy. The connection budget is 40: API pool 10, jobs host
+pools 4 for the domain data and 5 for Hangfire (`pt_jobs` is limited to 10), the migrator 2, the shadow job 2 and the
+reserved superuser connections. `egress` is the outbound-only network of the jobs host and the shadow job; only they may
+join it. It is a plain bridge network, so a container on it can also reach the ports that other applications publish on
+the host; S6 pull request 7 restricts it with host firewall rules. The running total is 928 MB; the hosts use the workstation
 garbage collector with `DOTNET_GCConserveMemory`, and the Jobs host runs one job at a time. Stage S6 measures each
 container during a full refresh; a limit that is too small leads to an owner decision on a larger server, not a silent
 raise.
@@ -1706,8 +1721,8 @@ accepts only `deploy sha-<12 hex>` (with the options `force` for the job window 
 `sudoers` line; `parking-deploy` is not in the `docker` group (ADR-0028; RaidManager's `deploy` account is another).
 The server pulls private images with a token limited to `read:packages`.
 
-The deploy sequence: pull, pre-deploy dump, migrate, start, health gate, and automatic rollback of the application
-when the health gate fails.
+The deploy sequence: pull, roles (`roles.sql`), pre-deploy dump, migrate, grants (`grants.sql`), start, health gate,
+jobs gate (a Hangfire server heartbeat of the release) and automatic rollback of the application when a gate fails.
 
 ```mermaid
 sequenceDiagram
@@ -1720,12 +1735,14 @@ sequenceDiagram
     GH->>D: deploy sha-abc123def456
     D->>R: pull the four images by tag, record digests
     D->>DB: pg_dump to the pre-deploy folder (keep the last 5)
-    D->>DB: run the migrator (migration bundle, owner role)
+    D->>DB: apply roles.sql, then run the migrator (migration bundle, owner role)
+    D->>DB: apply grants.sql (per-table rights)
     alt migration fails
         D-->>GH: exit 1, old containers still running
     else migration succeeds
         D->>H: compose up with the new release
         D->>H: poll /health/ready through Caddy for up to 90 s
+        D->>DB: wait for the jobs host's Hangfire heartbeat
         alt healthy
             D-->>GH: exit 0, append to releases.log
         else unhealthy
@@ -1735,7 +1752,7 @@ sequenceDiagram
     end
 ```
 
-Rules: hosts never migrate at start-up; migrations follow expand and contract, so the previous release always runs on
+Rules: hosts never migrate at start-up (the one exception is the jobs host's `hangfire` schema, ADR-0035); migrations follow expand and contract, so the previous release always runs on
 the new schema; a schema rollback is a manual restore of the pre-deploy dump; `pt-deploy` refuses to deploy between
 02:30 and 05:00 unless forced; API changes stay backward compatible with the app versions in use, because phones
 update late. The release's `compose.yaml` and role SQL travel inside the migrator image (`/deploy`), so hand edits
@@ -1756,8 +1773,8 @@ before it. The runbook is [docs/operations/runbook.md](operations/runbook.md).
 
 There is no off-site copy (ADR-0028). The nightly dump restores one database without touching the other applications;
 OVH's backup restores the whole server, dumps included. A monthly timer at 05:30, after the job window, restores the
-latest dump into a throw-away container with a 256 MB limit, runs sanity queries (every area has a current dataset,
-the newest `verifiedAt` is under 48 h, the erasure log applies) and pings a dead-man switch. After S5A the dumps hold the
+latest dump into a throw-away container with a 256 MB limit, runs `restore-checks.sql` (every area has a current dataset,
+the newest `verifiedAt` is under 48 h) and the erasure SQL inside a transaction that is rolled back and pings a dead-man switch. After S5A the dumps hold the
 account profiles encrypted with `profile_key`, which the dumps do not contain; OVH's whole-server backup holds both, so
 it is protected only as well as the server (ADR-0032). After a total loss of the
 server and its backups, drivers sign in again, the owner re-enters the admin allow-list from the runbook, and the run
@@ -1817,6 +1834,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0025](adr/0025-test-the-api-path-with-api-mode-parity-and-testcontainers.md) | API-mode parity and Testcontainers PostgreSQL, no in-memory providers | Proof that the server path changes no verdict |
 | [0026](adr/0026-store-the-drivers-data-with-sqlite-net-pcl-on-the-phone.md) | Device database through sqlite-net-pcl, hand-written repositories per aggregate, `schema_version` steps; supersedes ADR-0018's storage technology, restating its other rules | EF Core missed the S3 budget (+40.09 MB, +827 ms); sqlite-net-pcl met it (+2.84 MB, +97 ms) |
 | [0032](adr/0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) (Accepted, 2026-11-27) | The places, the vehicle and the card follow the account: one profile per account, encrypted on the server, synchronised with revisions; supersedes in part ADR-0015 and ADR-0031 | The owner's multi-device requirement; a database-only leak exposes nothing readable |
+| [0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) (Proposed) | The jobs host installs and upgrades the `hangfire` schema at start-up as `pt_jobs`, its owner; `roles.sql` creates the empty schema | Hangfire keeps its own upgrade path and `pt_jobs` needs no right on the database; the cost is a host that changes a schema at start-up, the one exception to ADR-0023 |
 
 ## 9. Staged plan
 
@@ -1832,7 +1850,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S4 | Provisioning on the shared OVH server (ADR-0028): DNS, the Caddy sites, PostgreSQL, nightly dumps and a restore test before any real data; back-end skeleton (AppHost, ServiceDefaults, ApiService with health, OpenAPI and Scalar, persistence with migrations, Dockerfiles, `backend.yml`, `pt-deploy`); runbook. Done 2026-11-19: DNS, the one-time setup of the runbook (protected `main`, the `production` environment, `provision.sh` on the server), the first deployment from `main` (`sha-6bb4a235d0d8`, `/health/ready` 200 through the shared Caddy; API 79 MiB, PostgreSQL 60 MiB), the second (`sha-4f72e2086b7b`), and the drill (run 44512786497: the health gate refused the release and the server fell back to `sha-6bb4a235d0d8`, exit code 3; the newer release was then rolled forward with `rollback`). The first two deploy jobs reported a failure after going live, from a `clean_up` bug fixed in the second release's helper. Moved to S6: the `Hangfire.PostgreSql` check on .NET 10, `/health/data` and the restore test's data queries; to S5: the anonymous `401` smoke check, and trusting forwarded headers only from the shared Caddy (the API trusts any sender on `web` until rate limiting uses the client address) | `/health/ready` green on the VPS through a deployment from `main`; a forced failed health check rolls back |
 | S5 | Credential Manager spike; session exchange, refresh, sign-out, `/me`, erasure, rate limiting. Done 2026-11-26: the Credential Manager spike passed on 2026-11-19 (see "S5 Credential Manager spike" below); the session exchange, `/me` and rate limits (pull request 36), refresh with rotation, sign-out and erasure (pull request 37) and the app's session client with the debug-only account sheet (pull request 38) are on `main` and live, with the authentication tests green in CI. The owner signed in from a Debug build on the local API 34 emulator against the server: the account was created, `/me` was read, the session survived an app restart, the app refreshed silently after the 15-minute access token expired, and sign-out stayed signed out after a restart. The production Google project was set up on 2026-12-01 (published consent screen, the release-key Android client moved from the development project, its Web client used by release builds and added to the API audiences). The owner signed in from the release APK v1.0.149 on a physical phone on 2026-12-01, through the production project | Authentication tests green; the owner signs in from a debug build against the VPS |
 | S5A | Done 2026-11-27 (pull requests 45 to 50; the owner backed up `subject_hash_key` and `profile_key_current` on paper on 2026-12-01): account profile (ADR-0032): body retry in the app's authenticated handler; `AccountProfile` store, cipher, `profile_key` and erasure; `GET` and `PUT /me/profile` with the rate limit `profile`; the Account menu; device schema step 3 with the account binding and the wipes on sign-out and deletion; the phone's sync service and merge; then the new privacy notice, ADR-0032 accepted, deploy and release | A home set on one emulator appears after sign-in on a second one; concurrent edits keep the newest; sign-out and deletion leave nothing on the phone and, for deletion, on the server |
-| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green) | API-mode parity green; no verdict difference on fresh data |
+| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035) | API-mode parity green; no verdict difference on fresh data |
 | S7 | The other 18 municipalities (the City document check moved to S6 with the Bruxelles pilot) | Every area fresh for 7 consecutive days |
 | S8 | Admin web app: sign-in and allow-list, freshness board, runs, details, schedules, run now, rejected datasets, alerts, `/jobs` | Admin tests green; outside checks show only allow-listed access; the owner uses it for a week |
 | S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only | Emulator scenarios green; one week of owner use without a wrong answer |

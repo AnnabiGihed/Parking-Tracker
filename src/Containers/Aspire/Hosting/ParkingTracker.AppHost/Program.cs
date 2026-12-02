@@ -8,8 +8,10 @@ namespace ParkingTracker.AppHost;
 /// Purpose     : The local composition of the back end (development only; the server runs the images with Compose, ADR-0023). It
 ///              describes resources and their order, and holds no secret: PostgreSQL with PostGIS (image postgis/postgis, the line
 ///              the server runs), the database "parkingdata", a one-shot migration through <c>dotnet ef database update</c> that the
-///              API waits for (hosts never migrate), and the API with a link to its Scalar reference. The database password is a
-///              generated parameter kept in the user secrets of this project, so the data volume keeps working across restarts.
+///              API and the jobs host wait for (hosts never migrate), the API with a link to its Scalar reference, and the jobs host
+///              (Hangfire, the outbox drain). Locally the connection is the superuser of the container, so the jobs host creates the
+///              hangfire schema itself; on the server roles.sql creates it for the role pt_jobs (ADR-0035). The database password is
+///              a generated parameter kept in the user secrets of this project, so the data volume keeps working across restarts.
 /// </summary>
 public static class Program
 {
@@ -64,6 +66,10 @@ public static class Program
 			.WithReference(parkingData, connectionName: ConnectionName)
 			.WaitForCompletion(migrate)
 			.WithUrlForEndpoint("https", endpoint => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
+
+		_ = builder.AddProject<Projects.ParkingTracker_RefreshJobs>("jobs")
+			.WithReference(parkingData, connectionName: ConnectionName)
+			.WaitForCompletion(migrate);
 
 		builder.Build().Run();
 	}

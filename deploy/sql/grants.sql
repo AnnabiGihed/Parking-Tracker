@@ -1,0 +1,43 @@
+-- Per-table rights of the application roles (ADR-0010, ADR-0035).
+--
+-- pt-deploy-root runs this file after every migration, inside the postgres container as the superuser, connected to
+-- the application database:
+--   psql -v ON_ERROR_STOP=1 -U postgres -d parkingdata -f - < grants.sql
+-- It is one transaction and idempotent: it takes every right away and grants the list below again, so a right removed
+-- here is removed on the server. A table the migrations add has no right until it is named here. Each pull request
+-- grants exactly what its merged code needs. Plain SQL only (no psql meta-commands), so the persistence tests run this file.
+
+BEGIN;
+
+-- Until S6 the API got every right on every new table through default privileges; the rights are per table now.
+ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON TABLES FROM pt_api;
+ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM pt_api;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
+
+-- API: the accounts, sessions, sign-in challenges, erasure log and encrypted profiles it keeps (ADR-0014, ADR-0032).
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles
+	TO pt_api;
+
+-- API: the parking data it serves, read only (ADR-0011).
+GRANT SELECT ON TABLE
+	coverage_areas, published_datasets, dataset_snapshots, refresh_runs, source_fetches,
+	zone_surfaces, reserved_spaces, sector_mailles, address_points, parking_rules, works, car_parks, charging_points,
+	official_documents
+	TO pt_api;
+
+-- Jobs host, start-up work: seeds the coverage areas and abandons the runs left running (S6 PR 6).
+GRANT SELECT, INSERT, UPDATE ON TABLE coverage_areas TO pt_jobs;
+GRANT SELECT ON TABLE published_datasets TO pt_jobs;
+GRANT SELECT, UPDATE ON TABLE refresh_runs TO pt_jobs;
+GRANT SELECT ON TABLE source_fetches TO pt_jobs;
+
+-- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
+GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;
+GRANT SELECT, INSERT ON TABLE "OutboxMessageConsumers" TO pt_jobs;
+
+-- pt_shadow: nothing until S6 PR 9. "__EFMigrationsHistory": the owner only.
+
+COMMIT;

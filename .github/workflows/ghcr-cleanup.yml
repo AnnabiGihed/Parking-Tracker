@@ -25,7 +25,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        package: [parking-tracker-api, parking-tracker-migrator]
+        package: [parking-tracker-api, parking-tracker-jobs, parking-tracker-migrator]
     steps:
       - name: Keep the 30 newest versions of ${{ matrix.package }}
         uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0

@@ -12,6 +12,7 @@
     <PackageVersion Include="Pivot.Framework.Tools.DependencyInjection" Version="$(PivotFrameworkVersion)" />
     <PackageVersion Include="Pivot.Framework.Containers.API" Version="$(PivotFrameworkVersion)" />
     <PackageVersion Include="Pivot.Framework.Infrastructure.Persistence.PostgreSQL" Version="$(PivotFrameworkVersion)" />
+    <PackageVersion Include="Pivot.Framework.Infrastructure.Messaging.EntityFrameworkCore" Version="$(PivotFrameworkVersion)" />
   </ItemGroup>
 
   <ItemGroup Label="Back end (ADR-0010, ADR-0016)">
@@ -30,6 +31,18 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.19.2" />
+  </ItemGroup>
+
+  <ItemGroup Label="Refresh jobs (ADR-0013, ADR-0035; checked by the S6 spike on 2026-12-01 on .NET 10 and Npgsql 10.0.3)">
+    <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.NetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <!-- Hangfire.PostgreSql 1.21.1 accepts Npgsql 6.0.11 or later; pinned to the EF provider's line so every host loads one Npgsql. -->
+    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <!-- The serialiser of Hangfire (11.0.1 or later) and of the Pivot.Framework 2.1.0 outbox; the spike needs 13.0.4. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- GHSA-6527-9fp8-r4x6: the messaging package brings Microsoft.AspNetCore.Http 2.3.13, which brings WebUtilities 2.3.12; 2.3.14 is the first fixed version. Remove once Pivot.Framework moves past it. -->
+    <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="2.3.14" />
   </ItemGroup>
 
   <ItemGroup Label="Service defaults and local composition (Aspire, development only)">
@@ -63,8 +76,6 @@
     <PackageVersion Include="NSubstitute" Version="5.3.0" />
     <PackageVersion Include="bunit" Version="2.15.2" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
-    <!-- The serialiser of the Pivot.Framework 2.1.0 outbox, so the domain tests prove that events round-trip through it. -->
-    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />

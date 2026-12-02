@@ -8,18 +8,25 @@
 #
 # A deployment, under a lock so that two never overlap:
 #   1. refuses between 02:30 and 05:00 Brussels time (the job window) unless `force`;
-#   2. pulls the API and migrator images by tag with the read-only GHCR token and records their digests;
+#   2. pulls the migrator image by tag with the read-only GHCR token and records its digest;
 #   3. copies /deploy (compose.yaml, sql/) out of the migrator image into a staging folder, refuses anything but
-#      regular files (a symlink could make root write elsewhere), writes the .env, and refuses the release when
-#      pt_compose_check.py finds anything outside its allow-list, before and after Compose renders the file; only then
-#      the folder becomes releases/<sha>;
-#   4. starts PostgreSQL, applies sql/roles.sql, dumps the database to backups/pre-deploy (keeps 5) and runs the
-#      migrator; a failure here leaves the running release untouched;
-#   5. starts the new API and polls /health/ready through the shared Caddy for 90 seconds, checking that the running
-#      container is the pulled image; `drill` polls a path that is never healthy, to prove the rollback;
+#      regular files (a symlink could make root write elsewhere), reads the image variables the compose.yaml uses
+#      (API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE: JOBS_IMAGE exists only in releases from S6 PR 6 on), pulls each other
+#      image by tag and records its digest, writes the .env, and refuses the release when pt_compose_check.py finds
+#      anything outside its allow-list, before and after Compose renders the file; only then the folder becomes
+#      releases/<sha>;
+#   4. starts PostgreSQL, applies sql/roles.sql (roles, database, schemas), dumps the database to backups/pre-deploy
+#      (keeps 5), runs the migrator and applies sql/grants.sql (the per-table rights, one transaction; a release
+#      without that file keeps the rights as they are); a failure here leaves the running release untouched;
+#   5. starts the new release's services (every service of its compose.yaml but PostgreSQL) and polls /health/ready
+#      through the shared Caddy for 90 seconds, checking that the running container is the pulled image; when the
+#      release has a jobs host it then waits up to 90 seconds for a heartbeat of its Hangfire server in the database
+#      (ADR-0035); `drill` polls a path that is never healthy, to prove the rollback;
 #   6. on success moves the `current` and `previous` links, appends to releases.log and removes images and release
-#      folders no longer needed; when the API does not start or is not healthy, starts the fallback release's API
-#      again (the running release; for a drill of the running release, the one before it) and makes it `current`.
+#      folders no longer needed; when a service does not start or a gate fails, starts the fallback release's
+#      services again (the running release; for a drill of the running release, the one before it) and makes it
+#      `current`. Starting a release uses --remove-orphans, so a fall-back or rollback to an older release removes
+#      the services it does not have (the jobs host, for a release from before S6 PR 6).
 # Deploying the running release again is refused, except as a drill.
 # Exit codes: 0 done, 1 failed, 2 refused, 3 rolled back to the fallback release after the health gate (the only
 # result a drill accepts).
@@ -40,6 +47,9 @@ readonly PROJECT=parking-tracker
 readonly HEALTH_URL=https://api.parking.pivotsoftwares.com/health/ready
 readonly DRILL_URL=https://api.parking.pivotsoftwares.com/health/drill-is-never-healthy
 readonly HEALTH_TIMEOUT_SECONDS=90
+# The images a release may name, as <NAME>_IMAGE variables of its compose.yaml; ADMIN joins in S8, SHADOW in S6 PR 9.
+readonly KNOWN_IMAGES="API JOBS MIGRATOR"
+readonly JOBS_TIMEOUT_SECONDS=90
 readonly KEEP_PRE_DEPLOY_DUMPS=5
 readonly KEEP_RELEASE_DIRS=5
 readonly EXIT_ROLLED_BACK=3
@@ -91,6 +101,43 @@ release_of_link() {
 	fi
 }
 
+# Prints the image variables (API_IMAGE, ...) that a compose.yaml uses in an `image:` line, limited to KNOWN_IMAGES.
+release_image_variables() {
+	local compose_file=$1 name
+	for name in $KNOWN_IMAGES; do
+		if grep -Eq "^[[:space:]]*image:[[:space:]]*\"?\\$\{${name}_IMAGE[:}]" "$compose_file"; then
+			echo "${name}_IMAGE"
+		fi
+	done
+}
+
+# Prints the image of a release: the value of <VARIABLE> in its .env.
+image_of() {
+	local release_dir=$1 variable=$2
+	grep -E "^${variable}=" "$release_dir/.env" | cut -d= -f2-
+}
+
+# Prints the long-running services of a release, one per line: every service of its compose.yaml but PostgreSQL (the
+# migrator sits behind its profile and is not listed).
+app_services() {
+	compose "$1" config --services | { grep -vx postgres || true; }
+}
+
+# Tells whether a word is among the remaining arguments.
+contains() {
+	local word=$1 item
+	shift
+	for item in "$@"; do [[ $item == "$word" ]] && return 0; done
+	return 1
+}
+
+# Prints the query that counts the fresh heartbeats of the release's Hangfire server; refuses anything but a release
+# name, so nothing else can reach the SQL.
+jobs_heartbeat_query() {
+	[[ ${1:-} =~ ^sha-[0-9a-f]{12}$ ]] || return 1
+	printf "SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-%s:%%' AND lastheartbeat > (now() AT TIME ZONE 'UTC') - interval '2 minutes'" "$1"
+}
+
 pull_digest() {
 	local image=$1
 	docker --config "$DOCKER_CONFIG_DIR" pull --quiet "$image" >/dev/null
@@ -106,7 +153,7 @@ login_registry() {
 # Builds releases/<sha> from the migrator image's /deploy in a staging folder and moves it into place only once every
 # check passed, so a failed or refused release never touches the folder of a running one.
 prepare_release() {
-	local sha=$1 release_dir=$2 api_image=$3 migrator_image=$4
+	local sha=$1 release_dir=$2 migrator_image=$3
 	local staging=$RELEASES_DIR/.staging-$sha
 	rm -rf "$staging"
 	install -d -m 700 "$staging"
@@ -122,9 +169,25 @@ prepare_release() {
 		rm -rf "$staging"
 		fail "the migrator image of $sha has no /deploy/compose.yaml or /deploy/sql/roles.sql"
 	fi
+	local -a variables=()
+	mapfile -t variables < <(release_image_variables "$staging/compose.yaml")
+	if ! contains API_IMAGE "${variables[@]}" || ! contains MIGRATOR_IMAGE "${variables[@]}"; then
+		rm -rf "$staging"
+		refuse "the compose.yaml of $sha names no API or migrator image"
+	fi
 	rm -f "$staging/.env"
-	(umask 077 && printf 'API_IMAGE=%s\nMIGRATOR_IMAGE=%s\nPT_SECRETS=%s\nRELEASE=%s\n' \
-		"$api_image" "$migrator_image" "$SECRETS_DIR" "$sha" >"$staging/.env")
+	(umask 077 && printf 'MIGRATOR_IMAGE=%s\n' "$migrator_image" >"$staging/.env")
+	local variable name image
+	for variable in "${variables[@]}"; do
+		[[ $variable == MIGRATOR_IMAGE ]] && continue
+		name=${variable%_IMAGE}
+		image=$(pull_digest "$REGISTRY/parking-tracker-${name,,}:$sha") || {
+			rm -rf "$staging"
+			fail "could not pull parking-tracker-${name,,}:$sha"
+		}
+		(umask 077 && printf '%s=%s\n' "$variable" "$image" >>"$staging/.env")
+	done
+	(umask 077 && printf 'PT_SECRETS=%s\nRELEASE=%s\n' "$SECRETS_DIR" "$sha" >>"$staging/.env")
 	if ! python3 "$COMPOSE_CHECK" --raw <"$staging/compose.yaml" ||
 		! compose "$staging" --profile migrate config --format json --no-env-resolution | python3 "$COMPOSE_CHECK"; then
 		rm -rf "$staging"
@@ -134,15 +197,19 @@ prepare_release() {
 	mv "$staging" "$release_dir"
 }
 
-# Starts the fallback release's API after a failed start or health gate, and exits 3, or 1 when even that fails.
+# Starts the fallback release's services after a failed start or gate, and exits 3, or 1 when even that fails.
 fall_back() {
 	local sha=$1 release_dir=$2 fallback=$3 drill=$4 reason=$5
 	if [[ -z $fallback ]]; then
-		compose "$release_dir" stop api || true
+		local -a failed_services=()
+		mapfile -t failed_services < <(app_services "$release_dir")
+		compose "$release_dir" stop "${failed_services[@]}" || true
 		record failed "$sha"
-		fail "$sha $reason and there is no earlier release; the API is stopped"
+		fail "$sha $reason and there is no earlier release; its services are stopped"
 	fi
-	if ! compose "$RELEASES_DIR/$fallback" up -d --no-deps api; then
+	local -a fallback_services=()
+	mapfile -t fallback_services < <(app_services "$RELEASES_DIR/$fallback")
+	if ! compose "$RELEASES_DIR/$fallback" up -d --no-deps --remove-orphans "${fallback_services[@]}"; then
 		record failed "$sha; the fallback $fallback did not start either"
 		fail "$sha $reason, and $fallback did not start either; run 'status' and see the runbook"
 	fi
@@ -191,6 +258,27 @@ healthy_within_timeout() {
 	return 1
 }
 
+# Waits until the jobs container runs the expected image and its Hangfire server has sent a heartbeat.
+jobs_alive_within_timeout() {
+	local release_dir=$1 expected_image=$2 sha=$3 expected_id deadline container running_id beats query
+	query=$(jobs_heartbeat_query "$sha") || return 1
+	expected_id=$(docker image inspect --format '{{.Id}}' "$expected_image")
+	deadline=$((SECONDS + JOBS_TIMEOUT_SECONDS))
+	while ((SECONDS < deadline)); do
+		container=$(compose "$release_dir" ps -q jobs || true)
+		running_id=""
+		if [[ -n $container ]]; then
+			running_id=$(docker inspect --format '{{.Image}}' "$container" || true)
+		fi
+		if [[ $running_id == "$expected_id" ]]; then
+			beats=$(compose "$release_dir" exec -T postgres psql -U postgres -d parkingdata -tAc "$query" 2>/dev/null || true)
+			[[ $beats =~ ^[1-9][0-9]*$ ]] && return 0
+		fi
+		sleep 3
+	done
+	return 1
+}
+
 record() {
 	printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >>"$RELEASES_LOG"
 }
@@ -205,7 +293,7 @@ clean_up() {
 	local dir
 	for dir in "$keep_current" "$keep_previous"; do
 		if [[ -n $dir && -f $RELEASES_DIR/$dir/.env ]]; then
-			mapfile -t -O "${#in_use[@]}" in_use < <(grep -E '^(API|MIGRATOR)_IMAGE=' "$RELEASES_DIR/$dir/.env" | cut -d= -f2-)
+			mapfile -t -O "${#in_use[@]}" in_use < <(grep -E '^[A-Z]+_IMAGE=' "$RELEASES_DIR/$dir/.env" | cut -d= -f2-)
 		fi
 	done
 	# The in-use test is a plain loop, not a pipe into grep -q: under pipefail an early grep exit could fail the writer
@@ -255,11 +343,12 @@ deploy() {
 	fi
 
 	login_registry
-	local api_image migrator_image
-	api_image=$(pull_digest "$REGISTRY/parking-tracker-api:$sha")
+	local migrator_image
 	migrator_image=$(pull_digest "$REGISTRY/parking-tracker-migrator:$sha")
 	local release_dir=$RELEASES_DIR/$sha
-	prepare_release "$sha" "$release_dir" "$api_image" "$migrator_image"
+	prepare_release "$sha" "$release_dir" "$migrator_image"
+	local api_image
+	api_image=$(image_of "$release_dir" API_IMAGE)
 
 	# Until the new API starts, a failure leaves the running release as it is.
 	compose "$release_dir" up -d --wait postgres || fail "PostgreSQL did not become healthy for $sha; nothing else changed"
@@ -268,14 +357,26 @@ deploy() {
 	dump_before_deploy "$release_dir" "$sha"
 	compose "$release_dir" --profile migrate run --rm migrator ||
 		fail "the migration of $sha failed; the running release is unchanged"
+	if [[ -f $release_dir/sql/grants.sql ]]; then
+		compose "$release_dir" exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d parkingdata -f - \
+			<"$release_dir/sql/grants.sql" >/dev/null || fail "sql/grants.sql of $sha failed; the running release is unchanged"
+	else
+		log "no sql/grants.sql in $sha; the table rights are unchanged"
+	fi
 
-	if ! compose "$release_dir" up -d --no-deps api; then
+	local -a services=()
+	mapfile -t services < <(app_services "$release_dir")
+	contains api "${services[@]}" || fail "the compose.yaml of $sha has no api service"
+	if ! compose "$release_dir" up -d --no-deps --remove-orphans "${services[@]}"; then
 		fall_back "$sha" "$release_dir" "$fallback" "$drill" "did not start"
 	fi
 	local url=$HEALTH_URL
 	$drill && url=$DRILL_URL
 	if ! healthy_within_timeout "$release_dir" "$api_image" "$url"; then
 		fall_back "$sha" "$release_dir" "$fallback" "$drill" "was not healthy within ${HEALTH_TIMEOUT_SECONDS}s"
+	fi
+	if contains jobs "${services[@]}" && ! jobs_alive_within_timeout "$release_dir" "$(image_of "$release_dir" JOBS_IMAGE)" "$sha"; then
+		fall_back "$sha" "$release_dir" "$fallback" "$drill" "sent no Hangfire heartbeat within ${JOBS_TIMEOUT_SECONDS}s"
 	fi
 	ln -sfn "$release_dir" "$APP_DIR/current"
 	if [[ -n $current && $current != "$sha" ]]; then
@@ -291,17 +392,31 @@ rollback() {
 	current=$(release_of_link current)
 	previous=$(release_of_link previous)
 	[[ -n $previous && -d $RELEASES_DIR/$previous ]] || refuse "there is no previous release"
-	compose "$RELEASES_DIR/$previous" up -d --no-deps api || fail "$previous did not start; $current may be stopped"
+	local -a services=()
+	mapfile -t services < <(app_services "$RELEASES_DIR/$previous")
+	compose "$RELEASES_DIR/$previous" up -d --no-deps --remove-orphans "${services[@]}" || fail "$previous did not start; $current may be stopped"
 	ln -sfn "$RELEASES_DIR/$previous" "$APP_DIR/current"
 	ln -sfn "$RELEASES_DIR/$current" "$APP_DIR/previous"
 	record rollback "$current -> $previous"
 	local image
-	image=$(grep -E '^API_IMAGE=' "$RELEASES_DIR/$previous/.env" | cut -d= -f2-)
-	if healthy_within_timeout "$RELEASES_DIR/$previous" "$image" "$HEALTH_URL"; then
-		log "$previous runs again and is healthy; $current is the previous release now"
-	else
+	image=$(image_of "$RELEASES_DIR/$previous" API_IMAGE)
+	if ! healthy_within_timeout "$RELEASES_DIR/$previous" "$image" "$HEALTH_URL"; then
 		fail "$previous runs again but is not healthy within ${HEALTH_TIMEOUT_SECONDS}s; run 'status'"
 	fi
+	if contains jobs "${services[@]}" && ! jobs_alive_within_timeout "$RELEASES_DIR/$previous" "$(image_of "$RELEASES_DIR/$previous" JOBS_IMAGE)" "$previous"; then
+		fail "$previous runs again but its jobs host sent no heartbeat within ${JOBS_TIMEOUT_SECONDS}s; run 'status'"
+	fi
+	log "$previous runs again and is healthy; $current is the previous release now"
+}
+
+# Prints the Hangfire servers with their last heartbeat in Brussels time and the last run of the heartbeat job, or says
+# that there is no jobs host yet.
+jobs_status() {
+	local out
+	out=$(compose "$1" exec -T postgres psql -U postgres -d parkingdata -tA -F ' ' -c \
+		"SELECT 'server', id, to_char(lastheartbeat AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Brussels', 'YYYY-MM-DD HH24:MI:SS') FROM hangfire.server ORDER BY lastheartbeat DESC" -c \
+		"SELECT 'heartbeat job last run', value FROM hangfire.hash WHERE key = 'recurring-job:heartbeat' AND field = 'LastExecution'" 2>/dev/null) || out=""
+	echo "jobs:     ${out:-no Hangfire server (no jobs host in this release)}"
 }
 
 status() {
@@ -310,8 +425,9 @@ status() {
 	previous=$(release_of_link previous)
 	echo "current:  ${current:-none}"
 	echo "previous: ${previous:-none}"
-	[[ -n $current ]] && grep -E '^(API|MIGRATOR)_IMAGE=' "$RELEASES_DIR/$current/.env"
+	[[ -n $current ]] && grep -E '^[A-Z]+_IMAGE=' "$RELEASES_DIR/$current/.env"
 	[[ -n $current ]] && compose "$RELEASES_DIR/$current" ps
+	[[ -n $current ]] && jobs_status "$RELEASES_DIR/$current"
 	if curl -fsS --max-time 5 -o /dev/null "$HEALTH_URL"; then echo "health:   ready"; else echo "health:   not ready"; fi
 	tail -n 5 "$RELEASES_LOG" 2>/dev/null || true
 }

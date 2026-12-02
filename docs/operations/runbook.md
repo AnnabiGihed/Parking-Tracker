@@ -10,9 +10,9 @@ server's administrator account (`ubuntu`).
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| API, migrator, PostgreSQL with PostGIS | Docker Compose project `parking-tracker` in `/opt/apps/parking-tracker` | Memory limits 224, 128 (deployments only) and 256 MB |
+| API, jobs host, migrator, PostgreSQL with PostGIS | Docker Compose project `parking-tracker` in `/opt/apps/parking-tracker` | Memory limits 224, 288, 128 (deployments only) and 256 MB; the jobs host has no HTTP port and joins the `data` and `egress` networks (`egress` is a plain bridge, so the jobs container can reach ports that other applications publish on the host; S6 pull request 7 restricts it with host firewall rules) |
 | Public names | `api.parking.pivotsoftwares.com`, `admin.parking.pivotsoftwares.com`, `parking.pivotsoftwares.com` | The shared Caddy; admin answers 503 until stage S8, the apex serves the privacy notice |
-| Images | `ghcr.io/annabigihed/parking-tracker-api` and `-migrator`, private | Built and pushed by `.github/workflows/backend.yml` |
+| Images | `ghcr.io/annabigihed/parking-tracker-api`, `-jobs` and `-migrator`, private | Built and pushed by `.github/workflows/backend.yml` |
 | Deploy account | `parking-deploy`, key restricted to `/usr/local/bin/pt-deploy` | Not in the `docker` group; one `sudoers` line for `pt-deploy-root` |
 | Secrets | `/opt/apps/parking-tracker/secrets` | Database passwords are generated on the server and never leave it |
 | Backups | `/opt/apps/parking-tracker/backups` and OVH's daily server backup | No off-site copy |
@@ -110,6 +110,19 @@ It creates two more secrets for the encrypted account profiles (ADR-0032), owner
 the current key. **Copy `profile_key_current` on paper now and keep it offline:** losing it makes every stored profile unreadable.
 The same rule holds as for the other secrets: run `provision.sh` from the branch on the server before the pull request is merged.
 
+It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords `secrets/postgres/pt_jobs_password`
+and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
+read by the jobs host as `ConnectionStrings__ParkingData`) and `secrets/app/shadow_connection` (role `pt_shadow`, which
+cannot sign in until pull request 9), and an empty `secrets/app/deadman_refresh_url` (owner uid 1654, mode 0400). The
+last one is for the dead-man check of the refresh: write the URL of the check into it when the refresh runs; an empty
+file means that no ping is sent. The pull request that adds the jobs host needs `provision.sh` from its branch run on the
+server before it is merged, or the deployment that follows fails at the `jobs_connection` secret.
+
+**The first deployment with the jobs host recreates the PostgreSQL container once.** The release raises
+`max_connections` from 30 to 40, which needs a restart: Docker recreates the container (the data volume stays) and the
+database is away for a few seconds, so the API's readiness check fails briefly. Deploy outside the job window, as
+usual, and expect that one blip.
+
 The apex, `https://parking.pivotsoftwares.com`, serves the privacy notice: `/privacy` answers with the page,
 `/` redirects to it and any other path answers 404. The page is `deploy/site/privacy-notice.html`; the script copies it
 into the Caddy block (braces escaped; a page with the heredoc marker or a backslash is refused) and fails when the file
@@ -141,21 +154,23 @@ the `production` environment. The deploy job calls `ssh parking-deploy@api.parki
 sha-<12>`, and `pt-deploy-root` then:
 
 1. refuses between 02:30 and 05:00 Brussels time (the refresh jobs' window) unless the command ends with `force`;
-1. pulls both images by tag and records their digests;
+1. pulls the images the release's Compose file names (API, jobs, migrator) by tag and records their digests;
 1. copies `/deploy` out of the migrator image into a staging folder, refuses anything but regular files, and checks
    the Compose file with `pt_compose_check.py`, an allow-list: only the keys this project uses, a non-root `user`, a
    read-only root file system, all capabilities dropped, no-new-privileges, the project's own named volume and the
    `data` and `web` networks only, secrets from the project's secrets folder only; only then the folder becomes
    `releases/sha-<12>`;
-1. starts PostgreSQL, applies `sql/roles.sql`, dumps the database to `backups/pre-deploy` (the last 5 are kept) and
-   runs the migrator; a failure here leaves the running release as it was;
-1. starts the new API and polls `/health/ready` through the shared Caddy for 90 seconds, checking that the running
-   container is the pulled image;
-1. moves the `current` and `previous` links and appends to `releases.log`; when the API does not start or is not
-   healthy, starts the running release's API again and exits with code 3.
+1. starts PostgreSQL, applies `sql/roles.sql`, dumps the database to `backups/pre-deploy` (the last 5 are kept), runs
+   the migrator and applies `sql/grants.sql` (the per-table rights of each role, in one transaction); a failure here
+   leaves the running release as it was;
+1. starts the new API and jobs host (`--remove-orphans`), polls `/health/ready` through the shared Caddy for 90 seconds,
+   checking that the running container is the pulled image, then waits up to 90 seconds until the jobs container runs
+   the pulled image and its Hangfire server, named after the release, has sent a heartbeat;
+1. moves the `current` and `previous` links and appends to `releases.log`; when a service does not start or a gate
+   fails, starts the running release's services again and exits with code 3.
 
 Deploying the release that already runs is refused, except as a drill. Exit codes: 0 deployed, 1 failed, 2 refused,
-3 rolled back after the health gate.
+3 rolled back after the health gate or the jobs gate.
 
 A failed migration is not undone: migrations follow expand and contract, so the previous release runs on the new
 schema; a schema rollback is a restore of the pre-deploy dump (see "Restore").
@@ -178,8 +193,26 @@ ssh -i parking-deploy parking-deploy@api.parking.pivotsoftwares.com status
 ssh -i parking-deploy parking-deploy@api.parking.pivotsoftwares.com rollback
 ```
 
-`rollback` starts the previous release's API and swaps the `current` and `previous` links; run it again to go
+`status` also prints the Hangfire servers with their last heartbeat (Brussels time) and the last run of the `heartbeat`
+job. `rollback` starts the previous release's services and swaps the `current` and `previous` links; run it again to go
 forward.
+
+## Jobs host
+
+The jobs host has no HTTP endpoint and no Compose health check; the proof that it works is in the database. On the
+server, as root:
+
+```bash
+cd /opt/apps/parking-tracker/releases/current
+docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT id, lastheartbeat FROM hangfire.server ORDER BY lastheartbeat DESC"
+docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT field, value FROM hangfire.hash WHERE key = 'recurring-job:heartbeat'"
+```
+
+A server named `jobs-<release>:...` with a heartbeat under a minute old is alive; the `heartbeat` job runs every five
+minutes. When there is none, read `docker compose logs jobs`: a refused start-up (a missing connection string, a role that
+cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
+left `Running` as `Abandoned`, seeds the pilot areas `region` and `bruxelles` with their schedules when they are missing
+(it never overwrites an area or schedule the admin changed) and registers the `heartbeat` job.
 
 ## Backups
 
@@ -190,7 +223,10 @@ forward.
 | Whole server | Daily, by OVH | OVH Automated Backup | As OVH keeps it |
 
 The restore test runs on the first day of each month at 05:30 Brussels time: it restores the newest nightly dump into
-a throw-away container without network and checks the migrations history. See the timers and the last results on the
+a throw-away container without network and runs `sql/restore-checks.sql` (the migrations history, every published
+dataset has its snapshot, the newest verification age, every area has a dataset) and the erasure SQL inside a
+transaction that is rolled back; a release from before the jobs host has no checks file, and then only the migrations
+history is checked. See the timers and the last results on the
 server:
 
 ```bash
@@ -260,13 +296,15 @@ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' | grep parkin
 free -h
 ```
 
-The smoke job of each `backend.yml` run writes the same figures to its summary; stage S6 compares them with a full
-refresh. A container that reaches its limit is restarted by Docker; raising a limit is an owner decision, not a fix.
+The jobs host has 288 MB (workstation GC, `DOTNET_GCConserveMemory=7`); the sum of the limits is 928 MB. The smoke job
+of each `backend.yml` run writes the same figures to its summary; stage S6 compares them with a full refresh, and
+measures the jobs host after its first deployment. A container that reaches its limit is restarted by Docker; raising a limit is an owner decision, not a fix.
 
 ## Rotate a secret
 
 - **Database passwords:** replace the file under `secrets/postgres/` (keep the owner and mode 0400), run
-  `provision.sh` again to rewrite the connection strings, then deploy: `sql/roles.sql` sets the new password.
+  `provision.sh` again to rewrite the connection strings, then deploy: `sql/roles.sql` sets the new password. This holds
+  for `pt_jobs_password` too: the jobs host reads its connection string at start-up, so the deployment restarts it.
 - **Proxy key:** delete `secrets/app/proxy_key`, run `provision.sh` again (it creates a new key and reloads Caddy with
   it), then redeploy the current tag right after, so that the API reads the new key. Until that deployment finishes
   the API holds the old key, forwarded client addresses are ignored and callers share one rate-limit bucket.

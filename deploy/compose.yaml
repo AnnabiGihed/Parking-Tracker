@@ -2,14 +2,15 @@
 #
 # The file travels inside the migrator image (/deploy) and is checked by pt_compose_check.py before every deployment.
 # The check is an allow-list: only the keys used here pass, every service names a non-root user, runs read-only with
-# all capabilities dropped and no-new-privileges, mounts only this project's named volume, joins only `data` or `web`,
+# all capabilities dropped and no-new-privileges, mounts only this project's named volume, joins only `data`, `web`, or `egress` for jobs and shadow,
 # and reads secrets only from the project's secrets folder. A new key here needs the check changed first.
 #
 # Variables, written by pt-deploy-root into the release's .env:
-#   API_IMAGE, MIGRATOR_IMAGE  images by digest
+#   API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE  images by digest
+#   RELEASE                    the release tag (sha-<12>); the jobs host names its Hangfire server after it
 #   PT_SECRETS                 folder of the secret files (/opt/apps/parking-tracker/secrets on the server)
 #
-# Memory: 256 + 224 MB while running, the migrator's 128 MB only during a deployment (ADR-0028 budget).
+# Memory: 256 + 224 + 288 MB (768) while running, the migrator's 128 MB only during a deployment (ADR-0028 budget).
 name: parking-tracker
 
 x-hardened: &hardened
@@ -30,7 +31,7 @@ services:
       - -c
       - shared_buffers=48MB
       - -c
-      - max_connections=30
+      - max_connections=40
       - -c
       - maintenance_work_mem=32MB
     environment:
@@ -39,6 +40,8 @@ services:
       - postgres_password
       - pt_owner_password
       - pt_api_password
+      - pt_jobs_password
+      - pt_shadow_password
     volumes:
       - pgdata:/var/lib/postgresql/data
     tmpfs:
@@ -109,6 +112,29 @@ services:
       postgres:
         condition: service_healthy
 
+  jobs:
+    <<: *hardened
+    image: ${JOBS_IMAGE:?JOBS_IMAGE is not set}
+    user: "1654:1654"
+    restart: unless-stopped
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      DOTNET_gcServer: "0"
+      DOTNET_GCConserveMemory: "7"
+      # The Hangfire server name; pt-deploy-root gates the release on a heartbeat of this name (ADR-0035).
+      RefreshJobs__ServerName: jobs-${RELEASE:?RELEASE is not set}
+    secrets:
+      - source: jobs_connection
+        target: ConnectionStrings__ParkingData
+    tmpfs:
+      - /tmp
+    # data: PostgreSQL; egress: the upstream sources from S6 PR 7 on. No inbound network, no published port.
+    networks: [data, egress]
+    mem_limit: 288m
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 # Compose secrets are plain bind mounts outside Swarm: each file is owned by the user of the container that reads it
 # (999 for postgres, 1654 for the .NET images) with mode 0400, as provision.sh creates them.
 secrets:
@@ -118,10 +144,16 @@ secrets:
     file: ${PT_SECRETS}/postgres/pt_owner_password
   pt_api_password:
     file: ${PT_SECRETS}/postgres/pt_api_password
+  pt_jobs_password:
+    file: ${PT_SECRETS}/postgres/pt_jobs_password
+  pt_shadow_password:
+    file: ${PT_SECRETS}/postgres/pt_shadow_password
   migrator_connection:
     file: ${PT_SECRETS}/app/migrator_connection
   api_connection:
     file: ${PT_SECRETS}/app/api_connection
+  jobs_connection:
+    file: ${PT_SECRETS}/app/jobs_connection
   proxy_key:
     file: ${PT_SECRETS}/app/proxy_key
   token_signing_key_current:
@@ -145,3 +177,6 @@ networks:
     external: true
   data:
     internal: true
+  # Outbound only, for the hosts that download upstream data (jobs; the shadow comparison of S6 PR 9). It publishes
+  # nothing, and pt_compose_check.py lets only jobs and shadow join it.
+  egress: {}

@@ -15,6 +15,9 @@
   <Folder Name="/src/Containers/API/">
     <Project Path="src/Containers/API/ParkingTracker.ApiService/ParkingTracker.ApiService.csproj" />
   </Folder>
+  <Folder Name="/src/Containers/Jobs/">
+    <Project Path="src/Containers/Jobs/ParkingTracker.RefreshJobs/ParkingTracker.RefreshJobs.csproj" />
+  </Folder>
   <Folder Name="/src/Containers/Aspire/Hosting/">
     <Project Path="src/Containers/Aspire/Hosting/ParkingTracker.AppHost/ParkingTracker.AppHost.csproj" />
   </Folder>
@@ -32,6 +35,9 @@
   <Folder Name="/test/Containers/UI/Core/">
     <Project Path="test/Containers/UI/Core/ParkingTracker.ViewModels.Tests/ParkingTracker.ViewModels.Tests.csproj" />
     <Project Path="test/Containers/UI/Core/ParkingTracker.Shared.Tests/ParkingTracker.Shared.Tests.csproj" />
+  </Folder>
+  <Folder Name="/test/Containers/Jobs/">
+    <Project Path="test/Containers/Jobs/ParkingTracker.RefreshJobs.Tests/ParkingTracker.RefreshJobs.Tests.csproj" />
   </Folder>
   <Folder Name="/test/Containers/Aspire/Defaults/">
     <Project Path="test/Containers/Aspire/Defaults/ParkingTracker.ServiceDefaults.Tests/ParkingTracker.ServiceDefaults.Tests.csproj" />
