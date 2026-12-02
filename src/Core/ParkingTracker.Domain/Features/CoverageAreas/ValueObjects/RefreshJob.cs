@@ -1,0 +1,25 @@
+namespace ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : The recurring jobs that refresh a coverage area, each with its own schedule and its own set of sources. The
+///              numbers are stable.
+/// </summary>
+public enum RefreshJob
+{
+	/// <summary>
+	/// The daily refresh: the municipality layers of a municipality, or the rules, car parks and chargers of the region.
+	/// </summary>
+	Daily = 1,
+
+	/// <summary>
+	/// The hourly refresh of the roadworks and traffic events of the region.
+	/// </summary>
+	Roadworks = 2,
+
+	/// <summary>
+	/// The check of the City of Brussels sector documents, every six hours.
+	/// </summary>
+	CityDocuments = 3,
+}
