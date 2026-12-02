@@ -66,17 +66,21 @@ def service_findings(name: str, service: dict[str, Any], volume_names: set[str])
     options = [str(option).replace("=", ":") for option in service.get("security_opt") or []]
     if options != REQUIRED_SECURITY_OPTIONS:
         findings.append(f"{name}: security_opt must be exactly {REQUIRED_SECURITY_OPTIONS}")
-    networks = set(service.get("networks") or {})
-    for network in sorted(networks - SERVICE_NETWORKS):
-        findings.append(f"{name}: network '{network}' is not allowed")
+    findings.extend(service_network_findings(name, set(service.get("networks") or {})))
+    for volume in service.get("volumes") or []:
+        if volume.get("type") != "volume" or volume.get("source") not in volume_names:
+            findings.append(f"{name}: only the project's named volumes may be mounted ({volume.get('source')})")
+    return findings
+
+
+def service_network_findings(name: str, networks: set[str]) -> list[str]:
+    """Return the reasons the networks of one service are refused."""
+    findings = [f"{name}: network '{network}' is not allowed" for network in sorted(networks - SERVICE_NETWORKS)]
     if EGRESS_NETWORK in networks and name not in EGRESS_SERVICES:
         findings.append(f"{name}: only jobs and shadow may join the egress network")
     if {EGRESS_NETWORK, SHARED_NETWORK} <= networks:
         # A public-facing service must not get an outbound route, even under another name.
         findings.append(f"{name}: a service on egress may not also join web")
-    for volume in service.get("volumes") or []:
-        if volume.get("type") != "volume" or volume.get("source") not in volume_names:
-            findings.append(f"{name}: only the project's named volumes may be mounted ({volume.get('source')})")
     return findings
 
 
@@ -97,20 +101,22 @@ def network_findings(networks: dict[str, Any]) -> list[str]:
     outbound network, and every other network is internal."""
     findings: list[str] = []
     for key, network in networks.items():
-        network = network or {}
-        if key == SHARED_NETWORK:
-            if network.get("external") is not True or network.get("name") != SHARED_NETWORK:
-                findings.append(f"network {key}: must be the external network `{SHARED_NETWORK}`")
-            continue
-        extra = set(network) - {"name", "ipam", "internal"}
-        if key == EGRESS_NETWORK:
-            if (extra or network.get("internal") not in (None, False) or network.get("ipam") not in (None, {})
-                    or network.get("name") != EGRESS_NETWORK_NAME):
-                findings.append(f"network {key}: must be the project's plain outbound network {EGRESS_NETWORK_NAME}")
-            continue
-        if extra or network.get("internal") is not True or network.get("ipam") not in (None, {}):
-            findings.append(f"network {key}: must be a plain internal network of the project")
+        finding = network_finding(key, network or {})
+        if finding:
+            findings.append(f"network {key}: {finding}")
     return findings
+
+
+def network_finding(key: str, network: dict[str, Any]) -> str | None:
+    """Return why one top-level network is refused, or None when it is accepted."""
+    if key == SHARED_NETWORK:
+        accepted = network.get("external") is True and network.get("name") == SHARED_NETWORK
+        return None if accepted else f"must be the external network `{SHARED_NETWORK}`"
+    plain = not set(network) - {"name", "ipam", "internal"} and network.get("ipam") in (None, {})
+    if key == EGRESS_NETWORK:
+        accepted = plain and network.get("internal") in (None, False) and network.get("name") == EGRESS_NETWORK_NAME
+        return None if accepted else f"must be the project's plain outbound network {EGRESS_NETWORK_NAME}"
+    return None if plain and network.get("internal") is True else "must be a plain internal network of the project"
 
 
 def secret_findings(secrets: dict[str, Any]) -> list[str]:

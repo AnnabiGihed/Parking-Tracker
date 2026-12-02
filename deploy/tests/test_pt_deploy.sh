@@ -379,7 +379,10 @@ check "pt-erasure-reapply refuses an impossible date before any docker call" acc
 fixture_dir=$(mktemp -d)
 trap 'rm -rf "$fixture_dir"' EXIT
 
-image_variables_of() { release_image_variables "$1" | tr '\n' ' '; }
+image_variables_of() {
+	local compose_file=$1
+	release_image_variables "$compose_file" | tr '\n' ' '
+}
 
 repository_image_variables() {
 	[[ $(image_variables_of "$SERVER_DIR/../compose.yaml") == "API_IMAGE JOBS_IMAGE MIGRATOR_IMAGE " ]]

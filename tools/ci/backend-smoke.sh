@@ -71,7 +71,8 @@ prepare() {
 # Runs a SQL file as the superuser in the given database: roles.sql creates the roles and the schema from the
 # maintenance database, grants.sql needs the application database where the migrator made the tables.
 run_sql() {
-	compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d "$2" -f - <"$1" >/dev/null || error "$1 failed$3"
+	local file=$1 database=$2 suffix=$3
+	compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d "$database" -f - <"$file" >/dev/null || error "$file failed$suffix"
 }
 
 start() {
@@ -88,7 +89,8 @@ start() {
 
 # Runs one query on the parking database as the superuser and prints the single value.
 query() {
-	compose exec -T postgres psql -U postgres -d parkingdata -tAc "$1" | tr -d '[:space:]'
+	local sql=$1
+	compose exec -T postgres psql -U postgres -d parkingdata -tAc "$sql" | tr -d '[:space:]'
 }
 
 # Waits until a query prints the expected value.

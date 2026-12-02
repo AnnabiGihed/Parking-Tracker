@@ -226,8 +226,8 @@ write_connection() {
 # Creates the dead-man URL files that are missing, empty: the owner writes the URL of the check into each (owner uid
 # 1654, mode 0400). An empty file means that no ping is sent; a rerun keeps the content.
 create_dead_man_files() {
-	local name
-	for name in deadman_refresh_url; do
+	local name names=(deadman_refresh_url)
+	for name in "${names[@]}"; do
 		if [[ ! -e $SECRETS_DIR/app/$name ]]; then
 			write_secret "$SECRETS_DIR/app/$name" "$DOTNET_APP_UID" ""
 			echo "Created the empty $name; write the check URL into it (see the runbook)"
