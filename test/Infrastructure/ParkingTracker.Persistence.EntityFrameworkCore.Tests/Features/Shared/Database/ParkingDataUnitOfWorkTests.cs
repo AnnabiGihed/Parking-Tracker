@@ -56,7 +56,7 @@ public sealed class ParkingDataUnitOfWorkTests
 		await using var context = CreateContext(database.ApiConnectionString);
 		await new UserAccountRepository(context).AddAsync(UserAccount.Create(Subject('a'), Start));
 
-		var result = await new ParkingDataUnitOfWork(context, NullLogger<ParkingDataUnitOfWork>.Instance).SaveChangesAsync();
+		var result = await ParkingDataTestSupport.CreateUnitOfWork(context).SaveChangesAsync();
 
 		result.IsSuccess.Should().BeTrue();
 		await using var read = CreateContext(database.ApiConnectionString);
@@ -74,12 +74,12 @@ public sealed class ParkingDataUnitOfWorkTests
 		await using (var first = CreateContext(database.ApiConnectionString))
 		{
 			await new UserAccountRepository(first).AddAsync(UserAccount.Create(Subject('a'), Start));
-			(await new ParkingDataUnitOfWork(first, NullLogger<ParkingDataUnitOfWork>.Instance).SaveChangesAsync()).IsSuccess.Should().BeTrue();
+			(await ParkingDataTestSupport.CreateUnitOfWork(first).SaveChangesAsync()).IsSuccess.Should().BeTrue();
 		}
 
 		await using var second = CreateContext(database.ApiConnectionString);
 		await new UserAccountRepository(second).AddAsync(UserAccount.Create(Subject('a'), Start));
-		var result = await new ParkingDataUnitOfWork(second, NullLogger<ParkingDataUnitOfWork>.Instance).SaveChangesAsync();
+		var result = await ParkingDataTestSupport.CreateUnitOfWork(second).SaveChangesAsync();
 
 		result.IsFailure.Should().BeTrue();
 		result.Error.Should().Be(ParkingDataUnitOfWork.DatabaseError);
@@ -102,7 +102,7 @@ public sealed class ParkingDataUnitOfWorkTests
 			_ = account.StartSession(Token('1'), Start);
 			id = account.Id;
 			await new UserAccountRepository(seed).AddAsync(account);
-			_ = await new ParkingDataUnitOfWork(seed, NullLogger<ParkingDataUnitOfWork>.Instance).SaveChangesAsync();
+			_ = await ParkingDataTestSupport.CreateUnitOfWork(seed).SaveChangesAsync();
 		}
 
 		await using var one = CreateContext(database.ApiConnectionString);
@@ -112,8 +112,8 @@ public sealed class ParkingDataUnitOfWorkTests
 		_ = accountOne.Rotate(Token('1'), Token('2'), Start.AddDays(1));
 		_ = accountTwo.Rotate(Token('1'), Token('3'), Start.AddDays(1));
 
-		var first = await new ParkingDataUnitOfWork(one, NullLogger<ParkingDataUnitOfWork>.Instance).SaveChangesAsync();
-		var second = await new ParkingDataUnitOfWork(two, NullLogger<ParkingDataUnitOfWork>.Instance).SaveChangesAsync();
+		var first = await ParkingDataTestSupport.CreateUnitOfWork(one).SaveChangesAsync();
+		var second = await ParkingDataTestSupport.CreateUnitOfWork(two).SaveChangesAsync();
 
 		first.IsSuccess.Should().BeTrue();
 		second.IsFailure.Should().BeTrue();

@@ -1,0 +1,35 @@
+using Microsoft.EntityFrameworkCore;
+using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
+using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
+using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
+
+namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : The repository of the refresh runs on PostgreSQL. Every read loads the source fetches with the run, because the run
+///              decides over them. Changes are staged in the context and applied by the unit of work.
+/// </summary>
+internal sealed class RefreshRunRepository : BaseAsyncCommandRepository<RefreshRun, RefreshRunId>, IRefreshRunRepository
+{
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="RefreshRunRepository"/> class.
+	/// </summary>
+	/// <param name="dbContext">The server database context.</param>
+	public RefreshRunRepository(DbContext dbContext)
+		: base(dbContext)
+	{
+	}
+	#endregion
+
+	#region Public Methods
+	/// <inheritdoc />
+	public override Task<RefreshRun?> FindByIdAsync(RefreshRunId id, CancellationToken ct = default)
+	{
+		ArgumentNullException.ThrowIfNull(id);
+		return DbContext.Set<RefreshRun>().Include(run => run.Fetches).FirstOrDefaultAsync(run => run.Id == id, ct);
+	}
+	#endregion
+}
