@@ -191,17 +191,7 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 			verifiedAt,
 			(stager, id) => stager.StageOfficialDocumentsAsync(id, Stream(new SourceFingerprint("https://example.test/list.pdf", "\"tag\"", 1024, "Tue, 01 Dec 2026 10:00:00 GMT", new string('a', 64)))));
 	}
-	#endregion
 
-	#region IAsyncDisposable Implementation
-	/// <inheritdoc />
-	public ValueTask DisposeAsync()
-	{
-		return provider.DisposeAsync();
-	}
-	#endregion
-
-	#region Private Helpers
 	/// <summary>
 	/// Stages a snapshot, copies its rows in and publishes it on the area, each step in a scope of its own like a job does.
 	/// </summary>
@@ -210,7 +200,7 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 	/// <param name="verifiedAt">When the dataset was verified.</param>
 	/// <param name="stage">Copies the rows into the snapshot.</param>
 	/// <returns>A task that completes when the dataset is published.</returns>
-	private async Task PublishAsync(string areaCode, SourceKind source, DateTimeOffset verifiedAt, Func<ISnapshotRowStager, DatasetSnapshotId, Task<StagedRows>> stage)
+	public async Task PublishAsync(string areaCode, SourceKind source, DateTimeOffset verifiedAt, Func<ISnapshotRowStager, DatasetSnapshotId, Task<StagedRows>> stage)
 	{
 		var code = AreaCode.Create(areaCode).Value;
 		var snapshot = DatasetSnapshot.Stage(code, source, ContentHash.Compute(Guid.NewGuid().ToByteArray()), 100, verifiedAt).Value;
@@ -237,7 +227,17 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 		area.PublishDataset(source, snapshot.Id, snapshot.RowCount, snapshot.ContentHash, PublicationGuard.Default, verifiedAt).IsSuccess.Should().BeTrue();
 		await publishing.ServiceProvider.GetRequiredService<ParkingDataDbContext>().SaveChangesAsync().ConfigureAwait(false);
 	}
+	#endregion
 
+	#region IAsyncDisposable Implementation
+	/// <inheritdoc />
+	public ValueTask DisposeAsync()
+	{
+		return provider.DisposeAsync();
+	}
+	#endregion
+
+	#region Private Helpers
 	/// <summary>
 	/// Streams items one at a time, yielding to the scheduler between them, as a paged fetch would.
 	/// </summary>

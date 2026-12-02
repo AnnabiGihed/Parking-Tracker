@@ -8,6 +8,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Data\*.json" LogicalName="ParkingTracker.Infrastructure.Data.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="ParkingTracker.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="ParkingTracker.Api.E2E.Tests" />
   </ItemGroup>
 
   <ItemGroup>
