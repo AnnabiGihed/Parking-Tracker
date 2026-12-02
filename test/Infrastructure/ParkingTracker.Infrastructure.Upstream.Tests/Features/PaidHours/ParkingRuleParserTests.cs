@@ -118,6 +118,65 @@ public sealed class ParkingRuleParserTests
 	}
 
 	/// <summary>
+	/// Verifies that the candidates keep the rules that are not in force at any given moment, and drop only the ones that never apply.
+	/// </summary>
+	[Fact]
+	public void ParseCandidates_NotInForceNow_ShouldKeepTimeBoundRules()
+	{
+		var json = Collection(
+			Rule("OK1"),
+			Rule("OFF", ",\"active\":0"),
+			Rule("DISABLED", ",\"disabled_on\":\"2026-11-01T00:00:00\""),
+			Rule("FUTURE", ",\"active_from\":\"2026-12-01T00:00:00\""),
+			"{\"properties\":{\"type\":\"DISK\"}}");
+
+		var candidates = ParkingRuleParser.ParseCandidates(json).Value;
+
+		candidates.Select(candidate => candidate.Code).Should().Equal("OK1", "DISABLED", "FUTURE");
+		(candidates[1].DisabledOn, candidates[2].ActiveFrom).Should().Be(("2026-11-01T00:00:00", "2026-12-01T00:00:00"));
+	}
+
+	/// <summary>
+	/// Verifies that filtering the candidates gives the same rules as the composed parse, before, on and after the boundaries.
+	/// </summary>
+	/// <param name="instant">The moment to compare at, as ISO text with offset.</param>
+	[Theory]
+	[InlineData("2025-12-31T23:59:59.999+00:00")]
+	[InlineData("2026-01-01T00:00:00.000+00:00")]
+	[InlineData("2026-03-01T00:00:00.000+00:00")]
+	[InlineData("2026-06-15T12:00:00.000+02:00")]
+	[InlineData("2026-11-17T10:00:00.000+00:00")]
+	[InlineData("2026-11-30T23:59:59.999+00:00")]
+	[InlineData("2026-12-01T00:00:00.000+00:00")]
+	[InlineData("2027-01-01T00:00:00.000+00:00")]
+	[InlineData("2028-01-01T00:00:00.000+00:00")]
+	public void InForce_AtAnyMoment_ShouldEqualParse(string instant)
+	{
+		var now = DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
+		var json = Collection(
+			Rule("A", ",\"active_from\":\"2026-01-01T00:00:00.000Z\",\"disabled_on\":\"2026-12-01T00:00:00.000Z\",\"name\":\"a\""),
+			Rule("A", ",\"active_from\":\"2026-03-01T00:00:00.000Z\",\"name\":\"b\""),
+			Rule("B", ",\"disabled_on\":\"2027-01-01T00:00:00.000Z\""),
+			Rule("C"),
+			Rule("OFF", ",\"active\":0"));
+
+		var composed = ParkingRuleParser.Parse(json, now).Value;
+		var split = ParkingRuleParser.InForce(ParkingRuleParser.ParseCandidates(json).Value, now);
+
+		split.Keys.Should().Equal(composed.Keys);
+		split.Values.Select(rule => rule.Name).Should().Equal(composed.Values.Select(rule => rule.Name));
+	}
+
+	/// <summary>
+	/// Verifies that an answer that is not a feature collection is a failure when reading the candidates too.
+	/// </summary>
+	[Fact]
+	public void ParseCandidates_UnexpectedAnswer_ShouldFail()
+	{
+		ParkingRuleParser.ParseCandidates("[]").Error.Code.Should().Be("ParkingRules.BadResponse");
+	}
+
+	/// <summary>
 	/// Verifies that an answer that is not a feature collection is a bad-response failure.
 	/// </summary>
 	[Fact]

@@ -56,6 +56,8 @@ references only `ParkingTracker.Domain` and `Pivot.Framework.Domain`.
    with its validity, and `InForce(candidates, now)`, which applies today's rule.
    - The phone calls both, so its answers do not change.
    - The server stores the candidates and applies the same `InForce` at request time.
+   - Roadworks sites are compared by the local date of `now`, so the server passes `now` with the Brussels offset
+     (`BrusselsTime`), never a UTC value: around midnight a UTC date picks a different day than the phone.
 5. **Paging:** paged WFS builders (`startIndex`, `sortBy`, tiles) are added to the shared project. The phone does not
    use them.
 6. **Commits:** the move with the rename, the split and the paging are separate commits. The parity suite, the domain tests

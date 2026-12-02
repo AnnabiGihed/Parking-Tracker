@@ -44,11 +44,41 @@ public static partial class WorkItemParser
 	/// <returns>The sites running today, or a <c>Mobility.BadResponse</c> failure.</returns>
 	public static Result<IReadOnlyList<WorkItem>> ParseRoadworks(string json, DateTimeOffset now)
 	{
-		var today = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+		var today = LocalDate(now);
 		return GeoJson.ReadFeatures<IReadOnlyList<WorkItem>>(json, UpstreamService.Mobility, RoadworksWhat, FeatureFilter.WithGeometry, features => features
-			.Select(feature => ToSite(feature, today))
-			.OfType<WorkItem>()
+			.Where(feature => IsSiteRunning(ReadSiteDays(feature), today))
+			.Select(feature => ToSite(feature).Item)
 			.ToList());
+	}
+
+	/// <summary>
+	/// Reads the roadworks answer without looking at the clock.
+	/// </summary>
+	/// <param name="json">Response body of the roadworks request.</param>
+	/// <returns>
+	/// Every site with a geometry, with its first and last day, or a <c>Mobility.BadResponse</c> failure. Unlike <see cref="ParseRoadworks"/>,
+	/// it builds every site, so one malformed site that is not running fails the whole answer.
+	/// </returns>
+	public static Result<IReadOnlyList<WorkItemCandidate>> ParseRoadworkCandidates(string json)
+	{
+		return GeoJson.ReadFeatures<IReadOnlyList<WorkItemCandidate>>(json, UpstreamService.Mobility, RoadworksWhat, FeatureFilter.WithGeometry, features => features
+			.Select(ToSite)
+			.ToList());
+	}
+
+	/// <summary>
+	/// Keeps the sites running on the local date of a moment.
+	/// </summary>
+	/// <param name="candidates">The candidates returned by <see cref="ParseRoadworkCandidates"/>.</param>
+	/// <param name="now">The current moment on the clock of the device; its local date decides which sites are running.</param>
+	/// <returns>The sites running that day.</returns>
+	public static IReadOnlyList<WorkItem> RoadworksInForce(IReadOnlyList<WorkItemCandidate> candidates, DateTimeOffset now)
+	{
+		var today = LocalDate(now);
+		return candidates
+			.Where(candidate => IsSiteRunning(new SiteDays(candidate.StartsAt, candidate.EndsAt), today))
+			.Select(candidate => candidate.Item)
+			.ToList();
 	}
 
 	/// <summary>
@@ -59,11 +89,44 @@ public static partial class WorkItemParser
 	/// <returns>The events running now, or a <c>Mobility.BadResponse</c> failure.</returns>
 	public static Result<IReadOnlyList<WorkItem>> ParseEvents(string json, DateTimeOffset now)
 	{
-		var instant = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+		var instant = UtcInstant(now);
+
+		// ToEvent returns null only for a switched-off event, which IsEventRunning has already left out.
 		return GeoJson.ReadFeatures<IReadOnlyList<WorkItem>>(json, UpstreamService.Mobility, EventsWhat, FeatureFilter.WithGeometry, features => features
-			.Select(feature => ToEvent(feature, instant))
-			.OfType<WorkItem>()
+			.Where(feature => IsEventRunning(ReadEventTimes(feature), instant))
+			.Select(feature => ToEvent(feature)!.Item)
 			.ToList());
+	}
+
+	/// <summary>
+	/// Reads the traffic events answer without looking at the clock.
+	/// </summary>
+	/// <param name="json">Response body of the traffic events request.</param>
+	/// <returns>
+	/// Every event with a geometry that is not switched off, with its start and end instants, or a <c>Mobility.BadResponse</c> failure.
+	/// Unlike <see cref="ParseEvents"/>, it builds every such event, so one malformed event that is not running fails the whole answer.
+	/// </returns>
+	public static Result<IReadOnlyList<WorkItemCandidate>> ParseEventCandidates(string json)
+	{
+		return GeoJson.ReadFeatures<IReadOnlyList<WorkItemCandidate>>(json, UpstreamService.Mobility, EventsWhat, FeatureFilter.WithGeometry, features => features
+			.Select(ToEvent)
+			.OfType<WorkItemCandidate>()
+			.ToList());
+	}
+
+	/// <summary>
+	/// Keeps the events running at a moment.
+	/// </summary>
+	/// <param name="candidates">The candidates returned by <see cref="ParseEventCandidates"/>.</param>
+	/// <param name="now">The current moment, compared in UTC as ISO text with the event period.</param>
+	/// <returns>The events running at that moment.</returns>
+	public static IReadOnlyList<WorkItem> EventsInForce(IReadOnlyList<WorkItemCandidate> candidates, DateTimeOffset now)
+	{
+		var instant = UtcInstant(now);
+		return candidates
+			.Where(candidate => IsEventRunning(new EventTimes(candidate.StartsAt, candidate.EndsAt, false), instant))
+			.Select(candidate => candidate.Item)
+			.ToList();
 	}
 	#endregion
 
@@ -76,39 +139,90 @@ public static partial class WorkItemParser
 	private static partial Regex DayMonthYear();
 
 	/// <summary>
+	/// Formats the local date of a moment, the form in which sites are compared.
+	/// </summary>
+	/// <param name="now">The current moment on the clock of the device.</param>
+	/// <returns>The date as <c>yyyy-MM-dd</c>.</returns>
+	private static string LocalDate(DateTimeOffset now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+	/// <summary>
+	/// Formats a moment as the UTC ISO instant in which events are compared.
+	/// </summary>
+	/// <param name="now">The current moment.</param>
+	/// <returns>The instant as ISO 8601 text.</returns>
+	private static string UtcInstant(DateTimeOffset now) => now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+	/// <summary>
+	/// Determines whether a site is running on a day; the one rule shared by the composed and the split reading.
+	/// </summary>
+	/// <param name="days">The first and last day of the site.</param>
+	/// <param name="today">Today's date as ISO text.</param>
+	/// <returns><see langword="true"/> when the site is running; otherwise <see langword="false"/>.</returns>
+	private static bool IsSiteRunning(SiteDays days, string today)
+	{
+		return !((days.End is not null && string.CompareOrdinal(days.End, today) < 0) || (days.Start is not null && string.CompareOrdinal(days.Start, today) > 0));
+	}
+
+	/// <summary>
+	/// Determines whether an event is running at an instant; the one rule shared by the composed and the split reading.
+	/// </summary>
+	/// <param name="times">The switch and the start and end instants of the event.</param>
+	/// <param name="instant">The current instant as ISO text.</param>
+	/// <returns><see langword="true"/> when the event is running; otherwise <see langword="false"/>.</returns>
+	private static bool IsEventRunning(EventTimes times, string instant)
+	{
+		return !times.Inactive
+			&& !(!string.IsNullOrEmpty(times.End) && string.CompareOrdinal(times.End, instant) < 0)
+			&& !(!string.IsNullOrEmpty(times.Start) && string.CompareOrdinal(times.Start, instant) > 0);
+	}
+
+	/// <summary>
+	/// Reads only the days of a site, so it can be filtered before it is built.
+	/// </summary>
+	/// <param name="feature">The GeoJSON feature object.</param>
+	/// <returns>The first and last day as ISO text.</returns>
+	private static SiteDays ReadSiteDays(JsonElement feature)
+	{
+		var properties = GeoJson.Properties(feature);
+		return new SiteDays(ParseDayMonthYear(JsonValues.Text(properties, "str_start_date")), ParseDayMonthYear(JsonValues.Text(properties, "str_end_date")));
+	}
+
+	/// <summary>
+	/// Reads only the switch and the times of an event, so it can be filtered before it is built.
+	/// </summary>
+	/// <param name="feature">The GeoJSON feature object.</param>
+	/// <returns>The switch and the start and end instants as ISO text.</returns>
+	private static EventTimes ReadEventTimes(JsonElement feature)
+	{
+		var properties = GeoJson.Properties(feature);
+		return new EventTimes(JsonValues.Text(properties, "start_time"), JsonValues.Text(properties, "end_time"), JsonValues.Property(properties, "is_active").ValueKind == JsonValueKind.False);
+	}
+
+	/// <summary>
 	/// Converts a feature of the sites layer into a work item.
 	/// </summary>
 	/// <param name="feature">The GeoJSON feature object.</param>
-	/// <param name="today">Today's date as ISO text, compared with the work period.</param>
-	/// <returns>The work item, or <see langword="null"/> when it is not in force.</returns>
-	private static WorkItem? ToSite(JsonElement feature, string today)
+	/// <returns>The site with its first and last day.</returns>
+	private static WorkItemCandidate ToSite(JsonElement feature)
 	{
 		var properties = GeoJson.Properties(feature);
-		var start = ParseDayMonthYear(JsonValues.Text(properties, "str_start_date"));
-		var end = ParseDayMonthYear(JsonValues.Text(properties, "str_end_date"));
-		if ((end is not null && string.CompareOrdinal(end, today) < 0) || (start is not null && string.CompareOrdinal(start, today) > 0))
-		{
-			return null;
-		}
-
+		var (start, end) = ReadSiteDays(feature);
 		var title = FirstNonEmpty(JsonValues.Text(properties, "nature_fr")) ?? "Roadworks";
 		var where = FirstNonEmpty(JsonValues.Text(properties, "road_impl_fr"), JsonValues.Text(properties, "nom_fr")) ?? string.Empty;
-		return Create(feature, WorkKind.Works, new WorkText(title, where, JsonValues.Text(properties, "pilote_fr") ?? string.Empty, JsonValues.Text(properties, "link_fr") ?? string.Empty), new WorkPeriod(start, end));
+		var text = new WorkText(title, where, JsonValues.Text(properties, "pilote_fr") ?? string.Empty, JsonValues.Text(properties, "link_fr") ?? string.Empty);
+		return new WorkItemCandidate(Create(feature, WorkKind.Works, text, new WorkPeriod(start, end)), start, end);
 	}
 
 	/// <summary>
 	/// Converts a feature of the events layer into a work item.
 	/// </summary>
 	/// <param name="feature">The GeoJSON feature object.</param>
-	/// <param name="instant">Current instant as ISO text, compared with the event period.</param>
-	/// <returns>The work item, or <see langword="null"/> when it is not in force.</returns>
-	private static WorkItem? ToEvent(JsonElement feature, string instant)
+	/// <returns>The event with its start and end instants, or <see langword="null"/> when it is switched off.</returns>
+	private static WorkItemCandidate? ToEvent(JsonElement feature)
 	{
 		var properties = GeoJson.Properties(feature);
-		var startTime = JsonValues.Text(properties, "start_time");
-		var endTime = JsonValues.Text(properties, "end_time");
-		var inactive = JsonValues.Property(properties, "is_active").ValueKind == JsonValueKind.False;
-		if (inactive || (!string.IsNullOrEmpty(endTime) && string.CompareOrdinal(endTime, instant) < 0) || (!string.IsNullOrEmpty(startTime) && string.CompareOrdinal(startTime, instant) > 0))
+		var (startTime, endTime, inactive) = ReadEventTimes(feature);
+		if (inactive)
 		{
 			return null;
 		}
@@ -117,7 +231,7 @@ public static partial class WorkItemParser
 		var until = string.IsNullOrEmpty(endTime) ? null : endTime[..Math.Min(IsoDateLength, endTime.Length)];
 		var from = string.IsNullOrEmpty(startTime) ? null : startTime[..Math.Min(IsoDateLength, startTime.Length)];
 		var text = new WorkText(title, FirstNonEmpty(JsonValues.Text(properties, "location_fr")) ?? string.Empty, JsonValues.Text(properties, "consequences_fr") ?? string.Empty, string.Empty);
-		return Create(feature, WorkKind.Event, text, new WorkPeriod(from, until));
+		return new WorkItemCandidate(Create(feature, WorkKind.Event, text, new WorkPeriod(from, until)), startTime, endTime);
 	}
 
 	/// <summary>
@@ -169,6 +283,25 @@ public static partial class WorkItemParser
 	/// <param name="By">Who runs it, or what it changes.</param>
 	/// <param name="Link">Address of a page with details, or empty.</param>
 	private sealed record WorkText(string Title, string Where, string By, string Link);
+
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The first and last day of a site as ISO dates, the only fields that decide whether it is running.
+	/// </summary>
+	/// <param name="Start">The first day, or <see langword="null"/>.</param>
+	/// <param name="End">The last day, or <see langword="null"/>.</param>
+	private sealed record SiteDays(string? Start, string? End);
+
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The switch and the start and end instants of an event, the only fields that decide whether it is running.
+	/// </summary>
+	/// <param name="Start">ISO text of the start, or <see langword="null"/>.</param>
+	/// <param name="End">ISO text of the end, or <see langword="null"/>.</param>
+	/// <param name="Inactive">Whether the source switched the event off.</param>
+	private sealed record EventTimes(string? Start, string? End, bool Inactive);
 
 	/// <summary>
 	/// Author      : Gihed Annabi
