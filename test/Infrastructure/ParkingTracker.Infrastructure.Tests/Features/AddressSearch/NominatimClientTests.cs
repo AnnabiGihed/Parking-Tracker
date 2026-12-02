@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.AddressSearch;
 
@@ -43,7 +44,7 @@ public sealed class NominatimClientTests
 	[Fact]
 	public void AddressSearch_Text_ShouldAskForEightMatchesWithDetails()
 	{
-		SourceRequests.AddressSearch("Rue de la Loi 16").Should().Be(
+		NominatimRequests.AddressSearch("Rue de la Loi 16").Should().Be(
 			"https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=be&viewbox=4.24,50.92,4.48,50.76&bounded=1&q=Rue%20de%20la%20Loi%2016");
 	}
 
@@ -53,7 +54,7 @@ public sealed class NominatimClientTests
 	[Fact]
 	public void AddressSearch_Limit_ShouldBeInTheRequest()
 	{
-		SourceRequests.AddressSearch("Rue Neuve", 3).Should().Contain("&limit=3&").And.Contain("addressdetails=1");
+		NominatimRequests.AddressSearch("Rue Neuve", 3).Should().Contain("&limit=3&").And.Contain("addressdetails=1");
 	}
 
 	/// <summary>
@@ -69,7 +70,7 @@ public sealed class NominatimClientTests
 
 		var result = await NewClient(handler, gate).SearchAsync("Grand-Place", 5, CancellationToken.None);
 
-		handler.Requests.Should().Equal($"GET {SourceRequests.AddressSearch("Grand-Place", 5)}");
+		handler.Requests.Should().Equal($"GET {NominatimRequests.AddressSearch("Grand-Place", 5)}");
 		var match = result.Value.Should().ContainSingle().Subject;
 		match.Point.Should().Be(new GeoPoint(50.8503, 4.3517));
 		match.DisplayName.Should().Be("Grand-Place, Bruxelles");

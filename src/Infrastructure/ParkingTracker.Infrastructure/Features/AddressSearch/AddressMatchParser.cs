@@ -2,7 +2,8 @@ using System.Text.Json;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
-using ParkingTracker.Infrastructure.Features.Shared.Parsing;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Parsing;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.AddressSearch;
@@ -42,14 +43,14 @@ internal static class AddressMatchParser
 			using var document = JsonDocument.Parse(json);
 			if (document.RootElement.ValueKind != JsonValueKind.Array)
 			{
-				return Result.Failure<IReadOnlyList<AddressMatch>>(SourceFailures.BadResponse(SourceKind.Nominatim, What));
+				return Result.Failure<IReadOnlyList<AddressMatch>>(SourceFailures.BadResponse(UpstreamService.Nominatim, What));
 			}
 
 			return Result.Success<IReadOnlyList<AddressMatch>>([.. document.RootElement.EnumerateArray().Select(ToMatch).OfType<AddressMatch>()]);
 		}
 		catch (JsonException)
 		{
-			return Result.Failure<IReadOnlyList<AddressMatch>>(SourceFailures.BadResponse(SourceKind.Nominatim, What));
+			return Result.Failure<IReadOnlyList<AddressMatch>>(SourceFailures.BadResponse(UpstreamService.Nominatim, What));
 		}
 	}
 	#endregion

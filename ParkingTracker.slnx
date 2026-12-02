@@ -20,6 +20,7 @@
   </Folder>
   <Folder Name="/src/Infrastructure/">
     <Project Path="src/Infrastructure/ParkingTracker.Infrastructure/ParkingTracker.Infrastructure.csproj" />
+    <Project Path="src/Infrastructure/ParkingTracker.Infrastructure.Upstream/ParkingTracker.Infrastructure.Upstream.csproj" />
     <Project Path="src/Infrastructure/ParkingTracker.Persistence.Device/ParkingTracker.Persistence.Device.csproj" />
     <Project Path="src/Infrastructure/ParkingTracker.Persistence.EntityFrameworkCore/ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
   </Folder>
@@ -37,6 +38,7 @@
   </Folder>
   <Folder Name="/test/Infrastructure/">
     <Project Path="test/Infrastructure/ParkingTracker.Infrastructure.Tests/ParkingTracker.Infrastructure.Tests.csproj" />
+    <Project Path="test/Infrastructure/ParkingTracker.Infrastructure.Upstream.Tests/ParkingTracker.Infrastructure.Upstream.Tests.csproj" />
     <Project Path="test/Infrastructure/ParkingTracker.Persistence.Device.Tests/ParkingTracker.Persistence.Device.Tests.csproj" />
     <Project Path="test/Infrastructure/ParkingTracker.Testing.Device/ParkingTracker.Testing.Device.csproj" />
     <Project Path="test/Infrastructure/ParkingTracker.Testing.PostgreSql/ParkingTracker.Testing.PostgreSql.csproj" />

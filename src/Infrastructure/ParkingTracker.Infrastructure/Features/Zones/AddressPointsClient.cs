@@ -2,6 +2,8 @@ using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Zones;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.Zones;
@@ -42,7 +44,7 @@ internal sealed class AddressPointsClient : IAddressPointsClient
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<AddressPoint>>> GetAddressPointsAsync(GeoBox box, CancellationToken cancellationToken)
 	{
-		return SourceHttp.GetAsync(client, new SourceCall(SourceKind.Urbis, AddressPointParser.What, timeouts.Request), SourceRequests.AddressPoints(box), AddressPointParser.Parse, cancellationToken);
+		return SourceHttp.GetAsync(client, new SourceCall(UpstreamService.Urbis, AddressPointParser.What, timeouts.Request), SourceRequests.AddressPoints(box), AddressPointParser.Parse, cancellationToken);
 	}
 	#endregion
 }

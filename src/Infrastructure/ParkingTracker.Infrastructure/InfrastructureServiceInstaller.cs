@@ -14,8 +14,9 @@ using ParkingTracker.Infrastructure.Features.ProfileSync;
 using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Features.Zones;
-using Pivot.Framework.Tools.DependencyInjection.Abstractions;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Tools.DependencyInjection;
+using Pivot.Framework.Tools.DependencyInjection.Abstractions;
 
 namespace ParkingTracker.Infrastructure;
 

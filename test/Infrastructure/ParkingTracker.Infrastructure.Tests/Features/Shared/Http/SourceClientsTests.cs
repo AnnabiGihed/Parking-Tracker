@@ -4,6 +4,7 @@ using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Features.Zones;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.Shared.Http;
 

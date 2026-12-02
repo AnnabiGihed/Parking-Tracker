@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.AddressSearch;
@@ -51,8 +52,8 @@ internal sealed class NominatimClient : IAddressSearch
 	/// <inheritdoc />
 	public Task<Result<IReadOnlyList<AddressMatch>>> SearchAsync(string text, int limit, CancellationToken cancellationToken)
 	{
-		var call = new SourceCall(SourceKind.Nominatim, AddressMatchParser.What, timeouts.Request);
-		return gate.RunAsync(text, limit, () => SourceHttp.GetAsync(client, call, SourceRequests.AddressSearch(text, limit), AddressMatchParser.Parse, cancellationToken), cancellationToken);
+		var call = new SourceCall(UpstreamService.Nominatim, AddressMatchParser.What, timeouts.Request);
+		return gate.RunAsync(text, limit, () => SourceHttp.GetAsync(client, call, NominatimRequests.AddressSearch(text, limit), AddressMatchParser.Parse, cancellationToken), cancellationToken);
 	}
 	#endregion
 }

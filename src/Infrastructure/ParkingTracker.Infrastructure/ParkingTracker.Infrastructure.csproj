@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Core\ParkingTracker.Application\ParkingTracker.Application.csproj" />
+    <ProjectReference Include="..\ParkingTracker.Infrastructure.Upstream\ParkingTracker.Infrastructure.Upstream.csproj" />
   </ItemGroup>
 
   <ItemGroup>
