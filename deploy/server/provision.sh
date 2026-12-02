@@ -12,8 +12,9 @@
 #   3. installs pt-deploy, pt-deploy-root, pt-backup, pt-erasure-reapply and pt_compose_check.py, and the single
 #      sudoers line;
 #   4. creates /opt/apps/parking-tracker and the secret files: database passwords generated here (they never leave
-#      the server), the proxy key, the token signing keys and the subject hash key (each generated once, never rotated by a
-#      rerun) and the GHCR read token, typed at a prompt;
+#      the server), including the pt_jobs and pt_shadow passwords and the connection string of each host, an empty
+#      deadman_refresh_url that the owner fills, the proxy key, the token signing keys and the subject hash key (each
+#      generated once, never rotated by a rerun) and the GHCR read token, typed at a prompt;
 #   5. writes the Parking Tracker block into the shared Caddyfile between its marker lines, with the proxy key and the
 #      privacy notice (deploy/site/privacy-notice.html) in place of their placeholders (pt_caddy_block.py), validates
 #      and reloads Caddy, and restores the previous file when Caddy rejects it;
@@ -197,31 +198,55 @@ rotate_signing_key() {
 	echo "The API reads the new keys; access tokens signed with the old key stay valid for 15 minutes."
 }
 
-create_folders_and_secrets() {
-	step "Folders and secrets"
-	install -d -m 711 -o root -g root "$APP_DIR"
-	install -d -m 700 -o root -g root "$APP_DIR/releases" "$APP_DIR/backups" "$APP_DIR/backups/pre-deploy" \
-		"$APP_DIR/.docker" "$SECRETS_DIR" "$SECRETS_DIR/postgres" "$SECRETS_DIR/app"
+# Creates the database passwords that are missing (generated here, never copied elsewhere) and writes the connection
+# string of each host again, so a changed password reaches them on the next deployment.
+create_database_secrets() {
 	local password name
-	for name in postgres_password pt_owner_password pt_api_password; do
+	for name in postgres_password pt_owner_password pt_api_password pt_jobs_password pt_shadow_password; do
 		if [[ ! -s $SECRETS_DIR/postgres/$name ]]; then
 			password=$(openssl rand -hex 32)
 			write_secret "$SECRETS_DIR/postgres/$name" "$POSTGRES_UID" "$password"
 			echo "Generated $name"
 		fi
 	done
-	local owner_password api_password
-	owner_password=$(cat "$SECRETS_DIR/postgres/pt_owner_password")
-	api_password=$(cat "$SECRETS_DIR/postgres/pt_api_password")
-	write_secret "$SECRETS_DIR/app/migrator_connection" "$DOTNET_APP_UID" \
-		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_owner;Password=$owner_password;Maximum Pool Size=2"
-	write_secret "$SECRETS_DIR/app/api_connection" "$DOTNET_APP_UID" \
-		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_api;Password=$api_password;Maximum Pool Size=10"
+	write_connection migrator_connection pt_owner pt_owner_password 2
+	write_connection api_connection pt_api pt_api_password 10
+	write_connection jobs_connection pt_jobs pt_jobs_password 4
+	write_connection shadow_connection pt_shadow pt_shadow_password 2
+}
+
+# Writes secrets/app/<file>: the connection string of one role, with its pool size.
+write_connection() {
+	local file=$1 role=$2 password_file=$3 pool=$4 password
+	password=$(cat "$SECRETS_DIR/postgres/$password_file")
+	write_secret "$SECRETS_DIR/app/$file" "$DOTNET_APP_UID" \
+		"Host=postgres;Port=5432;Database=parkingdata;Username=$role;Password=$password;Maximum Pool Size=$pool"
+}
+
+# Creates the dead-man URL files that are missing, empty: the owner writes the URL of the check into each (owner uid
+# 1654, mode 0400). An empty file means that no ping is sent; a rerun keeps the content.
+create_dead_man_files() {
+	local name names=(deadman_refresh_url)
+	for name in "${names[@]}"; do
+		if [[ ! -e $SECRETS_DIR/app/$name ]]; then
+			write_secret "$SECRETS_DIR/app/$name" "$DOTNET_APP_UID" ""
+			echo "Created the empty $name; write the check URL into it (see the runbook)"
+		fi
+	done
+}
+
+create_folders_and_secrets() {
+	step "Folders and secrets"
+	install -d -m 711 -o root -g root "$APP_DIR"
+	install -d -m 700 -o root -g root "$APP_DIR/releases" "$APP_DIR/backups" "$APP_DIR/backups/pre-deploy" \
+		"$APP_DIR/.docker" "$SECRETS_DIR" "$SECRETS_DIR/postgres" "$SECRETS_DIR/app"
+	create_database_secrets
 	if [[ ! -s $SECRETS_DIR/app/proxy_key ]]; then
 		write_secret "$SECRETS_DIR/app/proxy_key" "$DOTNET_APP_UID" "$(openssl rand -hex 32)"
 		echo "Generated proxy_key"
 	fi
 	create_token_secrets
+	create_dead_man_files
 	if [[ ! -s $SECRETS_DIR/ghcr_token ]]; then
 		local token
 		read -r -s -p "GitHub token with read:packages only (input hidden): " token

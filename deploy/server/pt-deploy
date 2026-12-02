@@ -6,7 +6,7 @@
 # single sudoers line provision.sh writes:
 #   deploy sha-<12 hex> [force] [drill]   deploy that release (force: inside the job window; drill: prove the rollback)
 #   rollback                              go back to the previous release
-#   status                                print the current and previous release and the health
+#   status                                print the current and previous release, the health and the jobs heartbeat
 # Anything else is refused with exit code 2. provision.sh installs this file to /usr/local/bin.
 set -euo pipefail
 

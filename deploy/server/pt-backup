@@ -5,7 +5,8 @@
 #   pt-backup dump          pg_dump -Fc of parkingdata to backups/nightly-<UTC time>.dump; dumps older than 7 days
 #                           are removed. OVH's daily server backup carries the folder off the disk.
 #   pt-backup restore-test  restores the newest nightly dump into a throw-away PostGIS container (no network, 256 MB)
-#                           and checks that the migrations history came back; the container is removed.
+#                           and runs the release's sql/restore-checks.sql and sql/erasure-reapply.sql (rolled back) on
+#                           it; the container is removed.
 # Each command pings an optional dead-man URL on success, read from secrets/deadman_dump_url or
 # secrets/deadman_restore_url; without the file, no ping is sent. Exit code 0 on success, 1 on failure.
 #
@@ -17,6 +18,9 @@ readonly BACKUP_DIR=$APP_DIR/backups
 readonly SECRETS_DIR=$APP_DIR/secrets
 readonly PROJECT=parking-tracker
 readonly KEEP_DAYS=7
+
+# The SQL folder of the current release; a variable, not read-only, so the tests can point it elsewhere.
+SQL_DIR=$APP_DIR/current/sql
 
 # The throw-away container of the restore test. It is a script-level variable, not a local one, because the EXIT
 # trap that removes it runs after restore_test has returned, when its locals are gone (set -u would stop the trap).
@@ -55,6 +59,25 @@ dump() {
 	ping_dead_man deadman_dump_url
 }
 
+# Prints the UTC time of a nightly dump from its file name (nightly-YYYYMMDDTHHMMSSZ.dump) as ISO 8601.
+dump_time_of() {
+	local name
+	name=$(basename "$1")
+	[[ $name =~ ^nightly-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.dump$ ]] || return 1
+	printf '%s-%s-%sT%s:%s:%sZ\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \
+		"${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
+}
+
+# Prints the psql input of the restore checks: restore-checks.sql, then erasure-reapply.sql on an empty import table in
+# a transaction that is rolled back, so the erasure SQL is proven against the restored schema without changing it.
+restore_check_script() {
+	local sql_dir=$1
+	cat "$sql_dir/restore-checks.sql"
+	printf 'BEGIN;\nCREATE TEMP TABLE erasure_import (subject_hash text, erased_on date);\n'
+	cat "$sql_dir/erasure-reapply.sql"
+	printf 'ROLLBACK;\n'
+}
+
 restore_test() {
 	local latest container image
 	latest=$(find "$BACKUP_DIR" -maxdepth 1 -name 'nightly-*.dump' -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)
@@ -75,10 +98,19 @@ restore_test() {
 	sleep 3
 	docker exec "$scratch" psql -U postgres -c 'CREATE DATABASE parkingdata' >/dev/null
 	docker exec -i "$scratch" pg_restore -U postgres -d parkingdata --no-owner --no-privileges --exit-on-error <"$latest"
-	local migrations
-	migrations=$(docker exec "$scratch" psql -U postgres -d parkingdata -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"')
-	((migrations > 0)) || fail "the restored database has no migration history"
-	log "restored $latest: $migrations migrations"
+	if [[ -f $SQL_DIR/restore-checks.sql && -f $SQL_DIR/erasure-reapply.sql ]]; then
+		local dumped_at
+		dumped_at=$(dump_time_of "$latest") || fail "cannot read the time of $latest from its name"
+		restore_check_script "$SQL_DIR" | docker exec -i "$scratch" psql -v ON_ERROR_STOP=1 -v dumped_at="$dumped_at" \
+			-U postgres -d parkingdata -q -f - || fail "the restore checks failed on $latest"
+		log "restored $latest and passed the restore checks"
+	else
+		# A release from before S6 PR 6 has no checks file: the migration history is all there is to check.
+		local migrations
+		migrations=$(docker exec "$scratch" psql -U postgres -d parkingdata -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"')
+		((migrations > 0)) || fail "the restored database has no migration history"
+		log "restored $latest: $migrations migrations"
+	fi
 	ping_dead_man deadman_restore_url
 }
 

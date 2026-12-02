@@ -1,6 +1,6 @@
 # Configuration reference
 
-The configuration sections of the API host (`ParkingTracker.ApiService`), with their defaults and which keys are
+The configuration sections of the server hosts (`ParkingTracker.ApiService` and `ParkingTracker.RefreshJobs`), with their defaults and which keys are
 secrets. Non-secret defaults live in `appsettings.json` and `appsettings.Production.json`; secrets are mounted as one
 file per key under `/run/secrets`, named like the key with `__` for `:` (see
 [the architecture, 6.6](../architecture-v2.md)). The OpenAPI document is the reference of the endpoints, not this page.
@@ -20,6 +20,23 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `Accounts:SubjectHashKey` | none | yes | Base64 of 32 random bytes, the key of the subject hash; outside Development it is required; never rotated |
 | `Profiles:Keys:Current` | none | yes | Base64 of 32 random bytes, the AES-256-GCM key that encrypts the stored account profiles (ADR-0032); outside Development it is required; losing it makes every stored profile unreadable, so the owner keeps a copy |
 | `Profiles:Keys:Previous` | empty | yes | The profile key of the rotation before, used to decrypt only; empty when there is none. The provisioning script creates it empty and has no rotation of the profile key yet |
+
+## Jobs host (`ParkingTracker.RefreshJobs`)
+
+The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files like the API. It has no HTTP endpoint.
+
+| Key | Default | Secret | Meaning |
+| --- | --- | --- | --- |
+| `ConnectionStrings:ParkingData` | none | yes | The PostgreSQL connection string of the role `pt_jobs` (the server's `jobs_connection`, pool 4); the host refuses to start without it |
+| `RefreshJobs:ServerName` | `jobs-local`; `jobs-<release>` in Compose | no | The name of the Hangfire server; the deploy gate looks for a heartbeat of the server named after the release |
+| `RefreshJobs:WorkerCount` | `2` | no | The number of jobs that run at the same time (1 to 4) |
+| `RefreshJobs:HeartbeatCron` | `*/5 * * * *` | no | The schedule of the `heartbeat` job, read in Europe/Brussels time |
+| `RefreshJobs:HangfirePoolSize` | `5` | no | The maximum size of the pool Hangfire keeps on the database, next to the 4 of the domain data |
+| `RefreshJobs:Outbox:PollingInterval` | `00:00:05` | no | The time between two polls of the outbox |
+| `RefreshJobs:Outbox:BatchSize` | `20` | no | The number of outbox messages claimed per poll |
+
+The file `deadman_refresh_url` of the server's secrets folder is not read yet; it is created empty for the dead-man check
+of the refresh.
 
 ## Development
 

@@ -1,4 +1,4 @@
-# Build context of the back-end images (repository root). Only what the API and the migrator need goes in.
+# Build context of the back-end images (repository root). Only what the API, the jobs host and the migrator need goes in.
 **/bin/
 **/obj/
 artifacts/

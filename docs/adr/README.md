@@ -36,3 +36,4 @@
 | 32 | [Keep the driver's profile with the account, encrypted on the server](0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) | Accepted |
 | 33 | [Detect parking from activity transitions and a confirmed drive, with GPS only while driving](0033-detect-parking-from-activity-transitions-and-a-confirmed-drive-with-gps-only-while-driving.md) | Accepted |
 | 34 | [Share the upstream parsers in a domain-only infrastructure project](0034-share-the-upstream-parsers-in-a-domain-only-infrastructure-project.md) | Proposed |
+| 35 | [Let the jobs host install and upgrade the Hangfire schema at start-up, as the owner of that schema](0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) | Proposed |

@@ -103,6 +103,30 @@ public sealed class RefreshRunRepositoryTests
 	}
 	#endregion
 
+	#region Listing Tests
+	/// <summary>
+	/// Verifies that only the runs still running are listed, with their fetches, and that they are tracked so that the caller can save a change.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ListRunningAsync_WithMixedStatuses_ShouldReturnOnlyTheRunningOnesTracked()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var clock = new ParkingDataTestSupport.StillClock();
+		var running = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var failed = RefreshRun.Start(AreaCode.Create("region").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		failed.Fail(FailureCode.SourceMissing, clock).IsSuccess.Should().BeTrue();
+		await SaveNewAsync(connection, running);
+		await SaveNewAsync(connection, failed);
+
+		using var read = ParkingDataTestSupport.CreateContext(connection);
+		var listed = await new RefreshRunRepository(read).ListRunningAsync();
+
+		listed.Should().ContainSingle().Which.Id.Should().Be(running.Id);
+		read.ChangeTracker.Entries<RefreshRun>().Should().ContainSingle();
+	}
+	#endregion
+
 	#region Versioning Tests
 	/// <summary>
 	/// Verifies that recording a fetch and finishing a loaded run are each saved with a higher version.

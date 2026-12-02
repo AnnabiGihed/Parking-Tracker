@@ -2,7 +2,8 @@
 
 pt-deploy-root runs this check on every release before starting it (ADR-0028). The Compose file comes from the
 repository inside the migrator image, so anyone who can merge to main writes it, and root runs it. The check is an
-allow-list: only the keys and values Parking Tracker uses pass; anything else is refused.
+allow-list: only the keys and values Parking Tracker uses pass; anything else is refused. The networks are `data`
+(internal), `web` (the shared Caddy's) and `egress` (outbound only, for the jobs and shadow services alone).
 
 Usage (the input always comes on standard input; the script opens no file):
   python3 pt_compose_check.py --raw < compose.yaml   before rendering: refuse keys that make Compose read other files
@@ -27,6 +28,11 @@ from typing import Any
 PROJECT_NAME = "parking-tracker"
 SECRETS_ROOT = "/opt/apps/parking-tracker/secrets/"
 SHARED_NETWORK = "web"
+DATA_NETWORK = "data"
+EGRESS_NETWORK = "egress"
+EGRESS_NETWORK_NAME = PROJECT_NAME + "_egress"
+EGRESS_SERVICES = {"jobs", "shadow"}
+SERVICE_NETWORKS = {DATA_NETWORK, SHARED_NETWORK, EGRESS_NETWORK}
 ALLOWED_TOP_KEYS = {"name", "services", "secrets", "volumes", "networks"}
 ALLOWED_SERVICE_KEYS = {
     "cap_drop", "command", "depends_on", "entrypoint", "environment", "healthcheck", "image", "mem_limit",
@@ -60,12 +66,21 @@ def service_findings(name: str, service: dict[str, Any], volume_names: set[str])
     options = [str(option).replace("=", ":") for option in service.get("security_opt") or []]
     if options != REQUIRED_SECURITY_OPTIONS:
         findings.append(f"{name}: security_opt must be exactly {REQUIRED_SECURITY_OPTIONS}")
-    for network in service.get("networks") or {}:
-        if network not in ("data", SHARED_NETWORK):
-            findings.append(f"{name}: network '{network}' is not allowed")
+    findings.extend(service_network_findings(name, set(service.get("networks") or {})))
     for volume in service.get("volumes") or []:
         if volume.get("type") != "volume" or volume.get("source") not in volume_names:
             findings.append(f"{name}: only the project's named volumes may be mounted ({volume.get('source')})")
+    return findings
+
+
+def service_network_findings(name: str, networks: set[str]) -> list[str]:
+    """Return the reasons the networks of one service are refused."""
+    findings = [f"{name}: network '{network}' is not allowed" for network in sorted(networks - SERVICE_NETWORKS)]
+    if EGRESS_NETWORK in networks and name not in EGRESS_SERVICES:
+        findings.append(f"{name}: only jobs and shadow may join the egress network")
+    if {EGRESS_NETWORK, SHARED_NETWORK} <= networks:
+        # A public-facing service must not get an outbound route, even under another name.
+        findings.append(f"{name}: a service on egress may not also join web")
     return findings
 
 
@@ -82,18 +97,26 @@ def volume_findings(volumes: dict[str, Any]) -> list[str]:
 
 
 def network_findings(networks: dict[str, Any]) -> list[str]:
-    """Return the reasons a top-level network is refused: only `web` may be external, the others are internal."""
+    """Return the reasons a top-level network is refused: only `web` may be external, `egress` is the project's plain
+    outbound network, and every other network is internal."""
     findings: list[str] = []
     for key, network in networks.items():
-        network = network or {}
-        if key == SHARED_NETWORK:
-            if network.get("external") is not True or network.get("name") != SHARED_NETWORK:
-                findings.append(f"network {key}: must be the external network `{SHARED_NETWORK}`")
-            continue
-        extra = set(network) - {"name", "ipam", "internal"}
-        if extra or network.get("internal") is not True or network.get("ipam") not in (None, {}):
-            findings.append(f"network {key}: must be a plain internal network of the project")
+        finding = network_finding(key, network or {})
+        if finding:
+            findings.append(f"network {key}: {finding}")
     return findings
+
+
+def network_finding(key: str, network: dict[str, Any]) -> str | None:
+    """Return why one top-level network is refused, or None when it is accepted."""
+    if key == SHARED_NETWORK:
+        accepted = network.get("external") is True and network.get("name") == SHARED_NETWORK
+        return None if accepted else f"must be the external network `{SHARED_NETWORK}`"
+    plain = not set(network) - {"name", "ipam", "internal"} and network.get("ipam") in (None, {})
+    if key == EGRESS_NETWORK:
+        accepted = plain and network.get("internal") in (None, False) and network.get("name") == EGRESS_NETWORK_NAME
+        return None if accepted else f"must be the project's plain outbound network {EGRESS_NETWORK_NAME}"
+    return None if plain and network.get("internal") is True else "must be a plain internal network of the project"
 
 
 def secret_findings(secrets: dict[str, Any]) -> list[str]:

@@ -6,13 +6,17 @@
 #                                            (999 for postgres, 1654 for the .NET images), the token signing keys and the
 #                                            subject hash key and the profile keys as provision.sh makes them, and the
 #                                            `web` network
-#   backend-smoke.sh start                   PostgreSQL, deploy/sql/roles.sql, the migrator, then the API; needs
-#                                            PT_SECRETS, API_IMAGE and MIGRATOR_IMAGE in the environment
+#   backend-smoke.sh start                   PostgreSQL, deploy/sql/roles.sql, the migrator, deploy/sql/grants.sql, then the
+#                                            API and the jobs host; needs PT_SECRETS, API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE
+#                                            and RELEASE in the environment
 #   backend-smoke.sh check <curl image>      from a container on `web`, as the shared Caddy reaches the API:
 #                                            /health/live and /health/ready 200, /scalar and /swagger 404, and
 #                                            /health/live 200 with a forged X-Forwarded-For and no proxy key, GET /api/v1/me 401
 #                                            without a token, and POST /api/v1/sessions/challenges 200 (the nonce is written
-#                                            as the less-privileged database role, so a missing grant fails here)
+#                                            as the less-privileged database role, so a missing grant fails here); then the
+#                                            jobs host: running, a Hangfire server with a heartbeat, the heartbeat and
+#                                            pilot schedules registered, the pilot areas seeded, no open port, and the
+#                                            database roles and their rights as designed
 # Exit code 0 on success; 1 with an ::error:: line otherwise. Uses sudo for chown, as GitHub's runners allow.
 set -euo pipefail
 
@@ -32,17 +36,24 @@ write_secret() {
 }
 
 prepare() {
-	local dir=$1 owner_password api_password
+	local dir=$1 owner_password api_password jobs_password shadow_password
 	install -d -m 755 "$dir/postgres" "$dir/app"
 	owner_password=$(openssl rand -hex 16)
 	api_password=$(openssl rand -hex 16)
+	jobs_password=$(openssl rand -hex 16)
+	shadow_password=$(openssl rand -hex 16)
 	write_secret "$dir/postgres/postgres_password" "$POSTGRES_UID" "$(openssl rand -hex 16)"
 	write_secret "$dir/postgres/pt_owner_password" "$POSTGRES_UID" "$owner_password"
 	write_secret "$dir/postgres/pt_api_password" "$POSTGRES_UID" "$api_password"
+	write_secret "$dir/postgres/pt_jobs_password" "$POSTGRES_UID" "$jobs_password"
+	write_secret "$dir/postgres/pt_shadow_password" "$POSTGRES_UID" "$shadow_password"
 	write_secret "$dir/app/migrator_connection" "$DOTNET_APP_UID" \
 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_owner;Password=$owner_password;Maximum Pool Size=2"
 	write_secret "$dir/app/api_connection" "$DOTNET_APP_UID" \
 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_api;Password=$api_password;Maximum Pool Size=10"
+	write_secret "$dir/app/jobs_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_jobs;Password=$jobs_password;Maximum Pool Size=4"
+	write_secret "$dir/app/shadow_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_shadow;Password=$shadow_password;Maximum Pool Size=2"
+	write_secret "$dir/app/deadman_refresh_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/proxy_key" "$DOTNET_APP_UID" "$(openssl rand -hex 32)"
 	local signing_key subject_key profile_key
 	signing_key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256) || error "openssl could not make a signing key"
@@ -57,16 +68,54 @@ prepare() {
 	docker network inspect web >/dev/null 2>&1 || docker network create web >/dev/null
 }
 
+# Runs a SQL file as the superuser in the given database: roles.sql creates the roles and the schema from the
+# maintenance database, grants.sql needs the application database where the migrator made the tables.
+run_sql() {
+	local file=$1 database=$2 suffix=$3
+	compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d "$database" -f - <"$file" >/dev/null || error "$file failed$suffix"
+}
+
 start() {
-	: "${PT_SECRETS:?}" "${API_IMAGE:?}" "${MIGRATOR_IMAGE:?}"
+	: "${PT_SECRETS:?}" "${API_IMAGE:?}" "${JOBS_IMAGE:?}" "${MIGRATOR_IMAGE:?}" "${RELEASE:?}"
 	compose up -d --wait postgres || error "PostgreSQL did not become healthy"
-	compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f - <deploy/sql/roles.sql >/dev/null ||
-		error "deploy/sql/roles.sql failed"
+	run_sql deploy/sql/roles.sql postgres ""
 	compose --profile migrate run --rm migrator || error "the migrator failed"
-	# The roles step runs again after the migration, as on the second deployment, to prove it stays idempotent.
-	compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f - <deploy/sql/roles.sql >/dev/null ||
-		error "deploy/sql/roles.sql failed on its second run"
-	compose up -d --no-deps api || error "the API did not start"
+	run_sql deploy/sql/grants.sql parkingdata ""
+	# Both steps run again, as on the second deployment, to prove they stay idempotent.
+	run_sql deploy/sql/roles.sql postgres " on its second run"
+	run_sql deploy/sql/grants.sql parkingdata " on its second run"
+	compose up -d --no-deps api jobs || error "the API or the jobs host did not start"
+}
+
+# Runs one query on the parking database as the superuser and prints the single value.
+query() {
+	local sql=$1
+	compose exec -T postgres psql -U postgres -d parkingdata -tAc "$sql" | tr -d '[:space:]'
+}
+
+# Waits until a query prints the expected value.
+expect_query() {
+	local description=$1 sql=$2 expected=$3 value="" tries=0
+	while ((tries < 40)); do
+		value=$(query "$sql" 2>/dev/null || true)
+		[[ $value == "$expected" ]] && { echo "$description -> $value"; return 0; }
+		tries=$((tries + 1))
+		sleep 3
+	done
+	error "$description is '$value', expected '$expected'"
+}
+
+check_jobs() {
+	local container
+	container=$(compose ps -q jobs)
+	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the jobs host is not running"
+	expect_query "Hangfire servers of the release" 		"SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-${RELEASE}:%' AND lastheartbeat > (now() AT TIME ZONE 'UTC') - interval '2 minutes'" 1
+	expect_query "recurring job heartbeat" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key = 'recurring-job:heartbeat'" 1
+	expect_query "pilot schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 4
+	expect_query "pilot areas" "SELECT count(*) FROM coverage_areas" 2
+	[[ -z $(docker port "$container") ]] || error "the jobs host publishes a port"
+	expect_query "pt_jobs cannot create tables in public" "SELECT has_schema_privilege('pt_jobs', 'public', 'CREATE')" f
+	expect_query "pt_api cannot write the outbox" "SELECT has_table_privilege('pt_api', '\"OutboxMessages\"', 'INSERT')" f
 }
 
 expect_status() {
@@ -95,6 +144,7 @@ check() {
 	# Every endpoint but the health, challenge and sign-in ones needs a token; the challenge works without one.
 	expect_status "$curl_image" /api/v1/me 401
 	expect_status "$curl_image" /api/v1/sessions/challenges 200 -X POST
+	check_jobs
 }
 
 case "${1:-}" in

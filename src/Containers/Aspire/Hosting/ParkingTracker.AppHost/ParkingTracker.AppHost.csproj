@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\API\ParkingTracker.ApiService\ParkingTracker.ApiService.csproj" />
+    <ProjectReference Include="..\..\..\Jobs\ParkingTracker.RefreshJobs\ParkingTracker.RefreshJobs.csproj" />
   </ItemGroup>
 
   <ItemGroup>

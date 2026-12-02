@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ParkingTracker.RefreshJobs.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Aspire\Defaults\ParkingTracker.ServiceDefaults\ParkingTracker.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="..\..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Pivot's outbox drain and in-process publisher (ADR-0012). -->
+    <PackageReference Include="Pivot.Framework.Infrastructure.Messaging.EntityFrameworkCore" />
+    <!-- Hangfire on PostgreSQL, outside Pivot's scheduling package (ADR-0013, ADR-0035). -->
+    <PackageReference Include="Hangfire.Core" />
+    <PackageReference Include="Hangfire.NetCore" />
+    <PackageReference Include="Hangfire.PostgreSql" />
+  </ItemGroup>
+
+</Project>
