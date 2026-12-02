@@ -35,7 +35,12 @@ public static class SourceRequests
 	/// <summary>
 	/// The query every WFS request starts with.
 	/// </summary>
-	private const string WfsPrefix = "service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json";
+	internal const string WfsPrefix = "service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json";
+
+	/// <summary>
+	/// The largest page the services return.
+	/// </summary>
+	private const int MaxPageSize = 5000;
 	#endregion
 
 	#region Public Methods
@@ -121,6 +126,28 @@ public static class SourceRequests
 	}
 	#endregion
 
+	#region Paged Requests
+	/// <summary>
+	/// Builds one page of a layer for a tile, sorted by the layer's key so that paging is stable.
+	/// </summary>
+	/// <param name="layer">The layer to request.</param>
+	/// <param name="tile">Bounding box of the tile to request.</param>
+	/// <param name="startIndex">Zero-based index of the first feature of the page.</param>
+	/// <param name="pageSize">Number of features of the page, from 1 to 5000.</param>
+	/// <returns>Request address of the page.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The start index is negative or the page size is outside 1 to 5000.</exception>
+	public static string Page(WfsLayer layer, GeoBox tile, int startIndex, int pageSize)
+	{
+		ArgumentNullException.ThrowIfNull(layer);
+		ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+		ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, MaxPageSize);
+
+		var properties = layer.PropertyNames is null ? string.Empty : $"&propertyName={layer.PropertyNames}";
+		return $"{layer.BaseAddress}?{WfsPrefix}&typeNames={layer.TypeName}&srsName=EPSG:3857{properties}&sortBy={layer.SortKey}+ASC&startIndex={startIndex}&count={pageSize}&bbox={BoundingBox(tile)}";
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Builds the address of one layer of a WFS service for a box.
@@ -139,7 +166,7 @@ public static class SourceRequests
 	/// </summary>
 	/// <param name="box">Bounding box of the area to request.</param>
 	/// <returns>The bounding box text.</returns>
-	private static string BoundingBox(GeoBox box)
+	internal static string BoundingBox(GeoBox box)
 	{
 		var culture = CultureInfo.InvariantCulture;
 		return $"{box.South.ToString("F6", culture)},{box.West.ToString("F6", culture)},{box.North.ToString("F6", culture)},{box.East.ToString("F6", culture)},urn:ogc:def:crs:EPSG::4326";
