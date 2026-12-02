@@ -1,15 +1,23 @@
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
+using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
+using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
+using ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Shared.Database;
+using Pivot.Framework.Application.Abstractions;
 using Pivot.Framework.Domain.Repositories;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests;
 
 /// <summary>
 /// Author      : Gihed Annabi
-/// Date        : 11-2026
-/// Purpose     : Tests for <see cref="PersistenceServiceCollectionExtensions"/>: the context, the account repository, the unit of work and the nonce store resolve from the container, and bad
+/// Date        : 12-2026
+/// Purpose     : Tests for <see cref="PersistenceServiceCollectionExtensions"/>: the context, the repositories, the outbox-backed unit of work and the nonce store resolve from the container, and bad
 ///              arguments are rejected before anything is registered. Resolving the context does not open a connection.
 /// </summary>
 public sealed class PersistenceServiceCollectionExtensionsTests
@@ -23,6 +31,7 @@ public sealed class PersistenceServiceCollectionExtensionsTests
 	{
 		var services = new ServiceCollection();
 		services.AddLogging();
+		services.AddSingleton<ICurrentUserProvider>(new ParkingDataTestSupport.FixedUser());
 		services.AddParkingDataPersistence("Host=localhost;Database=parking;Username=u;Password=p");
 		using var provider = services.BuildServiceProvider();
 		using var scope = provider.CreateScope();
@@ -31,6 +40,11 @@ public sealed class PersistenceServiceCollectionExtensionsTests
 
 		context.Should().NotBeNull();
 		scope.ServiceProvider.GetRequiredService<IUserAccountRepository>().Should().BeOfType<UserAccountRepository>();
+		scope.ServiceProvider.GetRequiredService<ICoverageAreaRepository>().Should().BeOfType<CoverageAreaRepository>();
+		scope.ServiceProvider.GetRequiredService<IRefreshRunRepository>().Should().BeOfType<RefreshRunRepository>();
+		scope.ServiceProvider.GetRequiredService<IDatasetSnapshotRepository>().Should().BeOfType<DatasetSnapshotRepository>();
+		scope.ServiceProvider.GetRequiredService<ISnapshotRowStager>().Should().BeOfType<SnapshotRowStager>();
+		scope.ServiceProvider.GetRequiredService<IPublishedDataReader>().Should().BeOfType<PublishedDataReader>();
 		scope.ServiceProvider.GetRequiredService<IUnitOfWork>().Should().BeOfType<ParkingDataUnitOfWork>();
 		scope.ServiceProvider.GetRequiredService<ISignInChallengeStore>().Should().BeOfType<SignInChallengeStore>();
 	}

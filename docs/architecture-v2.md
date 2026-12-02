@@ -1004,6 +1004,31 @@ consumed atomically with `DELETE ... RETURNING` after the Google signature check
 challenge is created. The nonces are in the database, not in memory, so a deployment during a sign-in does not lose
 them.
 
+As built in S6 (migration `AddParkingData`, additive): `PUBLISHED_DATASETS` keeps the child entity's own `Id` as its
+primary key and enforces "one dataset per source" with a unique index on `(CoverageAreaId, SourceKind)`; its
+`SnapshotId` is a restricting foreign key, so the snapshot being served cannot be deleted. `SOURCE_FETCHES.SnapshotId`
+is a plain column, because a run's history outlives the cleanup of its snapshot. Enumerations are `text`, the schedules
+are one `jsonb` document keyed by job name, and `DurationMs` stores whole milliseconds. Every snapshot row table has
+the key `(SnapshotId, Ordinal)`, where `Ordinal` is the position of the row in its snapshot, a foreign key to
+`DATASET_SNAPSHOTS` that cascades, and, when it holds a geometry (`geometry(…,3857)`), a GiST index. `WORKS` and
+`PARKING_RULES` keep the validity text upstream gave (`StartsAt`, `EndsAt`; `ActiveFrom`, `DisabledOn`);
+`OFFICIAL_DOCUMENTS` holds the fingerprint of each City document. `MunicipalityProfile` is not stored yet. Migration
+`AddOutboxAndInbox` adds Pivot's `OutboxMessages` table (`jsonb` payload, `timestamptz` moments, a claim index) and the
+inbox table `OutboxMessageConsumers`; the event history table is not created. The unit of work writes the outbox rows
+in the same save as the aggregates and never drains them.
+
+The snapshot stager (`ISnapshotRowStager`) copies the rows of one table with Npgsql binary `COPY` on the caller's
+transaction, streaming an `IAsyncEnumerable` so no dataset is held in memory, and returns the row count and the
+`ContentHash`. The hash is the SHA-256 of one byte stream, the canonical row encoding `pt-rows-v1`: the text
+`pt-rows-v1` and the table name, then each row's column values in column order (without `SnapshotId` and `Ordinal`),
+then the row count. A value is a tag byte and a little-endian payload: null, text (length and UTF-8), 32-bit and
+64-bit integers, boolean, decimal (`decimal.GetBits` without trailing zeros), integer array, and geometry (length and
+little-endian WKB without SRID). The same rows in the same order give the same hash; a changed, added, removed or
+reordered row gives another, and a change of the encoding needs a new version tag. The reader
+(`IPublishedDataReader`) is a no-tracking query that joins the rows to `published_datasets` in one statement, so only
+the published snapshot is visible, by area code or by an EPSG:4326 bounding box (`ST_Intersects` on the GiST index),
+and returns the datasets read with their `VerifiedAtUtc` so a caller can tell a missing dataset from an empty one.
+
 Hangfire's tables live in the schema `hangfire` and are managed by `Hangfire.PostgreSql`. The inbox table that
 `AddInboxSupport` creates holds the idempotency keys of "run now" (5.5). Database roles (7.2): `pt_owner` owns the
 schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs.

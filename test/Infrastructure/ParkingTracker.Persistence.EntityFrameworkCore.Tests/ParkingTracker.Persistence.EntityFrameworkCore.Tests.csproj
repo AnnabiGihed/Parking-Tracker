@@ -27,6 +27,8 @@
   <ItemGroup>
     <!-- The SQL that pt-erasure-reapply runs after a restore; the tests run the very same file. -->
     <None Include="..\..\..\deploy\sql\erasure-reapply.sql" Link="erasure-reapply.sql" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The roles and grants file of the server; the tests run the part that follows its connect line. -->
+    <None Include="..\..\..\deploy\sql\roles.sql" Link="roles.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

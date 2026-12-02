@@ -3,6 +3,7 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using NetTopologySuite.Geometries;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 
@@ -122,6 +123,211 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.ToTable("user_accounts", (string)null);
                 });
 
+            modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.CoverageArea", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DeletedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Schedules")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("coverage_areas", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.PublishedDataset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CoverageAreaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LastFailedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastFailureCode")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SnapshotId");
+
+                    b.HasIndex("CoverageAreaId", "Source")
+                        .IsUnique();
+
+                    b.ToTable("published_datasets", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AreaCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("FetchedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RejectionCode")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AreaCode", "Source", "Status");
+
+                    b.ToTable("dataset_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.RefreshRuns.Aggregates.RefreshRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AreaCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FailureCode")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("ScheduledForDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AreaCode", "ScheduledForDate");
+
+                    b.ToTable("refresh_runs", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.RefreshRuns.Aggregates.SourceFetch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Duration")
+                        .HasColumnType("integer")
+                        .HasColumnName("DurationMs");
+
+                    b.Property<string>("FailureCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FailureMessage")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Requests")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "Source")
+                        .IsUnique();
+
+                    b.ToTable("source_fetches", (string)null);
+                });
+
             modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.ErasureLogEntry", b =>
                 {
                     b.Property<string>("SubjectHash")
@@ -150,6 +356,417 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.ToTable("sign_in_challenges", (string)null);
                 });
 
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPointRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("HouseLetter")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("HouseNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Point>("Position")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,3857)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Position");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Position"), "gist");
+
+                    b.ToTable("address_points", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParkRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Capacity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DisabledCapacity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MaxHeight")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Operator")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.Property<Point>("Position")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,3857)");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Position");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Position"), "gist");
+
+                    b.ToTable("car_parks", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ChargingPointRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Operator")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Points")
+                        .HasColumnType("text");
+
+                    b.Property<Point>("Position")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,3857)");
+
+                    b.Property<string>("Power")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Standard")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Type")
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Position");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Position"), "gist");
+
+                    b.ToTable("charging_points", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocumentRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ETag")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LastModified")
+                        .HasColumnType("text");
+
+                    b.Property<long>("Length")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.ToTable("official_documents", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ParkingRuleRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ActiveFrom")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Charge60")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DisabledOn")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EndHour")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Fee")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("FreeTime")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxTime")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<int[]>("PaidDays")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<bool>("PaidOnHolidays")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("StartHour")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ZoneType")
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("SnapshotId", "Code");
+
+                    b.ToTable("parking_rules", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ReservedSpaceRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<Point>("Position")
+                        .IsRequired()
+                        .HasColumnType("geometry(Point,3857)");
+
+                    b.Property<int>("ReservationType")
+                        .HasColumnType("integer");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Position");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Position"), "gist");
+
+                    b.ToTable("reserved_spaces", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailleRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NameFrench")
+                        .HasColumnType("text");
+
+                    b.Property<MultiPolygon>("Shape")
+                        .IsRequired()
+                        .HasColumnType("geometry(MultiPolygon,3857)");
+
+                    b.Property<string>("ZoneCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Shape");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
+
+                    b.ToTable("sector_mailles", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItemRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EndsAt")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FromText")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PerformedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Place")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Geometry>("Shape")
+                        .IsRequired()
+                        .HasColumnType("geometry(Geometry,3857)");
+
+                    b.Property<string>("StartsAt")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ToText")
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Shape");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
+
+                    b.ToTable("works", (string)null);
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaceRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ColourCode")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DutchName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FrenchName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Municipality")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<MultiPolygon>("Shape")
+                        .IsRequired()
+                        .HasColumnType("geometry(MultiPolygon,3857)");
+
+                    b.Property<string>("ZoneCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ZoneId")
+                        .HasColumnType("text");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Shape");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
+
+                    b.ToTable("zone_surfaces", (string)null);
+                });
+
+            modelBuilder.Entity("Pivot.Framework.Infrastructure.Abstraction.Outbox.Models.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CorrelationId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("EventType")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("FailedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("LockToken")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedUntilUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("jsonb");
+
+                    b.Property<bool>("Processed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Processed", "NextAttemptAtUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_OutboxMessages_Claim");
+
+                    b.ToTable("OutboxMessages", (string)null);
+                });
+
+            modelBuilder.Entity("Pivot.Framework.Infrastructure.Abstraction.Outbox.Models.OutboxMessageConsumer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.HasKey("Id", "Name");
+
+                    b.ToTable("OutboxMessageConsumers", (string)null);
+                });
+
             modelBuilder.Entity("ParkingTracker.Domain.Features.Accounts.Aggregates.AccountProfile", b =>
                 {
                     b.HasOne("ParkingTracker.Domain.Features.Accounts.Aggregates.UserAccount", null)
@@ -168,9 +785,216 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.CoverageArea", b =>
+                {
+                    b.OwnsOne("Pivot.Framework.Domain.Primitives.AuditInfo", "Audit", b1 =>
+                        {
+                            b1.Property<Guid>("CoverageAreaId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("CreatedBy")
+                                .HasColumnType("text")
+                                .HasColumnName("Audit_CreatedBy");
+
+                            b1.Property<DateTime>("CreatedOnUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("Audit_CreatedOnUtc");
+
+                            b1.Property<string>("ModifiedBy")
+                                .HasColumnType("text")
+                                .HasColumnName("Audit_ModifiedBy");
+
+                            b1.Property<DateTime?>("ModifiedOnUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("Audit_ModifiedOnUtc");
+
+                            b1.HasKey("CoverageAreaId");
+
+                            b1.ToTable("coverage_areas", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("CoverageAreaId");
+                        });
+
+                    b.Navigation("Audit");
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.PublishedDataset", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.CoverageArea", null)
+                        .WithMany("Datasets")
+                        .HasForeignKey("CoverageAreaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.RefreshRuns.Aggregates.RefreshRun", b =>
+                {
+                    b.OwnsOne("Pivot.Framework.Domain.Primitives.AuditInfo", "Audit", b1 =>
+                        {
+                            b1.Property<Guid>("RefreshRunId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("CreatedBy")
+                                .HasColumnType("text")
+                                .HasColumnName("Audit_CreatedBy");
+
+                            b1.Property<DateTime>("CreatedOnUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("Audit_CreatedOnUtc");
+
+                            b1.Property<string>("ModifiedBy")
+                                .HasColumnType("text")
+                                .HasColumnName("Audit_ModifiedBy");
+
+                            b1.Property<DateTime?>("ModifiedOnUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("Audit_ModifiedOnUtc");
+
+                            b1.HasKey("RefreshRunId");
+
+                            b1.ToTable("refresh_runs", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefreshRunId");
+                        });
+
+                    b.OwnsOne("ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.RunPeriod", "Period", b1 =>
+                        {
+                            b1.Property<Guid>("RefreshRunId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTime?>("FinishedAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("FinishedAtUtc");
+
+                            b1.Property<DateTime>("StartedAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("StartedAtUtc");
+
+                            b1.HasKey("RefreshRunId");
+
+                            b1.ToTable("refresh_runs");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RefreshRunId");
+                        });
+
+                    b.Navigation("Audit");
+
+                    b.Navigation("Period")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.RefreshRuns.Aggregates.SourceFetch", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.RefreshRuns.Aggregates.RefreshRun", null)
+                        .WithMany("Fetches")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPointRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParkRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ChargingPointRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocumentRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ParkingRuleRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ReservedSpaceRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailleRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItemRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaceRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ParkingTracker.Domain.Features.Accounts.Aggregates.UserAccount", b =>
                 {
                     b.Navigation("Sessions");
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.CoverageArea", b =>
+                {
+                    b.Navigation("Datasets");
+                });
+
+            modelBuilder.Entity("ParkingTracker.Domain.Features.RefreshRuns.Aggregates.RefreshRun", b =>
+                {
+                    b.Navigation("Fetches");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,15 @@
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects;
+
+namespace ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : What a read of published parking data asks for: the rows of one area, or of every area, optionally only those that
+///              intersect a bounding box. The box is in EPSG:4326 like the bounding box of the API and of the upstream requests; the
+///              reader converts it to the EPSG:3857 of the stored geometry.
+/// </summary>
+/// <param name="Area">The area to read, or <see langword="null"/> for every area.</param>
+/// <param name="Box">The bounding box in EPSG:4326, or <see langword="null"/> for every row; ignored by sources whose rows have no geometry.</param>
+public sealed record DataQuery(AreaCode? Area = null, GeoBox? Box = null);
