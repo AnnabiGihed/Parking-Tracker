@@ -174,6 +174,31 @@ public sealed class PublishedDataReaderTests
 		other.Rows.Should().BeEmpty();
 		other.Sources.Should().BeEmpty();
 	}
+
+	/// <summary>
+	/// Verifies the row limit: more rows than the limit are reported as exceeded with the limit's rows only, exactly the limit is not
+	/// exceeded, and no limit reads everything.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Read_WithARowLimit_ShouldReportWhenThereAreMoreRowsThanTheLimit()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.Spaces, 1);
+		await StageAsync(connection, context => new SnapshotRowStager(context).StageReservedSpacesAsync(snapshot.Id, ParkingDataRows.Stream([ParkingDataRows.Space(ParkingDataRows.Inside, 1), ParkingDataRows.Space(ParkingDataRows.Inside, 2), ParkingDataRows.Space(ParkingDataRows.Inside, 3)])));
+		await PublishFirstAsync(connection, snapshot);
+
+		var over = await ReadSpacesAsync(connection, new DataQuery(RowLimit: 2));
+		var exact = await ReadSpacesAsync(connection, new DataQuery(RowLimit: 3));
+		var unlimited = await ReadSpacesAsync(connection, new DataQuery());
+
+		over.Exceeded.Should().BeTrue();
+		over.Rows.Select(row => row.ReservationType).Should().Equal(1, 2);
+		exact.Exceeded.Should().BeFalse();
+		exact.Rows.Should().HaveCount(3);
+		unlimited.Exceeded.Should().BeFalse();
+		unlimited.Rows.Should().HaveCount(3);
+	}
 	#endregion
 
 	#region Spatial Tests

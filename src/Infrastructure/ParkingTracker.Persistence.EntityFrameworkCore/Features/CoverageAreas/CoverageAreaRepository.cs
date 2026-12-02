@@ -40,6 +40,12 @@ internal sealed class CoverageAreaRepository : BaseAsyncCommandRepository<Covera
 		ArgumentNullException.ThrowIfNull(code);
 		return Areas().FirstOrDefaultAsync(area => area.Code == code, cancellationToken);
 	}
+
+	/// <inheritdoc />
+	public async Task<IReadOnlyList<CoverageArea>> ListAsync(CancellationToken cancellationToken = default)
+	{
+		return await Areas().AsNoTracking().OrderBy(area => area.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
+	}
 	#endregion
 
 	#region Private Helpers

@@ -93,6 +93,45 @@ public sealed class CoverageAreaRepositoryTests
 	}
 	#endregion
 
+	#region List Tests
+	/// <summary>
+	/// Verifies that every area is listed by code with its datasets, and that a listed area is not tracked by the context.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task List_WithTwoAreas_ShouldReturnThemByCodeWithTheirDatasetsAndUntracked()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.Zones, 1);
+		var city = NewCity();
+		city.PublishDataset(SourceKind.Zones, snapshot.Id, 100, snapshot.ContentHash, PublicationGuard.Default, ParkingDataTestSupport.Start).IsSuccess.Should().BeTrue();
+		await SaveNewAsync(connection, NewRegion());
+		await SaveNewAsync(connection, city);
+
+		using var read = ParkingDataTestSupport.CreateContext(connection);
+		var areas = await new CoverageAreaRepository(read).ListAsync();
+
+		areas.Select(area => area.Code.Value).Should().Equal("bruxelles", "region");
+		areas[0].Datasets.Should().ContainSingle().Which.SnapshotId.Should().Be(snapshot.Id);
+		read.ChangeTracker.Entries().Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a database without areas lists none.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task List_WithoutAreas_ShouldReturnNone()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		using var read = ParkingDataTestSupport.CreateContext(connection);
+
+		var areas = await new CoverageAreaRepository(read).ListAsync();
+
+		areas.Should().BeEmpty();
+	}
+	#endregion
+
 	#region Versioning Tests
 	/// <summary>
 	/// Verifies that every change of a loaded area, a schedule, a replaced dataset and a failure, is saved and raises the version.
@@ -194,6 +233,12 @@ public sealed class CoverageAreaRepositoryTests
 	/// </summary>
 	/// <returns>The area.</returns>
 	private static CoverageArea NewCity() => CoverageArea.Create(AreaCode.Create("bruxelles").Value, AreaKind.Municipality).Value;
+
+	/// <summary>
+	/// Makes the region without datasets.
+	/// </summary>
+	/// <returns>The region.</returns>
+	private static CoverageArea NewRegion() => CoverageArea.Create(AreaCode.Region, AreaKind.Region).Value;
 
 	/// <summary>
 	/// Builds a schedule.

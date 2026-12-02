@@ -9,7 +9,7 @@ namespace ParkingTracker.ApiService.Features.RateLimiting;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Registers the rate limits of the API: a global concurrency limit, the per-address policy of the health endpoints, the per-address
-///              sliding windows of the session endpoints and of the refresh endpoint, the per-account token bucket of the authenticated endpoints and the smaller per-account token bucket of the profile endpoints.
+///              sliding windows of the session endpoints and of the refresh endpoint, the per-account token bucket of the authenticated endpoints, the smaller per-account token bucket of the profile endpoints and the per-account token bucket of the data endpoints (the numbers of the account policy, a bucket of its own).
 ///              A refusal answers 429 with a Retry-After header in seconds and a problem document.
 /// </summary>
 public static class RateLimitingExtensions
@@ -57,31 +57,36 @@ public static class RateLimitingExtensions
 					SegmentsPerWindow = RateLimitSettings.RefreshSegmentsPerWindow,
 					QueueLimit = 0,
 				}));
-			_ = options.AddPolicy(RateLimitSettings.AccountPolicyName, context => RateLimitPartition.GetTokenBucketLimiter(
-				AccountKey(context),
-				_ => new TokenBucketRateLimiterOptions
-				{
-					TokenLimit = RateLimitSettings.AccountBurst,
-					TokensPerPeriod = RateLimitSettings.AccountTokensPerPeriod,
-					ReplenishmentPeriod = RateLimitSettings.AccountReplenishmentPeriod,
-					AutoReplenishment = true,
-					QueueLimit = 0,
-				}));
-			_ = options.AddPolicy(RateLimitSettings.ProfilePolicyName, context => RateLimitPartition.GetTokenBucketLimiter(
-				AccountKey(context),
-				_ => new TokenBucketRateLimiterOptions
-				{
-					TokenLimit = RateLimitSettings.ProfileBurst,
-					TokensPerPeriod = RateLimitSettings.ProfileTokensPerPeriod,
-					ReplenishmentPeriod = RateLimitSettings.ProfileReplenishmentPeriod,
-					AutoReplenishment = true,
-					QueueLimit = 0,
-				}));
+			AddAccountBucket(options, RateLimitSettings.AccountPolicyName, RateLimitSettings.AccountBurst, RateLimitSettings.AccountTokensPerPeriod, RateLimitSettings.AccountReplenishmentPeriod);
+			AddAccountBucket(options, RateLimitSettings.DataPolicyName, RateLimitSettings.AccountBurst, RateLimitSettings.AccountTokensPerPeriod, RateLimitSettings.AccountReplenishmentPeriod);
+			AddAccountBucket(options, RateLimitSettings.ProfilePolicyName, RateLimitSettings.ProfileBurst, RateLimitSettings.ProfileTokensPerPeriod, RateLimitSettings.ProfileReplenishmentPeriod);
 		});
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Adds a policy that gives each account a token bucket of its own.
+	/// </summary>
+	/// <param name="options">The rate limiter options.</param>
+	/// <param name="name">The name of the policy.</param>
+	/// <param name="burst">The capacity of the bucket.</param>
+	/// <param name="tokensPerPeriod">The tokens that come back each period.</param>
+	/// <param name="period">The replenishment period.</param>
+	private static void AddAccountBucket(RateLimiterOptions options, string name, int burst, int tokensPerPeriod, TimeSpan period)
+	{
+		_ = options.AddPolicy(name, context => RateLimitPartition.GetTokenBucketLimiter(
+			AccountKey(context),
+			_ => new TokenBucketRateLimiterOptions
+			{
+				TokenLimit = burst,
+				TokensPerPeriod = tokensPerPeriod,
+				ReplenishmentPeriod = period,
+				AutoReplenishment = true,
+				QueueLimit = 0,
+			}));
+	}
+
 	/// <summary>
 	/// Builds the bucket key of a request of the per-account policy: the <c>sub</c> claim of the signed-in user, so one account has
 	/// one bucket whatever its address; a request without a user falls back to its client address, so a flood of bad tokens is
