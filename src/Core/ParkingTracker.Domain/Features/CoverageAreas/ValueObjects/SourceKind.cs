@@ -1,0 +1,55 @@
+namespace ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : The upstream datasets the server keeps a published snapshot of, one per coverage area and kind. The numbers are
+///              stable: a kind is never renumbered or removed, because runs, snapshots and published datasets record it.
+/// </summary>
+public enum SourceKind
+{
+	/// <summary>
+	/// The street surfaces with their zone colour and municipality.
+	/// </summary>
+	Zones = 1,
+
+	/// <summary>
+	/// The reserved on-street spaces.
+	/// </summary>
+	Spaces = 2,
+
+	/// <summary>
+	/// The mailles of the resident cards and the options of the card form.
+	/// </summary>
+	Mailles = 3,
+
+	/// <summary>
+	/// The address points.
+	/// </summary>
+	AddressPoints = 4,
+
+	/// <summary>
+	/// The paid days, hours and tariffs of the region.
+	/// </summary>
+	Rules = 5,
+
+	/// <summary>
+	/// The roadworks and traffic events of the region.
+	/// </summary>
+	Works = 6,
+
+	/// <summary>
+	/// The car parks of the region, a map layer only.
+	/// </summary>
+	CarParks = 7,
+
+	/// <summary>
+	/// The electric charging points of the region, a map layer only.
+	/// </summary>
+	Chargers = 8,
+
+	/// <summary>
+	/// The fingerprints of the City of Brussels sector documents.
+	/// </summary>
+	CityDocuments = 9,
+}
