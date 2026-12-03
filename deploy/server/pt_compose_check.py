@@ -3,7 +3,8 @@
 pt-deploy-root runs this check on every release before starting it (ADR-0028). The Compose file comes from the
 repository inside the migrator image, so anyone who can merge to main writes it, and root runs it. The check is an
 allow-list: only the keys and values Parking Tracker uses pass; anything else is refused. The networks are `data`
-(internal), `web` (the shared Caddy's) and `egress` (outbound only, for the jobs and shadow services alone).
+(internal), `web` (the shared Caddy's) and `egress` (the external network `parking-tracker-egress` that provision.sh creates on the bridge
+the egress firewall filters, for the jobs and shadow services alone).
 
 Usage (the input always comes on standard input; the script opens no file):
   python3 pt_compose_check.py --raw < compose.yaml   before rendering: refuse keys that make Compose read other files
@@ -30,7 +31,7 @@ SECRETS_ROOT = "/opt/apps/parking-tracker/secrets/"
 SHARED_NETWORK = "web"
 DATA_NETWORK = "data"
 EGRESS_NETWORK = "egress"
-EGRESS_NETWORK_NAME = PROJECT_NAME + "_egress"
+EGRESS_NETWORK_NAME = "parking-tracker-egress"
 EGRESS_SERVICES = {"jobs", "shadow"}
 SERVICE_NETWORKS = {DATA_NETWORK, SHARED_NETWORK, EGRESS_NETWORK}
 ALLOWED_TOP_KEYS = {"name", "services", "secrets", "volumes", "networks"}
@@ -97,8 +98,8 @@ def volume_findings(volumes: dict[str, Any]) -> list[str]:
 
 
 def network_findings(networks: dict[str, Any]) -> list[str]:
-    """Return the reasons a top-level network is refused: only `web` may be external, `egress` is the project's plain
-    outbound network, and every other network is internal."""
+    """Return the reasons a top-level network is refused: only `web` and `egress` may be external, each with its own
+    fixed name, and every other network is internal."""
     findings: list[str] = []
     for key, network in networks.items():
         finding = network_finding(key, network or {})
@@ -112,10 +113,13 @@ def network_finding(key: str, network: dict[str, Any]) -> str | None:
     if key == SHARED_NETWORK:
         accepted = network.get("external") is True and network.get("name") == SHARED_NETWORK
         return None if accepted else f"must be the external network `{SHARED_NETWORK}`"
-    plain = not set(network) - {"name", "ipam", "internal"} and network.get("ipam") in (None, {})
     if key == EGRESS_NETWORK:
-        accepted = plain and network.get("internal") in (None, False) and network.get("name") == EGRESS_NETWORK_NAME
-        return None if accepted else f"must be the project's plain outbound network {EGRESS_NETWORK_NAME}"
+        # provision.sh creates this network on the bridge that pt-egress-firewall filters (ADR-0036); a release may only
+        # use it, never create an outbound network of its own.
+        accepted = (network.get("external") is True and network.get("name") == EGRESS_NETWORK_NAME
+                    and not set(network) - {"name", "external", "ipam"} and network.get("ipam") in (None, {}))
+        return None if accepted else f"must be the external network {EGRESS_NETWORK_NAME} that provision.sh creates"
+    plain = not set(network) - {"name", "ipam", "internal"} and network.get("ipam") in (None, {})
     return None if plain and network.get("internal") is True else "must be a plain internal network of the project"
 
 

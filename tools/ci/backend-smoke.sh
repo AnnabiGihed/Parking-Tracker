@@ -5,7 +5,7 @@
 #   backend-smoke.sh prepare <secrets dir>   throw-away passwords and connection strings, owned like on the server
 #                                            (999 for postgres, 1654 for the .NET images), the token signing keys and the
 #                                            subject hash key and the profile keys as provision.sh makes them, and the
-#                                            `web` network
+#                                            `web` and `parking-tracker-egress` networks
 #   backend-smoke.sh start                   PostgreSQL, deploy/sql/roles.sql, the migrator, deploy/sql/grants.sql, then the
 #                                            API and the jobs host; needs PT_SECRETS, API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE
 #                                            and RELEASE in the environment
@@ -53,7 +53,8 @@ prepare() {
 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_api;Password=$api_password;Maximum Pool Size=10"
 	write_secret "$dir/app/jobs_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_jobs;Password=$jobs_password;Maximum Pool Size=4"
 	write_secret "$dir/app/shadow_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_shadow;Password=$shadow_password;Maximum Pool Size=2"
-	write_secret "$dir/app/deadman_refresh_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_refresh_region_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_refresh_roadworks_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/proxy_key" "$DOTNET_APP_UID" "$(openssl rand -hex 32)"
 	local signing_key subject_key profile_key
 	signing_key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256) || error "openssl could not make a signing key"
@@ -66,6 +67,8 @@ prepare() {
 	write_secret "$dir/app/profile_key_current" "$DOTNET_APP_UID" "$profile_key"
 	write_secret "$dir/app/profile_key_previous" "$DOTNET_APP_UID" ""
 	docker network inspect web >/dev/null 2>&1 || docker network create web >/dev/null
+	docker network inspect parking-tracker-egress >/dev/null 2>&1 || docker network create --driver bridge --ipv6=false \
+		--opt com.docker.network.bridge.name=pt-egress parking-tracker-egress >/dev/null
 }
 
 # Runs a SQL file as the superuser in the given database: roles.sql creates the roles and the schema from the

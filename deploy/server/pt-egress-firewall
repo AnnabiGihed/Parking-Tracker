@@ -1,0 +1,341 @@
+#!/usr/bin/env bash
+# Egress firewall of Parking Tracker's outbound network (ADR-0036).
+#
+# The jobs host, and the shadow job of S6 pull request 9, reach the upstream services through the Docker network
+# parking-tracker-egress, which provision.sh creates on the Linux bridge pt-egress. Without these rules a container on
+# that bridge reaches the host, every port another application publishes on it and the other Docker networks. Every rule
+# below sits in a chain of its own or is a jump that matches `-i pt-egress`, so no other traffic on the shared server is
+# touched, and the chains only drop or return, never accept:
+#   raw     PREROUTING  -i pt-egress -> PT-EGRESS-LOCAL  drops what is addressed to the host itself, before Docker's DNAT,
+#                                                        so the host's services and all published ports are out of reach
+#   filter  DOCKER-USER -i pt-egress -> PT-EGRESS        replies return; DNS to the host's upstream resolvers returns;
+#                                                        special-purpose ranges and Docker subnets are dropped; TCP 443
+#                                                        returns; the rest is dropped (logged, at most 5 a minute, with
+#                                                        the prefix "pt-egress-drop: ")
+#   ip6tables raw PREROUTING -i pt-egress -j DROP        the network has no IPv6, so nothing IPv6 leaves the bridge
+#
+# Usage, as root:
+#   pt-egress-firewall apply    replace the chains (one iptables-restore) and make each jump the first rule of its chain,
+#                               once; the resolvers and the Docker subnets are read again on every run; safe to repeat.
+#                               When it fails, every container still attached to parking-tracker-egress is disconnected
+#                               (fail closed); a failed run is therefore never silent
+#   pt-egress-firewall check    exit 0 when every chain holds its rules, each jump is the first rule of its chain, once,
+#                               and FORWARD reaches DOCKER-USER before any ufw chain
+#   pt-egress-firewall remove   delete the jumps and the chains; the bridge is unfiltered afterwards
+# Exit codes: 0 done, 1 failed, 2 usage.
+#
+# parking-tracker-egress-firewall.service runs `apply` at boot, whenever Docker starts and, through its timer, every 5
+# minutes. pt-deploy-root runs `check` before a deployment. provision.sh installs this file to /usr/local/sbin; a
+# deployment never replaces it.
+set -euo pipefail
+
+readonly BRIDGE=pt-egress
+readonly NETWORK=parking-tracker-egress
+readonly INET6_FILE=/proc/net/if_inet6
+readonly FILTER_CHAIN=PT-EGRESS
+readonly DROP_CHAIN=PT-EGRESS-DROP
+readonly LOCAL_CHAIN=PT-EGRESS-LOCAL
+readonly ALLOWED_TCP_PORT=443
+# IANA special-purpose IPv4 ranges: this network, RFC 1918, shared address space, loopback, link-local (with the cloud
+# metadata address), IETF protocol assignments, documentation, the 6to4 relay, benchmarking, multicast and reserved.
+readonly BLOCKED_IPV4_RANGES="0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4"
+readonly RESOLV_FILES="/run/systemd/resolve/resolv.conf /etc/resolv.conf"
+readonly DOCKER_DAEMON_CONFIG=/etc/docker/daemon.json
+readonly LOCK_FILE=/run/lock/parking-tracker-egress-firewall.lock
+readonly IPV4_PATTERN='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+readonly IPV4_CIDR_PATTERN='^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'
+readonly MAX_COPIES=20
+
+log() { echo "pt-egress-firewall: $*" >&2; }
+fail() { log "$*"; exit 1; }
+usage() { echo "usage: pt-egress-firewall apply | check | remove" >&2; exit 2; }
+
+# Prints the IPv4 resolvers Docker's embedded DNS may forward to through the bridge, one per line: the nameservers of the
+# resolv.conf files and the `dns` list of Docker's daemon.json. Loopback resolvers are left out, because Docker reaches
+# them from the host's own namespace, never through the bridge.
+resolver_addresses() {
+	local file address
+	{
+		for file in $RESOLV_FILES; do
+			if [[ -r $file ]]; then
+				awk '$1 == "nameserver" { print $2 }' "$file"
+			fi
+		done
+		if [[ -r $DOCKER_DAEMON_CONFIG ]]; then
+			python3 -c 'import json, sys; print("\n".join(str(a) for a in json.load(open(sys.argv[1])).get("dns") or []))' \
+				"$DOCKER_DAEMON_CONFIG" 2>/dev/null || true
+		fi
+	} | while read -r address; do
+		if [[ $address =~ $IPV4_PATTERN && $address != 127.* ]]; then
+			echo "$address"
+		fi
+	done | sort -u
+}
+
+# Disconnects every container still attached to the egress network, so a failed apply never leaves a container on an
+# unfiltered bridge. Nothing to disconnect, or Docker unreachable, is not an error here: the run already failed.
+isolate_egress_network() {
+	local containers container
+	containers=$(docker network inspect -f '{{range $id, $c := .Containers}}{{$id}} {{end}}' "$NETWORK" 2>/dev/null) || return 0
+	for container in $containers; do
+		log "disconnecting container $container from $NETWORK, because the firewall could not be applied"
+		docker network disconnect -f "$NETWORK" "$container" || log "could not disconnect container $container"
+	done
+}
+
+# Runs apply and, when it fails for any reason, isolates the egress network before the failure is reported.
+apply_or_isolate() {
+	(
+		trap 'status=$?; if ((status != 0)); then isolate_egress_network; fi' EXIT
+		apply
+	)
+}
+
+# Prints the IPv4 subnets of every Docker network on the server, one per line; fails when Docker cannot be asked.
+docker_subnets() {
+	local ids
+	ids=$(docker network ls -q) || return 1
+	[[ -n $ids ]] || return 0
+	# shellcheck disable=SC2086 # one network ID per word
+	docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' $ids |
+		tr ' ' '\n' | { grep -E "$IPV4_CIDR_PATTERN" || true; } | sort -u
+}
+
+# Prints the iptables-restore input of both tables. A declared chain that exists is emptied and filled again in the same
+# commit, so the chains are never empty in between.
+ruleset() {
+	local resolvers=$1 subnets=$2 address range
+	echo "*filter"
+	echo ":$DROP_CHAIN - [0:0]"
+	echo ":$FILTER_CHAIN - [0:0]"
+	echo "-A $DROP_CHAIN -m limit --limit 5/min --limit-burst 10 -j LOG --log-prefix \"pt-egress-drop: \" --log-level 4"
+	echo "-A $DROP_CHAIN -j DROP"
+	echo "-A $FILTER_CHAIN -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN"
+	for address in $resolvers; do
+		echo "-A $FILTER_CHAIN -d $address/32 -p udp --dport 53 -j RETURN"
+		echo "-A $FILTER_CHAIN -d $address/32 -p tcp --dport 53 -j RETURN"
+	done
+	for range in $BLOCKED_IPV4_RANGES $subnets; do
+		echo "-A $FILTER_CHAIN -d $range -j $DROP_CHAIN"
+	done
+	echo "-A $FILTER_CHAIN -p tcp --dport $ALLOWED_TCP_PORT -j RETURN"
+	echo "-A $FILTER_CHAIN -j $DROP_CHAIN"
+	echo "COMMIT"
+	echo "*raw"
+	echo ":$LOCAL_CHAIN - [0:0]"
+	echo "-A $LOCAL_CHAIN -m addrtype --dst-type LOCAL -j DROP"
+	echo "-A $LOCAL_CHAIN -m addrtype --dst-type BROADCAST -j DROP"
+	echo "-A $LOCAL_CHAIN -m addrtype --dst-type MULTICAST -j DROP"
+	echo "COMMIT"
+}
+
+# Prints a jump as `iptables -S` prints it.
+jump_rule() {
+	echo "-A $1 -i $BRIDGE -j $2"
+}
+
+# Succeeds when the jump is the first rule of the chain and the only copy.
+# Usage: jump_is_first <iptables|ip6tables> <table> <chain> <target>
+jump_is_first() {
+	local command=$1 table=$2 chain=$3 target=$4 listing rule
+	listing=$("$command" -w -t "$table" -S "$chain" 2>/dev/null) || return 1
+	rule=$(jump_rule "$chain" "$target")
+	[[ $(sed -n 2p <<<"$listing") == "$rule" && $(grep -cxF -- "$rule" <<<"$listing") == 1 ]]
+}
+
+# Makes the jump the first rule of the chain, once. The new copy goes in first and older copies are deleted afterwards,
+# highest rule number first, so the chain is never without the jump. No other rule moves.
+put_jump_first() {
+	local command=$1 table=$2 chain=$3 target=$4 listing rule number
+	jump_is_first "$command" "$table" "$chain" "$target" && return 0
+	"$command" -w -t "$table" -I "$chain" 1 -i "$BRIDGE" -j "$target" ||
+		fail "could not insert the jump to $target at the top of $table $chain"
+	listing=$("$command" -w -t "$table" -S "$chain") || fail "could not list $table $chain"
+	rule=$(jump_rule "$chain" "$target")
+	local -a numbers=()
+	# Line 1 of the listing is the chain itself, so line N is rule N-1; line 2 is the copy just inserted.
+	mapfile -t numbers < <(awk -v rule="$rule" 'NR > 2 && $0 == rule { print NR - 1 }' <<<"$listing" | sort -rn)
+	for number in "${numbers[@]}"; do
+		"$command" -w -t "$table" -D "$chain" "$number" || fail "could not delete an older jump to $target in $table $chain"
+	done
+}
+
+# Deletes every copy of a jump; nothing to delete is not an error.
+delete_jumps() {
+	local command=$1 table=$2 chain=$3 target=$4 count
+	for ((count = 0; count < MAX_COPIES; count++)); do
+		"$command" -w -t "$table" -D "$chain" -i "$BRIDGE" -j "$target" 2>/dev/null || return 0
+	done
+}
+
+# Succeeds when the IPv6 drop is needed and possible. A kernel without IPv6, or without the ip6tables raw table, has no
+# IPv6 traffic to drop, so it is skipped with a notice; IPv6 without ip6tables fails.
+ipv6_filtering_needed() {
+	if [[ ! -e $INET6_FILE ]]; then
+		log "notice: the kernel has no IPv6, so the IPv6 drop is skipped"
+		return 1
+	fi
+	command -v ip6tables >/dev/null || fail "IPv6 is on, but ip6tables is missing, so IPv6 from $BRIDGE cannot be dropped"
+	if ! ip6tables -w -t raw -S PREROUTING >/dev/null 2>&1; then
+		log "notice: ip6tables has no raw table (IPv6 is disabled), so the IPv6 drop is skipped"
+		return 1
+	fi
+}
+
+apply_ipv6() {
+	if ipv6_filtering_needed; then
+		put_jump_first ip6tables raw PREROUTING DROP
+	fi
+}
+
+# Succeeds when FORWARD reaches DOCKER-USER before any ufw chain, because a ufw chain that comes first can accept the
+# traffic before the rules of this script see it.
+forward_reaches_docker_user_first() {
+	local listing
+	listing=$(iptables -w -t filter -S FORWARD 2>/dev/null) || return 1
+	awk '/^-A FORWARD / {
+			if ($0 ~ /-j DOCKER-USER$/) { if (!docker) docker = NR }
+			else if ($0 ~ /-j ufw-/) { if (!ufw) ufw = NR }
+		}
+		END { exit !(docker && (!ufw || docker < ufw)) }' <<<"$listing"
+}
+
+# Prints the rules of a chain, one per line, without the chain's own line.
+chain_rules() {
+	iptables -w -t "$1" -S "$2" 2>/dev/null | { grep '^-A ' || true; }
+}
+
+# Prints a message for every way the three chains differ from what ruleset writes; prints nothing when they match.
+chain_findings() {
+	local rules range
+	rules=$(chain_rules raw "$LOCAL_CHAIN")
+	if [[ $(grep -c -- '--dst-type \(LOCAL\|BROADCAST\|MULTICAST\) -j DROP$' <<<"$rules") != 3 || $(wc -l <<<"$rules") != 3 ]]; then
+		echo "$LOCAL_CHAIN does not hold its three address-type drops"
+	fi
+	rules=$(chain_rules filter "$DROP_CHAIN")
+	if [[ $(wc -l <<<"$rules") != 2 || $(sed -n 1p <<<"$rules") != *"-j LOG "* || $(sed -n 2p <<<"$rules") != "-A $DROP_CHAIN -j DROP" ]]; then
+		echo "$DROP_CHAIN does not hold its log rule and its drop"
+	fi
+	rules=$(chain_rules filter "$FILTER_CHAIN")
+	if [[ $(sed -n 1p <<<"$rules") != *"--ctstate RELATED,ESTABLISHED -j RETURN" ]]; then
+		echo "$FILTER_CHAIN does not start with the reply rule"
+	fi
+	if [[ $(tail -n 2 <<<"$rules" | head -n 1) != *"--dport $ALLOWED_TCP_PORT -j RETURN" ]]; then
+		echo "$FILTER_CHAIN has no rule that returns TCP $ALLOWED_TCP_PORT before the final drop"
+	fi
+	for range in $BLOCKED_IPV4_RANGES; do
+		if ! grep -qxF -- "-A $FILTER_CHAIN -d $range -j $DROP_CHAIN" <<<"$rules"; then
+			echo "$FILTER_CHAIN does not drop $range"
+		fi
+	done
+}
+
+# Warns when no resolver was found: the rules then allow no DNS, so name lookups from the bridge fail. The run goes on.
+warn_without_resolvers() {
+	if [[ -z $1 ]]; then
+		log "warning: no non-loopback IPv4 resolver found in $RESOLV_FILES or $DOCKER_DAEMON_CONFIG; DNS from $BRIDGE will fail"
+	fi
+}
+
+apply() {
+	local resolvers subnets
+	iptables -w -t filter -S DOCKER-USER >/dev/null 2>&1 ||
+		fail "Docker's DOCKER-USER chain is missing (Docker is not running, or uses its nftables firewall backend); nothing was changed"
+	resolvers=$(resolver_addresses)
+	warn_without_resolvers "$resolvers"
+	if ! subnets=$(docker_subnets); then
+		log "could not list the Docker networks; the fixed ranges, which hold Docker's default address pools, still apply"
+		subnets=""
+	fi
+	ruleset "$resolvers" "$subnets" | iptables-restore -w --noflush ||
+		fail "iptables-restore refused the rules; run apply again once the cause is fixed"
+	put_jump_first iptables raw PREROUTING "$LOCAL_CHAIN"
+	put_jump_first iptables filter DOCKER-USER "$FILTER_CHAIN"
+	apply_ipv6
+	forward_reaches_docker_user_first ||
+		fail "FORWARD does not reach DOCKER-USER before a ufw chain, so the rules cannot hold; see the runbook (Egress firewall)"
+	echo "pt-egress-firewall: $BRIDGE allows TCP $ALLOWED_TCP_PORT to public addresses and DNS to $(wc -w <<<"$resolvers") resolver(s); $(wc -w <<<"$BLOCKED_IPV4_RANGES $subnets") ranges and the host itself are blocked"
+}
+
+check() {
+	local status=0 table_chain table chain finding
+	warn_without_resolvers "$(resolver_addresses)"
+	for table_chain in "filter $FILTER_CHAIN" "filter $DROP_CHAIN" "raw $LOCAL_CHAIN"; do
+		table=${table_chain% *}
+		chain=${table_chain#* }
+		if ! iptables -w -t "$table" -S "$chain" >/dev/null 2>&1; then
+			log "the chain $chain is missing"
+			status=1
+		fi
+	done
+	if [[ $(iptables -w -t filter -S "$FILTER_CHAIN" 2>/dev/null | tail -n 1) != "-A $FILTER_CHAIN -j $DROP_CHAIN" ]]; then
+		log "$FILTER_CHAIN does not end with the final drop"
+		status=1
+	fi
+	if ! jump_is_first iptables raw PREROUTING "$LOCAL_CHAIN"; then
+		log "the jump to $LOCAL_CHAIN is not the first rule of raw PREROUTING"
+		status=1
+	fi
+	if ! jump_is_first iptables filter DOCKER-USER "$FILTER_CHAIN"; then
+		log "the jump to $FILTER_CHAIN is not the first rule of DOCKER-USER"
+		status=1
+	fi
+	while IFS= read -r finding; do
+		[[ -n $finding ]] || continue
+		log "$finding"
+		status=1
+	done < <(chain_findings)
+	if ipv6_filtering_needed && ! jump_is_first ip6tables raw PREROUTING DROP; then
+		log "the IPv6 drop is not the first rule of the ip6tables raw PREROUTING chain"
+		status=1
+	fi
+	if ! forward_reaches_docker_user_first; then
+		log "FORWARD does not reach DOCKER-USER before a ufw chain"
+		status=1
+	fi
+	if ((status == 0)); then
+		echo "pt-egress-firewall: in place on $BRIDGE"
+	fi
+	return "$status"
+}
+
+remove() {
+	local table_chain table chain
+	delete_jumps iptables raw PREROUTING "$LOCAL_CHAIN"
+	delete_jumps iptables filter DOCKER-USER "$FILTER_CHAIN"
+	if command -v ip6tables >/dev/null; then
+		delete_jumps ip6tables raw PREROUTING DROP
+	fi
+	# Emptied first, then deleted, because PT-EGRESS refers to PT-EGRESS-DROP.
+	for table_chain in "filter $FILTER_CHAIN" "filter $DROP_CHAIN" "raw $LOCAL_CHAIN"; do
+		table=${table_chain% *}
+		chain=${table_chain#* }
+		iptables -w -t "$table" -F "$chain" 2>/dev/null || true
+	done
+	for table_chain in "filter $FILTER_CHAIN" "filter $DROP_CHAIN" "raw $LOCAL_CHAIN"; do
+		table=${table_chain% *}
+		chain=${table_chain#* }
+		iptables -w -t "$table" -X "$chain" 2>/dev/null || true
+	done
+	echo "pt-egress-firewall: removed; $BRIDGE is unfiltered until the next apply"
+}
+
+main() {
+	(($# == 1)) || usage
+	case "$1" in
+		apply | check | remove) ;;
+		*) usage ;;
+	esac
+	[[ $EUID -eq 0 ]] || fail "run as root"
+	exec 9>"$LOCK_FILE"
+	flock -w 60 9 || fail "another run did not finish within 60 seconds"
+	if [[ $1 == apply ]]; then
+		apply_or_isolate
+	else
+		"$1"
+	fi
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+	main "$@"
+fi
