@@ -1038,7 +1038,9 @@ Hangfire's tables live in the schema `hangfire` and are managed by `Hangfire.Pos
 schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs. Since
 S6 pull request 6 those rights are per table: `deploy/sql/grants.sql` revokes and grants them again after every
 migration, in one transaction, and `pt_shadow` (the shadow comparison of pull request 9) exists without a login until
-then. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION LIMIT 10`, and no `CREATE` right on the database or
+then. Since pull request 7 `pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
+and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into `parking_rules`,
+`works`, `car_parks` and `charging_points`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION LIMIT 10`, and no `CREATE` right on the database or
 on `public`.
 
 ### 5.5 API contract outline (v1)
@@ -1194,6 +1196,41 @@ Rules:
 - **Run history.** The `RefreshRun` and `SourceFetch` rows are the history the admin app shows (runs, steps,
   durations, rows, bytes, failure codes, published or rejected snapshot). Hangfire's own history is kept 30 days for
   the dashboard only; the domain history is kept 400 days.
+
+As built in S6 pull request 7 (it depends on the egress firewall of pull request 7a, which must be merged and provisioned
+first, because the host now reads the upstream services):
+
+- **Jobs.** `refresh:region` (rules, car parks, chargers; daily from the area schedule, retried 3 times after 5, 15 and 60
+  minutes) and `refresh:roadworks` (the sites, then the traffic events, as one `Works` dataset; hourly at :10, retried once
+  after 5 minutes) run through one pipeline: start the run, publish each required source in its own transaction, finish
+  the run, ping the dead-man check on success. Only `Daily` and `Roadworks` of `region` are registered; the `bruxelles`
+  jobs follow in pull request 8. `cleanup:snapshots` deletes superseded snapshots 7 days after their replacement,
+  rejected ones after 30 days, staged ones after one day and runs after 400 days, with their rows and steps by cascade, in batches
+  of 500 with every batch in its own transaction.
+  Hangfire keeps job history 30 days.
+- **Publication transaction.** One explicit transaction per source: `lock_timeout` of 20 s (below the 30 s command timeout), a row lock on the area
+  (`SELECT ... FOR UPDATE`; another publication of the area waits, and a lock timeout or a command timeout during the wait becomes the transient `Refresh.AreaBusy`),
+  a deferred check of the nine snapshot keys (they are `DEFERRABLE INITIALLY IMMEDIATE`, so rows are copied with Npgsql
+  binary `COPY` before the snapshot row is saved), the snapshot, the dataset, the step and the outbox messages, then one
+  commit. A failed save, such as an outbox insert that fails, leaves nothing visible; the published snapshot stays served
+  while another is staged. An unchanged dataset or a failed download discards its rows with a rollback to a savepoint.
+- **Guard per source.** An empty dataset is always refused; a drop of more than 20 percent is refused, except for the works
+  (50 percent, because roadworks change in bursts). A refused snapshot is saved as `Rejected` with its rows, for the admin
+  to approve, and the run records `Refresh.GuardRejected`.
+- **Upstream reads.** Standard resilience is removed from the upstream client: one attempt per request, 12 s per call, no
+  client timeout. A gate allows 2 requests in flight per host. A layer is read page by page in key order, each page starting after the features received, and ends only on an empty page, because a
+  service may cap a page below the size asked for; more than `MaxPages` fails with `Refresh.PageLimit`, an answer over
+  `MaxResponseBytes` with `Refresh.ResponseTooLarge`. 408, 429 and 5xx are `Unavailable` (transient); other statuses are
+  `Refused`.
+- **Runs never stay running.** The pipeline finishes every run it starts, except on shutdown; when the finish fails the run is
+  abandoned, and the next start of a job abandons a run of the same area and job that has been running for more than
+  `RefreshJobs:StuckRunAfter` (2 hours).
+- **Run history.** `RefreshRun` now carries its `Job`; the index on the runs is `(AreaCode, Job, ScheduledForDate)`, and a
+  retry is allowed only for the latest run of its area and job, once.
+- **Deviations from the design.** `DatasetSnapshot.Stage` has an overload that takes the snapshot identifier, because the
+  rows are copied under it before the snapshot exists; the index is on `ScheduledForDate`, not on the started time, which
+  EF cannot index on an owned column; the host gate sits inside `UpstreamPageReader`, with no separate handler; the test
+  fixtures are built in code, not recorded from the live services.
 
 ### 5.7 A decision through the API
 
@@ -1609,7 +1646,8 @@ Upstream: per-call timeouts as today (12 s, 30 s for documents), Hangfire retrie
 inside a run. Phone to API: 12 s timeout, no automatic retry (a timeout is a failed source; the fallback decides).
 Database: Npgsql connection resiliency on; migrations run before the new version starts. Outbox: `OutboxRetryOptions`
 with 5 attempts. Google: the API caches Google's signing keys, so a Google outage stops new sign-ins but not requests
-with the API's own tokens.
+with the API's own tokens. The refresh pipeline of S6 pull request 7 makes one attempt per request and gives each call 12 s;
+the retry belongs to Hangfire and only for a transient failure.
 
 ### 6.6 Configuration and secrets
 
@@ -1850,7 +1888,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S4 | Provisioning on the shared OVH server (ADR-0028): DNS, the Caddy sites, PostgreSQL, nightly dumps and a restore test before any real data; back-end skeleton (AppHost, ServiceDefaults, ApiService with health, OpenAPI and Scalar, persistence with migrations, Dockerfiles, `backend.yml`, `pt-deploy`); runbook. Done 2026-11-19: DNS, the one-time setup of the runbook (protected `main`, the `production` environment, `provision.sh` on the server), the first deployment from `main` (`sha-6bb4a235d0d8`, `/health/ready` 200 through the shared Caddy; API 79 MiB, PostgreSQL 60 MiB), the second (`sha-4f72e2086b7b`), and the drill (run 44512786497: the health gate refused the release and the server fell back to `sha-6bb4a235d0d8`, exit code 3; the newer release was then rolled forward with `rollback`). The first two deploy jobs reported a failure after going live, from a `clean_up` bug fixed in the second release's helper. Moved to S6: the `Hangfire.PostgreSql` check on .NET 10, `/health/data` and the restore test's data queries; to S5: the anonymous `401` smoke check, and trusting forwarded headers only from the shared Caddy (the API trusts any sender on `web` until rate limiting uses the client address) | `/health/ready` green on the VPS through a deployment from `main`; a forced failed health check rolls back |
 | S5 | Credential Manager spike; session exchange, refresh, sign-out, `/me`, erasure, rate limiting. Done 2026-11-26: the Credential Manager spike passed on 2026-11-19 (see "S5 Credential Manager spike" below); the session exchange, `/me` and rate limits (pull request 36), refresh with rotation, sign-out and erasure (pull request 37) and the app's session client with the debug-only account sheet (pull request 38) are on `main` and live, with the authentication tests green in CI. The owner signed in from a Debug build on the local API 34 emulator against the server: the account was created, `/me` was read, the session survived an app restart, the app refreshed silently after the 15-minute access token expired, and sign-out stayed signed out after a restart. The production Google project was set up on 2026-12-01 (published consent screen, the release-key Android client moved from the development project, its Web client used by release builds and added to the API audiences). The owner signed in from the release APK v1.0.149 on a physical phone on 2026-12-01, through the production project | Authentication tests green; the owner signs in from a debug build against the VPS |
 | S5A | Done 2026-11-27 (pull requests 45 to 50; the owner backed up `subject_hash_key` and `profile_key_current` on paper on 2026-12-01): account profile (ADR-0032): body retry in the app's authenticated handler; `AccountProfile` store, cipher, `profile_key` and erasure; `GET` and `PUT /me/profile` with the rate limit `profile`; the Account menu; device schema step 3 with the account binding and the wipes on sign-out and deletion; the phone's sync service and merge; then the new privacy notice, ADR-0032 accepted, deploy and release | A home set on one emulator appears after sign-in on a second one; concurrent edits keep the newest; sign-out and deletion leave nothing on the phone and, for deletion, on the server |
-| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035) | API-mode parity green; no verdict difference on fresh data |
+| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035); pull request 7 adds the refresh pipeline with the region job, the roadworks job and the cleanup job, the publication transaction with the per-source guard, and the dead-man pings (it needs the egress firewall of pull request 7a merged and provisioned first) | API-mode parity green; no verdict difference on fresh data |
 | S7 | The other 18 municipalities (the City document check moved to S6 with the Bruxelles pilot) | Every area fresh for 7 consecutive days |
 | S8 | Admin web app: sign-in and allow-list, freshness board, runs, details, schedules, run now, rejected datasets, alerts, `/jobs` | Admin tests green; outside checks show only allow-listed access; the owner uses it for a week |
 | S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only | Emulator scenarios green; one week of owner use without a wrong answer |

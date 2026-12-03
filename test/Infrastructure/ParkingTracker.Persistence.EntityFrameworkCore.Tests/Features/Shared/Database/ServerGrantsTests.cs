@@ -43,9 +43,14 @@ public sealed class ServerGrantsTests
 	private static readonly Dictionary<string, string> JobsRights = new(StringComparer.Ordinal)
 	{
 		["coverage_areas"] = "INSERT,SELECT,UPDATE",
-		["published_datasets"] = "SELECT",
-		["refresh_runs"] = "SELECT,UPDATE",
-		["source_fetches"] = "SELECT",
+		["published_datasets"] = "INSERT,SELECT,UPDATE",
+		["refresh_runs"] = "DELETE,INSERT,SELECT,UPDATE",
+		["dataset_snapshots"] = "DELETE,INSERT,SELECT,UPDATE",
+		["source_fetches"] = "INSERT,SELECT",
+		["parking_rules"] = "INSERT",
+		["works"] = "INSERT",
+		["car_parks"] = "INSERT",
+		["charging_points"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};
@@ -123,11 +128,11 @@ public sealed class ServerGrantsTests
 
 	#region Jobs Role Tests
 	/// <summary>
-	/// Verifies that the jobs role holds exactly the rights of the start-up work and the outbox, and nothing on any other table.
+	/// Verifies that the jobs role holds exactly the rights of the refresh pipeline and the outbox, and nothing on any other table.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task JobsRole_ShouldHaveExactlyTheStartUpAndOutboxRights()
+	public async Task JobsRole_ShouldHaveExactlyTheRefreshPipelineAndOutboxRights()
 	{
 		var database = await MigrateAndApplyPolicyAsync();
 

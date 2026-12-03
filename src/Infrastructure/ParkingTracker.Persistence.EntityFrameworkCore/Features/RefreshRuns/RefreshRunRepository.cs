@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
 using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
@@ -41,6 +42,28 @@ internal sealed class RefreshRunRepository : BaseAsyncCommandRepository<RefreshR
 			.Where(run => run.Status == RunStatus.Running)
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
+	public async Task<IReadOnlyList<RefreshRun>> ListRunningAsync(AreaCode area, RefreshJob job, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(area);
+		return await DbContext.Set<RefreshRun>()
+			.Include(run => run.Fetches)
+			.Where(run => run.AreaCode == area && run.Job == job && run.Status == RunStatus.Running)
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
+	public Task<RefreshRun?> FindLatestAsync(AreaCode area, RefreshJob job, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(area);
+		return DbContext.Set<RefreshRun>()
+			.Include(run => run.Fetches)
+			.Where(run => run.AreaCode == area && run.Job == job)
+			.OrderByDescending(run => run.Period.StartedAtUtc)
+			.FirstOrDefaultAsync(cancellationToken);
 	}
 	#endregion
 }

@@ -41,6 +41,11 @@ public static class SourceRequests
 	/// The largest page the services return.
 	/// </summary>
 	private const int MaxPageSize = 5000;
+
+	/// <summary>
+	/// The largest page the rules API returns.
+	/// </summary>
+	private const int MaxRulesPageSize = 500;
 	#endregion
 
 	#region Public Methods
@@ -145,6 +150,21 @@ public static class SourceRequests
 
 		var properties = layer.PropertyNames is null ? string.Empty : $"&propertyName={layer.PropertyNames}";
 		return $"{layer.BaseAddress}?{WfsPrefix}&typeNames={layer.TypeName}&srsName=EPSG:3857{properties}&sortBy={layer.SortKey}+ASC&startIndex={startIndex}&count={pageSize}&bbox={BoundingBox(tile)}";
+	}
+
+	/// <summary>
+	/// Builds one page of the parking rules API, which pages with an offset.
+	/// </summary>
+	/// <param name="offset">Zero-based index of the first rule of the page.</param>
+	/// <param name="limit">Number of rules of the page, from 1 to 500.</param>
+	/// <returns>Request address of the page.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The offset is negative or the limit is outside 1 to 500.</exception>
+	public static string RulesPage(int offset, int limit)
+	{
+		ArgumentOutOfRangeException.ThrowIfNegative(offset);
+		ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaxRulesPageSize);
+		return $"{RulesApi}?f=json&limit={limit}&offset={offset}";
 	}
 	#endregion
 

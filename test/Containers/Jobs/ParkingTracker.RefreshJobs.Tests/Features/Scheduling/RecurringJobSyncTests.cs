@@ -1,0 +1,140 @@
+using Hangfire;
+using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.RefreshJobs.Features.Scheduling;
+using ParkingTracker.Testing.PostgreSql;
+
+namespace ParkingTracker.RefreshJobs.Tests.Features.Scheduling;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : Tests for the synchronization of the recurring jobs with the schedules of the coverage areas (architecture 5.6) on a real
+///              database, run as <c>pt_jobs</c>: the region, roadworks, cleanup and heartbeat jobs are registered in Brussels time with
+///              the cron of their area, a disabled schedule removes its job, a job the host does not know is removed, and the jobs of the
+///              municipality areas are not registered yet.
+/// </summary>
+[Collection(PostgisServerGroup.Name)]
+public sealed class RecurringJobSyncTests
+{
+	#region Fields
+	/// <summary>
+	/// The shared server.
+	/// </summary>
+	private readonly PostgisServer server;
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="RecurringJobSyncTests"/> class.
+	/// </summary>
+	/// <param name="server">The shared server.</param>
+	public RecurringJobSyncTests(PostgisServer server)
+	{
+		this.server = server;
+	}
+	#endregion
+
+	#region Synchronization Tests
+	/// <summary>
+	/// Verifies that the host registers exactly the four recurring jobs in Brussels time with the cron of the area schedules.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_ShouldRegisterRegionRoadworksCleanupAndHeartbeatInBrusselsTime()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+
+		await harness.StartAsync();
+
+		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:roadworks", "cleanup:snapshots", "heartbeat");
+		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("30 2 * * *");
+		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
+		(await FieldAsync(harness, "cleanup:snapshots", "Cron")).Should().Be("10 5 * * *");
+		foreach (var id in await Registered(harness))
+		{
+			(await FieldAsync(harness, id, "TimeZoneId")).Should().Be("Europe/Brussels");
+		}
+	}
+
+	/// <summary>
+	/// Verifies that a schedule that is disabled removes its job at the next synchronization.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithADisabledSchedule_ShouldRemoveItsJob()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(\"Schedules\", '{Roadworks,Enabled}', 'false') WHERE \"Code\" = 'region'");
+
+		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
+
+		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "cleanup:snapshots", "heartbeat");
+	}
+
+	/// <summary>
+	/// Verifies that a recurring job the host does not know is removed.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_ShouldRemoveUnknownRecurringJobs()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		harness.Host.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate("stale:job", () => Console.Write(string.Empty), "0 0 1 1 *");
+		(await Registered(harness)).Should().Contain("stale:job");
+
+		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
+
+		(await Registered(harness)).Should().NotContain("stale:job");
+	}
+
+	/// <summary>
+	/// Verifies that the jobs of the city area, which later pull requests bring, are not registered.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_ShouldNotRegisterTheBruxellesJobsYet()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+
+		await harness.StartAsync();
+
+		(await Registered(harness)).Should().NotContain(id => id.Contains("bruxelles", StringComparison.Ordinal) || id.Contains("document", StringComparison.Ordinal));
+		(await Registered(harness)).Should().HaveCount(4);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Lists the identifiers of the recurring jobs in the storage.
+	/// </summary>
+	/// <param name="harness">The harness of the host.</param>
+	/// <returns>The identifiers.</returns>
+	private static async Task<IReadOnlyList<string>> Registered(JobsHostHarness harness)
+	{
+		var names = new List<string>();
+		var count = Convert.ToInt32(await harness.ScalarAsync("SELECT count(*) FROM hangfire.\"set\" WHERE \"key\" = 'recurring-jobs'").ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+		for (var index = 0; index < count; index++)
+		{
+			var value = await harness.ScalarAsync($"SELECT \"value\" FROM hangfire.\"set\" WHERE \"key\" = 'recurring-jobs' ORDER BY \"value\" OFFSET {index} LIMIT 1").ConfigureAwait(false);
+			names.Add(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!);
+		}
+
+		return names;
+	}
+
+	/// <summary>
+	/// Reads a field of the hash of a recurring job.
+	/// </summary>
+	/// <param name="harness">The harness of the host.</param>
+	/// <param name="id">The identifier of the job.</param>
+	/// <param name="field">The field.</param>
+	/// <returns>The value.</returns>
+	private static async Task<string?> FieldAsync(JobsHostHarness harness, string id, string field)
+	{
+		var value = await harness.ScalarAsync($"SELECT \"value\" FROM hangfire.hash WHERE \"key\" = 'recurring-job:{id}' AND field = '{field}'").ConfigureAwait(false);
+		return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+	}
+	#endregion
+}

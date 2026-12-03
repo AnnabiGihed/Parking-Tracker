@@ -12,6 +12,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server's jobs host now refreshes the parking data on its own (stage S6, pull request 7). Once a day it reads the
+  parking rules, the car parks and the charging points of the Brussels region, every hour it reads the roadworks and
+  the traffic events, and every day it deletes snapshots and runs that are past their retention. A new dataset replaces
+  the previous one in a single step, a dataset that shrinks too much is kept aside for review, and a failed read leaves
+  the previous data in place. The refresh needs the outbound firewall of pull request 7a. The phone app does not change
+  yet, because the server data is not served to it before stage S9.
+
 - The app now asks for Android's "Physical activity" permission when you switch the parking alerts on. With it the
   phone's activity recognition tells the app when you start driving, so the GPS stays off until then; without it the
   alerts still work, with a low-power position every minute, and the app tells you what that costs in battery

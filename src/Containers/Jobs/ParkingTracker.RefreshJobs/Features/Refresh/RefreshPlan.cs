@@ -1,0 +1,35 @@
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using RegionArea = ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.AreaCode;
+
+namespace ParkingTracker.RefreshJobs.Features.Refresh;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : What one refresh job does: the area, the job of the area, the sources in the order they are downloaded, and the key
+///              of its dead-man check. The region has two plans, the daily one and the roadworks one.
+/// </summary>
+/// <param name="AreaCode">The code of the area.</param>
+/// <param name="Job">The refresh job of the area.</param>
+/// <param name="Sources">The sources, in download order.</param>
+/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c> or <c>Roadworks</c>.</param>
+public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<SourceKind> Sources, string DeadManKey)
+{
+	#region Static Instances
+	/// <summary>
+	/// The area the region sources are fetched for, the same numbers as the Brussels box of the app.
+	/// </summary>
+	public static readonly GeoBox RegionEnvelope = new(50.75, 4.23, 50.93, 4.49);
+
+	/// <summary>
+	/// The daily refresh of the region: the rules, the car parks and the chargers.
+	/// </summary>
+	public static readonly RefreshPlan Region = new(RegionArea.RegionValue, RefreshJob.Daily, [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers], "Region");
+
+	/// <summary>
+	/// The hourly refresh of the roadworks and traffic events of the region.
+	/// </summary>
+	public static readonly RefreshPlan Roadworks = new(RegionArea.RegionValue, RefreshJob.Roadworks, [SourceKind.Works], "Roadworks");
+	#endregion
+}

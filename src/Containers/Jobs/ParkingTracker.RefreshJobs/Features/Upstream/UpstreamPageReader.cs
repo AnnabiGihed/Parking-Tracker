@@ -1,0 +1,140 @@
+using System.Text;
+using Microsoft.Extensions.Options;
+using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
+using ParkingTracker.RefreshJobs.Features.Hosting;
+using Pivot.Framework.Domain.Shared;
+
+namespace ParkingTracker.RefreshJobs.Features.Upstream;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : Reads one page of an upstream service for a download: one attempt under the limit of time of the call, with at most
+///              two requests in flight per host (the wait counts toward the limit). A success status gives the body, read up to the
+///              size limit; 408, 429 and 5xx are <c>Unavailable</c> (transient); any other status is <c>Refused</c>; a body over
+///              the limit is <c>Refresh.ResponseTooLarge</c>. The failures of the network and of the limit come from
+///              <see cref="SourceHttp"/>.
+/// </summary>
+public sealed class UpstreamPageReader
+{
+	#region Constants
+	/// <summary>
+	/// The size of the buffer the body is read with.
+	/// </summary>
+	private const int BufferSize = 81_920;
+	#endregion
+
+	#region Fields
+	/// <summary>
+	/// Makes the client of the upstream services.
+	/// </summary>
+	private readonly IHttpClientFactory clients;
+
+	/// <summary>
+	/// Limits the requests in flight to one host.
+	/// </summary>
+	private readonly UpstreamHostGate gate;
+
+	/// <summary>
+	/// The largest body read, in bytes.
+	/// </summary>
+	private readonly long maxResponseBytes;
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="UpstreamPageReader"/> class.
+	/// </summary>
+	/// <param name="clients">Makes the client of the upstream services.</param>
+	/// <param name="gate">Limits the requests in flight to one host.</param>
+	/// <param name="options">The settings of the host.</param>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public UpstreamPageReader(IHttpClientFactory clients, UpstreamHostGate gate, IOptions<RefreshJobsOptions> options)
+	{
+		ArgumentNullException.ThrowIfNull(clients);
+		ArgumentNullException.ThrowIfNull(gate);
+		ArgumentNullException.ThrowIfNull(options);
+		this.clients = clients;
+		this.gate = gate;
+		maxResponseBytes = options.Value.Upstream.MaxResponseBytes;
+	}
+	#endregion
+
+	#region Public Methods
+	/// <summary>
+	/// Reads one page.
+	/// </summary>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The request address.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The body and its size, or a <c>Timeout</c>, <c>Unavailable</c>, <c>Refused</c> or <c>ResponseTooLarge</c> failure.</returns>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public Task<Result<UpstreamPage>> ReadAsync(SourceCall call, string address, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(call);
+		ArgumentNullException.ThrowIfNull(address);
+		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
+		return SourceHttp.RunAsync(call, token => SendAsync(client, call, address, token), cancellationToken);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Waits for a place at the host, sends the request and reads the body.
+	/// </summary>
+	/// <param name="client">The client.</param>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The request address.</param>
+	/// <param name="cancellationToken">Cancels the request when the limit is reached.</param>
+	/// <returns>The page, or the failure.</returns>
+	private async Task<Result<UpstreamPage>> SendAsync(HttpClient client, SourceCall call, string address, CancellationToken cancellationToken)
+	{
+		using var place = await gate.EnterAsync(new Uri(address), cancellationToken).ConfigureAwait(false);
+		using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+		var status = (int)response.StatusCode;
+		if (!response.IsSuccessStatusCode)
+		{
+			return IsTransient(status)
+				? Result.Failure<UpstreamPage>(SourceFailures.HttpStatus(call.Source, call.What, status))
+				: Result.Failure<UpstreamPage>(RefreshFailures.Refused(call.Source, call.What, status));
+		}
+
+		return await ReadBodyAsync(response, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Reads the body up to the size limit.
+	/// </summary>
+	/// <param name="response">The response.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The page, or the too-large failure.</returns>
+	private async Task<Result<UpstreamPage>> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+	{
+		var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+		await using (stream.ConfigureAwait(false))
+		{
+			using var buffer = new MemoryStream();
+			var chunk = new byte[BufferSize];
+			int read;
+			while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+			{
+				if (buffer.Length + read > maxResponseBytes)
+				{
+					return Result.Failure<UpstreamPage>(RefreshFailures.ResponseTooLarge);
+				}
+
+				await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+			}
+
+			return new UpstreamPage(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), buffer.Length);
+		}
+	}
+
+	/// <summary>
+	/// Tells whether a status says the service is busy or down, so that a later run may succeed.
+	/// </summary>
+	/// <param name="status">The HTTP status code.</param>
+	/// <returns><see langword="true"/> for 408, 429 and 5xx.</returns>
+	private static bool IsTransient(int status) => status is 408 or 429 or >= 500;
+	#endregion
+}

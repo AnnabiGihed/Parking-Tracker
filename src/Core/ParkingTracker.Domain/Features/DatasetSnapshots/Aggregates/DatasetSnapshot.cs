@@ -65,13 +65,14 @@ public sealed class DatasetSnapshot : LightweightAggregateRoot<DatasetSnapshotId
 	/// <summary>
 	/// Initializes a new instance of the <see cref="DatasetSnapshot"/> class.
 	/// </summary>
+	/// <param name="id">The identifier the rows were copied under.</param>
 	/// <param name="areaCode">The code of the area.</param>
 	/// <param name="source">The source of the rows.</param>
 	/// <param name="contentHash">The hash of the canonical rows.</param>
 	/// <param name="rowCount">The number of rows.</param>
 	/// <param name="fetchedAtUtc">When the rows were fetched, in UTC.</param>
-	private DatasetSnapshot(AreaCode areaCode, SourceKind source, ContentHash contentHash, int rowCount, DateTime fetchedAtUtc)
-		: base(DatasetSnapshotId.New())
+	private DatasetSnapshot(DatasetSnapshotId id, AreaCode areaCode, SourceKind source, ContentHash contentHash, int rowCount, DateTime fetchedAtUtc)
+		: base(id)
 	{
 		AreaCode = areaCode;
 		Source = source;
@@ -95,6 +96,24 @@ public sealed class DatasetSnapshot : LightweightAggregateRoot<DatasetSnapshotId
 	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> or <paramref name="contentHash"/> is <see langword="null"/>.</exception>
 	public static Result<DatasetSnapshot> Stage(AreaCode areaCode, SourceKind source, ContentHash contentHash, int rowCount, DateTimeOffset fetchedAt)
 	{
+		return Stage(DatasetSnapshotId.New(), areaCode, source, contentHash, rowCount, fetchedAt);
+	}
+
+	/// <summary>
+	/// Records a snapshot under the identifier its rows were copied with: the rows of a snapshot are written before the hash and the
+	/// count that the snapshot records are known, so the caller chooses the identifier first.
+	/// </summary>
+	/// <param name="id">The identifier the rows were copied under.</param>
+	/// <param name="areaCode">The code of the area.</param>
+	/// <param name="source">The source of the rows.</param>
+	/// <param name="contentHash">The hash of the canonical rows.</param>
+	/// <param name="rowCount">The number of rows; an empty snapshot is staged and later refused by the guard.</param>
+	/// <param name="fetchedAt">When the rows were fetched.</param>
+	/// <returns>A staged snapshot, or a <see cref="CoverageAreaErrors.RowCountInvalid"/> failure for a negative count.</returns>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public static Result<DatasetSnapshot> Stage(DatasetSnapshotId id, AreaCode areaCode, SourceKind source, ContentHash contentHash, int rowCount, DateTimeOffset fetchedAt)
+	{
+		ArgumentNullException.ThrowIfNull(id);
 		ArgumentNullException.ThrowIfNull(areaCode);
 		ArgumentNullException.ThrowIfNull(contentHash);
 		if (rowCount < 0)
@@ -102,7 +121,7 @@ public sealed class DatasetSnapshot : LightweightAggregateRoot<DatasetSnapshotId
 			return Result.Failure<DatasetSnapshot>(CoverageAreaErrors.RowCountInvalid);
 		}
 
-		return new DatasetSnapshot(areaCode, source, contentHash, rowCount, fetchedAt.UtcDateTime);
+		return new DatasetSnapshot(id, areaCode, source, contentHash, rowCount, fetchedAt.UtcDateTime);
 	}
 	#endregion
 

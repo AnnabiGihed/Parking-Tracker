@@ -20,6 +20,13 @@ public static class HangfireRegistration
 	public const string SchemaName = "hangfire";
 	#endregion
 
+	#region Static Instances
+	/// <summary>
+	/// How long Hangfire keeps the history of a finished job (architecture 5.6).
+	/// </summary>
+	private static readonly TimeSpan JobHistory = TimeSpan.FromDays(30);
+	#endregion
+
 	#region Public Methods
 	/// <summary>
 	/// Registers the Hangfire storage and serializer, without a server.
@@ -44,7 +51,8 @@ public static class HangfireRegistration
 			.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
 			.UseSimpleAssemblyNameTypeSerializer()
 			.UseRecommendedSerializerSettings()
-			.UsePostgreSqlStorage(bootstrap => bootstrap.UseNpgsqlConnection(connectionString), storage));
+			.UsePostgreSqlStorage(bootstrap => bootstrap.UseNpgsqlConnection(connectionString), storage)
+			.WithJobExpirationTimeout(JobHistory));
 		return services;
 	}
 	#endregion

@@ -36,12 +36,13 @@ internal sealed class RefreshRunConfiguration : IEntityTypeConfiguration<Refresh
 		builder.HasKey(run => run.Id);
 		builder.Property(run => run.Id).HasConversion(id => id.Value, value => new RefreshRunId(value)).ValueGeneratedNever();
 		builder.Property(run => run.AreaCode).HasConversion(ParkingDataConverters.AreaCodeText).HasColumnType("text");
+		builder.Property(run => run.Job).HasConversion<string>().HasColumnType("text");
 		builder.Property(run => run.Trigger).HasConversion<string>().HasColumnType("text");
 		builder.Property(run => run.Status).HasConversion<string>().HasColumnType("text");
 		builder.Property(run => run.ScheduledForDate).HasColumnType("date");
 		builder.Property(run => run.FailureCode).HasConversion(ParkingDataConverters.FailureCodeText).HasColumnType("text");
 		builder.Property(run => run.Version).IsConcurrencyToken();
-		builder.HasIndex(run => new { run.AreaCode, run.ScheduledForDate });
+		builder.HasIndex(run => new { run.AreaCode, run.Job, run.ScheduledForDate });
 		builder.OwnsOne(run => run.Period, period =>
 		{
 			_ = period.Property(value => value.StartedAtUtc).HasColumnName("StartedAtUtc").HasColumnType("timestamp with time zone");

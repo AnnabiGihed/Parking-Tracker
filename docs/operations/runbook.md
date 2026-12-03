@@ -212,7 +212,34 @@ A server named `jobs-<release>:...` with a heartbeat under a minute old is alive
 minutes. When there is none, read `docker compose logs jobs`: a refused start-up (a missing connection string, a role that
 cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
 left `Running` as `Abandoned`, seeds the pilot areas `region` and `bruxelles` with their schedules when they are missing
-(it never overwrites an area or schedule the admin changed) and registers the `heartbeat` job.
+(it never overwrites an area or schedule the admin changed) and registers the recurring jobs: `heartbeat`,
+`cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30) and `refresh:roadworks` (hourly at :10), each in
+Brussels time and with the schedule of its area; it removes every other recurring job. The refresh jobs need the egress
+firewall of pull request 7a to be merged and provisioned first: the jobs host reads the upstream services over the
+outbound network that change sets up.
+
+### Reading a refresh run
+
+Every run writes one log line when it ends, with the area, the job, the attempt, the status, the failure codes, the
+duration, the rows per source and `memory.peak`. `memory.peak` is the peak of the container's memory
+(`/sys/fs/cgroup/memory.peak`) in MiB, or `n/a` outside a container; compare it with the 288 MB limit. The run history is
+in the database:
+
+```bash
+docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT \"AreaCode\", \"Job\", \"Attempt\", \"Status\", \"FailureCode\", \"StartedAtUtc\" FROM refresh_runs ORDER BY \"StartedAtUtc\" DESC LIMIT 10"
+docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT \"Source\", \"RowCount\", \"VerifiedAtUtc\", \"LastFailureCode\" FROM published_datasets ORDER BY \"Source\""
+```
+
+A transient failure (`*.Timeout`, `*.Unavailable`, `Refresh.AreaBusy`) is retried by Hangfire: the region job 3 times after
+5, 15 and 60 minutes, the roadworks job once after 5 minutes. A guard rejection, a bad answer, `Refresh.PageLimit` and
+`Refresh.ResponseTooLarge` are not retried; the previous data stays served until the next run.
+
+### Dead-man checks of the refresh
+
+The two files `deadman_refresh_region_url` and `deadman_refresh_roadworks_url` in the secrets folder hold one https
+address each (mode 0400, owner uid 1654). The jobs host reads them at start-up and pings the address after every run that
+succeeded, never after a failed run; a missing or empty file means no ping. The address is never logged: the HTTP client of the ping has its logging removed. Restart the jobs
+host after changing a file. The files are mounted into the container by the egress firewall change (pull request 7a).
 
 ## Backups
 

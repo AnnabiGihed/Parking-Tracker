@@ -27,6 +27,33 @@ public sealed class PagedRequestsTests
 	private const string BoxText = "50.824300,4.359100,50.825700,4.362100,urn:ogc:def:crs:EPSG::4326";
 	#endregion
 
+	#region Rules Page Tests
+	/// <summary>
+	/// Verifies the exact address of a page of the parking rules API, which pages with an offset.
+	/// </summary>
+	[Fact]
+	public void RulesPage_ShouldBuildTheOffsetRequest()
+	{
+		SourceRequests.RulesPage(500, 250).Should().Be("https://api.mobility.brussels/datasets/v1/parking/collections/regulations_rules/items/?f=json&limit=250&offset=500");
+	}
+
+	/// <summary>
+	/// Verifies that an offset below zero and a limit outside 1 to 500 are refused.
+	/// </summary>
+	/// <param name="offset">The offset.</param>
+	/// <param name="limit">The limit.</param>
+	[Theory]
+	[InlineData(-1, 10)]
+	[InlineData(0, 0)]
+	[InlineData(0, 501)]
+	public void RulesPage_OutOfRange_ShouldThrow(int offset, int limit)
+	{
+		var act = () => SourceRequests.RulesPage(offset, limit);
+
+		act.Should().Throw<ArgumentOutOfRangeException>();
+	}
+	#endregion
+
 	#region Page Tests
 	/// <summary>
 	/// Verifies the exact address of a page of a layer without a property list.

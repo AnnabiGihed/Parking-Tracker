@@ -33,17 +33,68 @@ public sealed class RefreshJobsOptions
 	public string HeartbeatCron { get; set; } = "*/5 * * * *";
 
 	/// <summary>
+	/// Gets or sets how long a refresh run may stay running before the next start of its job abandons it as stuck.
+	/// </summary>
+	public TimeSpan StuckRunAfter { get; set; } = TimeSpan.FromHours(2);
+
+	/// <summary>
 	/// Gets or sets the maximum size of the pool Hangfire keeps on the database.
 	/// </summary>
 	public int HangfirePoolSize { get; set; } = 5;
 
 	/// <summary>
+	/// Gets or sets the cron expression of the cleanup of expired snapshots and runs, read in Europe/Brussels time.
+	/// </summary>
+	public string CleanupCron { get; set; } = "10 5 * * *";
+
+	/// <summary>
 	/// Gets or sets the settings of the outbox drain.
 	/// </summary>
 	public OutboxDrainSettings Outbox { get; set; } = new();
+
+	/// <summary>
+	/// Gets or sets the settings of the reads of the upstream services.
+	/// </summary>
+	public UpstreamSettings Upstream { get; set; } = new();
 	#endregion
 
 	#region Nested Types
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The settings of the reads of the upstream services: the page size and the page limit of a layer, the largest answer
+	///              read, the requests in flight per host, and the side of a tile in degrees. At 0.30 degrees the region is one tile.
+	/// </summary>
+	public sealed class UpstreamSettings
+	{
+		#region Properties
+		/// <summary>
+		/// Gets or sets the number of features asked for per page of a WFS layer.
+		/// </summary>
+		public int PageSize { get; set; } = 1000;
+
+		/// <summary>
+		/// Gets or sets the most pages read from one layer before the download fails.
+		/// </summary>
+		public int MaxPages { get; set; } = 50;
+
+		/// <summary>
+		/// Gets or sets the largest answer read, in bytes.
+		/// </summary>
+		public long MaxResponseBytes { get; set; } = 16_777_216;
+
+		/// <summary>
+		/// Gets or sets the requests in flight to one host across the process.
+		/// </summary>
+		public int MaxConcurrentRequestsPerHost { get; set; } = 2;
+
+		/// <summary>
+		/// Gets or sets the largest side of a tile, in degrees.
+		/// </summary>
+		public double TileSpanDegrees { get; set; } = 0.30;
+		#endregion
+	}
+
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026

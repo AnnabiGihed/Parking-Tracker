@@ -34,6 +34,16 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 			failures.Add($"{RefreshJobsOptions.SectionName}:HeartbeatCron must be a cron expression of five or six fields.");
 		}
 
+		if (RefreshSchedule.Create(options.CleanupCron, enabled: true).IsFailure)
+		{
+			failures.Add($"{RefreshJobsOptions.SectionName}:CleanupCron must be a cron expression of five or six fields.");
+		}
+
+		if (options.StuckRunAfter < TimeSpan.FromMinutes(10) || options.StuckRunAfter > TimeSpan.FromHours(24))
+		{
+			failures.Add($"{RefreshJobsOptions.SectionName}:StuckRunAfter must be between 10 minutes and 24 hours.");
+		}
+
 		if (options.HangfirePoolSize is < 2 or > 10)
 		{
 			failures.Add($"{RefreshJobsOptions.SectionName}:HangfirePoolSize must be between 2 and 10.");
@@ -46,6 +56,15 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 		else
 		{
 			ValidateOutbox(options.Outbox, failures);
+		}
+
+		if (options.Upstream is null)
+		{
+			failures.Add($"{RefreshJobsOptions.SectionName}:Upstream is not configured.");
+		}
+		else
+		{
+			ValidateUpstream(options.Upstream, failures);
 		}
 
 		return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
@@ -68,6 +87,41 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 		if (outbox.BatchSize is < 1 or > 100)
 		{
 			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox:BatchSize must be between 1 and 100.");
+		}
+	}
+
+	/// <summary>
+	/// Checks the upstream settings. A span of at least 0.26 degrees keeps the region in one tile, so no feature can come twice; the
+	/// municipality tiles of a later pull request bring their own de-duplication.
+	/// </summary>
+	/// <param name="upstream">The settings.</param>
+	/// <param name="failures">Collects the messages of the values that are refused.</param>
+	private static void ValidateUpstream(RefreshJobsOptions.UpstreamSettings upstream, List<string> failures)
+	{
+		var prefix = $"{RefreshJobsOptions.SectionName}:Upstream";
+		if (upstream.PageSize is < 1 or > 5000)
+		{
+			failures.Add($"{prefix}:PageSize must be between 1 and 5000.");
+		}
+
+		if (upstream.MaxPages is < 1 or > 200)
+		{
+			failures.Add($"{prefix}:MaxPages must be between 1 and 200.");
+		}
+
+		if (upstream.MaxResponseBytes is < 1_048_576 or > 67_108_864)
+		{
+			failures.Add($"{prefix}:MaxResponseBytes must be between 1 MiB and 64 MiB.");
+		}
+
+		if (upstream.MaxConcurrentRequestsPerHost is < 1 or > 4)
+		{
+			failures.Add($"{prefix}:MaxConcurrentRequestsPerHost must be between 1 and 4.");
+		}
+
+		if (double.IsNaN(upstream.TileSpanDegrees) || upstream.TileSpanDegrees < 0.26)
+		{
+			failures.Add($"{prefix}:TileSpanDegrees must be at least 0.26.");
 		}
 	}
 

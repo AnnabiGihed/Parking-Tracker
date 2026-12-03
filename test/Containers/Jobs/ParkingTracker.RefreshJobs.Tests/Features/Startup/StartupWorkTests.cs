@@ -52,8 +52,8 @@ public sealed class StartupWorkTests
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 		var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero));
-		var running = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
-		var finished = RefreshRun.Start(AreaCode.Create("region").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var running = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var finished = RefreshRun.Start(AreaCode.Create("region").Value, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
 		finished.Fail(FailureCode.SourceMissing, clock).IsSuccess.Should().BeTrue();
 		using (var owner = harness.CreateOwnerServices())
 		{

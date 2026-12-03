@@ -43,7 +43,7 @@ public sealed class RefreshRunTests
 	{
 		var clock = new FakeTimeProvider(Start);
 
-		var run = RefreshRun.Start(Area(), RunTrigger.Scheduled, Today, clock).Value;
+		var run = RefreshRun.Start(Area(), RefreshJob.Daily, RunTrigger.Scheduled, Today, clock).Value;
 
 		run.Status.Should().Be(RunStatus.Running);
 		run.Attempt.Should().Be(1);
@@ -61,7 +61,23 @@ public sealed class RefreshRunTests
 	[Fact]
 	public void Start_RetryTrigger_ShouldFail()
 	{
-		RefreshRun.Start(Area(), RunTrigger.Retry, Today, new FakeTimeProvider(Start)).Error.Should().Be(RefreshRunErrors.RetryMustFollowRun);
+		RefreshRun.Start(Area(), RefreshJob.Daily, RunTrigger.Retry, Today, new FakeTimeProvider(Start)).Error.Should().Be(RefreshRunErrors.RetryMustFollowRun);
+	}
+
+	/// <summary>
+	/// Verifies that a run keeps the job it was started for and that a retry keeps it too.
+	/// </summary>
+	[Fact]
+	public void StartAndRetry_ShouldKeepTheJob()
+	{
+		var clock = new FakeTimeProvider(Start);
+		var run = RefreshRun.Start(Area(), RefreshJob.Roadworks, RunTrigger.Scheduled, Today, clock).Value;
+		run.Fail(FailureCode.SourceMissing, clock).IsSuccess.Should().BeTrue();
+
+		var retry = run.Retry(clock).Value;
+
+		run.Job.Should().Be(RefreshJob.Roadworks);
+		retry.Job.Should().Be(RefreshJob.Roadworks);
 	}
 	#endregion
 
@@ -299,7 +315,7 @@ public sealed class RefreshRunTests
 	/// </summary>
 	/// <param name="clock">The clock.</param>
 	/// <returns>The running run.</returns>
-	private static RefreshRun Running(TimeProvider clock) => RefreshRun.Start(Area(), RunTrigger.Scheduled, Today, clock).Value;
+	private static RefreshRun Running(TimeProvider clock) => RefreshRun.Start(Area(), RefreshJob.Daily, RunTrigger.Scheduled, Today, clock).Value;
 
 	/// <summary>
 	/// Creates a failure code that is known to be valid.
