@@ -463,7 +463,8 @@ clean_up_keeps_the_jobs_image_of_previous() {
 check "clean_up keeps the jobs image of the previous release and removes an unused one" accept clean_up_keeps_the_jobs_image_of_previous
 
 # A deployment with every outside call replaced: the stubs append the arguments of compose to a log, and the log is read
-# back in order. $1 is a list of switches: nogrants (the release has no sql/grants.sql), jobsfails (no heartbeat). The
+# back in order. $1 is a list of switches: nogrants (the release has no sql/grants.sql), jobsfails (no heartbeat),
+# nofirewall (the egress firewall is not in place). The
 # running release is a pre-S6 release whose compose file has only the API.
 deploy_scenario() {
 	local switches=$1 work status=0
@@ -475,7 +476,8 @@ deploy_scenario() {
 		work=$1
 		switches=$2
 		log=$work/compose.log
-		login_registry() { :; }
+		login_registry() { echo "login|" >>"$log"; }
+		egress_firewall_in_place() { [[ $switches != *nofirewall* ]]; }
 		pull_digest() { echo "$1@sha256:0"; }
 		in_job_window() { return 1; }
 		dump_before_deploy() { echo "dump|" >>"$log"; }
@@ -548,6 +550,12 @@ deploy_with_a_failed_jobs_gate() {
 }
 check "a failed jobs gate falls back to the earlier release with --remove-orphans and exits 3" accept deploy_with_a_failed_jobs_gate
 
+deploy_without_the_egress_firewall() {
+	deploy_scenario "nofirewall"
+	((DEPLOY_STATUS == 2)) && [[ ! -s $DEPLOY_LOG ]] && grep -q "egress firewall" "$DEPLOY_STDERR"
+}
+check "a deployment is refused, before any image is pulled, when the egress firewall is not in place" accept deploy_without_the_egress_firewall
+
 # provision.sh: the connection strings of the hosts and the dead-man files.
 provision_database_secrets_scenario() {
 	local work status=0
@@ -587,18 +595,398 @@ provision_dead_man_files_scenario() {
 		set -euo pipefail
 		source "$1/provision.sh"
 		chown() { :; }
-		mkdir -p "$SECRETS_DIR/app"
+		app=$SECRETS_DIR/app
+		mkdir -p "$app"
 		create_dead_man_files >/dev/null
-		[[ -e $SECRETS_DIR/app/deadman_refresh_url && ! -s $SECRETS_DIR/app/deadman_refresh_url ]]
-		rm -f "$SECRETS_DIR/app/deadman_refresh_url"
-		printf "https://example.test/ping" >"$SECRETS_DIR/app/deadman_refresh_url"
+		for name in deadman_refresh_region_url deadman_refresh_roadworks_url; do
+			[[ -e $app/$name && ! -s $app/$name ]]
+		done
+		[[ ! -e $app/deadman_refresh_url ]]
+		write_secret "$app/deadman_refresh_region_url" 1654 "https://example.test/ping"
 		create_dead_man_files >/dev/null
-		[[ $(cat "$SECRETS_DIR/app/deadman_refresh_url") == "https://example.test/ping" ]]
+		[[ $(cat "$app/deadman_refresh_region_url") == "https://example.test/ping" ]]
+		# An empty old file is deleted; one with content is kept unchanged; a missing one is no error.
+		: >"$app/deadman_refresh_url"
+		retire_old_dead_man_file >/dev/null
+		[[ ! -e $app/deadman_refresh_url ]]
+		retire_old_dead_man_file >/dev/null
+		printf "https://example.test/old" >"$app/deadman_refresh_url"
+		retire_old_dead_man_file >/dev/null
+		[[ $(cat "$app/deadman_refresh_url") == "https://example.test/old" ]]
+		rm -f "$app/deadman_refresh_url"
+		case "$(uname -s)" in
+			MINGW* | MSYS* | CYGWIN*) ;;
+			*)
+				ln -s deadman_refresh_region_url "$app/deadman_refresh_url"
+				retire_old_dead_man_file >/dev/null
+				[[ -L $app/deadman_refresh_url ]]
+				;;
+		esac
 	' _ "$work" || status=$?
 	rm -rf "$work"
 	return "$status"
 }
-check "provision.sh creates an empty deadman_refresh_url once and keeps its content on a rerun" accept provision_dead_man_files_scenario
+check "provision.sh creates the two dead-man files once, keeps their content and retires only an empty deadman_refresh_url" accept provision_dead_man_files_scenario
+
+# --- S6 PR 7a: the egress firewall and the dead-man files ---
+
+# The fakes of iptables, ip6tables, iptables-restore and docker, written once per scenario into $1.
+# bin/iptables (and bin/ip6tables): one file per chain under $FAKE_STATE/<command>/<table>/, each line a rule as
+# `iptables -S` prints it after "-A <chain> "; every call is appended to $FAKE_STATE/calls.log.
+# bin/iptables-restore: a chain line creates the chain or empties it, an -A line appends; the input is kept in
+# $FAKE_STATE/restore.log. With $FAKE_STATE/restore-fails present it changes nothing and exits 1.
+# bin/docker: `network ls -q` prints $FAKE_STATE/networks, `network inspect` prints $FAKE_STATE/subnets (or, for the egress
+# network itself, the attached containers in $FAKE_STATE/attached); with $FAKE_STATE/docker-fails present every call
+# fails. With $FAKE_STATE/ip6-disabled present ip6tables fails, as it does when IPv6 is disabled.
+write_egress_fakes() {
+	local dir=$1
+	mkdir -p "$dir"
+	cat >"$dir/iptables" <<'FAKE'
+#!/usr/bin/env bash
+set -uo pipefail
+family=$(basename "$0")
+echo "$family $*" >>"$FAKE_STATE/calls.log"
+[[ $family != ip6tables || ! -e $FAKE_STATE/ip6-disabled ]] || exit 3
+table=filter
+args=()
+while (($#)); do
+	case "$1" in
+		-w) shift ;;
+		-t) table=$2; shift 2 ;;
+		*) args+=("$1"); shift ;;
+	esac
+done
+dir=$FAKE_STATE/$family/$table
+mkdir -p "$dir"
+op=${args[0]:-}
+chain=${args[1]:-}
+file=$dir/$chain
+spec="${args[*]:2}"
+is_builtin() { [[ $chain =~ ^(PREROUTING|INPUT|FORWARD|OUTPUT|POSTROUTING)$ ]]; }
+exists() { [[ -f $file ]] || is_builtin; }
+case "$op" in
+	-S)
+		exists || exit 1
+		if is_builtin; then echo "-P $chain ACCEPT"; else echo "-N $chain"; fi
+		if [[ -f $file ]]; then sed "s|^|-A $chain |" "$file"; fi ;;
+	-C) exists && grep -qxF -- "$spec" "$file" 2>/dev/null ;;
+	-I)
+		exists || exit 1
+		spec="${args[*]:3}"
+		{ echo "$spec"; cat "$file" 2>/dev/null; } >"$file.new"
+		mv "$file.new" "$file" ;;
+	-A) exists || exit 1; echo "$spec" >>"$file" ;;
+	-D)
+		exists || exit 1
+		if ((${#args[@]} == 3)) && [[ ${args[2]} =~ ^[0-9]+$ ]]; then
+			line=${args[2]}
+		else
+			line=$(grep -nxF -- "$spec" "$file" 2>/dev/null | head -n 1 | cut -d: -f1)
+		fi
+		[[ -n $line ]] && ((line <= $(wc -l <"$file"))) || exit 1
+		sed -i "${line}d" "$file" ;;
+	-N) [[ ! -f $file ]] || exit 1; : >"$file" ;;
+	-F) exists || exit 1; : >"$file" ;;
+	-X)
+		if is_builtin || [[ ! -f $file || -s $file ]]; then exit 1; fi
+		rm -f "$file" ;;
+	*) exit 2 ;;
+esac
+FAKE
+	cp "$dir/iptables" "$dir/ip6tables"
+	cat >"$dir/iptables-restore" <<'FAKE'
+#!/usr/bin/env bash
+set -uo pipefail
+echo "iptables-restore $*" >>"$FAKE_STATE/calls.log"
+input=$(cat)
+printf '%s\n--\n' "$input" >>"$FAKE_STATE/restore.log"
+[[ ! -e $FAKE_STATE/restore-fails ]] || exit 1
+table=""
+while IFS= read -r line; do
+	case "$line" in
+		\**) table=${line#\*}; mkdir -p "$FAKE_STATE/iptables/$table" ;;
+		:*) chain=${line#:}; chain=${chain%% *}; : >"$FAKE_STATE/iptables/$table/$chain" ;;
+		"-A "*) rest=${line#-A }; chain=${rest%% *}; echo "${rest#* }" >>"$FAKE_STATE/iptables/$table/$chain" ;;
+		COMMIT | "") ;;
+		*) exit 1 ;;
+	esac
+done <<<"$input"
+FAKE
+	cat >"$dir/docker" <<'FAKE'
+#!/usr/bin/env bash
+echo "docker $*" >>"$FAKE_STATE/calls.log"
+[[ ! -e $FAKE_STATE/docker-fails ]] || exit 1
+case "$1 $2" in
+	"network ls") cat "$FAKE_STATE/networks" ;;
+	"network inspect")
+		if [[ ${*: -1} == parking-tracker-egress ]]; then cat "$FAKE_STATE/attached" 2>/dev/null || true; else cat "$FAKE_STATE/subnets"; fi ;;
+	"network disconnect") ;;
+	*) exit 2 ;;
+esac
+FAKE
+	chmod +x "$dir/iptables" "$dir/ip6tables" "$dir/iptables-restore" "$dir/docker"
+}
+
+# Runs one egress firewall scenario. A copy of pt-egress-firewall reads its resolvers, daemon.json and lock from a
+# temporary folder; the fakes come first on the PATH. Docker's DOCKER-USER chain holds a rule of another application,
+# raw PREROUTING one of Docker's own, the host resolver is a public address next to systemd-resolved's stub, and Docker
+# reports a default-pool subnet, an IPv6 subnet and a subnet outside the fixed ranges. $1 is the body, run with the
+# script sourced; the body sees $WORK and $FAKE_STATE and the helper state_digest.
+egress_scenario() {
+	local body=$1 work status=0
+	work=$(mktemp -d)
+	write_egress_fakes "$work/bin"
+	sed -e "s|^readonly RESOLV_FILES=.*|readonly RESOLV_FILES=\"$work/resolv.conf $work/stub-resolv.conf\"|" \
+		-e "s|^readonly DOCKER_DAEMON_CONFIG=.*|readonly DOCKER_DAEMON_CONFIG=$work/daemon.json|" \
+		-e "s|^readonly INET6_FILE=.*|readonly INET6_FILE=$work/if_inet6|" \
+		-e "s|^readonly LOCK_FILE=.*|readonly LOCK_FILE=$work/lock|" "$SERVER_DIR/pt-egress-firewall" >"$work/pt-egress-firewall"
+	printf 'nameserver 213.186.33.99\nnameserver 2001:41d0:3:163::1\n' >"$work/resolv.conf"
+	printf 'nameserver 127.0.0.53\n' >"$work/stub-resolv.conf"
+	touch "$work/if_inet6"
+	mkdir -p "$work/state/iptables/filter" "$work/state/iptables/raw" "$work/state/ip6tables/raw"
+	echo "-s 10.9.9.9/32 -j DROP" >"$work/state/iptables/filter/DOCKER-USER"
+	echo "-d 172.18.0.2/32 ! -i br-0123456789ab -j DROP" >"$work/state/iptables/raw/PREROUTING"
+	printf -- '-j DOCKER-USER\n-j ufw-before-forward\n' >"$work/state/iptables/filter/FORWARD"
+	printf 'aaa\nbbb\n' >"$work/state/networks"
+	printf '172.18.0.0/16 fd00:1::/64 \n11.22.0.0/16 \n' >"$work/state/subnets"
+	cp -r "$work/state" "$work/before"
+	WORK=$work FAKE_STATE=$work/state PATH="$work/bin:$PATH" bash -c '
+		set -euo pipefail
+		source "$WORK/pt-egress-firewall"
+		state_digest() { (cd "$FAKE_STATE" && find iptables ip6tables -type f | sort | while read -r f; do echo "== $f"; cat "$f"; done) | sha256sum; }
+		eval "$1"
+	' _ "$body" || status=$?
+	rm -rf "$work"
+	return "$status"
+}
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply writes the chains and puts each jump first, before the other rules" accept egress_scenario '
+	apply >/dev/null
+	f=$FAKE_STATE/iptables/filter
+	r=$FAKE_STATE/iptables/raw
+	[[ $(sed -n 1p "$f/DOCKER-USER") == "-i pt-egress -j PT-EGRESS" ]]
+	[[ $(sed -n 2p "$f/DOCKER-USER") == "-s 10.9.9.9/32 -j DROP" ]]
+	[[ $(sed -n 1p "$r/PREROUTING") == "-i pt-egress -j PT-EGRESS-LOCAL" ]]
+	[[ $(sed -n 2p "$r/PREROUTING") == "-d 172.18.0.2/32 ! -i br-0123456789ab -j DROP" ]]
+	[[ $(cat "$FAKE_STATE/ip6tables/raw/PREROUTING") == "-i pt-egress -j DROP" ]]
+	[[ $(sed -n 1p "$f/PT-EGRESS") == "-m conntrack --ctstate RELATED,ESTABLISHED -j RETURN" ]]
+	[[ $(sed -n 2p "$f/PT-EGRESS") == "-d 213.186.33.99/32 -p udp --dport 53 -j RETURN" ]]
+	[[ $(sed -n 3p "$f/PT-EGRESS") == "-d 213.186.33.99/32 -p tcp --dport 53 -j RETURN" ]]
+	[[ $(tail -n 2 "$f/PT-EGRESS" | head -n 1) == "-p tcp --dport 443 -j RETURN" ]]
+	[[ $(tail -n 1 "$f/PT-EGRESS") == "-j PT-EGRESS-DROP" ]]
+	for range in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 127.0.0.0/8 224.0.0.0/4 11.22.0.0/16 172.18.0.0/16; do
+		grep -qxF -- "-d $range -j PT-EGRESS-DROP" "$f/PT-EGRESS"
+	done
+	[[ $(grep -c -- "--dport 53" "$f/PT-EGRESS") == 2 ]]
+	if grep -qE "127\.0\.0\.53|2001:41d0|fd00:" "$f/PT-EGRESS"; then exit 1; fi
+	[[ $(tail -n 1 "$f/PT-EGRESS-DROP") == "-j DROP" ]]
+	[[ $(grep -c -- "--dst-type" "$r/PT-EGRESS-LOCAL") == 3 ]]
+	grep -q "iptables-restore -w --noflush" "$FAKE_STATE/calls.log"
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply is idempotent and inserts the jumps only on the first run" accept egress_scenario '
+	apply >/dev/null
+	d=$(state_digest)
+	apply >/dev/null
+	[[ $d == "$(state_digest)" ]]
+	[[ $(grep -c -- " -I " "$FAKE_STATE/calls.log") == 3 ]]
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply puts a displaced jump back first and keeps one copy" accept egress_scenario '
+	apply >/dev/null
+	iptables -t filter -I DOCKER-USER 1 -j RETURN
+	iptables -t raw -A PREROUTING -i pt-egress -j PT-EGRESS-LOCAL
+	apply >/dev/null
+	f=$FAKE_STATE/iptables/filter
+	r=$FAKE_STATE/iptables/raw
+	[[ $(sed -n 1p "$f/DOCKER-USER") == "-i pt-egress -j PT-EGRESS" ]]
+	[[ $(sed -n 1p "$r/PREROUTING") == "-i pt-egress -j PT-EGRESS-LOCAL" ]]
+	[[ $(grep -cxF -- "-i pt-egress -j PT-EGRESS" "$f/DOCKER-USER") == 1 ]]
+	[[ $(grep -cxF -- "-i pt-egress -j PT-EGRESS-LOCAL" "$r/PREROUTING") == 1 ]]
+	grep -qxF -- "-j RETURN" "$f/DOCKER-USER"
+	grep -qxF -- "-s 10.9.9.9/32 -j DROP" "$f/DOCKER-USER"
+	grep -qxF -- "-d 172.18.0.2/32 ! -i br-0123456789ab -j DROP" "$r/PREROUTING"
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply restores what another tool flushed" accept egress_scenario '
+	apply >/dev/null
+	iptables -t filter -F DOCKER-USER
+	iptables -t filter -F PT-EGRESS
+	if (check) 2>/dev/null; then exit 1; fi
+	apply >/dev/null
+	check >/dev/null
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply keeps the fixed ranges when Docker cannot be asked" accept egress_scenario '
+	touch "$FAKE_STATE/docker-fails"
+	out=$(apply 2>&1)
+	[[ $out == *"could not list the Docker networks"* ]]
+	f=$FAKE_STATE/iptables/filter
+	if grep -q "11.22.0.0/16" "$f/PT-EGRESS"; then exit 1; fi
+	grep -qxF -- "-d 10.0.0.0/8 -j PT-EGRESS-DROP" "$f/PT-EGRESS"
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply changes nothing without Docker's DOCKER-USER chain" accept egress_scenario '
+	f=$FAKE_STATE/iptables/filter
+	rm "$f/DOCKER-USER"
+	if (apply) 2>/dev/null; then exit 1; fi
+	[[ ! -e $f/PT-EGRESS ]]
+	if grep -q -e "iptables-restore" -e " -I " "$FAKE_STATE/calls.log"; then exit 1; fi
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply inserts no jump when iptables-restore fails" accept egress_scenario '
+	touch "$FAKE_STATE/restore-fails"
+	if (apply) 2>/dev/null; then exit 1; fi
+	if grep -q " -I " "$FAKE_STATE/calls.log"; then exit 1; fi
+	cmp "$FAKE_STATE/iptables/filter/DOCKER-USER" "$WORK/before/iptables/filter/DOCKER-USER"
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "check fails before apply and when the IPv6 drop is gone" accept egress_scenario '
+	if (check) 2>/dev/null; then exit 1; fi
+	apply >/dev/null
+	check >/dev/null
+	ip6tables -t raw -D PREROUTING -i pt-egress -j DROP
+	if (check) 2>/dev/null; then exit 1; fi
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "remove deletes the chains and jumps only, twice in a row" accept egress_scenario '
+	apply >/dev/null
+	remove >/dev/null
+	[[ -z $(find "$FAKE_STATE" -name "PT-EGRESS*") ]]
+	cmp "$FAKE_STATE/iptables/filter/DOCKER-USER" "$WORK/before/iptables/filter/DOCKER-USER"
+	cmp "$FAKE_STATE/iptables/raw/PREROUTING" "$WORK/before/iptables/raw/PREROUTING"
+	[[ ! -s $FAKE_STATE/ip6tables/raw/PREROUTING ]]
+	remove >/dev/null
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply adds nothing outside its chains but jumps on pt-egress" accept egress_scenario '
+	apply >/dev/null
+	cd "$FAKE_STATE"
+	for file in $(find iptables ip6tables -type f ! -name "PT-EGRESS*"); do
+		[[ $(grep -v -- "^-i pt-egress -j " "$file" || true) == "$(cat "$WORK/before/$file" 2>/dev/null || true)" ]]
+	done
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "a failed apply disconnects every container attached to the egress network" accept egress_scenario '
+	printf "abc123 def456\n" >"$FAKE_STATE/attached"
+	touch "$FAKE_STATE/restore-fails"
+	if (apply_or_isolate) 2>/dev/null; then exit 1; fi
+	grep -qxF "docker network disconnect -f parking-tracker-egress abc123" "$FAKE_STATE/calls.log"
+	grep -qxF "docker network disconnect -f parking-tracker-egress def456" "$FAKE_STATE/calls.log"
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "a successful apply disconnects nothing" accept egress_scenario '
+	printf "abc123\n" >"$FAKE_STATE/attached"
+	apply_or_isolate >/dev/null
+	if grep -q "network disconnect" "$FAKE_STATE/calls.log"; then exit 1; fi
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply and check fail when a ufw chain comes before DOCKER-USER in FORWARD" accept egress_scenario '
+	printf -- "-j ufw-before-forward\n-j DOCKER-USER\n" >"$FAKE_STATE/iptables/filter/FORWARD"
+	if (apply) 2>/dev/null; then exit 1; fi
+	if (check) 2>/dev/null; then exit 1; fi
+	printf -- "-j DOCKER-USER\n-j ufw-before-forward\n" >"$FAKE_STATE/iptables/filter/FORWARD"
+	apply >/dev/null
+	check >/dev/null
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "check fails when a chain of the firewall was emptied" accept egress_scenario '
+	apply >/dev/null
+	for chain in "raw PT-EGRESS-LOCAL" "filter PT-EGRESS-DROP" "filter PT-EGRESS"; do
+		iptables -t "${chain% *}" -F "${chain#* }"
+		if (check) 2>/dev/null; then exit 1; fi
+		apply >/dev/null
+		check >/dev/null
+	done
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply and check warn about missing resolvers and still succeed" accept egress_scenario '
+	: >"$WORK/resolv.conf"
+	out=$(apply 2>&1)
+	[[ $out == *"no non-loopback IPv4 resolver"* ]]
+	out=$(check 2>&1)
+	[[ $out == *"no non-loopback IPv4 resolver"* ]]
+	[[ $(grep -c -- "--dport 53" "$FAKE_STATE/iptables/filter/PT-EGRESS" || true) == 0 ]]
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply and check skip the IPv6 drop with a notice when the kernel has no IPv6" accept egress_scenario '
+	rm "$WORK/if_inet6"
+	out=$(apply 2>&1)
+	[[ $out == *"the kernel has no IPv6"* ]]
+	[[ ! -s $FAKE_STATE/ip6tables/raw/PREROUTING ]]
+	out=$(check 2>&1)
+	[[ $out == *"the kernel has no IPv6"* ]]
+'
+
+# shellcheck disable=SC2016 # the body is evaluated later, inside the scenario
+check "apply and check skip the IPv6 drop with a notice when ip6tables has no raw table" accept egress_scenario '
+	touch "$FAKE_STATE/ip6-disabled"
+	out=$(apply 2>&1)
+	[[ $out == *"IPv6 is disabled"* ]]
+	out=$(check 2>&1)
+	[[ $out == *"IPv6 is disabled"* ]]
+'
+
+check "pt-egress-firewall refuses no command" refuse bash "$SERVER_DIR/pt-egress-firewall"
+check "pt-egress-firewall refuses an unknown command" refuse bash "$SERVER_DIR/pt-egress-firewall" drop
+check "pt-egress-firewall refuses a command with an argument" refuse bash "$SERVER_DIR/pt-egress-firewall" apply now
+
+provision_and_firewall_name_the_same_bridge() {
+	grep -q '^readonly EGRESS_BRIDGE=pt-egress$' "$SERVER_DIR/provision.sh" &&
+		grep -q '^readonly BRIDGE=pt-egress$' "$SERVER_DIR/pt-egress-firewall"
+}
+check "provision.sh and pt-egress-firewall name the same bridge" accept provision_and_firewall_name_the_same_bridge
+
+# $1 is the state of the network (missing, or what `docker network inspect` prints), $2 what the script must do: creates
+# (one `docker network create` with the exact arguments), keeps (no create) or refuses.
+provision_egress_network_scenario() {
+	local state=$1 expectation=$2 work status=0
+	work=$(mktemp -d)
+	provision_copy "$work"
+	if [[ $state != missing ]]; then printf '%s\n' "$state" >"$work/network"; fi
+	bash -c '
+		set -euo pipefail
+		source "$1/provision.sh"
+		work=$1
+		docker() {
+			echo "$*" >>"$work/docker.log"
+			if [[ $1 == network && $2 == inspect ]]; then cat "$work/network"; fi
+		}
+		if [[ $2 == refuses ]]; then
+			if (ensure_egress_network) >/dev/null 2>&1; then exit 1; fi
+			! grep -q "network create" "$work/docker.log"
+		else
+			ensure_egress_network >/dev/null
+			if [[ $2 == creates ]]; then
+				grep -qxF "network create --driver bridge --ipv6=false --opt com.docker.network.bridge.name=pt-egress --label be.parkingtracker.purpose=egress parking-tracker-egress" "$work/docker.log"
+			else
+				! grep -q "network create" "$work/docker.log"
+			fi
+		fi
+	' _ "$work" "$expectation" || status=$?
+	rm -rf "$work"
+	return "$status"
+}
+check "provision.sh creates the egress network on the pt-egress bridge without IPv6 when it is missing" accept provision_egress_network_scenario missing creates
+check "provision.sh keeps an egress network that has the right bridge" accept provision_egress_network_scenario "pt-egress false false bridge" keeps
+check "provision.sh refuses an egress network without the bridge name" accept provision_egress_network_scenario "<no value> false false bridge" refuses
+check "provision.sh refuses an egress network with IPv6" accept provision_egress_network_scenario "pt-egress true false bridge" refuses
 
 # pt-backup: the time of a dump and the input of the restore checks. It is sourced in a separate bash because it declares
 # the same read-only names as pt-deploy-root.

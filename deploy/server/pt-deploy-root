@@ -7,7 +7,8 @@
 #   pt-deploy-root status
 #
 # A deployment, under a lock so that two never overlap:
-#   1. refuses between 02:30 and 05:00 Brussels time (the job window) unless `force`;
+#   1. refuses between 02:30 and 05:00 Brussels time (the job window) unless `force`, and refuses when the egress
+#      firewall is not in place (`pt-egress-firewall check`, ADR-0036);
 #   2. pulls the migrator image by tag with the read-only GHCR token and records its digest;
 #   3. copies /deploy (compose.yaml, sql/) out of the migrator image into a staging folder, refuses anything but
 #      regular files (a symlink could make root write elsewhere), reads the image variables the compose.yaml uses
@@ -42,6 +43,7 @@ readonly RELEASES_LOG=$APP_DIR/releases.log
 readonly DOCKER_CONFIG_DIR=$APP_DIR/.docker
 readonly LOCK_FILE=/run/lock/parking-tracker-deploy.lock
 readonly COMPOSE_CHECK=/usr/local/sbin/pt_compose_check.py
+readonly EGRESS_FIREWALL=/usr/local/sbin/pt-egress-firewall
 readonly REGISTRY=ghcr.io/annabigihed
 readonly PROJECT=parking-tracker
 readonly HEALTH_URL=https://api.parking.pivotsoftwares.com/health/ready
@@ -83,6 +85,11 @@ valid_arguments() {
 in_job_window() {
 	local hhmm=$((10#$1))
 	((hhmm >= 230 && hhmm < 500))
+}
+
+# Tells whether the egress firewall is in place (ADR-0036), so no release starts the jobs host on an unfiltered bridge.
+egress_firewall_in_place() {
+	[[ -x $EGRESS_FIREWALL ]] && "$EGRESS_FIREWALL" check >/dev/null
 }
 
 brussels_hhmm() { TZ=Europe/Brussels date +%H%M; }
@@ -329,6 +336,7 @@ deploy() {
 	if ! $force && in_job_window "$(brussels_hhmm)"; then
 		refuse "02:30 to 05:00 Brussels time is the job window; add 'force' to deploy anyway"
 	fi
+	egress_firewall_in_place || refuse "the egress firewall is not in place; run 'sudo systemctl start parking-tracker-egress-firewall.service' (docs/operations/runbook.md, Egress firewall)"
 	# The release a failure falls back to: the running one, or, for a drill of the running release, the one before it.
 	# Either way it is a different image from the one under test.
 	local current fallback
@@ -429,6 +437,7 @@ status() {
 	[[ -n $current ]] && compose "$RELEASES_DIR/$current" ps
 	[[ -n $current ]] && jobs_status "$RELEASES_DIR/$current"
 	if curl -fsS --max-time 5 -o /dev/null "$HEALTH_URL"; then echo "health:   ready"; else echo "health:   not ready"; fi
+	if egress_firewall_in_place; then echo "egress:   firewall in place"; else echo "egress:   firewall NOT in place"; fi
 	tail -n 5 "$RELEASES_LOG" 2>/dev/null || true
 }
 

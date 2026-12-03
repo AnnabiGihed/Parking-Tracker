@@ -10,7 +10,7 @@ server's administrator account (`ubuntu`).
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| API, jobs host, migrator, PostgreSQL with PostGIS | Docker Compose project `parking-tracker` in `/opt/apps/parking-tracker` | Memory limits 224, 288, 128 (deployments only) and 256 MB; the jobs host has no HTTP port and joins the `data` and `egress` networks (`egress` is a plain bridge, so the jobs container can reach ports that other applications publish on the host; S6 pull request 7 restricts it with host firewall rules) |
+| API, jobs host, migrator, PostgreSQL with PostGIS | Docker Compose project `parking-tracker` in `/opt/apps/parking-tracker` | Memory limits 224, 288, 128 (deployments only) and 256 MB; the jobs host has no HTTP port and joins the `data` and `egress` networks (`egress` is the network `parking-tracker-egress` on the bridge `pt-egress`; the egress firewall lets it reach HTTPS on public addresses only, see "Egress firewall") |
 | Public names | `api.parking.pivotsoftwares.com`, `admin.parking.pivotsoftwares.com`, `parking.pivotsoftwares.com` | The shared Caddy; admin answers 503 until stage S8, the apex serves the privacy notice |
 | Images | `ghcr.io/annabigihed/parking-tracker-api`, `-jobs` and `-migrator`, private | Built and pushed by `.github/workflows/backend.yml` |
 | Deploy account | `parking-deploy`, key restricted to `/usr/local/bin/pt-deploy` | Not in the `docker` group; one `sudoers` line for `pt-deploy-root` |
@@ -113,10 +113,18 @@ The same rule holds as for the other secrets: run `provision.sh` from the branch
 It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords `secrets/postgres/pt_jobs_password`
 and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
 read by the jobs host as `ConnectionStrings__ParkingData`) and `secrets/app/shadow_connection` (role `pt_shadow`, which
-cannot sign in until pull request 9), and an empty `secrets/app/deadman_refresh_url` (owner uid 1654, mode 0400). The
-last one is for the dead-man check of the refresh: write the URL of the check into it when the refresh runs; an empty
-file means that no ping is sent. The pull request that adds the jobs host needs `provision.sh` from its branch run on the
+cannot sign in until pull request 9), and the empty dead-man files `secrets/app/deadman_refresh_region_url` and
+`deadman_refresh_roadworks_url` (owner uid 1654, mode 0400), mounted on the jobs host as `DeadMan__Region` and
+`DeadMan__Roadworks`: write the URL of each check
+into its file (an `https` address on port 443, the only port the egress firewall lets out); an empty file means that
+no ping is sent. The script deletes an empty `deadman_refresh_url`, which nothing reads any more; one with content is
+kept for you to move its URL. The pull request that adds the jobs host needs `provision.sh` from its branch run on the
 server before it is merged, or the deployment that follows fails at the `jobs_connection` secret.
+
+The script also creates the Docker network `parking-tracker-egress` on the bridge `pt-egress` and installs the egress
+firewall (see "Egress firewall"). The pull request that adds them (S6 pull request 7a) needs `provision.sh` from its
+branch run on the server before it is merged: the deployment that follows needs the network, the dead-man files and
+the firewall, and the new Compose check refuses a release from before it.
 
 **The first deployment with the jobs host recreates the PostgreSQL container once.** The release raises
 `max_connections` from 30 to 40, which needs a restart: Docker recreates the container (the data volume stays) and the
@@ -153,13 +161,14 @@ Every push to `main` that changes more than Markdown runs `backend.yml`: build, 
 the `production` environment. The deploy job calls `ssh parking-deploy@api.parking.pivotsoftwares.com deploy
 sha-<12>`, and `pt-deploy-root` then:
 
-1. refuses between 02:30 and 05:00 Brussels time (the refresh jobs' window) unless the command ends with `force`;
+1. refuses between 02:30 and 05:00 Brussels time (the refresh jobs' window) unless the command ends with `force`, and
+   refuses while the egress firewall is not in place;
 1. pulls the images the release's Compose file names (API, jobs, migrator) by tag and records their digests;
 1. copies `/deploy` out of the migrator image into a staging folder, refuses anything but regular files, and checks
    the Compose file with `pt_compose_check.py`, an allow-list: only the keys this project uses, a non-root `user`, a
    read-only root file system, all capabilities dropped, no-new-privileges, the project's own named volume and the
-   `data` and `web` networks only, secrets from the project's secrets folder only; only then the folder becomes
-   `releases/sha-<12>`;
+   `data` and `web` networks and the external `parking-tracker-egress` (jobs and shadow only), secrets from the
+   project's secrets folder only; only then the folder becomes `releases/sha-<12>`;
 1. starts PostgreSQL, applies `sql/roles.sql`, dumps the database to `backups/pre-deploy` (the last 5 are kept), runs
    the migrator and applies `sql/grants.sql` (the per-table rights of each role, in one transaction); a failure here
    leaves the running release as it was;
@@ -194,8 +203,8 @@ ssh -i parking-deploy parking-deploy@api.parking.pivotsoftwares.com rollback
 ```
 
 `status` also prints the Hangfire servers with their last heartbeat (Brussels time) and the last run of the `heartbeat`
-job. `rollback` starts the previous release's services and swaps the `current` and `previous` links; run it again to go
-forward.
+job, and an `egress:` line that says whether the firewall is in place. `rollback` starts the previous release's services
+and swaps the `current` and `previous` links; run it again to go forward.
 
 ## Jobs host
 
@@ -213,6 +222,113 @@ minutes. When there is none, read `docker compose logs jobs`: a refused start-up
 cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
 left `Running` as `Abandoned`, seeds the pilot areas `region` and `bruxelles` with their schedules when they are missing
 (it never overwrites an area or schedule the admin changed) and registers the `heartbeat` job.
+
+## Egress firewall
+
+The jobs host reaches the upstream services through the Docker network `parking-tracker-egress` on the bridge
+`pt-egress` (ADR-0036). `pt-egress-firewall` limits that bridge; every rule matches only `-i pt-egress`, and the rules
+never accept, so other applications' rules keep applying.
+
+| From a container on `pt-egress` to | Result |
+| --- | --- |
+| A public address on TCP 443 | Passes |
+| The host's upstream DNS resolvers on port 53 | Passes |
+| The host itself: its public address, any bridge gateway, any port another application publishes | Dropped (raw table, before Docker's DNAT) |
+| Another container, a private or special-purpose range, a Docker subnet, `169.254.169.254` | Dropped |
+| Any other port or protocol, and all IPv6 | Dropped (logged, 5 a minute, prefix `pt-egress-drop: `) |
+
+The program is `/usr/local/sbin/pt-egress-firewall`. `parking-tracker-egress-firewall.service` runs `apply` at boot,
+whenever Docker starts and, through `parking-tracker-egress-firewall.timer`, every 5 minutes, so the rules come back
+after anything rewrites the chains. A deployment is refused until `check` passes. That gate protects new releases only:
+a release that already runs keeps running when the rules disappear, until the next timer run puts them back.
+
+- **Failed run, fail closed.** When `apply` fails, the unit disconnects every container attached to
+  `parking-tracker-egress` and exits non-zero; the log says why (`journalctl -u
+  parking-tracker-egress-firewall.service`).
+  After the cause is fixed, `sudo systemctl start parking-tracker-egress-firewall.service` and redeploy or restart the
+  jobs host so that it joins the network again.
+- **Boot window, accepted.** Between Docker restarting the jobs container and the unit finishing (seconds), the bridge
+  is unfiltered. The jobs host calls no upstream service at start-up; its refreshes are scheduled.
+- **Resolvers.** A change of the host's resolvers takes effect at the next timer run, within 5 minutes. With no
+  non-loopback IPv4 resolver, `apply` and `check` warn on standard error and succeed, and DNS from the bridge fails.
+- **ufw order.** `check` fails when `FORWARD` reaches a `ufw-*` chain before `DOCKER-USER`. Run
+  `sudo iptables -w -S FORWARD` and report the order.
+- **No IPv6.** A kernel without IPv6, or without the `ip6tables` raw table, skips the IPv6 drop with a notice.
+
+```bash
+sudo pt-egress-firewall check
+sudo iptables -w -L PT-EGRESS -v -n
+sudo iptables -w -t raw -L PT-EGRESS-LOCAL -v -n
+sudo journalctl -k -g pt-egress-drop
+systemctl list-timers parking-tracker-egress-firewall.timer --no-pager
+```
+
+### Your server step
+
+Before you merge the pull request, run its `provision.sh` from the branch, as in "Provision the server". It stores the
+firewall, creates the network and applies the rules. Then check, from the PC, the other applications' sites and the
+containers (`sudo docker ps`), and verify the rules with the procedure below.
+
+### Verify the rules by hand
+
+Save this as `pt-egress-verify.sh` and run it on the server as root (`sudo bash pt-egress-verify.sh`). It starts
+throw-away containers on the network. The first run pulls the pinned curl image (about 10 MB).
+
+```bash
+set -u
+curl_image=curlimages/curl@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
+net=parking-tracker-egress
+host_ip=$(ip -4 -o route get 1.1.1.1 | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+gateway=$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' "$net")
+caddy_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' caddy | awk '{ print $1 }')
+# pass: curl exit 0 (any HTTP status). blocked: exit 28, a connect timeout, because the rules drop silently; any other
+# exit code means the target answered and the rule did not hold.
+probe() {
+	local expected=$1 url=$2 code result
+	docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges "$curl_image" \
+		-sS -o /dev/null --connect-timeout 5 --max-time 10 "$url" >/dev/null 2>&1
+	code=$?
+	result=FAIL
+	if [[ $expected == pass && $code -eq 0 ]] || [[ $expected == blocked && $code -eq 28 ]]; then result=OK; fi
+	printf '%-4s %-7s exit %-3s %s\n' "$result" "$expected" "$code" "$url"
+}
+probe pass https://data.mobility.brussels/geoserver/ows
+probe pass https://api.mobility.brussels/
+probe pass https://ows.parking.brussels/ws/ParkingBrussels/ows
+probe pass https://www.bruxelles.be/
+probe blocked http://data.mobility.brussels/
+probe blocked "https://$host_ip/"
+probe blocked "http://$host_ip:8080/"
+probe blocked "http://$host_ip:22/"
+probe blocked "http://$gateway:22/"
+probe blocked http://172.17.0.1:22/
+probe blocked "http://$caddy_ip:80/"
+probe blocked http://169.254.169.254/
+docker network inspect -f 'IPv6 on the network: {{.EnableIPv6}}' "$net"
+pt-egress-firewall check
+iptables -w -t raw -L PT-EGRESS-LOCAL -v -n
+iptables -w -L PT-EGRESS -v -n
+```
+
+Every probe line must start with `OK`, IPv6 must be `false`, and the counters of the `LOCAL` rule and of the
+private-range rules must have moved. A `pass` probe that fails with exit 6 means that DNS does not get through: check
+the resolvers in `/run/systemd/resolve/resolv.conf` and `/etc/docker/daemon.json`.
+
+After the merge, `sudo pt-deploy-root status` shows `egress:   firewall in place`, and the jobs container is on
+`parking-tracker-egress` and `parking-tracker_data`. Then remove the old network, which nothing uses any more:
+`sudo docker network rm parking-tracker_egress` (Docker refuses while a container is attached). The day after the daily
+reboot, run `sudo pt-egress-firewall check` and read
+`journalctl -u parking-tracker-egress-firewall.service -b --no-pager`.
+
+### Switch it off and remove it
+
+| Situation | Action |
+| --- | --- |
+| The rules break the jobs host (for example DNS) | `sudo systemctl disable --now parking-tracker-egress-firewall.timer && sudo pt-egress-firewall remove`. The bridge is unfiltered and deployments are refused until `sudo systemctl enable --now parking-tracker-egress-firewall.timer && sudo systemctl start parking-tracker-egress-firewall.service` |
+| Another application misbehaves after provisioning | The same `remove`: it deletes only the three jumps and the three chains. Then report it |
+| `provision.sh` fails half-way | Run it again; every step can be repeated |
+| `rollback` to the release of S6 pull request 6 | Allowed and not gated. Compose recreates `parking-tracker_egress` and the jobs host runs unfiltered; that release sends no upstream request, and the rollback is acceptable only while it stays that way |
+| Revert the pull request entirely | Revert on `main`, run `provision.sh` from the reverted `main` before that merge deploys (the installed checker refuses a Compose-created `egress`). Then: `sudo systemctl disable --now parking-tracker-egress-firewall.timer parking-tracker-egress-firewall.service`, `sudo pt-egress-firewall remove`, `sudo rm /etc/systemd/system/parking-tracker-egress-firewall.{service,timer} /usr/local/sbin/pt-egress-firewall`, `sudo systemctl daemon-reload`, and once the reverted release runs, `sudo docker network rm parking-tracker-egress` |
 
 ## Backups
 

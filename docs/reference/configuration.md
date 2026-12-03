@@ -35,8 +35,9 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `RefreshJobs:Outbox:PollingInterval` | `00:00:05` | no | The time between two polls of the outbox |
 | `RefreshJobs:Outbox:BatchSize` | `20` | no | The number of outbox messages claimed per poll |
 
-The file `deadman_refresh_url` of the server's secrets folder is not read yet; it is created empty for the dead-man check
-of the refresh.
+The files `deadman_refresh_region_url` and `deadman_refresh_roadworks_url` of the server's secrets folder are mounted on
+the
+jobs host as `DeadMan:Region` and `DeadMan:Roadworks`; they are created empty and are not read until S6 pull request 7.
 
 ## Development
 

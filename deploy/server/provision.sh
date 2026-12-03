@@ -5,20 +5,25 @@
 #   sudo bash deploy/server/provision.sh --deploy-key parking-deploy.pub
 #   sudo bash deploy/server/provision.sh --rotate-signing-key
 #
-# It only adds; it never reinstalls, resets the firewall, changes sshd or touches another application:
+# It only adds; it never reinstalls, resets the host firewall (`ufw`), changes sshd or touches another application. Its
+# own firewall rules match only its own bridge `pt-egress` (ADR-0036):
 #   1. checks the server: Docker, Python 3, the shared `caddy` container, its Caddyfile and the `web` network;
 #   2. creates the `parking-deploy` account (not in the docker group) with the deploy key restricted to pt-deploy, and
 #      reports whether sshd's AllowUsers or AllowGroups admit it;
-#   3. installs pt-deploy, pt-deploy-root, pt-backup, pt-erasure-reapply and pt_compose_check.py, and the single
-#      sudoers line;
+#   3. installs pt-deploy, pt-deploy-root, pt-backup, pt-erasure-reapply, pt-egress-firewall and pt_compose_check.py,
+#      and the single sudoers line;
 #   4. creates /opt/apps/parking-tracker and the secret files: database passwords generated here (they never leave
-#      the server), including the pt_jobs and pt_shadow passwords and the connection string of each host, an empty
-#      deadman_refresh_url that the owner fills, the proxy key, the token signing keys and the subject hash key (each
+#      the server), including the pt_jobs and pt_shadow passwords and the connection string of each host, the empty
+#      dead-man files deadman_refresh_region_url and deadman_refresh_roadworks_url that the owner fills (an empty, no
+#      longer used deadman_refresh_url is deleted), the proxy key, the token signing keys and the subject hash key (each
 #      generated once, never rotated by a rerun) and the GHCR read token, typed at a prompt;
 #   5. writes the Parking Tracker block into the shared Caddyfile between its marker lines, with the proxy key and the
 #      privacy notice (deploy/site/privacy-notice.html) in place of their placeholders (pt_caddy_block.py), validates
 #      and reloads Caddy, and restores the previous file when Caddy rejects it;
-#   6. installs and starts the nightly dump and monthly restore-test timers.
+#   6. installs and starts the nightly dump and monthly restore-test timers;
+#   7. creates the Docker network parking-tracker-egress on the bridge pt-egress, without IPv6, and installs, applies
+#      and checks the egress firewall: parking-tracker-egress-firewall.service at boot and when Docker starts, and
+#      its timer every 5 minutes.
 # --rotate-signing-key does only one thing: the current token signing key becomes the previous one (still accepted, so
 # no one is signed out), a new current key is made, and the API container of the current release is recreated. The previous
 # key of before is dropped, so rotate again only after the access tokens of the last rotation have expired (15 minutes).
@@ -37,6 +42,9 @@ readonly END_MARKER="# END Parking Tracker (ADR-0028)"
 readonly SUDOERS_FILE=/etc/sudoers.d/parking-tracker
 readonly POSTGRES_UID=999
 readonly DOTNET_APP_UID=1654
+readonly EGRESS_NETWORK=parking-tracker-egress
+readonly EGRESS_BRIDGE=pt-egress
+readonly EGRESS_FIREWALL=/usr/local/sbin/pt-egress-firewall
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly SCRIPT_DIR
 readonly DEPLOY_DIR=$SCRIPT_DIR/..
@@ -98,6 +106,7 @@ install_programs() {
 	install -m 700 -o root -g root "$SCRIPT_DIR/pt-deploy-root" /usr/local/sbin/pt-deploy-root
 	install -m 700 -o root -g root "$SCRIPT_DIR/pt-backup" /usr/local/sbin/pt-backup
 	install -m 700 -o root -g root "$SCRIPT_DIR/pt-erasure-reapply" /usr/local/sbin/pt-erasure-reapply
+	install -m 700 -o root -g root "$SCRIPT_DIR/pt-egress-firewall" "$EGRESS_FIREWALL"
 	install -m 644 -o root -g root "$SCRIPT_DIR/pt_compose_check.py" /usr/local/sbin/pt_compose_check.py
 	local candidate
 	candidate=$(mktemp)
@@ -105,7 +114,7 @@ install_programs() {
 	visudo -cf "$candidate" >/dev/null || { rm -f "$candidate"; fail "visudo rejected the sudoers line"; }
 	install -m 440 -o root -g root "$candidate" "$SUDOERS_FILE"
 	rm -f "$candidate"
-	echo "Installed pt-deploy, pt-deploy-root, pt-backup, pt-erasure-reapply, pt_compose_check.py and $SUDOERS_FILE"
+	echo "Installed pt-deploy, pt-deploy-root, pt-backup, pt-erasure-reapply, pt-egress-firewall, pt_compose_check.py and $SUDOERS_FILE"
 }
 
 write_secret() {
@@ -223,16 +232,31 @@ write_connection() {
 		"Host=postgres;Port=5432;Database=parkingdata;Username=$role;Password=$password;Maximum Pool Size=$pool"
 }
 
-# Creates the dead-man URL files that are missing, empty: the owner writes the URL of the check into each (owner uid
-# 1654, mode 0400). An empty file means that no ping is sent; a rerun keeps the content.
+# Creates the dead-man URL files that are missing, empty: one file per refresh job, read by the jobs host as DeadMan:Region
+# and DeadMan:Roadworks. The owner writes the URL of the check into each (owner uid 1654, mode 0400). An empty file means
+# that no ping is sent; a rerun keeps the content.
 create_dead_man_files() {
-	local name names=(deadman_refresh_url)
+	local name names=(deadman_refresh_region_url deadman_refresh_roadworks_url)
 	for name in "${names[@]}"; do
 		if [[ ! -e $SECRETS_DIR/app/$name ]]; then
 			write_secret "$SECRETS_DIR/app/$name" "$DOTNET_APP_UID" ""
 			echo "Created the empty $name; write the check URL into it (see the runbook)"
 		fi
 	done
+	retire_old_dead_man_file
+}
+
+# deadman_refresh_url was replaced by one file per refresh job. An empty regular file holds nothing and nothing reads
+# it, so it is deleted; a file with content is kept for the owner to move its URL, and is never read.
+retire_old_dead_man_file() {
+	local old=$SECRETS_DIR/app/deadman_refresh_url
+	[[ -e $old || -L $old ]] || return 0
+	if [[ -f $old && ! -L $old && ! -s $old ]]; then
+		rm -f -- "$old"
+		echo "Deleted the empty deadman_refresh_url, replaced by deadman_refresh_region_url and deadman_refresh_roadworks_url"
+	else
+		echo "deadman_refresh_url is no longer read; move its URL into deadman_refresh_region_url or deadman_refresh_roadworks_url, then delete it"
+	fi
 }
 
 create_folders_and_secrets() {
@@ -305,8 +329,34 @@ install_caddy_sites() {
 	echo "Block written and Caddy reloaded; the previous Caddyfile is $backup"
 }
 
+# Creates the outbound network of the jobs host on the bridge the egress firewall filters, or checks the one that
+# exists. A network with other settings is never changed here: containers may be attached to it.
+ensure_egress_network() {
+	local expected="$EGRESS_BRIDGE false false bridge" actual
+	if actual=$(docker network inspect -f '{{index .Options "com.docker.network.bridge.name"}} {{.EnableIPv6}} {{.Internal}} {{.Driver}}' "$EGRESS_NETWORK" 2>/dev/null); then
+		[[ $actual == "$expected" ]] ||
+			fail "the network $EGRESS_NETWORK exists with other settings ($actual, expected $expected); remove it once no container uses it (docker network rm $EGRESS_NETWORK) and run this script again"
+		echo "The network $EGRESS_NETWORK is on the bridge $EGRESS_BRIDGE, without IPv6"
+		return 0
+	fi
+	docker network create --driver bridge --ipv6=false --opt "com.docker.network.bridge.name=$EGRESS_BRIDGE" \
+		--label be.parkingtracker.purpose=egress "$EGRESS_NETWORK" >/dev/null || fail "could not create the network $EGRESS_NETWORK"
+	echo "Created the network $EGRESS_NETWORK on the bridge $EGRESS_BRIDGE, without IPv6"
+}
+
+# The rules go in before the network exists, so the bridge is filtered from its first moment.
+install_egress_firewall() {
+	step "Egress firewall"
+	systemctl enable parking-tracker-egress-firewall.service parking-tracker-egress-firewall.timer >/dev/null
+	systemctl start parking-tracker-egress-firewall.service ||
+		fail "the egress firewall could not be applied; see journalctl -u parking-tracker-egress-firewall.service"
+	systemctl start parking-tracker-egress-firewall.timer
+	ensure_egress_network
+	"$EGRESS_FIREWALL" check || fail "the egress firewall is not in place after it was applied"
+}
+
 install_timers() {
-	step "Backup timers"
+	step "Timers and units"
 	local unit
 	for unit in "$SCRIPT_DIR"/systemd/*.service "$SCRIPT_DIR"/systemd/*.timer; do
 		install -m 644 -o root -g root "$unit" "/etc/systemd/system/$(basename "$unit")"
@@ -337,6 +387,7 @@ main() {
 	create_folders_and_secrets
 	install_caddy_sites
 	install_timers
+	install_egress_firewall
 	step "Done"
 	echo "Next: the backend.yml deployment from main (docs/operations/runbook.md)"
 }

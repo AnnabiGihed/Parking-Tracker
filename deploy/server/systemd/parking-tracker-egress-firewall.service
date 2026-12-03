@@ -1,0 +1,14 @@
+# Applies the egress firewall of Parking Tracker's pt-egress bridge (ADR-0036): at boot after Docker, whenever Docker
+# starts, and every 5 minutes through parking-tracker-egress-firewall.timer. Requisite, not Requires: the timer never
+# starts a Docker that was stopped on purpose; the run fails instead.
+[Unit]
+Description=Parking Tracker egress firewall (rules on the pt-egress bridge only)
+After=docker.service
+Requisite=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pt-egress-firewall apply
+
+[Install]
+WantedBy=multi-user.target docker.service
