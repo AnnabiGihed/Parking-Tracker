@@ -54,6 +54,8 @@ public static class PersistenceServiceCollectionExtensions
 		_ = services.AddScoped<IRefreshRunRepository>(provider => new RefreshRunRepository(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IDatasetSnapshotRepository>(provider => new DatasetSnapshotRepository(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<ISnapshotRowStager>(provider => new SnapshotRowStager(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IPublicationTransactions>(provider => new PublicationTransactions(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IExpiredDataCleaner>(provider => new ExpiredDataCleaner(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IPublishedDataReader>(provider => new PublishedDataReader(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IOutboxRepository<ParkingDataDbContext>>(provider => new OutboxRepository<ParkingDataDbContext>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IDomainEventPublisher<ParkingDataDbContext>>(provider => new DomainEventPublisher<ParkingDataDbContext>(

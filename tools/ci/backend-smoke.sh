@@ -112,8 +112,8 @@ check_jobs() {
 	local container
 	container=$(compose ps -q jobs)
 	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the jobs host is not running"
-	expect_query "Hangfire servers of the release" 		"SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-${RELEASE}:%' AND lastheartbeat > (now() AT TIME ZONE 'UTC') - interval '2 minutes'" 1
-	expect_query "recurring job heartbeat" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key = 'recurring-job:heartbeat'" 1
+	expect_query "Hangfire servers of the release" 		"SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-${RELEASE}:%' AND lastheartbeat > now() - interval '2 minutes'" 1
+	expect_query "recurring jobs of the pilot" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:refresh:region', 'recurring-job:refresh:roadworks')" 4
 	expect_query "pilot schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 4
 	expect_query "pilot areas" "SELECT count(*) FROM coverage_areas" 2
 	[[ -z $(docker port "$container") ]] || error "the jobs host publishes a port"

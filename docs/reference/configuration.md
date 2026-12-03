@@ -31,13 +31,24 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `RefreshJobs:ServerName` | `jobs-local`; `jobs-<release>` in Compose | no | The name of the Hangfire server; the deploy gate looks for a heartbeat of the server named after the release |
 | `RefreshJobs:WorkerCount` | `2` | no | The number of jobs that run at the same time (1 to 4) |
 | `RefreshJobs:HeartbeatCron` | `*/5 * * * *` | no | The schedule of the `heartbeat` job, read in Europe/Brussels time |
+| `RefreshJobs:CleanupCron` | `10 5 * * *` | no | The schedule of the `cleanup:snapshots` job, read in Europe/Brussels time |
+| `RefreshJobs:StuckRunAfter` | `02:00:00` | no | How long a refresh run may stay running before the next start of its job abandons it as stuck (10 minutes to 24 hours) |
 | `RefreshJobs:HangfirePoolSize` | `5` | no | The maximum size of the pool Hangfire keeps on the database, next to the 4 of the domain data |
 | `RefreshJobs:Outbox:PollingInterval` | `00:00:05` | no | The time between two polls of the outbox |
 | `RefreshJobs:Outbox:BatchSize` | `20` | no | The number of outbox messages claimed per poll |
+| `RefreshJobs:Upstream:PageSize` | `1000` | no | The features asked for per page of a WFS layer (1 to 5000); only an empty page ends the layer, and the next page starts after the features received |
+| `RefreshJobs:Upstream:MaxPages` | `50` | no | The most pages read from one layer; more fails the source with `Refresh.PageLimit` (1 to 200) |
+| `RefreshJobs:Upstream:MaxResponseBytes` | `16777216` | no | The largest answer read, in bytes; more fails the source with `Refresh.ResponseTooLarge` (1 MiB to 64 MiB) |
+| `RefreshJobs:Upstream:MaxConcurrentRequestsPerHost` | `2` | no | The requests in flight to one upstream host across the process (1 to 4) |
+| `RefreshJobs:Upstream:TileSpanDegrees` | `0.30` | no | The largest side of a tile in degrees (at least 0.26); at 0.30 the region is one tile |
+| `DeadMan:Region` | none | yes | The https address pinged after each succeeded `refresh:region` run; when empty, the host reads the file `deadman_refresh_region_url` |
+| `DeadMan:Roadworks` | none | yes | The https address pinged after each succeeded `refresh:roadworks` run; when empty, the host reads the file `deadman_refresh_roadworks_url` |
 
 The files `deadman_refresh_region_url` and `deadman_refresh_roadworks_url` of the server's secrets folder are mounted on
-the
-jobs host as `DeadMan:Region` and `DeadMan:Roadworks`; they are created empty and are not read until S6 pull request 7.
+the jobs host as `DeadMan:Region` and `DeadMan:Roadworks` (S6 pull request 7a). When those keys are empty the host also
+reads `/run/secrets/deadman_refresh_region_url` and `/run/secrets/deadman_refresh_roadworks_url`. A missing or empty
+value, or an address that is not https, means no ping; the address is never written to a log. The older file
+`deadman_refresh_url` is not read.
 
 ## Development
 

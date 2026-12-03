@@ -97,7 +97,7 @@ public sealed class AbandonRunningRefreshRunsCommandHandlerTests
 	/// <returns>The running run.</returns>
 	private RefreshRun NewRun(string code)
 	{
-		return RefreshRun.Start(AreaCode.Create(code).Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		return RefreshRun.Start(AreaCode.Create(code).Value, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
 	}
 	#endregion
 }

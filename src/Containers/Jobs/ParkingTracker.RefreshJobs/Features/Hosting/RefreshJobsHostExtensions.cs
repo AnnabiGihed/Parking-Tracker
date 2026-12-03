@@ -4,9 +4,13 @@ using Microsoft.Extensions.Options;
 using ParkingTracker.Backend.Application;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
+using ParkingTracker.RefreshJobs.Features.Cleanup;
+using ParkingTracker.RefreshJobs.Features.DeadMan;
 using ParkingTracker.RefreshJobs.Features.Heartbeat;
+using ParkingTracker.RefreshJobs.Features.Refresh;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
 using ParkingTracker.RefreshJobs.Features.Startup;
+using ParkingTracker.RefreshJobs.Features.Upstream;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
 using Pivot.Framework.Application.Abstractions;
 using Pivot.Framework.Infrastructure.Abstraction.Outbox.DrainMode;
@@ -23,7 +27,8 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// Purpose     : The composition of the jobs host (ADR-0012, ADR-0013, ADR-0035), a Generic Host with no HTTP endpoint. The
 ///              registrations: the service defaults, the settings with their validator, the connection string (from configuration
 ///              or the secret file of the server), the database context, the use cases, the in-process outbox drain with its
-///              inbox, the Hangfire storage, the start-up work and the Hangfire server with two workers. Hosted services start in
+///              inbox, the Hangfire storage, the upstream clients and the refresh pipeline with its jobs, the start-up work and the
+///              Hangfire server with two workers. Hosted services start in
 ///              registration order, and the start-up work comes first, so it ends before Hangfire and the drain run.
 /// </summary>
 public static class RefreshJobsHostExtensions
@@ -97,6 +102,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddInboxSupport<ParkingDataDbContext>();
 		_ = services.AddInProcessMessagePublisher();
 		_ = services.AddTransient<HeartbeatJob>();
+		AddRefreshPipeline(services, builder.Configuration);
 		_ = services.AddParkingHangfire(connectionStrings.Hangfire);
 
 		// First hosted service: its start finishes before the Hangfire server and the outbox drain start.
@@ -119,6 +125,29 @@ public static class RefreshJobsHostExtensions
 		// The failure event is an integration event, which the in-process publisher refuses: it would be retried and then dead-lettered as noise.
 		_ = services.ConfigureOutboxRetry(retry => retry.EmitFailureEvent = false);
 		return builder;
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Registers the upstream clients, the refresh pipeline, its jobs, the dead-man ping and the synchronization of the recurring jobs.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	/// <param name="configuration">The configuration, which holds the dead-man URLs.</param>
+	private static void AddRefreshPipeline(IServiceCollection services, ConfigurationManager configuration)
+	{
+		_ = services.AddOptions<DeadManOptions>().Bind(configuration.GetSection(DeadManOptions.SectionName)).PostConfigure(options => options.ReadMissingFrom(SecretsDirectory));
+		_ = services.AddUpstreamClients();
+		_ = services.AddSingleton<UpstreamHostGate>();
+		_ = services.AddSingleton<UpstreamPageReader>();
+		_ = services.AddSingleton<SourceDownloads>();
+		_ = services.AddSingleton<DeadManPinger>();
+		_ = services.AddSingleton<RefreshPipeline>();
+		_ = services.AddSingleton<RefreshJobRunner>();
+		_ = services.AddTransient<RegionRefreshJob>();
+		_ = services.AddTransient<RoadworksRefreshJob>();
+		_ = services.AddTransient<SnapshotCleanupJob>();
+		_ = services.AddSingleton<RecurringJobSynchronizer>();
 	}
 	#endregion
 }

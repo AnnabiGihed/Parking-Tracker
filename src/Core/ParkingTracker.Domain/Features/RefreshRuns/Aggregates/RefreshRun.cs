@@ -31,6 +31,11 @@ public sealed class RefreshRun : AuditableAggregateRoot<RefreshRunId>
 	public AreaCode AreaCode { get; private set; } = default!;
 
 	/// <summary>
+	/// Gets the refresh job of the area the run belongs to; a retry keeps it.
+	/// </summary>
+	public RefreshJob Job { get; private set; }
+
+	/// <summary>
 	/// Gets what started the run.
 	/// </summary>
 	public RunTrigger Trigger { get; private set; }
@@ -78,14 +83,16 @@ public sealed class RefreshRun : AuditableAggregateRoot<RefreshRunId>
 	/// Initializes a new instance of the <see cref="RefreshRun"/> class.
 	/// </summary>
 	/// <param name="areaCode">The code of the refreshed area.</param>
+	/// <param name="job">The refresh job of the area.</param>
 	/// <param name="trigger">What started the run.</param>
 	/// <param name="attempt">The attempt number.</param>
 	/// <param name="scheduledForDate">The Brussels date the run is for.</param>
 	/// <param name="startedAt">When the run started.</param>
-	private RefreshRun(AreaCode areaCode, RunTrigger trigger, int attempt, DateOnly scheduledForDate, DateTimeOffset startedAt)
+	private RefreshRun(AreaCode areaCode, RefreshJob job, RunTrigger trigger, int attempt, DateOnly scheduledForDate, DateTimeOffset startedAt)
 		: base(RefreshRunId.New())
 	{
 		AreaCode = areaCode;
+		Job = job;
 		Trigger = trigger;
 		Attempt = attempt;
 		ScheduledForDate = scheduledForDate;
@@ -100,12 +107,13 @@ public sealed class RefreshRun : AuditableAggregateRoot<RefreshRunId>
 	/// Starts the first attempt of a run, scheduled or asked for by an admin.
 	/// </summary>
 	/// <param name="areaCode">The code of the area to refresh.</param>
+	/// <param name="job">The refresh job of the area the run belongs to.</param>
 	/// <param name="trigger">What started the run: <see cref="RunTrigger.Scheduled"/> or <see cref="RunTrigger.Manual"/>.</param>
 	/// <param name="scheduledForDate">The Brussels date the run refreshes the data for.</param>
 	/// <param name="clock">The clock of the run.</param>
 	/// <returns>The running run, or a <see cref="RefreshRunErrors.RetryMustFollowRun"/> failure for the retry trigger.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> or <paramref name="clock"/> is <see langword="null"/>.</exception>
-	public static Result<RefreshRun> Start(AreaCode areaCode, RunTrigger trigger, DateOnly scheduledForDate, TimeProvider clock)
+	public static Result<RefreshRun> Start(AreaCode areaCode, RefreshJob job, RunTrigger trigger, DateOnly scheduledForDate, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(areaCode);
 		ArgumentNullException.ThrowIfNull(clock);
@@ -114,7 +122,7 @@ public sealed class RefreshRun : AuditableAggregateRoot<RefreshRunId>
 			return Result.Failure<RefreshRun>(RefreshRunErrors.RetryMustFollowRun);
 		}
 
-		return new RefreshRun(areaCode, trigger, 1, scheduledForDate, clock.GetUtcNow());
+		return new RefreshRun(areaCode, job, trigger, 1, scheduledForDate, clock.GetUtcNow());
 	}
 	#endregion
 
@@ -134,7 +142,7 @@ public sealed class RefreshRun : AuditableAggregateRoot<RefreshRunId>
 			return Result.Failure<RefreshRun>(RefreshRunErrors.RetryNotAllowed(Status), ResultExceptionType.Conflict);
 		}
 
-		return new RefreshRun(AreaCode, RunTrigger.Retry, Attempt + 1, ScheduledForDate, clock.GetUtcNow());
+		return new RefreshRun(AreaCode, Job, RunTrigger.Retry, Attempt + 1, ScheduledForDate, clock.GetUtcNow());
 	}
 
 	/// <summary>

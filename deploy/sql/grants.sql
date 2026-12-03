@@ -28,11 +28,14 @@ GRANT SELECT ON TABLE
 	official_documents
 	TO pt_api;
 
--- Jobs host, start-up work: seeds the coverage areas and abandons the runs left running (S6 PR 6).
-GRANT SELECT, INSERT, UPDATE ON TABLE coverage_areas TO pt_jobs;
-GRANT SELECT ON TABLE published_datasets TO pt_jobs;
-GRANT SELECT, UPDATE ON TABLE refresh_runs TO pt_jobs;
-GRANT SELECT ON TABLE source_fetches TO pt_jobs;
+-- Jobs host, start-up work and the refresh pipeline (S6 PR 6 and 7): seeds and updates the coverage areas, publishes datasets,
+-- records the runs and their steps, writes the snapshots and deletes the expired ones.
+GRANT SELECT, INSERT, UPDATE ON TABLE coverage_areas, published_datasets TO pt_jobs;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE refresh_runs, dataset_snapshots TO pt_jobs;
+GRANT SELECT, INSERT ON TABLE source_fetches TO pt_jobs;
+-- COPY of the region sources (S6 PR 7); the municipality tables follow in PR 8. The cascade of a deleted snapshot and the foreign key
+-- checks run as the owner of the tables, so the jobs role needs no DELETE or SELECT on the row tables.
+GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points TO pt_jobs;
 
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;

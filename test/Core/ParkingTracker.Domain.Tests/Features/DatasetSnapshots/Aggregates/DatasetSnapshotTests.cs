@@ -40,6 +40,31 @@ public sealed class DatasetSnapshotTests
 	}
 
 	/// <summary>
+	/// Verifies that staging with a known identifier keeps it, so rows copied under it belong to the snapshot, and that staging without one gets a new identifier.
+	/// </summary>
+	[Fact]
+	public void Stage_WithAKnownIdentifier_ShouldKeepIt()
+	{
+		var id = DatasetSnapshotId.New();
+
+		var known = DatasetSnapshot.Stage(id, AreaCode.Region, SourceKind.Rules, Hash(), 5, Fetched).Value;
+		var generated = DatasetSnapshot.Stage(AreaCode.Region, SourceKind.Rules, Hash(), 5, Fetched).Value;
+
+		known.Id.Should().Be(id);
+		known.Status.Should().Be(SnapshotStatus.Staged);
+		generated.Id.Should().NotBe(id);
+	}
+
+	/// <summary>
+	/// Verifies that staging with a known identifier still refuses a negative row count.
+	/// </summary>
+	[Fact]
+	public void Stage_WithAKnownIdentifierAndNegativeRows_ShouldFail()
+	{
+		DatasetSnapshot.Stage(DatasetSnapshotId.New(), AreaCode.Region, SourceKind.Rules, Hash(), -1, Fetched).Error.Should().Be(CoverageAreaErrors.RowCountInvalid);
+	}
+
+	/// <summary>
 	/// Verifies that a negative row count is refused.
 	/// </summary>
 	[Fact]

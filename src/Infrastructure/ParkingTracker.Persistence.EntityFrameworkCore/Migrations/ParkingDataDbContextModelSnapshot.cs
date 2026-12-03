@@ -260,6 +260,10 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.Property<string>("FailureCode")
                         .HasColumnType("text");
 
+                    b.Property<string>("Job")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateOnly>("ScheduledForDate")
                         .HasColumnType("date");
 
@@ -277,7 +281,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AreaCode", "ScheduledForDate");
+                    b.HasIndex("AreaCode", "Job", "ScheduledForDate");
 
                     b.ToTable("refresh_runs", (string)null);
                 });

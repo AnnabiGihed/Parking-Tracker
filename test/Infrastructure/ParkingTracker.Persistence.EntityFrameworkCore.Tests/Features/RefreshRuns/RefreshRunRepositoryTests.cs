@@ -47,7 +47,7 @@ public sealed class RefreshRunRepositoryTests
 		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
 		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.Zones, 1);
 		var clock = new ParkingDataTestSupport.StillClock();
-		var run = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RunTrigger.Manual, new DateOnly(2026, 12, 2), clock).Value;
+		var run = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RefreshJob.Daily, RunTrigger.Manual, new DateOnly(2026, 12, 2), clock).Value;
 		clock.Advance(TimeSpan.FromMilliseconds(1500));
 		run.RecordFetch(SourceFetchReport.Published(SourceKind.Zones, snapshot.Id, FetchVolume.Create(3, 100, 2048).Value), ParkingDataTestSupport.Start, clock).IsSuccess.Should().BeTrue();
 		var failureCode = FailureCode.Create("ParkingBrussels.Timeout").Value;
@@ -91,7 +91,7 @@ public sealed class RefreshRunRepositoryTests
 	public async Task Run_StillRunning_ShouldRoundTripWithoutAFinishingMoment()
 	{
 		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
-		var run = RefreshRun.Start(AreaCode.Region, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), new ParkingDataTestSupport.StillClock()).Value;
+		var run = RefreshRun.Start(AreaCode.Region, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), new ParkingDataTestSupport.StillClock()).Value;
 		await SaveNewAsync(connection, run);
 
 		using var read = ParkingDataTestSupport.CreateContext(connection);
@@ -113,8 +113,8 @@ public sealed class RefreshRunRepositoryTests
 	{
 		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
 		var clock = new ParkingDataTestSupport.StillClock();
-		var running = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
-		var failed = RefreshRun.Start(AreaCode.Create("region").Value, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var running = RefreshRun.Start(AreaCode.Create("bruxelles").Value, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var failed = RefreshRun.Start(AreaCode.Create("region").Value, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
 		failed.Fail(FailureCode.SourceMissing, clock).IsSuccess.Should().BeTrue();
 		await SaveNewAsync(connection, running);
 		await SaveNewAsync(connection, failed);
@@ -138,7 +138,7 @@ public sealed class RefreshRunRepositoryTests
 		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
 		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.Works, 1);
 		var clock = new ParkingDataTestSupport.StillClock();
-		var run = RefreshRun.Start(AreaCode.Region, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var run = RefreshRun.Start(AreaCode.Region, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
 		await SaveNewAsync(connection, run);
 		var versions = new List<int> { run.Version };
 
@@ -162,7 +162,7 @@ public sealed class RefreshRunRepositoryTests
 	{
 		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
 		var clock = new ParkingDataTestSupport.StillClock();
-		var first = RefreshRun.Start(AreaCode.Region, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var first = RefreshRun.Start(AreaCode.Region, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
 		first.Fail(FailureCode.Create("Refresh.Timeout").Value, clock);
 		var retry = first.Retry(clock).Value;
 		await SaveNewAsync(connection, first);
@@ -173,6 +173,38 @@ public sealed class RefreshRunRepositoryTests
 
 		attempts.Select(run => (run.Attempt, run.Trigger, run.Status)).Should().Equal((1, RunTrigger.Scheduled, RunStatus.Failed), (2, RunTrigger.Retry, RunStatus.Running));
 		attempts.Select(run => run.ScheduledForDate).Distinct().Should().ContainSingle();
+	}
+	#endregion
+
+	#region Job Tests
+	/// <summary>
+	/// Verifies that the job of a run is saved, that only a running run of the same job counts as running, and that the latest run of a job is the one that started last.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Job_ShouldRoundTripAndSeparateTheRunsOfTheRegionJobs()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var clock = new ParkingDataTestSupport.StillClock();
+		var daily = RefreshRun.Start(AreaCode.Region, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		daily.Fail(FailureCode.SourceMissing, clock).IsSuccess.Should().BeTrue();
+		clock.Advance(TimeSpan.FromMinutes(5));
+		var retry = daily.Retry(clock).Value;
+		clock.Advance(TimeSpan.FromMinutes(5));
+		var roadworks = RefreshRun.Start(AreaCode.Region, RefreshJob.Roadworks, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		await SaveNewAsync(connection, daily);
+		await SaveNewAsync(connection, retry);
+		await SaveNewAsync(connection, roadworks);
+
+		using var read = ParkingDataTestSupport.CreateContext(connection);
+		var repository = new RefreshRunRepository(read);
+
+		(await repository.FindByIdAsync(roadworks.Id))!.Job.Should().Be(RefreshJob.Roadworks);
+		(await repository.FindLatestAsync(AreaCode.Region, RefreshJob.Daily))!.Id.Should().Be(retry.Id);
+		(await repository.FindLatestAsync(AreaCode.Region, RefreshJob.Roadworks))!.Id.Should().Be(roadworks.Id);
+		(await repository.FindLatestAsync(AreaCode.Create("bruxelles").Value, RefreshJob.Daily)).Should().BeNull();
+		(await repository.ListRunningAsync(AreaCode.Region, RefreshJob.Daily)).Should().NotBeEmpty();
+		(await repository.ListRunningAsync(AreaCode.Region, RefreshJob.CityDocuments)).Should().BeEmpty();
 	}
 	#endregion
 

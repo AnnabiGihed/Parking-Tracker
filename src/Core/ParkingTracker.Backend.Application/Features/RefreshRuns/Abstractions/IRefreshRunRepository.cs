@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
 using Pivot.Framework.Domain.Repositories;
 
@@ -18,5 +19,23 @@ public interface IRefreshRunRepository : IAsyncCommandRepository<RefreshRun, Ref
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>A task with the running runs; empty when none is running.</returns>
 	Task<IReadOnlyList<RefreshRun>> ListRunningAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Lists the runs of a job of an area that are still running, tracked so that a caller can abandon them.
+	/// </summary>
+	/// <param name="area">The code of the area.</param>
+	/// <param name="job">The refresh job.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with the running runs; empty when none is running.</returns>
+	Task<IReadOnlyList<RefreshRun>> ListRunningAsync(AreaCode area, RefreshJob job, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Finds the run of a job of an area that started last, with its source fetches, tracked so that the caller can save a change.
+	/// </summary>
+	/// <param name="area">The code of the area.</param>
+	/// <param name="job">The refresh job.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with the newest run, or <see langword="null"/> when the job never ran.</returns>
+	Task<RefreshRun?> FindLatestAsync(AreaCode area, RefreshJob job, CancellationToken cancellationToken = default);
 	#endregion
 }
