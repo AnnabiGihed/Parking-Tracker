@@ -142,7 +142,7 @@ contains() {
 # name, so nothing else can reach the SQL.
 jobs_heartbeat_query() {
 	[[ ${1:-} =~ ^sha-[0-9a-f]{12}$ ]] || return 1
-	printf "SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-%s:%%' AND lastheartbeat > (now() AT TIME ZONE 'UTC') - interval '2 minutes'" "$1"
+	printf "SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-%s:%%' AND lastheartbeat > now() - interval '2 minutes'" "$1"
 }
 
 pull_digest() {
@@ -422,7 +422,7 @@ rollback() {
 jobs_status() {
 	local out
 	out=$(compose "$1" exec -T postgres psql -U postgres -d parkingdata -tA -F ' ' -c \
-		"SELECT 'server', id, to_char(lastheartbeat AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Brussels', 'YYYY-MM-DD HH24:MI:SS') FROM hangfire.server ORDER BY lastheartbeat DESC" -c \
+		"SELECT 'server', id, to_char(lastheartbeat AT TIME ZONE 'Europe/Brussels', 'YYYY-MM-DD HH24:MI:SS') FROM hangfire.server ORDER BY lastheartbeat DESC" -c \
 		"SELECT 'heartbeat job last run', value FROM hangfire.hash WHERE key = 'recurring-job:heartbeat' AND field = 'LastExecution'" 2>/dev/null) || out=""
 	echo "jobs:     ${out:-no Hangfire server (no jobs host in this release)}"
 }
