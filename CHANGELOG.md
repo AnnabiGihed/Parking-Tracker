@@ -125,6 +125,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Security
 
+- The server's jobs host now reaches only HTTPS services on the internet. Firewall rules on its own outbound network
+  keep it away from the server itself, the other applications on it and private addresses (ADR-0036). Each refresh job
+  gets its own dead-man file (`deadman_refresh_region_url`, `deadman_refresh_roadworks_url`) in place of
+  `deadman_refresh_url`.
 - The API trusts a client's address only when it comes from the shared proxy, and limits health checks to 60 a
   minute per address, so nobody can fake an address to get around the limits. The API also refuses new requests
   while 64 are already being handled.

@@ -44,7 +44,7 @@ JOBS_SERVICE = {**ACCEPTED_SERVICE, "networks": {"data": None, "egress": None}}
 EGRESS_CONFIG = {
     **ACCEPTED_CONFIG,
     "services": {"api": ACCEPTED_SERVICE, "jobs": JOBS_SERVICE},
-    "networks": {**ACCEPTED_CONFIG["networks"], "egress": {"name": "parking-tracker_egress", "ipam": {}}},
+    "networks": {**ACCEPTED_CONFIG["networks"], "egress": {"name": "parking-tracker-egress", "ipam": {}, "external": True}},
 }
 
 
@@ -184,14 +184,19 @@ class EgressTests(unittest.TestCase):
         config["networks"]["egress"]["internal"] = True
         self.assertTrue(refused(config))
 
-    def test_an_egress_network_with_a_foreign_name_or_driver_options_is_refused(self) -> None:
-        for change in ({"name": "raidmanager-prod_default"}, {"external": True},
+    def test_an_egress_network_with_another_name_or_options_is_refused(self) -> None:
+        for change in ({"name": "parking-tracker_egress"}, {"name": "raidmanager-prod_default"}, {"external": False},
                        {"driver_opts": {"com.docker.network.bridge.name": "br0"}},
-                       {"ipam": {"config": [{"subnet": "10.0.0.0/8"}]}}):
+                       {"ipam": {"config": [{"subnet": "10.0.0.0/8"}]}}, {"driver": "host"}):
             with self.subTest(change=change):
                 config = copy.deepcopy(EGRESS_CONFIG)
                 config["networks"]["egress"].update(change)
                 self.assertTrue(refused(config))
+
+    def test_an_egress_network_created_by_the_release_is_refused(self) -> None:
+        config = copy.deepcopy(EGRESS_CONFIG)
+        config["networks"]["egress"] = {"name": "parking-tracker-egress", "ipam": {}}
+        self.assertTrue(refused(config))
 
     def test_another_outbound_network_is_refused(self) -> None:
         config = copy.deepcopy(EGRESS_CONFIG)

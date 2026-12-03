@@ -2,8 +2,9 @@
 #
 # The file travels inside the migrator image (/deploy) and is checked by pt_compose_check.py before every deployment.
 # The check is an allow-list: only the keys used here pass, every service names a non-root user, runs read-only with
-# all capabilities dropped and no-new-privileges, mounts only this project's named volume, joins only `data`, `web`, or `egress` for jobs and shadow,
-# and reads secrets only from the project's secrets folder. A new key here needs the check changed first.
+# all capabilities dropped and no-new-privileges, mounts only this project's named volume, joins only `data`, `web`,
+# or the external `egress` (jobs and shadow only), and reads secrets only from the project's secrets folder. A new key
+# here needs the check changed first.
 #
 # Variables, written by pt-deploy-root into the release's .env:
 #   API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE  images by digest
@@ -126,9 +127,14 @@ services:
     secrets:
       - source: jobs_connection
         target: ConnectionStrings__ParkingData
+      # The dead-man ping URL of each refresh job; empty means no ping (read from S6 PR 7 on).
+      - source: deadman_refresh_region_url
+        target: DeadMan__Region
+      - source: deadman_refresh_roadworks_url
+        target: DeadMan__Roadworks
     tmpfs:
       - /tmp
-    # data: PostgreSQL; egress: the upstream sources from S6 PR 7 on. No inbound network, no published port.
+    # data: PostgreSQL; egress: HTTPS to public addresses only (ADR-0036). No inbound network, no published port.
     networks: [data, egress]
     mem_limit: 288m
     depends_on:
@@ -154,6 +160,10 @@ secrets:
     file: ${PT_SECRETS}/app/api_connection
   jobs_connection:
     file: ${PT_SECRETS}/app/jobs_connection
+  deadman_refresh_region_url:
+    file: ${PT_SECRETS}/app/deadman_refresh_region_url
+  deadman_refresh_roadworks_url:
+    file: ${PT_SECRETS}/app/deadman_refresh_roadworks_url
   proxy_key:
     file: ${PT_SECRETS}/app/proxy_key
   token_signing_key_current:
@@ -177,6 +187,9 @@ networks:
     external: true
   data:
     internal: true
-  # Outbound only, for the hosts that download upstream data (jobs; the shadow comparison of S6 PR 9). It publishes
-  # nothing, and pt_compose_check.py lets only jobs and shadow join it.
-  egress: {}
+  # Outbound only, for the hosts that download upstream data (jobs; the shadow comparison of S6 PR 9). provision.sh
+  # creates it on the bridge pt-egress without IPv6, and pt-egress-firewall limits that bridge to HTTPS on public
+  # addresses (ADR-0036). pt_compose_check.py lets only jobs and shadow join it.
+  egress:
+    external: true
+    name: parking-tracker-egress

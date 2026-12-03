@@ -44,12 +44,11 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `DeadMan:Region` | none | yes | The https address pinged after each succeeded `refresh:region` run; when empty, the host reads the file `deadman_refresh_region_url` |
 | `DeadMan:Roadworks` | none | yes | The https address pinged after each succeeded `refresh:roadworks` run; when empty, the host reads the file `deadman_refresh_roadworks_url` |
 
-The dead-man addresses come from the files `/run/secrets/deadman_refresh_region_url` and
-`/run/secrets/deadman_refresh_roadworks_url` when the keys `DeadMan:Region` and `DeadMan:Roadworks` are empty. A missing
-or empty file, or an address that is not https, means no ping; the address is never written to a log. The Compose mounts
-of these two files and the move of the jobs host to the outbound network come with the egress firewall change (pull request
-7a), which must be merged and provisioned before this one; until then the files do not exist in the container and nothing
-is pinged. The older file `deadman_refresh_url` is not read.
+The files `deadman_refresh_region_url` and `deadman_refresh_roadworks_url` of the server's secrets folder are mounted on
+the jobs host as `DeadMan:Region` and `DeadMan:Roadworks` (S6 pull request 7a). When those keys are empty the host also
+reads `/run/secrets/deadman_refresh_region_url` and `/run/secrets/deadman_refresh_roadworks_url`. A missing or empty
+value, or an address that is not https, means no ping; the address is never written to a log. The older file
+`deadman_refresh_url` is not read.
 
 ## Development
 
