@@ -5,6 +5,7 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
+using ParkingTracker.Domain.Features.Shared.Services;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
@@ -283,7 +284,161 @@ public sealed class PublishedDataReaderTests
 	}
 	#endregion
 
+	#region Touched Area Tests
+	/// <summary>
+	/// Verifies that a box inside one outline touches that area only, and the outlines dataset is returned with the verification moment.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadTouchedAreas_BoxInsideOneArea_ShouldTouchThatAreaOnly()
+	{
+		var connection = await PublishOutlinesAsync();
+
+		var touched = await ReadTouchedAsync(connection, BoxAt(-1000, 0));
+
+		touched.Areas.Select(area => area.Value).Should().Equal("ixelles");
+		var outlines = touched.Outlines.Should().NotBeNull().And.Subject.As<PublishedSource>();
+		outlines.Area.Should().Be(AreaCode.Region);
+		outlines.VerifiedAtUtc.Should().Be(ParkingDataTestSupport.Start.UtcDateTime);
+	}
+
+	/// <summary>
+	/// Verifies that a box on the border of two outlines touches both, ordered by code.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadTouchedAreas_BoxOnTheBorder_ShouldTouchBothAreas()
+	{
+		var connection = await PublishOutlinesAsync();
+
+		var touched = await ReadTouchedAsync(connection, BoxAt(0, 0));
+
+		touched.Areas.Select(area => area.Value).Should().Equal("bruxelles", "ixelles");
+	}
+
+	/// <summary>
+	/// Verifies that a box outside the region touches no area but still reports the outlines dataset.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadTouchedAreas_BoxOutsideTheRegion_ShouldTouchNoArea()
+	{
+		var connection = await PublishOutlinesAsync();
+
+		var touched = await ReadTouchedAsync(connection, ParkingDataRows.Box with { South = 40, North = 40.001, West = 0, East = 0.001 });
+
+		touched.Areas.Should().BeEmpty();
+		touched.Outlines.Should().NotBeNull();
+	}
+
+	/// <summary>
+	/// Verifies the buffer of 50 metres: a box 47 projected metres past the border (about 30 metres on the ground) still touches the
+	/// area, and a box 250 projected metres past it does not.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadTouchedAreas_BoxJustPastTheBorder_ShouldTouchOnlyWithinFiftyMetres()
+	{
+		var connection = await PublishOutlinesAsync();
+
+		var near = await ReadTouchedAsync(connection, BoxAt(-2100, 0));
+		var far = await ReadTouchedAsync(connection, BoxAt(-2300, 0));
+
+		near.Areas.Select(area => area.Value).Should().Equal("ixelles");
+		far.Areas.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that without published outlines the read answers no outlines and no area.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadTouchedAreas_WithoutPublishedOutlines_ShouldAnswerNoOutlinesAndNoArea()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var staged = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.AreaOutlines, 1, AreaCode.Region);
+		await StageAsync(connection, context => new SnapshotRowStager(context).StageAreaOutlinesAsync(staged.Id, ParkingDataRows.Stream([ParkingDataRows.Outline("ixelles", "21009", -1000, -1000, 0, 1000)])));
+
+		var touched = await ReadTouchedAsync(connection, BoxAt(-500, 0));
+
+		touched.Outlines.Should().BeNull();
+		touched.Areas.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a read with the areas of a query reads only the datasets of those areas, and that an empty list reads none.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Read_WithTheAreasOfAQuery_ShouldReadOnlyThoseAreas()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var snapshot = await StageSpacesAsync(connection, 1, 11);
+		await PublishFirstAsync(connection, snapshot);
+
+		var listed = await ReadSpacesAsync(connection, new DataQuery(Areas: [AreaCode.Create("ixelles").Value, AreaCode.Create("bruxelles").Value]));
+		var other = await ReadSpacesAsync(connection, new DataQuery(Areas: [AreaCode.Create("ixelles").Value]));
+		var none = await ReadSpacesAsync(connection, new DataQuery(Areas: []));
+
+		listed.Rows.Should().HaveCount(1);
+		listed.Sources.Should().ContainSingle();
+		other.Rows.Should().BeEmpty();
+		other.Sources.Should().BeEmpty();
+		none.Rows.Should().BeEmpty();
+		none.Sources.Should().BeEmpty();
+	}
+	#endregion
+
 	#region Private Helpers
+	/// <summary>
+	/// Publishes the outlines of two adjacent municipalities of the region: Ixelles from 2000 projected metres west of the origin
+	/// (the position of <see cref="ParkingDataRows.Inside"/>) to the origin, and Bruxelles from the origin to 2000 metres east, both
+	/// 2000 metres tall, sharing the border at the origin.
+	/// </summary>
+	/// <returns>The connection string of the database.</returns>
+	private async Task<string> PublishOutlinesAsync()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server).ConfigureAwait(false);
+		var origin = WebMercator.ToMercator(ParkingDataRows.Inside);
+		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.AreaOutlines, 1, AreaCode.Region).ConfigureAwait(false);
+		await StageAsync(
+			connection,
+			context => new SnapshotRowStager(context).StageAreaOutlinesAsync(
+				snapshot.Id,
+				ParkingDataRows.Stream([
+					ParkingDataRows.Outline("ixelles", "21009", origin.X - 2000, origin.Y - 1000, origin.X, origin.Y + 1000),
+					ParkingDataRows.Outline("bruxelles", "21004", origin.X, origin.Y - 1000, origin.X + 2000, origin.Y + 1000),
+				]))).ConfigureAwait(false);
+		await PublishFirstAsync(connection, snapshot).ConfigureAwait(false);
+		return connection;
+	}
+
+	/// <summary>
+	/// Makes a small box around a position given as projected metres east and north of <see cref="ParkingDataRows.Inside"/>: about
+	/// 50 projected metres each way.
+	/// </summary>
+	/// <param name="eastMetres">Projected metres east of the origin.</param>
+	/// <param name="northMetres">Projected metres north of the origin.</param>
+	/// <returns>The box.</returns>
+	private static GeoBox BoxAt(double eastMetres, double northMetres)
+	{
+		var origin = WebMercator.ToMercator(ParkingDataRows.Inside);
+		var centre = WebMercator.ToGeo(new MercatorPoint(origin.X + eastMetres, origin.Y + northMetres));
+		return GeoBox.Around(centre, 0.0003);
+	}
+
+	/// <summary>
+	/// Reads the touched areas with a reader on a context of its own.
+	/// </summary>
+	/// <param name="connection">The connection string.</param>
+	/// <param name="box">The box.</param>
+	/// <returns>The touched areas.</returns>
+	private static async Task<TouchedAreas> ReadTouchedAsync(string connection, GeoBox box)
+	{
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+		return await new PublishedDataReader(context).ReadTouchedAreasAsync(box).ConfigureAwait(false);
+	}
+
 	/// <summary>
 	/// Saves a staged snapshot of the spaces source and copies one space with the given reservation type into it.
 	/// </summary>

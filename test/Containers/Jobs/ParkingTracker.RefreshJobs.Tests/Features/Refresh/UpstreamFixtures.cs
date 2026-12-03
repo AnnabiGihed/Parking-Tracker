@@ -60,6 +60,25 @@ internal static class UpstreamFixtures
 	/// <param name="operatorName">The operator.</param>
 	/// <returns>The feature.</returns>
 	public static string Charger(string operatorName) => Feature($"\"operator_name\":\"{operatorName}\",\"charging_points\":\"4\",\"power\":\"22 kW\"");
+
+	/// <summary>
+	/// Builds the outline of a municipality: a small square multi-polygon with the properties of the UrbIS layer.
+	/// </summary>
+	/// <param name="nationalCode">The national code.</param>
+	/// <param name="name">The name of the municipality.</param>
+	/// <returns>The feature.</returns>
+	public static string Outline(string nationalCode, string name) =>
+		"{\"geometry\":{\"type\":\"MultiPolygon\",\"coordinates\":[[[[485000,6590000],[485100,6590000],[485100,6590100],[485000,6590100],[485000,6590000]]]]},"
+		+ $"\"properties\":{{\"national_code\":\"{nationalCode}\",\"name_fr\":\"{name}\",\"name_nl\":\"{name}\"}}}}";
+
+	/// <summary>
+	/// Builds the outlines of the 19 municipalities (national codes 21001 to 21019), named after their code, leaving out the
+	/// codes given.
+	/// </summary>
+	/// <param name="leftOut">The national codes to leave out.</param>
+	/// <returns>The features.</returns>
+	public static string[] Outlines(params string[] leftOut) =>
+		[.. Enumerable.Range(21001, 19).Select(code => code.ToString(System.Globalization.CultureInfo.InvariantCulture)).Where(code => !leftOut.Contains(code)).Select(code => Outline(code, "M" + code))];
 	#endregion
 
 	#region Private Helpers

@@ -3,6 +3,7 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Infrastructure.Upstream.Features.Areas;
 using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Zones;
@@ -16,8 +17,9 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Builds the download of each region source (architecture 5.6, section 6.2 of the design): the rules from the rules API
-///              (pages of 500), the car parks and the chargers from their layers, and the works from the roadworks layer followed by the
-///              traffic events layer, in one dataset. The envelope is cut into tiles with the shared tiler; at the default span the
+///              (pages of 500), the car parks and the chargers from their layers, the outlines of the municipalities from UrbIS
+///              (refused unless all 19 come exactly once), and the works from the roadworks layer followed by the traffic events
+///              layer, in one dataset. The envelope is cut into tiles with the shared tiler; at the default span the
 ///              region is one tile, so no feature can come twice. A download is new for every run and must not be reused.
 /// </summary>
 public sealed class SourceDownloads
@@ -81,6 +83,7 @@ public sealed class SourceDownloads
 			SourceKind.CarParks => Tiled(source, WfsLayer.CarParks, UpstreamService.Mobility, CarParkParser.What, CarParkParser.Parse, tiles, (stager, id, rows, token) => stager.StageCarParksAsync(id, rows, token)),
 			SourceKind.Chargers => Tiled(source, WfsLayer.Chargers, UpstreamService.Mobility, ChargingPointParser.What, ChargingPointParser.Parse, tiles, (stager, id, rows, token) => stager.StageChargingPointsAsync(id, rows, token)),
 			SourceKind.Works => Works(tiles),
+			SourceKind.AreaOutlines => AreaOutlines(),
 			_ => throw new ArgumentOutOfRangeException(nameof(source), source, "Only the region sources are downloaded here."),
 		};
 	}
@@ -99,6 +102,17 @@ public sealed class SourceDownloads
 			SourceRequests.RulesPage,
 			body => Map(ParkingRuleParser.ParseCandidates(body), candidate => new ParkingRuleEntry(candidate.Code, candidate.Rule, candidate.ActiveFrom, candidate.DisabledOn)));
 		return new PagedDownload<ParkingRuleEntry>(SourceKind.Rules, [layer], reader, settings.MaxPages, (stager, id, rows, token) => stager.StageParkingRulesAsync(id, rows, token));
+	}
+
+	/// <summary>
+	/// Creates the download of the municipality outlines: the whole envelope in one layer, never in tiles, because a municipality
+	/// that crosses a tile edge would come twice and be one outline too many.
+	/// </summary>
+	/// <returns>The download.</returns>
+	private PagedDownload<AreaOutline> AreaOutlines()
+	{
+		var layer = Layer(WfsLayer.AreaOutlines, RefreshPlan.RegionEnvelope, UpstreamService.Urbis, AreaOutlineParser.What, AreaOutlineParser.Parse);
+		return new PagedDownload<AreaOutline>(SourceKind.AreaOutlines, [layer], reader, settings.MaxPages, (stager, id, rows, token) => stager.StageAreaOutlinesAsync(id, rows, token), AreaOutlineParser.CheckComplete);
 	}
 
 	/// <summary>

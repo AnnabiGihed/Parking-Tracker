@@ -29,7 +29,7 @@ public sealed class ServerGrantsTests
 	private static readonly string[] ParkingDataTables =
 	[
 		"coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots",
-		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents",
+		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
 	];
 
 	/// <summary>
@@ -51,6 +51,7 @@ public sealed class ServerGrantsTests
 		["works"] = "INSERT",
 		["car_parks"] = "INSERT",
 		["charging_points"] = "INSERT",
+		["area_outlines"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};

@@ -64,14 +64,14 @@ public sealed class FinishRefreshRunCommandHandlerTests
 	[Fact]
 	public async Task Handle_WhenEveryRequiredSourceEnded_ShouldSucceedAndReportTheRows()
 	{
-		var run = RunWith(Published(SourceKind.Rules, 3), Published(SourceKind.CarParks, 2), Published(SourceKind.Chargers, 4));
+		var run = RunWith(Published(SourceKind.Rules, 3), Published(SourceKind.CarParks, 2), Published(SourceKind.Chargers, 4), Published(SourceKind.AreaOutlines, 19));
 
 		var result = await Handler().Handle(new FinishRefreshRunCommand(run.Id.Value), CancellationToken.None);
 
 		result.Value.Status.Should().Be(RunStatus.Succeeded);
 		result.Value.FailureCode.Should().BeNull();
 		result.Value.StepFailures.Should().BeEmpty();
-		result.Value.Rows.Should().BeEquivalentTo(new Dictionary<SourceKind, int> { [SourceKind.Rules] = 3, [SourceKind.CarParks] = 2, [SourceKind.Chargers] = 4 });
+		result.Value.Rows.Should().BeEquivalentTo(new Dictionary<SourceKind, int> { [SourceKind.Rules] = 3, [SourceKind.CarParks] = 2, [SourceKind.Chargers] = 4, [SourceKind.AreaOutlines] = 19 });
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 	}
 

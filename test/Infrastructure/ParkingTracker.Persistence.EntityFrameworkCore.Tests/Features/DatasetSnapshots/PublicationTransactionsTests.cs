@@ -16,7 +16,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.DatasetS
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Tests for <see cref="PublicationTransactions"/> and the deferrable row keys on a real PostGIS server (ADR-0025): the
-///              nine row keys are deferrable and the key of the published dataset is not; rows copied before their snapshot commit
+///              ten row keys are deferrable and the key of the published dataset is not; rows copied before their snapshot commit
 ///              once the snapshot is saved in the same transaction and fail the commit without it; discarding the rows keeps the
 ///              transaction and the lock; a transaction disposed without a commit leaves nothing; and a second publication of the
 ///              same area waits until the first one ends.
@@ -30,7 +30,7 @@ public sealed class PublicationTransactionsTests
 	/// </summary>
 	private static readonly string[] RowTables =
 	[
-		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents",
+		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
 	];
 	#endregion
 
@@ -54,7 +54,7 @@ public sealed class PublicationTransactionsTests
 
 	#region Key Tests
 	/// <summary>
-	/// Verifies that the snapshot key of each of the nine row tables is deferrable and that the key of the published dataset is not.
+	/// Verifies that the snapshot key of each of the ten row tables is deferrable and that the key of the published dataset is not.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]

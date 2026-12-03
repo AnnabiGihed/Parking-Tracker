@@ -149,7 +149,8 @@ ADR: [0009](adr/0009-add-a-parking-data-service-and-keep-the-decision-on-the-pho
 only after validation. A dataset older than its maximum age, measured from its last successful verification, is never
 served for a decision: the API answers `503` with the problem type `parking-data-stale`, and the app maps it to a
 failed source, so the decider answers CAN'T VERIFY as it does today for a failed source. A box that touches a stale
-neighbouring municipality near a border also gets `503` (decided by default, 10.2).
+neighbouring municipality near a border also gets `503` (decided by default, 10.2); the server knows what a box
+touches from the stored municipality outlines (5.5).
 
 **Options:** A versioned snapshots with a publication guard and fail-closed freshness; B overwrite tables in place and
 serve whatever is there with an `asOf` field; C serve stale data with a warning flag and let the app decide.
@@ -734,7 +735,7 @@ domain services over them. Aggregates appear where something has identity and a 
 | `UserAccount` (`AggregateRoot<UserAccountId>`) | `SubjectHash`, created on (day), last seen on (day), child entities `DeviceSession` (family ID, refresh token hash, created, last used day, absolute expiry, revoked) | One account per subject hash; at most 5 active sessions (the oldest is revoked); a refresh token is used once, and reuse of a rotated token revokes its whole family; last seen is rounded to the day; erasure deletes the account and its sessions (hard delete, no soft delete) | none dispatched (sign-in, refresh and erasure finish in their command) |
 
 The snapshot rows (`zone_surfaces`, `reserved_spaces`, `sector_mailles`, `address_points`, `parking_rules`, `works`,
-`car_parks`, `charging_points`, `official_documents`) are not aggregate state. They are immutable facts keyed by
+`car_parks`, `charging_points`, `official_documents`, `area_outlines`) are not aggregate state. They are immutable facts keyed by
 `DatasetSnapshotId`, written by `COPY` and read by queries, in the shapes of the existing value objects.
 
 `CoverageArea.GetFreshness(SourceKind, DateTimeOffset now, FreshnessPolicy)` returns `Fresh`, `Stale(age)`,
@@ -793,7 +794,7 @@ risk parity for no modelling gain.
 | --- | --- | --- |
 | `CoverageAreaId`, `RefreshRunId`, `DatasetSnapshotId`, `UserAccountId`, `DeviceSessionId`, `ResidentCardId`, `SavedPlacesId`, `ParkingSessionId`, `VehicleId` | `StronglyTypedGuidId<T>` | Never `Guid.Empty`; one type per aggregate or entity; an EF value converter each on the server, mapped by hand to a row column on the phone (ADR-0026) |
 | `AreaCode` | value object | Lower-case slug from the municipality IDs of the reference data, plus `region`; unique |
-| `SourceKind` | enumeration | Zones, Spaces, Mailles, AddressPoints, Rules, Works, CarParks, Chargers, CityDocuments |
+| `SourceKind` | enumeration | Zones, Spaces, Mailles, AddressPoints, Rules, Works, CarParks, Chargers, CityDocuments, AreaOutlines |
 | `RefreshSchedule` | value object | Cron expression in Europe/Brussels, enabled flag |
 | `PublicationGuard` | value object and policy | Rejects zero rows, and a drop of more than 20 % against the published count (per source, configurable) |
 | `ContentHash` | value object | SHA-256 of the canonical rows, 64 lower-case hex characters |
@@ -879,6 +880,7 @@ parity tests touch is renamed or reshaped.
 | Paid days, hours, tariffs | API, region | daily | 36 h | The engine's rule "rules unavailable, assume paid hours" stays; staleness gives CAN'T VERIFY |
 | Roadworks and traffic events | API, region | hourly | 3 h | Note omitted with "roadworks unknown", as today when the source fails |
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
+| Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | every 6 h | 7 h | `OfficialListStatus.Unverified`; City answers stop, as today |
 | City street lists, tolerance lists, municipalities | Embedded JSON in the app (as today); served with a version from stage S11 | on change (Python tools) | n/a | n/a |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
@@ -888,8 +890,9 @@ parity tests touch is renamed or reshaped.
 | Card, places, parked car, timer | Phone only (3.8) | user edits | n/a | n/a |
 | Account, sessions | API | at sign-in and refresh | n/a | n/a |
 
-Every data response carries `freshness`: the overall status and one entry per coverage area the box touches
-(`areaCode`, `source`, `verifiedAt`, `status`). A box that touches any area whose dataset is not fresh gives `503`.
+Every data response carries `freshness`: one entry per dataset used (`areaCode`, `source`, `verifiedAt`, `status`). A
+municipal box answer lists the outlines first and then one entry per area whose outline the box touches (5.5). A box that
+touches any area whose dataset is not fresh gives `503`.
 The phone's adapter adds two failure codes, `ParkingApi.Unavailable` and `ParkingApi.Stale`, which the engine treats
 like any other failed source.
 
@@ -1016,7 +1019,9 @@ are one `jsonb` document keyed by job name, and `DurationMs` stores whole millis
 the key `(SnapshotId, Ordinal)`, where `Ordinal` is the position of the row in its snapshot, a foreign key to
 `DATASET_SNAPSHOTS` that cascades, and, when it holds a geometry (`geometry(…,3857)`), a GiST index. `WORKS` and
 `PARKING_RULES` keep the validity text upstream gave (`StartsAt`, `EndsAt`; `ActiveFrom`, `DisabledOn`);
-`OFFICIAL_DOCUMENTS` holds the fingerprint of each City document. `MunicipalityProfile` is not stored yet. Migration
+`OFFICIAL_DOCUMENTS` holds the fingerprint of each City document; `AREA_OUTLINES` (migration `AddAreaOutlines`) holds the
+outline of each municipality (`AreaCode`, `NationalCode`, the two names and a `geometry(MultiPolygon,3857)`) and is
+published as the `AreaOutlines` dataset of the region. `MunicipalityProfile` is not stored yet. Migration
 `AddOutboxAndInbox` adds Pivot's `OutboxMessages` table (`jsonb` payload, `timestamptz` moments, a claim index) and the
 inbox table `OutboxMessageConsumers`; the event history table is not created. The unit of work writes the outbox rows
 in the same save as the aggregates and never drains them.
@@ -1029,7 +1034,7 @@ then the row count. A value is a tag byte and a little-endian payload: null, tex
 64-bit integers, boolean, decimal (`decimal.GetBits` without trailing zeros), integer array, and geometry (length and
 little-endian WKB without SRID). The same rows in the same order give the same hash; a changed, added, removed or
 reordered row gives another, and a change of the encoding needs a new version tag. The reader
-(`IPublishedDataReader`) is a no-tracking query that joins the rows to `published_datasets` in one statement, so only
+(`IPublishedDataReader`, whose `ReadTouchedAreasAsync` finds the areas a box touches) is a no-tracking query that joins the rows to `published_datasets` in one statement, so only
 the published snapshot is visible, by area code or by an EPSG:4326 bounding box (`ST_Intersects` on the GiST index),
 and returns the datasets read with their `VerifiedAtUtc` so a caller can tell a missing dataset from an empty one.
 
@@ -1040,7 +1045,7 @@ S6 pull request 6 those rights are per table: `deploy/sql/grants.sql` revokes an
 migration, in one transaction, and `pt_shadow` (the shadow comparison of pull request 9) exists without a login until
 then. Since pull request 7 `pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
 and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into `parking_rules`,
-`works`, `car_parks` and `charging_points`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION LIMIT 10`, and no `CREATE` right on the database or
+`works`, `car_parks`, `charging_points` and `area_outlines`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION LIMIT 10`, and no `CREATE` right on the database or
 on `public`.
 
 ### 5.5 API contract outline (v1)
@@ -1105,10 +1110,16 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   validity texts, with the moment in Brussels time.
 - **Freshness.** Every answer carries `freshness` (`areaCode`, `source`, `verifiedAt`, `status`) for each dataset
   used. Any dataset that is Stale, Failing or Missing, or no published dataset at all, is `503` with the problem type
-  `parking-data-stale`. The areas have no outline in the server, so every area that published the source counts, not
-  only the areas the box touches (3.3, 10.2). Known gap until S6 pull request 8: a box that crosses into an area
-  with no published dataset (another municipality than the Bruxelles pilot) answers with the rows it has instead of
-  `503` Missing; pull request 8 stores the UrbIS area outlines and makes any box touching an uncovered area `503`. No
+  `parking-data-stale`. The four municipal box sources (zones, spaces, mailles, address points) check exactly the areas
+  the box touches: the server stores the UrbIS outlines of the 19 municipalities (`AreaOutlines`, a region dataset
+  refreshed daily and fresh for 7 days; the job refuses an answer that misses a municipality or names one twice, since a
+  box over a missing one would touch no area and be answered without rows), and a box touches an area when it, grown by 50 metres (a feature assigned to an
+  area by attribute can sit just over its border), intersects the outline. The answer is `503` when the outlines are
+  not published or not fresh, or when a touched area has no fresh dataset of the source (a touched area that never
+  published it is `Missing`, as an area of the 19 that is not yet covered is, until S7). An area the box does not touch never counts. A box outside the
+  region touches no area and is a `200` without rows, with the outlines as its only freshness entry. The outlines are part
+  of the `freshness` entries and of the `ETag`. `GET /mailles/options` (one municipality, no box) and the region
+  sources (rules, works, car parks, charging points, the City documents) do not use the outlines. No
   phone reads these endpoints before S9. Car parks and charging points use their 7 days, roadworks 3 hours, the
   City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the statuses.
 - **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
@@ -1134,7 +1145,7 @@ Recurring jobs, all in `Europe/Brussels` time, staggered so that at most two run
 | Job ID | Content | Schedule |
 | --- | --- | --- |
 | `refresh:<area-code>` (19) | zones, spaces, mailles, address points of one municipality | daily, staggered between 02:30 and 05:00 |
-| `refresh:region` | parking rules, car parks, charging points | daily, 02:30 |
+| `refresh:region` | parking rules, car parks, charging points, municipality outlines | daily, 02:30 |
 | `refresh:roadworks` | roadworks and traffic events | hourly |
 | `check:city-documents` | fingerprints of the City sector documents | every 6 hours |
 | `cleanup:snapshots` | superseded snapshots after 7 days, rejected after 30, runs after 400 days, Hangfire history after 30 days, erasure log after 6 months | daily, 05:10 |
@@ -1200,7 +1211,7 @@ Rules:
 As built in S6 pull request 7 (it depends on the egress firewall of pull request 7a, which must be merged and provisioned
 first, because the host now reads the upstream services):
 
-- **Jobs.** `refresh:region` (rules, car parks, chargers; daily from the area schedule, retried 3 times after 5, 15 and 60
+- **Jobs.** `refresh:region` (rules, car parks, chargers, and from pull request 8a the municipality outlines; daily from the area schedule, retried 3 times after 5, 15 and 60
   minutes) and `refresh:roadworks` (the sites, then the traffic events, as one `Works` dataset; hourly at :10, retried once
   after 5 minutes) run through one pipeline: start the run, publish each required source in its own transaction, finish
   the run, ping the dead-man check on success. Only `Daily` and `Roadworks` of `region` are registered; the `bruxelles`
@@ -1210,7 +1221,7 @@ first, because the host now reads the upstream services):
   Hangfire keeps job history 30 days.
 - **Publication transaction.** One explicit transaction per source: `lock_timeout` of 20 s (below the 30 s command timeout), a row lock on the area
   (`SELECT ... FOR UPDATE`; another publication of the area waits, and a lock timeout or a command timeout during the wait becomes the transient `Refresh.AreaBusy`),
-  a deferred check of the nine snapshot keys (they are `DEFERRABLE INITIALLY IMMEDIATE`, so rows are copied with Npgsql
+  a deferred check of the snapshot keys (they are `DEFERRABLE INITIALLY IMMEDIATE`, so rows are copied with Npgsql
   binary `COPY` before the snapshot row is saved), the snapshot, the dataset, the step and the outbox messages, then one
   commit. A failed save, such as an outbox insert that fails, leaves nothing visible; the published snapshot stays served
   while another is staged. An unchanged dataset or a failed download discards its rows with a rollback to a savepoint.
@@ -1898,7 +1909,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S4 | Provisioning on the shared OVH server (ADR-0028): DNS, the Caddy sites, PostgreSQL, nightly dumps and a restore test before any real data; back-end skeleton (AppHost, ServiceDefaults, ApiService with health, OpenAPI and Scalar, persistence with migrations, Dockerfiles, `backend.yml`, `pt-deploy`); runbook. Done 2026-11-19: DNS, the one-time setup of the runbook (protected `main`, the `production` environment, `provision.sh` on the server), the first deployment from `main` (`sha-6bb4a235d0d8`, `/health/ready` 200 through the shared Caddy; API 79 MiB, PostgreSQL 60 MiB), the second (`sha-4f72e2086b7b`), and the drill (run 44512786497: the health gate refused the release and the server fell back to `sha-6bb4a235d0d8`, exit code 3; the newer release was then rolled forward with `rollback`). The first two deploy jobs reported a failure after going live, from a `clean_up` bug fixed in the second release's helper. Moved to S6: the `Hangfire.PostgreSql` check on .NET 10, `/health/data` and the restore test's data queries; to S5: the anonymous `401` smoke check, and trusting forwarded headers only from the shared Caddy (the API trusts any sender on `web` until rate limiting uses the client address) | `/health/ready` green on the VPS through a deployment from `main`; a forced failed health check rolls back |
 | S5 | Credential Manager spike; session exchange, refresh, sign-out, `/me`, erasure, rate limiting. Done 2026-11-26: the Credential Manager spike passed on 2026-11-19 (see "S5 Credential Manager spike" below); the session exchange, `/me` and rate limits (pull request 36), refresh with rotation, sign-out and erasure (pull request 37) and the app's session client with the debug-only account sheet (pull request 38) are on `main` and live, with the authentication tests green in CI. The owner signed in from a Debug build on the local API 34 emulator against the server: the account was created, `/me` was read, the session survived an app restart, the app refreshed silently after the 15-minute access token expired, and sign-out stayed signed out after a restart. The production Google project was set up on 2026-12-01 (published consent screen, the release-key Android client moved from the development project, its Web client used by release builds and added to the API audiences). The owner signed in from the release APK v1.0.149 on a physical phone on 2026-12-01, through the production project | Authentication tests green; the owner signs in from a debug build against the VPS |
 | S5A | Done 2026-11-27 (pull requests 45 to 50; the owner backed up `subject_hash_key` and `profile_key_current` on paper on 2026-12-01): account profile (ADR-0032): body retry in the app's authenticated handler; `AccountProfile` store, cipher, `profile_key` and erasure; `GET` and `PUT /me/profile` with the rate limit `profile`; the Account menu; device schema step 3 with the account binding and the wipes on sign-out and deletion; the phone's sync service and merge; then the new privacy notice, ADR-0032 accepted, deploy and release | A home set on one emulator appears after sign-in on a second one; concurrent edits keep the newest; sign-out and deletion leave nothing on the phone and, for deletion, on the server |
-| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035); pull request 7a adds the egress firewall (ADR-0036) and one dead-man file per refresh job; pull request 7 adds the refresh pipeline with the region job, the roadworks job and the cleanup job, the publication transaction with the per-source guard, and the dead-man pings (it needs the egress firewall of pull request 7a merged and provisioned first) | API-mode parity green; no verdict difference on fresh data |
+| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035); pull request 7a adds the egress firewall (ADR-0036) and one dead-man file per refresh job; pull request 7 adds the refresh pipeline with the region job, the roadworks job and the cleanup job, the publication transaction with the per-source guard, and the dead-man pings (it needs the egress firewall of pull request 7a merged and provisioned first); pull request 8a adds the municipality outlines (the `AreaOutlines` source of the region job, the `area_outlines` table, migration `AddAreaOutlines`) and the box-to-area check, so that a municipal box answer checks exactly the areas the box touches (5.5) | API-mode parity green; no verdict difference on fresh data |
 | S7 | The other 18 municipalities (the City document check moved to S6 with the Bruxelles pilot) | Every area fresh for 7 consecutive days |
 | S8 | Admin web app: sign-in and allow-list, freshness board, runs, details, schedules, run now, rejected datasets, alerts, `/jobs` | Admin tests green; outside checks show only allow-listed access; the owner uses it for a week |
 | S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only | Emulator scenarios green; one week of owner use without a wrong answer |
@@ -2012,7 +2023,7 @@ sign-in requirement ships in the APK); a fix is a new release.
 | Freshness threshold | 36 h for daily sources (3 h for roadworks, 7 h for City documents, 7 days for map-only layers) |
 | Refresh frequency | Roadworks hourly; municipality zones and the other municipality layers daily |
 | Publication guard | Reject zero rows and drops of more than 20 % against the published count, per source configurable |
-| Border boxes | A stale neighbouring municipality near a border gives CAN'T VERIFY |
+| Border boxes | A stale neighbouring municipality whose outline the box touches (grown by 50 m) gives CAN'T VERIFY |
 | Offline answers | Answers from data cached on the phone are out of scope |
 | Admin alerts | Shown in the admin app first; e-mail later, with its own decision on an SMTP provider |
 | Deploy approval | Automatic deployment after the smoke job; a required reviewer can be added to the `production` environment |

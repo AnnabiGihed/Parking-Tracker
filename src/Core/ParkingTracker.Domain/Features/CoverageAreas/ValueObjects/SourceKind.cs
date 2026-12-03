@@ -52,4 +52,9 @@ public enum SourceKind
 	/// The fingerprints of the City of Brussels sector documents.
 	/// </summary>
 	CityDocuments = 9,
+
+	/// <summary>
+	/// The outlines of the municipalities, which tell what areas a bounding box touches.
+	/// </summary>
+	AreaOutlines = 10,
 }

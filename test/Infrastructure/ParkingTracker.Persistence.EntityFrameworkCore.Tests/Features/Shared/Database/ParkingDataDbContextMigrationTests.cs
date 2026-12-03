@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(6);
+		applied.Should().HaveCount(7);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddRefreshPipelineSupport");
+		applied.Last().Should().EndWith("_AddAreaOutlines");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -69,16 +69,16 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var context = CreateContext(database.AdminConnectionString);
 		var migrator = context.GetService<IMigrator>();
 		var migrations = context.Database.GetMigrations().ToList();
-		await migrator.MigrateAsync(migrations[^4]);
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountProfiles", StringComparison.Ordinal)));
 		var hash = new string('c', 64);
 		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({Guid.NewGuid()}, {hash}, '2026-11-26', '2026-11-26', 1)");
 		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(3);
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddRefreshPipelineSupport");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAreaOutlines");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
-		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents"]);
+		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
 	}
 
@@ -94,10 +94,10 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var context = CreateContext(database.AdminConnectionString);
 		var migrator = context.GetService<IMigrator>();
 		var migrations = context.Database.GetMigrations().ToList();
-		await migrator.MigrateAsync(migrations[^3]);
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddParkingData", StringComparison.Ordinal)));
 		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 
-		await migrator.MigrateAsync();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddOutboxAndInbox", StringComparison.Ordinal)));
 
 		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("OutboxMessages", "OutboxMessageConsumers");
@@ -116,13 +116,36 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var context = CreateContext(database.AdminConnectionString);
 		var migrator = context.GetService<IMigrator>();
 		var migrations = context.Database.GetMigrations().ToList();
-		await migrator.MigrateAsync(migrations[^2]);
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddOutboxAndInbox", StringComparison.Ordinal)));
 		var id = Guid.NewGuid();
 		await context.Database.ExecuteSqlAsync($"INSERT INTO refresh_runs (\"Id\", \"AreaCode\", \"Trigger\", \"Attempt\", \"ScheduledForDate\", \"Status\", \"StartedAtUtc\", \"Version\") VALUES ({id}, 'region', 'Scheduled', 1, '2026-12-02', 'Running', now(), 1)");
 
 		await migrator.MigrateAsync();
 
 		(await context.Database.SqlQueryRaw<string>("SELECT \"Job\" AS \"Value\" FROM refresh_runs").ToListAsync()).Should().Equal("Daily");
+	}
+
+	/// <summary>
+	/// Verifies that AddAreaOutlines is additive: it adds the outlines table with a deferrable snapshot key and keeps the rows of the
+	/// other tables.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddAreaOutlines_FromTheRefreshPipelineMigration_ShouldAddOnlyTheOutlinesTable()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddRefreshPipelineSupport", StringComparison.Ordinal)));
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync();
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("area_outlines");
+		var deferrable = await context.Database.SqlQueryRaw<bool>("SELECT condeferrable AS \"Value\" FROM pg_constraint WHERE conname = 'FK_area_outlines_dataset_snapshots_SnapshotId'").ToListAsync();
+		deferrable.Should().Equal(true);
 	}
 
 	/// <summary>
@@ -149,7 +172,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(6);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(7);
 	}
 
 	/// <summary>
@@ -166,7 +189,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(6L);
+		(await read.ExecuteScalarAsync()).Should().Be(7L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

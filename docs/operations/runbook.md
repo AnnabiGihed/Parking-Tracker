@@ -239,6 +239,12 @@ docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT \"A
 docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT \"Source\", \"RowCount\", \"VerifiedAtUtc\", \"LastFailureCode\" FROM published_datasets ORDER BY \"Source\""
 ```
 
+The region job also publishes the municipality outlines (the `AreaOutlines` source), which the municipal box answers need
+to tell which areas a box touches. The release that adds them has no outlines until the next run of `refresh:region`
+(daily 02:30), so until then the zones, spaces, mailles and address points answer `503` stale; the phone reads none of
+them before stage S9. Check `AreaOutlines` in the `published_datasets` query above after that run. The outlines come from
+the same UrbIS host as the address points, so the egress firewall needs no change.
+
 A transient failure (`*.Timeout`, `*.Unavailable`, `Refresh.AreaBusy`) is retried by Hangfire: the region job 3 times after
 5, 15 and 60 minutes, the roadworks job once after 5 minutes. A guard rejection, a bad answer, `Refresh.PageLimit` and
 `Refresh.ResponseTooLarge` are not retried; the previous data stays served until the next run.

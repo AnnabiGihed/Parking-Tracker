@@ -26,7 +26,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// </summary>
 	private static readonly (string Marker, string Layer)[] Layers =
 	[
-		("regulations_rules", "rules"), ("chantiers_actu", "roadworks"), ("bm_traffic:events", "events"), ("parkingpublic", "carparks"), ("bm_equipment:evse", "chargers"),
+		("regulations_rules", "rules"), ("chantiers_actu", "roadworks"), ("bm_traffic:events", "events"), ("parkingpublic", "carparks"), ("bm_equipment:evse", "chargers"), ("urbadm_mu", "outlines"),
 	];
 	#endregion
 
@@ -82,7 +82,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <summary>
 	/// Records a successful answer.
 	/// </summary>
-	/// <param name="layer">The layer: <c>rules</c>, <c>roadworks</c>, <c>events</c>, <c>carparks</c> or <c>chargers</c>.</param>
+	/// <param name="layer">The layer: <c>rules</c>, <c>roadworks</c>, <c>events</c>, <c>carparks</c>, <c>chargers</c> or <c>outlines</c>.</param>
 	/// <param name="start">The start index or offset of the page.</param>
 	/// <param name="body">The body.</param>
 	/// <returns>The same handler.</returns>
@@ -139,7 +139,8 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	}
 
 	/// <summary>
-	/// Records the default answers of the region: three rules, two car parks and four chargers over three pages.
+	/// Records the default answers of the region: three rules, two car parks, four chargers over three pages and the outlines of
+	/// the 19 municipalities.
 	/// </summary>
 	/// <returns>The same handler.</returns>
 	public RecordedUpstreamHandler WithRegion()
@@ -149,7 +150,9 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 			.Page("carparks", 2, UpstreamFixtures.Collection())
 			.Page("chargers", 0, UpstreamFixtures.Collection(UpstreamFixtures.Charger("A"), UpstreamFixtures.Charger("B")))
 			.Page("chargers", 2, UpstreamFixtures.Collection(UpstreamFixtures.Charger("C"), UpstreamFixtures.Charger("D")))
-			.Page("chargers", 4, UpstreamFixtures.Collection());
+			.Page("chargers", 4, UpstreamFixtures.Collection())
+			.Page("outlines", 0, UpstreamFixtures.Collection(UpstreamFixtures.Outlines()))
+			.Page("outlines", 19, UpstreamFixtures.Collection());
 	}
 
 	/// <summary>

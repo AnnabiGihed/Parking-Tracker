@@ -36,14 +36,14 @@ internal static class ParkingDataRows
 
 	#region Public Methods
 	/// <summary>
-	/// Gives the area that serves a source: the region for the rules, roadworks, car parks and charging points, the City of
+	/// Gives the area that serves a source: the region for the rules, roadworks, car parks, charging points and municipality outlines, the City of
 	/// Brussels for the others.
 	/// </summary>
 	/// <param name="source">The source.</param>
 	/// <returns>The area code.</returns>
 	public static AreaCode AreaOf(SourceKind source)
 	{
-		return source is SourceKind.Rules or SourceKind.Works or SourceKind.CarParks or SourceKind.Chargers ? AreaCode.Region : AreaCode.Create("bruxelles").Value;
+		return source is SourceKind.Rules or SourceKind.Works or SourceKind.CarParks or SourceKind.Chargers or SourceKind.AreaOutlines ? AreaCode.Region : AreaCode.Create("bruxelles").Value;
 	}
 
 	/// <summary>
@@ -90,6 +90,22 @@ internal static class ParkingDataRows
 			new(middle.X - halfSide, middle.Y - halfSide),
 		];
 		return new SurfaceShape([[ring]]);
+	}
+
+	/// <summary>
+	/// Makes the outline of a municipality as a rectangle in Web Mercator metres.
+	/// </summary>
+	/// <param name="area">The area code of the municipality; the outline's names are built from it.</param>
+	/// <param name="nationalCode">The national code.</param>
+	/// <param name="minX">The western edge.</param>
+	/// <param name="minY">The southern edge.</param>
+	/// <param name="maxX">The eastern edge.</param>
+	/// <param name="maxY">The northern edge.</param>
+	/// <returns>The outline.</returns>
+	public static AreaOutline Outline(string area, string nationalCode, double minX, double minY, double maxX, double maxY)
+	{
+		MercatorPoint[] ring = [new(minX, minY), new(maxX, minY), new(maxX, maxY), new(minX, maxY), new(minX, minY)];
+		return new AreaOutline(AreaCode.Create(area).Value, nationalCode, area, area, new SurfaceShape([[ring]]));
 	}
 
 	/// <summary>

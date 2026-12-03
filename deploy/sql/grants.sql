@@ -25,7 +25,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 GRANT SELECT ON TABLE
 	coverage_areas, published_datasets, dataset_snapshots, refresh_runs, source_fetches,
 	zone_surfaces, reserved_spaces, sector_mailles, address_points, parking_rules, works, car_parks, charging_points,
-	official_documents
+	official_documents, area_outlines
 	TO pt_api;
 
 -- Jobs host, start-up work and the refresh pipeline (S6 PR 6 and 7): seeds and updates the coverage areas, publishes datasets,
@@ -33,9 +33,9 @@ GRANT SELECT ON TABLE
 GRANT SELECT, INSERT, UPDATE ON TABLE coverage_areas, published_datasets TO pt_jobs;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE refresh_runs, dataset_snapshots TO pt_jobs;
 GRANT SELECT, INSERT ON TABLE source_fetches TO pt_jobs;
--- COPY of the region sources (S6 PR 7); the municipality tables follow in PR 8. The cascade of a deleted snapshot and the foreign key
+-- COPY of the region sources (S6 PR 7 and PR 8a: the municipality outlines); the municipality tables follow in PR 8. The cascade of a deleted snapshot and the foreign key
 -- checks run as the owner of the tables, so the jobs role needs no DELETE or SELECT on the row tables.
-GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points TO pt_jobs;
+GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_outlines TO pt_jobs;
 
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;

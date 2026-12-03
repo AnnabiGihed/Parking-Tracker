@@ -23,9 +23,9 @@ public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<
 	public static readonly GeoBox RegionEnvelope = new(50.75, 4.23, 50.93, 4.49);
 
 	/// <summary>
-	/// The daily refresh of the region: the rules, the car parks and the chargers.
+	/// The daily refresh of the region: the rules, the car parks, the chargers and the outlines of the municipalities.
 	/// </summary>
-	public static readonly RefreshPlan Region = new(RegionArea.RegionValue, RefreshJob.Daily, [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers], "Region");
+	public static readonly RefreshPlan Region = new(RegionArea.RegionValue, RefreshJob.Daily, [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines], "Region");
 
 	/// <summary>
 	/// The hourly refresh of the roadworks and traffic events of the region.
