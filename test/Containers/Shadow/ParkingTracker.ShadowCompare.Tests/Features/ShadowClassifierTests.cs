@@ -1,5 +1,6 @@
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ShadowCompare.Features.Comparison;
+using ParkingTracker.ShadowCompare.Features.Engines;
 
 namespace ParkingTracker.ShadowCompare.Tests.Features;
 
@@ -30,19 +31,48 @@ public sealed class ShadowClassifierTests
 	}
 
 	/// <summary>
-	/// A side that cannot verify is not comparable, whatever the other says.
+	/// A side that cannot verify because a source failed is not comparable, whatever the other says.
 	/// </summary>
-	/// <param name="upstreamCantVerify">Whether the upstream side cannot verify.</param>
-	/// <param name="serverCantVerify">Whether the server side cannot verify.</param>
+	/// <param name="upstreamCantVerify">Whether the upstream side cannot verify because of a source.</param>
+	/// <param name="serverCantVerify">Whether the server side cannot verify because of a source.</param>
 	[Theory]
 	[InlineData(true, false)]
 	[InlineData(false, true)]
 	[InlineData(true, true)]
-	public void Classify_WhenASideCannotVerify_ShouldBeNotComparable(bool upstreamCantVerify, bool serverCantVerify)
+	public void Classify_WhenASideCannotVerifyBecauseOfASource_ShouldBeNotComparable(bool upstreamCantVerify, bool serverCantVerify)
 	{
-		var upstream = View(upstreamCantVerify ? Verdict.CantVerify : Verdict.Pay);
-		var server = View(serverCantVerify ? Verdict.CantVerify : Verdict.Free);
+		var upstream = upstreamCantVerify ? View(Verdict.CantVerify, sourceFailed: true) : View(Verdict.Pay);
+		var server = serverCantVerify ? View(Verdict.CantVerify, sourceFailed: true) : View(Verdict.Free);
 		ShadowClassifier.Classify(upstream, server).Should().Be(ComparisonClass.NotComparable);
+	}
+
+	/// <summary>
+	/// Both sides cannot verify for the same reason in the question (no card) and no source failed: the answers agree.
+	/// </summary>
+	[Fact]
+	public void Classify_WhenBothCannotVerifyForTheSameQuestionReason_ShouldBeSame()
+	{
+		var noCard = View(Verdict.CantVerify, zone: null, detail: "Add your residents' parking card first");
+
+		ShadowClassifier.Classify(noCard, noCard).Should().Be(ComparisonClass.Same);
+	}
+
+	/// <summary>
+	/// One side cannot verify without any source failure while the other answers: a real difference.
+	/// </summary>
+	[Fact]
+	public void Classify_WhenOneSideCannotVerifyWithoutASourceFailure_ShouldBeDifferent()
+	{
+		ShadowClassifier.Classify(View(Verdict.CantVerify), View(Verdict.Pay)).Should().Be(ComparisonClass.Different);
+	}
+
+	/// <summary>
+	/// A source failure on a side that still answers does not make the pair not comparable.
+	/// </summary>
+	[Fact]
+	public void Classify_WhenASourceFailedButTheSideAnswered_ShouldCompareTheAnswers()
+	{
+		ShadowClassifier.Classify(View(sourceFailed: true), View()).Should().Be(ComparisonClass.Same);
 	}
 
 	/// <summary>
@@ -55,6 +85,18 @@ public sealed class ShadowClassifierTests
 		ShadowClassifier.Classify(View(), View(zone: "z2")).Should().Be(ComparisonClass.Different);
 		ShadowClassifier.Classify(View(), View(tariff: "1 EUR")).Should().Be(ComparisonClass.Different);
 		ShadowClassifier.Classify(View(), View(detail: "other", notes: ["x"])).Should().Be(ComparisonClass.Different);
+	}
+
+	/// <summary>
+	/// The view of an answer records whether the engine met a source failure.
+	/// </summary>
+	[Fact]
+	public void From_ShouldRecordWhetherASourceFailed()
+	{
+		var decision = SpotDecision.CantVerify("Could not reach X (down).");
+
+		ShadowView.From(new EngineAnswer(decision, ["down"]), ["down"]).CannotVerifyBecauseOfASource.Should().BeTrue();
+		ShadowView.From(new EngineAnswer(decision, []), []).CannotVerifyBecauseOfASource.Should().BeFalse();
 	}
 
 	/// <summary>
@@ -78,10 +120,11 @@ public sealed class ShadowClassifierTests
 	/// <param name="tariff">The tariff.</param>
 	/// <param name="detail">The detail.</param>
 	/// <param name="notes">The notes.</param>
+	/// <param name="sourceFailed">Whether a source of the engine failed.</param>
 	/// <returns>The view.</returns>
-	private static ShadowView View(Verdict verdict = Verdict.Pay, string? zone = "z1", string? tariff = null, string detail = "Rue X", IReadOnlyList<string>? notes = null)
+	private static ShadowView View(Verdict verdict = Verdict.Pay, string? zone = "z1", string? tariff = null, string detail = "Rue X", IReadOnlyList<string>? notes = null, bool sourceFailed = false)
 	{
-		return new ShadowView(verdict, zone, tariff, detail, notes ?? []);
+		return new ShadowView(verdict, zone, tariff, detail, notes ?? [], sourceFailed);
 	}
 	#endregion
 }

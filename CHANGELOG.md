@@ -16,7 +16,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   on the allow-list (the new secret file `admin_subjects`, one Google `sub` per line, empty until filled) can list the
   areas and their schedules, change or pause a schedule, ask for a refresh job to run now with a `requestId` (a repeat
   of the same `requestId` starts nothing a second time), read the runs, the datasets, the source health and the alerts,
-  and approve a rejected dataset (refused with `409` when it is older than the published one) or discard it, all under `/api/v1/admin` with a limit of 60 requests a minute. A schedule needs a five-field numeric cron
+  and approve a rejected dataset (refused with `409` when it is older than the published one) or discard it, all under
+  `/api/v1/admin` with a limit of 60 requests a minute. A schedule needs a five-field numeric cron
   expression with runs at least 5 minutes apart; anything else is refused with `400`. The
   anonymous `GET /health/data` answers `200` when every dataset is fresh and `503` otherwise. The City documents check
   and the new `shadow` service have their own dead-man files, `deadman_check_city_documents_url` and
@@ -184,6 +185,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The shadow comparison counts a question both engines cannot verify for the same reason in the question itself (no
+  residents' card) as `Same`; only a side whose source failed or is not fresh makes a pair `NotComparable`. Before,
+  every no-card question was `NotComparable`, so the two-week check could never reach 90 % comparable. Rows stored on
+  2026-12-04 keep their old class (runbook, "The shadow comparison").
 - Parking alerts no longer fire while you sit at home or walk: a trip now counts only after 30 seconds at driving speed
   and 300 m from where it began (or an "in a vehicle" signal from the phone, 15 seconds and 300 m), positions worse than
   25 m and impossible speeds are ignored, a stop in a tunnel or an underground car park is no parking, and one stop is

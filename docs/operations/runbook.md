@@ -81,7 +81,8 @@ the key (ADR-0029), and in Production it refuses to start without it. Check that
 `trusted_proxies`.
 
 The script also creates the secrets of the sign-in, each once (a rerun keeps it; a file that exists but is empty
-stops the script, because a new value would orphan the accounts or sign everyone out; restore it from its copy), owner uid 1654, mode 0400, and
+stops the script, because a new value would orphan the accounts or sign everyone out; restore it from its copy), owner
+uid 1654, mode 0400, and
 the API reads them as the settings named in brackets: `secrets/app/token_signing_key_current.pem` (a P-256 private key,
 `Tokens__SigningKeys__Current`), `secrets/app/token_signing_key_previous.pem` (empty until the first rotation,
 `Tokens__SigningKeys__Previous`) and `secrets/app/subject_hash_key` (32 random bytes in base64,
@@ -106,9 +107,11 @@ registered in the project of the Web client the build uses. Read the APK's finge
 
 It creates two more secrets for the encrypted account profiles (ADR-0032), owner uid 1654, mode 0400:
 `secrets/app/profile_key_current` (32 random bytes in base64, `Profiles__Keys__Current`) and `secrets/app/profile_key_previous`
-(empty, `Profiles__Keys__Previous`; there is no rotation of the profile key yet). In Production the API refuses to start without
+(empty, `Profiles__Keys__Previous`; there is no rotation of the profile key yet). In Production the API refuses to start
+without
 the current key. **Copy `profile_key_current` on paper now and keep it offline:** losing it makes every stored profile unreadable.
-The same rule holds as for the other secrets: run `provision.sh` from the branch on the server before the pull request is merged.
+The same rule holds as for the other secrets: run `provision.sh` from the branch on the server before the pull request
+is merged.
 
 It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords `secrets/postgres/pt_jobs_password`
 and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
@@ -254,7 +257,8 @@ The outlines come from the same UrbIS host as the address points, so the egress 
 `bruxelles`. Each layer is read page by page with a filter on the server (`cql_filter`: the zone name `BRUXELLES` for
 the zones, the national code `21004` for the spaces, the UrbIS id `7400` for the address points) and no box; about
 6,700, 42,800 and 36,200 features. The first run after the release is the scheduled one at 02:45 (the host has no
-run-now button before the admin app, stage S8; ask for a run through the admin API, see "Run now"), after the region run of 02:30. Until then the zones, spaces and address points
+run-now button before the admin app, stage S8; ask for a run through the admin API, see "Run now"), after the region run
+of 02:30. Until then the zones, spaces and address points
 answer `503` stale and the mailles `503` until the region run has published them. After the first run, check the three
 sources of `bruxelles` in the `published_datasets` query above and read `memory.peak` of the run line (`docker compose
 logs jobs | grep "bruxelles"`): it must stay clearly below the 288 MB limit of the jobs container; if it does not, lower
@@ -283,12 +287,14 @@ of the source: `City.Unavailable` or `City.Timeout` is retried twice (after 5 an
 address answers 404 or 403, so the City moved or removed a document) and `City.BadResponse` (the address answers a page
 that is not a PDF) are not retried. Both leave the previous dataset published until it goes stale, so open the address
 in a browser and, if the document really moved, update `city-sectors.json` with `tools/build_city_sectors.py`. The
-check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the refresh"); it has no alert yet.
+check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the
+refresh"); it has no alert yet.
 
 ### Dead-man checks of the refresh
 
 The four files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url` and
-`deadman_check_city_documents_url` in the secrets folder hold one https address each (mode 0400, owner uid 1654). The jobs host reads them at start-up and pings
+`deadman_check_city_documents_url` in the secrets folder hold one https address each (mode 0400, owner uid 1654). The
+jobs host reads them at start-up and pings
 the address after every run that succeeded, never after a failed run; a missing or empty file means no ping. The address
 is never logged: the HTTP client of the ping has its logging removed. Restart the jobs host after changing a file. The
 files are mounted into the container by the egress firewall change (pull request 7a).
@@ -386,12 +392,16 @@ docker compose ps shadow
 docker compose logs --tail 20 shadow | grep "Shadow run"
 ```
 
-A line `Shadow run stored 39 comparisons` per hour is a healthy run (13 points, 3 cards). A `Shadow run failed` line with an
+A line `Shadow run stored 39 comparisons` per hour is a healthy run (13 points, 3 cards). A `Shadow run failed` line
+with an
 exception is a failed run: no row is stored and no ping is sent, so the dead-man check raises the alarm after its
 period. `Shadow:RunOnStart=true` (a setting, never in production) makes the host run once at start.
 
 The classes of a pair are `Same` (verdict, zone, tariff, detail and notes agree), `Lag` (only the notes differ),
-`NotComparable` (either side cannot verify, for example a source that is not published) and `Different`.
+`NotComparable` (a side cannot verify because one of its sources failed or is not fresh, for example a source
+that is not published) and `Different`. A CantVerify that comes from the question itself, such as the answer to ask
+for a residents' card when the question has none, is compared like any other answer: the same answer on both sides
+is `Same`. Rows stored before this rule (2026-12-04) classed those pairs as `NotComparable`.
 
 ### The two-week pass rule
 
@@ -441,7 +451,7 @@ never accept, so other applications' rules keep applying.
 | The host's upstream DNS resolvers on port 53 | Passes |
 | The host itself: its public address, any bridge gateway, any port another application publishes | Dropped (raw table, before Docker's DNAT) |
 | Another container, a private or special-purpose range, a Docker subnet, `169.254.169.254` | Dropped |
-| Any other port or protocol, and all IPv6 | Dropped (logged, 5 a minute, prefix `pt-egress-drop: `) |
+| Any other port or protocol, and all IPv6 | Dropped (logged, 5 a minute, prefix `pt-egress-drop:` and a space) |
 
 The program is `/usr/local/sbin/pt-egress-firewall`. `parking-tracker-egress-firewall.service` runs `apply` at boot,
 whenever Docker starts and, through `parking-tracker-egress-firewall.timer`, every 5 minutes, so the rules come back
@@ -490,13 +500,13 @@ caddy_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} 
 # pass: curl exit 0 (any HTTP status). blocked: exit 28, a connect timeout, because the rules drop silently; any other
 # exit code means the target answered and the rule did not hold.
 probe() {
-	local expected=$1 url=$2 code result
-	docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges "$curl_image" \
-		-sS -o /dev/null --connect-timeout 5 --max-time 10 "$url" >/dev/null 2>&1
-	code=$?
-	result=FAIL
-	if [[ $expected == pass && $code -eq 0 ]] || [[ $expected == blocked && $code -eq 28 ]]; then result=OK; fi
-	printf '%-4s %-7s exit %-3s %s\n' "$result" "$expected" "$code" "$url"
+  local expected=$1 url=$2 code result
+  docker run --rm --network "$net" --read-only --cap-drop ALL --security-opt no-new-privileges "$curl_image" \
+    -sS -o /dev/null --connect-timeout 5 --max-time 10 "$url" >/dev/null 2>&1
+  code=$?
+  result=FAIL
+  if [[ $expected == pass && $code -eq 0 ]] || [[ $expected == blocked && $code -eq 28 ]]; then result=OK; fi
+  printf '%-4s %-7s exit %-3s %s\n' "$result" "$expected" "$code" "$url"
 }
 probe pass https://data.mobility.brussels/geoserver/ows
 probe pass https://api.mobility.brussels/
@@ -620,7 +630,8 @@ free -h
 
 The jobs host has 288 MB (workstation GC, `DOTNET_GCConserveMemory=7`); the sum of the limits is 928 MB. The smoke job
 of each `backend.yml` run writes the same figures to its summary; stage S6 compares them with a full refresh, and
-measures the jobs host after its first deployment. A container that reaches its limit is restarted by Docker; raising a limit is an owner decision, not a fix.
+measures the jobs host after its first deployment. A container that reaches its limit is restarted by Docker; raising a
+limit is an owner decision, not a fix.
 
 ## Rotate a secret
 
