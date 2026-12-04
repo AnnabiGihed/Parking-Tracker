@@ -9,9 +9,9 @@ namespace ParkingTracker.RefreshJobs.Tests.Features.Scheduling;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Tests for the synchronization of the recurring jobs with the schedules of the coverage areas (architecture 5.6) on a real
-///              database, run as <c>pt_jobs</c>: the region, roadworks, cleanup and heartbeat jobs are registered in Brussels time with
-///              the cron of their area, a disabled schedule removes its job, a job the host does not know is removed, and the jobs of the
-///              municipality areas are not registered yet.
+///              database, run as <c>pt_jobs</c>: the region, roadworks, City of Brussels, cleanup and heartbeat jobs are registered in Brussels time with
+///              the cron of their area, a disabled schedule removes its job, a job the host does not know is removed, the daily job of the City of
+///              Brussels is registered from its schedule, and its City documents job is not registered yet.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
 public sealed class RecurringJobSyncTests
@@ -36,17 +36,18 @@ public sealed class RecurringJobSyncTests
 
 	#region Synchronization Tests
 	/// <summary>
-	/// Verifies that the host registers exactly the four recurring jobs in Brussels time with the cron of the area schedules.
+	/// Verifies that the host registers exactly the five recurring jobs in Brussels time with the cron of the area schedules.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Start_ShouldRegisterRegionRoadworksCleanupAndHeartbeatInBrusselsTime()
+	public async Task Start_ShouldRegisterRegionRoadworksBruxellesCleanupAndHeartbeatInBrusselsTime()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 
 		await harness.StartAsync();
 
-		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:roadworks", "cleanup:snapshots", "heartbeat");
+		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:roadworks", "refresh:bruxelles", "cleanup:snapshots", "heartbeat");
+		(await FieldAsync(harness, "refresh:bruxelles", "Cron")).Should().Be("45 2 * * *");
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("30 2 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
 		(await FieldAsync(harness, "cleanup:snapshots", "Cron")).Should().Be("10 5 * * *");
@@ -69,7 +70,7 @@ public sealed class RecurringJobSyncTests
 
 		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
-		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "cleanup:snapshots", "heartbeat");
+		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:bruxelles", "cleanup:snapshots", "heartbeat");
 	}
 
 	/// <summary>
@@ -90,18 +91,18 @@ public sealed class RecurringJobSyncTests
 	}
 
 	/// <summary>
-	/// Verifies that the jobs of the city area, which later pull requests bring, are not registered.
+	/// Verifies that the City documents job of the city area, which a later pull request brings, is not registered.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Start_ShouldNotRegisterTheBruxellesJobsYet()
+	public async Task Start_ShouldNotRegisterTheCityDocumentsJobYet()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 
 		await harness.StartAsync();
 
-		(await Registered(harness)).Should().NotContain(id => id.Contains("bruxelles", StringComparison.Ordinal) || id.Contains("document", StringComparison.Ordinal));
-		(await Registered(harness)).Should().HaveCount(4);
+		(await Registered(harness)).Should().NotContain(id => id.Contains("document", StringComparison.Ordinal));
+		(await Registered(harness)).Should().HaveCount(5);
 	}
 	#endregion
 

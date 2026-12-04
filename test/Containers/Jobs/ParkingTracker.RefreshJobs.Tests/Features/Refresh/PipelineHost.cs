@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.FinishRefreshRun;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.RefreshJobs.Features.Hosting;
@@ -15,7 +16,7 @@ namespace ParkingTracker.RefreshJobs.Tests.Features.Refresh;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Starts the real jobs host with the recorded upstream in place of the network, a page size of two and a request limit
-///              of 300 milliseconds, on a database under the rights of <c>pt_jobs</c>, and runs the plans of the region on it. The tests
+///              of 300 milliseconds, on a database under the rights of <c>pt_jobs</c>, and runs the plans of the region and of the City of Brussels on it. The tests
 ///              read what the run left in the database as the superuser.
 /// </summary>
 internal sealed class PipelineHost : IAsyncDisposable
@@ -104,6 +105,12 @@ internal sealed class PipelineHost : IAsyncDisposable
 	/// <param name="started">Receives the identifier of the run once it started, or <see langword="null"/>.</param>
 	/// <returns>How the run ended.</returns>
 	public Task<Result<FinishedRun>> RunRegionAsync(Guid? retryOf = null, Action<Guid>? started = null) => RunAsync(RefreshPlan.Region, retryOf, started);
+
+	/// <summary>
+	/// Runs the daily plan of the City of Brussels once.
+	/// </summary>
+	/// <returns>How the run ended.</returns>
+	public Task<Result<FinishedRun>> RunBruxellesAsync() => RunAsync(RefreshPlan.Municipality(AreaCode.Create("bruxelles").Value), null, null);
 
 	/// <summary>
 	/// Runs the roadworks plan of the region once.

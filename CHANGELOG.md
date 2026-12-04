@@ -12,6 +12,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server's jobs host now also refreshes the City of Brussels on its own (stage S6, pull request 8b). Every day at
+  02:45 it reads the street surfaces, the reserved spaces and the address points of the City, each from its layer with a
+  filter on the municipality instead of a map box, and publishes them as the other datasets are published. The mailles
+  move to the daily region job, because their codes cross the borders of the municipalities, so the mailles box answer
+  and the card-form options now come from the region dataset. The City has its own dead-man check, the new secret file
+  `deadman_refresh_bruxelles_url`: run `provision.sh` from the branch on the server before the release. The phone app does
+  not change yet, because it does not read the server data before stage S9.
+
 - The server now knows which municipalities a map box touches (stage S6, pull request 8a). The daily region job also
   reads the outlines of the 19 municipalities from UrbIS, and the answers for street surfaces, reserved spaces, mailles
   and address points check the data of exactly the municipalities whose outline the box touches (grown by 50 metres):

@@ -213,7 +213,7 @@ public sealed class RefreshPipeline
 	{
 		try
 		{
-			var result = await SendAsync(new PublishDatasetCommand(runId, plan.AreaCode, downloads.Create(source)), cancellationToken).ConfigureAwait(false);
+			var result = await SendAsync(new PublishDatasetCommand(runId, plan.AreaCode, downloads.Create(plan.AreaCode, source)), cancellationToken).ConfigureAwait(false);
 			if (result.IsFailure)
 			{
 				RefreshRunLog.SourceNotPublished(logger, null, source, result.Error.Code);

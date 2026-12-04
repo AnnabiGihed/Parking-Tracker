@@ -1,3 +1,4 @@
+using System.Globalization;
 using ParkingTracker.Domain.Features.CoverageAreas.Errors;
 using Pivot.Framework.Domain.Shared;
 
@@ -23,6 +24,21 @@ public sealed record AreaCode
 	/// The longest code accepted.
 	/// </summary>
 	private const int MaximumLength = 40;
+
+	/// <summary>
+	/// The UrbIS identifier of the first municipality, Anderlecht.
+	/// </summary>
+	private const int UrbisIdBase = 7100;
+
+	/// <summary>
+	/// The step between the UrbIS identifiers of two consecutive national codes.
+	/// </summary>
+	private const int UrbisIdStep = 100;
+
+	/// <summary>
+	/// The national code of the first municipality, Anderlecht.
+	/// </summary>
+	private const int FirstNationalCode = 21001;
 	#endregion
 
 	#region Static Instances
@@ -68,6 +84,18 @@ public sealed record AreaCode
 	/// Gets a value indicating whether the code is the one of the region area.
 	/// </summary>
 	public bool IsRegion => string.Equals(Value, RegionValue, StringComparison.Ordinal);
+
+	/// <summary>
+	/// Gets the national (NIS) code of the municipality, for example <c>21004</c>, or <see langword="null"/> for the region and for a
+	/// code that is not one of the 19 municipalities.
+	/// </summary>
+	public string? NationalCode => MunicipalityByNationalCode.FirstOrDefault(pair => string.Equals(pair.Value, Value, StringComparison.Ordinal)).Key;
+
+	/// <summary>
+	/// Gets the UrbIS identifier of the municipality, <c>7100 + 100 x (national code - 21001)</c>, or <see langword="null"/> when
+	/// <see cref="NationalCode"/> is.
+	/// </summary>
+	public int? UrbisId => NationalCode is { } national ? UrbisIdBase + (UrbisIdStep * (int.Parse(national, CultureInfo.InvariantCulture) - FirstNationalCode)) : null;
 	#endregion
 
 	#region Constructors

@@ -54,6 +54,48 @@ public sealed class PagedRequestsTests
 	}
 	#endregion
 
+	#region Filtered Page Tests
+	/// <summary>
+	/// Verifies the exact address of a filtered page: the filter is URL-encoded and replaces the box.
+	/// </summary>
+	[Fact]
+	public void FilteredPage_ShouldBuildTheSortedPageRequestWithAnEncodedFilter()
+	{
+		SourceRequests.FilteredPage(WfsLayer.AddressPoints, "mu_id=7400", 5000, 5000).Should().Be(
+			$"https://data.mobility.brussels/geoserver/bm_urbis/wfs?{Prefix}&typeNames=bm_urbis:urbadm_adpt&srsName=EPSG:3857&propertyName=adrn,geom,ogc_fid,mu_id&sortBy=ogc_fid+ASC&startIndex=5000&count=5000&cql_filter=mu_id%3D7400");
+	}
+
+	/// <summary>
+	/// Verifies that the quotes of a text filter are encoded and that no box is sent.
+	/// </summary>
+	[Fact]
+	public void FilteredPage_WithATextFilter_ShouldEncodeTheQuotesAndSendNoBox()
+	{
+		var address = SourceRequests.FilteredPage(WfsLayer.Zones, "mu_name_fr='BRUXELLES'", 0, 100);
+
+		address.Should().EndWith("&cql_filter=mu_name_fr%3D%27BRUXELLES%27");
+		address.Should().NotContain("bbox=");
+	}
+
+	/// <summary>
+	/// Verifies that an empty filter, a start index below zero and a page size outside 1 to 5000 are refused.
+	/// </summary>
+	/// <param name="filter">The filter.</param>
+	/// <param name="startIndex">The start index.</param>
+	/// <param name="pageSize">The page size.</param>
+	[Theory]
+	[InlineData("", 0, 10)]
+	[InlineData("mu_id=7400", -1, 10)]
+	[InlineData("mu_id=7400", 0, 0)]
+	[InlineData("mu_id=7400", 0, 5001)]
+	public void FilteredPage_OutOfRange_ShouldThrow(string filter, int startIndex, int pageSize)
+	{
+		var act = () => SourceRequests.FilteredPage(WfsLayer.Zones, filter, startIndex, pageSize);
+
+		act.Should().Throw<ArgumentException>();
+	}
+	#endregion
+
 	#region Page Tests
 	/// <summary>
 	/// Verifies the exact address of a page of a layer without a property list.

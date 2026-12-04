@@ -7,8 +7,8 @@ namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Maps the job of an area to the recurring job that serves it. This pull request serves the two jobs of the region; any
-///              other pair, such as a municipality or the City documents, is served by a later pull request and maps to nothing.
+/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the two jobs of the region and the daily job of each
+///              of the 19 municipalities; any other pair, such as the City documents, is served by a later pull request and maps to nothing.
 /// </summary>
 public static class RecurringJobCatalog
 {
@@ -34,20 +34,35 @@ public static class RecurringJobCatalog
 	/// </summary>
 	/// <param name="areaCode">The code of the area.</param>
 	/// <param name="job">The refresh job.</param>
-	/// <returns>The registration, or <see langword="null"/> when a later pull request serves the pair.</returns>
+	/// <returns>The registration, or <see langword="null"/> when no job serves the pair.</returns>
 	public static RecurringJobRegistration? Find(string areaCode, RefreshJob job)
 	{
-		if (!string.Equals(areaCode, AreaCode.RegionValue, StringComparison.Ordinal))
+		if (string.Equals(areaCode, AreaCode.RegionValue, StringComparison.Ordinal))
 		{
-			return null;
+			return job switch
+			{
+				RefreshJob.Daily => Region,
+				RefreshJob.Roadworks => Roadworks,
+				_ => null,
+			};
 		}
 
-		return job switch
-		{
-			RefreshJob.Daily => Region,
-			RefreshJob.Roadworks => Roadworks,
-			_ => null,
-		};
+		return job == RefreshJob.Daily && AreaCode.Create(areaCode) is { IsSuccess: true } code && code.Value.NationalCode is not null
+			? Municipality(code.Value.Value)
+			: null;
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Makes the registration of the daily refresh of a municipality.
+	/// </summary>
+	/// <param name="areaCode">The code of the municipality.</param>
+	/// <returns>The registration.</returns>
+	private static RecurringJobRegistration Municipality(string areaCode)
+	{
+		var id = MunicipalityRefreshJob.RecurringJobIdOf(areaCode);
+		return new RecurringJobRegistration(id, (manager, cron, options) => manager.AddOrUpdate<MunicipalityRefreshJob>(id, job => job.RunAsync(areaCode, null, CancellationToken.None), cron, options));
 	}
 	#endregion
 }

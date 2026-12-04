@@ -14,9 +14,10 @@
 #      and the single sudoers line;
 #   4. creates /opt/apps/parking-tracker and the secret files: database passwords generated here (they never leave
 #      the server), including the pt_jobs and pt_shadow passwords and the connection string of each host, the empty
-#      dead-man files deadman_refresh_region_url and deadman_refresh_roadworks_url that the owner fills (an empty, no
-#      longer used deadman_refresh_url is deleted), the proxy key, the token signing keys and the subject hash key (each
-#      generated once, never rotated by a rerun) and the GHCR read token, typed at a prompt;
+#      dead-man files deadman_refresh_region_url, deadman_refresh_roadworks_url and deadman_refresh_bruxelles_url
+#      that the owner fills (an empty, no longer used deadman_refresh_url is deleted), the proxy key, the token
+#      signing keys and the subject hash key (each generated once, never rotated by a rerun) and the GHCR read
+#      token, typed at a prompt;
 #   5. writes the Parking Tracker block into the shared Caddyfile between its marker lines, with the proxy key and the
 #      privacy notice (deploy/site/privacy-notice.html) in place of their placeholders (pt_caddy_block.py), validates
 #      and reloads Caddy, and restores the previous file when Caddy rejects it;
@@ -233,10 +234,10 @@ write_connection() {
 }
 
 # Creates the dead-man URL files that are missing, empty: one file per refresh job, read by the jobs host as DeadMan:Region
-# and DeadMan:Roadworks. The owner writes the URL of the check into each (owner uid 1654, mode 0400). An empty file means
-# that no ping is sent; a rerun keeps the content.
+# DeadMan:Roadworks and DeadMan:Bruxelles. The owner writes the URL of the check into each (owner uid 1654,
+# mode 0400). An empty file means that no ping is sent; a rerun keeps the content.
 create_dead_man_files() {
-	local name names=(deadman_refresh_region_url deadman_refresh_roadworks_url)
+	local name names=(deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url)
 	for name in "${names[@]}"; do
 		if [[ ! -e $SECRETS_DIR/app/$name ]]; then
 			write_secret "$SECRETS_DIR/app/$name" "$DOTNET_APP_UID" ""

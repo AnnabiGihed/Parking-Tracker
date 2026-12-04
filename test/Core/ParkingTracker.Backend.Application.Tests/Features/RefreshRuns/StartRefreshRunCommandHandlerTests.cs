@@ -67,7 +67,7 @@ public sealed class StartRefreshRunCommandHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Attempt.Should().Be(1);
-		result.Value.RequiredSources.Should().BeEquivalentTo([SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines]);
+		result.Value.RequiredSources.Should().BeEquivalentTo([SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles]);
 		await runs.Received(1).AddAsync(Arg.Is<RefreshRun>(run => run.Job == RefreshJob.Daily && run.Id.Value == result.Value.RunId), Arg.Any<CancellationToken>());
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 	}

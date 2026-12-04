@@ -8,12 +8,12 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : What one refresh job does: the area, the job of the area, the sources in the order they are downloaded, and the key
-///              of its dead-man check. The region has two plans, the daily one and the roadworks one.
+///              of its dead-man check. The region has two plans, the daily one and the roadworks one; a municipality has its daily plan.
 /// </summary>
 /// <param name="AreaCode">The code of the area.</param>
 /// <param name="Job">The refresh job of the area.</param>
 /// <param name="Sources">The sources, in download order.</param>
-/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c> or <c>Roadworks</c>.</param>
+/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c>, <c>Roadworks</c> or the area code of a municipality.</param>
 public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<SourceKind> Sources, string DeadManKey)
 {
 	#region Static Instances
@@ -23,13 +23,28 @@ public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<
 	public static readonly GeoBox RegionEnvelope = new(50.75, 4.23, 50.93, 4.49);
 
 	/// <summary>
-	/// The daily refresh of the region: the rules, the car parks, the chargers and the outlines of the municipalities.
+	/// The daily refresh of the region: the rules, the car parks, the chargers, the outlines of the municipalities and the mailles.
 	/// </summary>
-	public static readonly RefreshPlan Region = new(RegionArea.RegionValue, RefreshJob.Daily, [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines], "Region");
+	public static readonly RefreshPlan Region = new(RegionArea.RegionValue, RefreshJob.Daily, [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles], "Region");
 
 	/// <summary>
 	/// The hourly refresh of the roadworks and traffic events of the region.
 	/// </summary>
 	public static readonly RefreshPlan Roadworks = new(RegionArea.RegionValue, RefreshJob.Roadworks, [SourceKind.Works], "Roadworks");
+	#endregion
+
+	#region Factory Methods
+	/// <summary>
+	/// Creates the daily refresh of a municipality: the zones, the spaces and the address points, with the area code as the key of
+	/// its dead-man check.
+	/// </summary>
+	/// <param name="areaCode">The code of the municipality.</param>
+	/// <returns>The plan.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> is <see langword="null"/>.</exception>
+	public static RefreshPlan Municipality(RegionArea areaCode)
+	{
+		ArgumentNullException.ThrowIfNull(areaCode);
+		return new RefreshPlan(areaCode.Value, RefreshJob.Daily, [SourceKind.Zones, SourceKind.Spaces, SourceKind.AddressPoints], areaCode.Value);
+	}
 	#endregion
 }

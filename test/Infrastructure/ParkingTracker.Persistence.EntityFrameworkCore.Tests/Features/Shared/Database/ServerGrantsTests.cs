@@ -52,6 +52,10 @@ public sealed class ServerGrantsTests
 		["car_parks"] = "INSERT",
 		["charging_points"] = "INSERT",
 		["area_outlines"] = "INSERT",
+		["sector_mailles"] = "INSERT",
+		["zone_surfaces"] = "INSERT",
+		["reserved_spaces"] = "INSERT",
+		["address_points"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};

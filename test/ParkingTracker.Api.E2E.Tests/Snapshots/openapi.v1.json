@@ -1088,7 +1088,7 @@
           "Parking data"
         ],
         "summary": "Get the maille options of a municipality",
-        "description": "Returns one option per zone code of the published mailles of the municipality, for the card form. A municipality with no published mailles answers 503 like data that is not fresh. Same caching and 503 rule as the zones. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns one option per zone code of the published mailles of the region, for the card form; the municipality must be a valid area code and the caller keeps the codes of its own municipality, because maille codes cross municipal borders. No published mailles answers 503 like data that is not fresh. Same caching and 503 rule as the zones. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getMailleOptions",
         "parameters": [
           {

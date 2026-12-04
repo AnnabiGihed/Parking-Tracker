@@ -43,10 +43,12 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `RefreshJobs:Upstream:TileSpanDegrees` | `0.30` | no | The largest side of a tile in degrees (at least 0.26); at 0.30 the region is one tile |
 | `DeadMan:Region` | none | yes | The https address pinged after each succeeded `refresh:region` run; when empty, the host reads the file `deadman_refresh_region_url` |
 | `DeadMan:Roadworks` | none | yes | The https address pinged after each succeeded `refresh:roadworks` run; when empty, the host reads the file `deadman_refresh_roadworks_url` |
+| `DeadMan:Bruxelles` | none | yes | The https address pinged after each succeeded `refresh:bruxelles` run; when empty, the host reads the file `deadman_refresh_bruxelles_url` |
 
-The files `deadman_refresh_region_url` and `deadman_refresh_roadworks_url` of the server's secrets folder are mounted on
-the jobs host as `DeadMan:Region` and `DeadMan:Roadworks` (S6 pull request 7a). When those keys are empty the host also
-reads `/run/secrets/deadman_refresh_region_url` and `/run/secrets/deadman_refresh_roadworks_url`. A missing or empty
+The files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url` and `deadman_refresh_bruxelles_url` of the server's
+secrets folder are mounted on the jobs host as `DeadMan:Region`, `DeadMan:Roadworks` and `DeadMan:Bruxelles` (S6 pull
+requests 7a and 8b). When those keys are empty the host also reads `/run/secrets/deadman_refresh_region_url`,
+`/run/secrets/deadman_refresh_roadworks_url` and `/run/secrets/deadman_refresh_bruxelles_url`. A missing or empty
 value, or an address that is not https, means no ping; the address is never written to a log. The older file
 `deadman_refresh_url` is not read.
 

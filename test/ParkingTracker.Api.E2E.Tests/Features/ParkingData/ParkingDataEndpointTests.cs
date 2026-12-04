@@ -292,7 +292,7 @@ public sealed class ParkingDataEndpointTests
 		var recent = DateTimeOffset.UtcNow.AddHours(-1);
 		await seeder.PublishOutlinesAsync(recent, "bruxelles");
 		await seeder.PublishSpacesAsync("bruxelles", recent);
-		await seeder.PublishMaillesAsync("bruxelles", recent);
+		await seeder.PublishMaillesAsync("region", recent);
 		await seeder.PublishAddressPointsAsync("bruxelles", recent);
 
 		using var spaces = await ReadAsync(await GetAsync(harness, "/api/v1/reserved-spaces?bbox=" + ParkingDataSeeder.Box, device.AccessToken));
@@ -305,16 +305,18 @@ public sealed class ParkingDataEndpointTests
 	}
 
 	/// <summary>
-	/// Verifies that the options of a municipality are one per zone code and that another municipality has none (503).
+	/// Verifies that the options are one per zone code of the region mailles for any valid municipality, that they are 503 until the
+	/// mailles are published, and that a code that is not an area code is 400.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Get_MailleOptions_ShouldAnswerOneOptionPerZoneCodeForTheMunicipality()
+	public async Task Get_MailleOptions_ShouldAnswerOneOptionPerZoneCodeOfTheRegionMailles()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
-		await seeder.PublishMaillesAsync("ixelles", DateTimeOffset.UtcNow.AddHours(-1));
+		var unpublished = await GetAsync(harness, "/api/v1/mailles/options?municipality=ixelles", device.AccessToken);
+		await seeder.PublishMaillesAsync("region", DateTimeOffset.UtcNow.AddHours(-1));
 
 		var known = await GetAsync(harness, "/api/v1/mailles/options?municipality=ixelles", device.AccessToken);
 		var other = await GetAsync(harness, "/api/v1/mailles/options?municipality=uccle", device.AccessToken);
@@ -324,7 +326,8 @@ public sealed class ParkingDataEndpointTests
 		known.StatusCode.Should().Be(HttpStatusCode.OK);
 		using var body = await ReadAsync(known);
 		body.RootElement.GetProperty("options").EnumerateArray().Select(option => option.GetProperty("zoneCode").GetString()).Should().Equal("A1", "B2");
-		other.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+		unpublished.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+		other.StatusCode.Should().Be(HttpStatusCode.OK);
 		invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 		region.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 	}
