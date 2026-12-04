@@ -34,11 +34,11 @@ GRANT SELECT, INSERT, UPDATE ON TABLE coverage_areas, published_datasets TO pt_j
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE refresh_runs, dataset_snapshots TO pt_jobs;
 GRANT SELECT, INSERT ON TABLE source_fetches TO pt_jobs;
 -- COPY of the region sources (S6 PR 7, PR 8a: the municipality outlines, PR 8b: the mailles) and of the municipality
--- sources (PR 8b: the zones, the spaces and the address points of the City of Brussels). The cascade of a deleted
--- snapshot and the foreign key checks run as the owner of the tables, so the jobs role needs no DELETE or SELECT on
--- the row tables.
+-- sources (PR 8b: the zones, the spaces and the address points of the City of Brussels; PR 8c: the fingerprints of the City
+-- documents). The cascade of a deleted snapshot and the foreign key checks run as the owner of the tables, so the jobs
+-- role needs no DELETE or SELECT on the row tables.
 GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_outlines, sector_mailles,
-	zone_surfaces, reserved_spaces, address_points TO pt_jobs;
+	zone_surfaces, reserved_spaces, address_points, official_documents TO pt_jobs;
 
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;

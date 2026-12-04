@@ -22,7 +22,7 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// Purpose     : Builds the download of each source (architecture 5.6, section 6.2 of the design). Region sources: the rules from the rules API
 ///              (pages of 500), the car parks and the chargers from their layers, the outlines of the municipalities from UrbIS
 ///              (refused unless all 19 come exactly once), and the works from the roadworks layer followed by the traffic events
-///              layer, in one dataset, and the mailles in one untiled layer. Municipality sources: the zones, the spaces and the address points, each one
+///              layer, in one dataset, and the mailles in one untiled layer. The City documents of the City of Brussels are read one by one and fingerprinted. Municipality sources: the zones, the spaces and the address points, each one
 ///              layer filtered on the server by the municipality, with no box. The envelope is cut into tiles with the shared tiler; at the default span the
 ///              region is one tile, so no feature can come twice. A download is new for every run and must not be reused.
 /// </summary>
@@ -33,6 +33,11 @@ public sealed class SourceDownloads
 	/// The page size of the rules API.
 	/// </summary>
 	private const int RulesPageSize = 500;
+
+	/// <summary>
+	/// The code of the City of Brussels, the area of the City documents.
+	/// </summary>
+	private const string BruxellesCode = "bruxelles";
 	#endregion
 
 	#region Fields
@@ -83,6 +88,11 @@ public sealed class SourceDownloads
 	public IDatasetDownload Create(string areaCode, SourceKind source)
 	{
 		ArgumentNullException.ThrowIfNull(areaCode);
+		if (source == SourceKind.CityDocuments)
+		{
+			return CityDocuments(areaCode);
+		}
+
 		var area = AreaCode.Create(areaCode);
 		if (area.IsFailure)
 		{
@@ -94,6 +104,19 @@ public sealed class SourceDownloads
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Creates the download of the City documents, the documents of the City of Brussels only.
+	/// </summary>
+	/// <param name="areaCode">The code of the area.</param>
+	/// <returns>The new download.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The area is not the City of Brussels.</exception>
+	private CityDocumentsDownload CityDocuments(string areaCode)
+	{
+		return string.Equals(areaCode, BruxellesCode, StringComparison.Ordinal)
+			? new CityDocumentsDownload(CityDocumentSources.Urls, reader, timeouts.Download)
+			: throw new ArgumentOutOfRangeException(nameof(areaCode), areaCode, "The City documents are only downloaded for the City of Brussels.");
+	}
+
 	/// <summary>
 	/// Creates the download of a region source.
 	/// </summary>

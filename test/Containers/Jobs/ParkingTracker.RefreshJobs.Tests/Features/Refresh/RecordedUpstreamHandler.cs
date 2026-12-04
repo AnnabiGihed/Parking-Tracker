@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using ParkingTracker.RefreshJobs.Features.Refresh;
 
 namespace ParkingTracker.RefreshJobs.Tests.Features.Refresh;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Replays recorded upstream answers in place of the network. A page is found by the layer in the address and its start
+/// Purpose     : Replays recorded upstream answers in place of the network. The City documents are answered by file name. A page is found by the layer in the address and its start
 ///              index or offset; a page that was not recorded answers 404. A reply can be an answer, a delay (which ends when the call is
 ///              cancelled, so it models a service that does not answer) or an exception. It counts the requests, keeps their addresses and
 ///              measures the most requests in flight at once.
@@ -19,7 +20,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <summary>
 	/// The hosts the pipeline may ask; a request to any other host fails the test.
 	/// </summary>
-	private static readonly string[] KnownHosts = ["api.mobility.brussels", "data.mobility.brussels", "ows.parking.brussels"];
+	private static readonly string[] KnownHosts = ["api.mobility.brussels", "data.mobility.brussels", "ows.parking.brussels", "www.bruxelles.be"];
 
 	/// <summary>
 	/// The part of an address that names each layer.
@@ -36,6 +37,11 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// The replies by layer and start index.
 	/// </summary>
 	private readonly Dictionary<(string Layer, int Start), Reply> replies = [];
+
+	/// <summary>
+	/// The replies of the City documents by file name.
+	/// </summary>
+	private readonly Dictionary<string, Reply> documents = [];
 
 	/// <summary>
 	/// The addresses requested, in order.
@@ -184,6 +190,44 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 			.Page("events", 0, UpstreamFixtures.Collection(UpstreamFixtures.Event("E1"), UpstreamFixtures.Event("E2", active: false)))
 			.Page("events", 2, UpstreamFixtures.Collection());
 	}
+
+	/// <summary>
+	/// Records the default answers of the City documents: every document the check reads, a tiny PDF named after its file.
+	/// </summary>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler WithDocuments()
+	{
+		foreach (var url in CityDocumentSources.Urls)
+		{
+			_ = Document(FileOf(new Uri(url)), "%PDF-1.7 original");
+		}
+
+		return this;
+	}
+
+	/// <summary>
+	/// Records a successful answer for a City document.
+	/// </summary>
+	/// <param name="file">The file name of the document.</param>
+	/// <param name="body">The body.</param>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler Document(string file, string body)
+	{
+		documents[file] = new Reply(HttpStatusCode.OK, body, TimeSpan.Zero);
+		return this;
+	}
+
+	/// <summary>
+	/// Records an answer with a status for a City document.
+	/// </summary>
+	/// <param name="file">The file name of the document.</param>
+	/// <param name="status">The status.</param>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler DocumentStatus(string file, HttpStatusCode status)
+	{
+		documents[file] = new Reply(status, string.Empty, TimeSpan.Zero);
+		return this;
+	}
 	#endregion
 
 	#region HttpMessageHandler Overrides
@@ -215,6 +259,11 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 				await Task.Delay(Pause, cancellationToken).ConfigureAwait(false);
 			}
 
+			if (string.Equals(address.Host, "www.bruxelles.be", StringComparison.OrdinalIgnoreCase))
+			{
+				return DocumentReply(address);
+			}
+
 			var layer = LayerOf(address);
 			var past = replies.Keys.Any(key => string.Equals(key.Layer, layer, StringComparison.Ordinal))
 				? new Reply(HttpStatusCode.OK, UpstreamFixtures.Collection(), TimeSpan.Zero)
@@ -235,6 +284,29 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Answers a request for a City document: the recorded reply with the headers of a file, or 404 for a document not recorded.
+	/// </summary>
+	/// <param name="address">The address of the document.</param>
+	/// <returns>The response.</returns>
+	private HttpResponseMessage DocumentReply(Uri address)
+	{
+		var file = FileOf(address);
+		var reply = documents.GetValueOrDefault(file, new Reply(HttpStatusCode.NotFound, string.Empty, TimeSpan.Zero));
+		var response = new HttpResponseMessage(reply.Status) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(reply.Body)) };
+		response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+		response.Headers.TryAddWithoutValidation("ETag", $"\"tag-{file}\"");
+		response.Content.Headers.TryAddWithoutValidation("Last-Modified", "Mon, 09 Feb 2026 10:31:20 GMT");
+		return response;
+	}
+
+	/// <summary>
+	/// Reads the file name of a document address.
+	/// </summary>
+	/// <param name="address">The address.</param>
+	/// <returns>The last segment of the path.</returns>
+	private static string FileOf(Uri address) => address.Segments[^1];
+
 	/// <summary>
 	/// Records a reply.
 	/// </summary>
