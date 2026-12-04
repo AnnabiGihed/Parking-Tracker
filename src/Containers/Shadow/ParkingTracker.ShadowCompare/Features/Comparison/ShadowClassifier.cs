@@ -1,12 +1,11 @@
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
-
 namespace ParkingTracker.ShadowCompare.Features.Comparison;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Classifies two views of the same question. Pure: no clock, no I/O. A side that cannot verify makes the pair not
-///              comparable; otherwise the pair is the same when everything agrees, a lag when only the notes differ, and different
+/// Purpose     : Classifies two views of the same question. Pure: no clock, no I/O. A side that cannot verify because a source failed or
+///              was not fresh makes the pair not comparable; a CantVerify caused by the question itself (no card) is compared like
+///              any other answer. Otherwise the pair is the same when everything agrees, a lag when only the notes differ, and different
 ///              in every other case.
 /// </summary>
 public static class ShadowClassifier
@@ -23,7 +22,7 @@ public static class ShadowClassifier
 	{
 		ArgumentNullException.ThrowIfNull(upstream);
 		ArgumentNullException.ThrowIfNull(server);
-		if (upstream.Verdict == Verdict.CantVerify || server.Verdict == Verdict.CantVerify)
+		if (upstream.CannotVerifyBecauseOfASource || server.CannotVerifyBecauseOfASource)
 		{
 			return ComparisonClass.NotComparable;
 		}

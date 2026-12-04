@@ -14,13 +14,22 @@ namespace ParkingTracker.ShadowCompare.Features.Comparison;
 /// <param name="Tariff">The tariff, or <see langword="null"/>.</param>
 /// <param name="Detail">The detail text, normalised.</param>
 /// <param name="Notes">The notes, normalised.</param>
-public sealed record ShadowView(Verdict Verdict, string? ZoneId, string? Tariff, string Detail, IReadOnlyList<string> Notes)
+/// <param name="SourceFailed">Whether a source of this engine failed or was not fresh while it answered.</param>
+public sealed record ShadowView(Verdict Verdict, string? ZoneId, string? Tariff, string Detail, IReadOnlyList<string> Notes, bool SourceFailed)
 {
 	#region Constants
 	/// <summary>
 	/// The text a failure message is replaced by.
 	/// </summary>
 	public const string FailurePlaceholder = "<source failure>";
+	#endregion
+
+	#region Properties
+	/// <summary>
+	/// Gets a value indicating whether the engine could not verify because of a source, not because of the question: only
+	/// such an answer says nothing about the published data.
+	/// </summary>
+	public bool CannotVerifyBecauseOfASource => Verdict == Verdict.CantVerify && SourceFailed;
 	#endregion
 
 	#region Factory Methods
@@ -41,7 +50,8 @@ public sealed record ShadowView(Verdict Verdict, string? ZoneId, string? Tariff,
 			decision.Zone?.Surface.Id,
 			decision.Tariff,
 			Normalise(decision.Detail, messages) ?? string.Empty,
-			[.. decision.Notes.Select(note => Normalise(note, messages) ?? string.Empty)]);
+			[.. decision.Notes.Select(note => Normalise(note, messages) ?? string.Empty)],
+			answer.Failures.Count > 0);
 	}
 
 	/// <summary>
