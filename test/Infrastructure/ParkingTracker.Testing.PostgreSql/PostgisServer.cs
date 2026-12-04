@@ -46,13 +46,23 @@ public sealed class PostgisServer : IAsyncLifetime
 	/// The line of <c>roles.sql</c> after which the statements apply to the application database.
 	/// </summary>
 	private const string ConnectLine = "\\connect parkingdata";
+
+	/// <summary>
+	/// How many seconds an idle pooled connection to a test database stays open.
+	/// </summary>
+	private const int IdleLifetimeSeconds = 2;
+
+	/// <summary>
+	/// How many seconds pass between two checks of the pools for idle connections to close.
+	/// </summary>
+	private const int PruningIntervalSeconds = 1;
 	#endregion
 
 	#region Fields
 	/// <summary>
 	/// The container of the server.
 	/// </summary>
-	private readonly PostgreSqlContainer container = new PostgreSqlBuilder(Image).WithCommand("-c", "max_connections=1000").Build();
+	private readonly PostgreSqlContainer container = new PostgreSqlBuilder(Image).Build();
 
 	/// <summary>
 	/// The generated password of the owner role.
@@ -213,6 +223,11 @@ public sealed class PostgisServer : IAsyncLifetime
 		builder["Database"] = database;
 		builder["Username"] = user;
 		builder["Password"] = password;
+
+		// Every test gets its own database, so every connection string gets its own pool. Npgsql keeps idle connections for
+		// five minutes by default, and the idle pools of finished tests would add up past the server's 100 connections.
+		builder["Connection Idle Lifetime"] = IdleLifetimeSeconds;
+		builder["Connection Pruning Interval"] = PruningIntervalSeconds;
 		return builder.ConnectionString;
 	}
 
