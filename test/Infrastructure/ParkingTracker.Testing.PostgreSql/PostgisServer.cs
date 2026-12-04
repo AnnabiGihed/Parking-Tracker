@@ -52,7 +52,7 @@ public sealed class PostgisServer : IAsyncLifetime
 	/// <summary>
 	/// The container of the server.
 	/// </summary>
-	private readonly PostgreSqlContainer container = new PostgreSqlBuilder(Image).WithCommand("-c", "max_connections=500").Build();
+	private readonly PostgreSqlContainer container = new PostgreSqlBuilder(Image).WithCommand("-c", "max_connections=1000").Build();
 
 	/// <summary>
 	/// The generated password of the owner role.

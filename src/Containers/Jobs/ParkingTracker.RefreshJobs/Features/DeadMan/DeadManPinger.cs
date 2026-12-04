@@ -52,14 +52,14 @@ public sealed partial class DeadManPinger
 	/// <summary>
 	/// Pings the check with a key, when it has a URL.
 	/// </summary>
-	/// <param name="key">The key of the check, <c>Region</c> or <c>Roadworks</c>.</param>
+	/// <param name="key">The key of the check, <c>Region</c>, <c>Roadworks</c> or <c>bruxelles</c> (<see cref="DeadManOptions.BruxellesKey"/>); any other key has no check.</param>
 	/// <param name="cancellationToken">Cancels the ping.</param>
 	/// <returns>A task that completes when the ping was sent, skipped or failed.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
 	public async Task PingAsync(string key, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(key);
-		var text = string.Equals(key, nameof(DeadManOptions.Roadworks), StringComparison.Ordinal) ? options.Value.Roadworks : options.Value.Region;
+		var text = UrlOf(key);
 		if (!Uri.TryCreate(text?.Trim(), UriKind.Absolute, out var address) || !string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
 		{
 			return;
@@ -77,6 +77,30 @@ public sealed partial class DeadManPinger
 		{
 			LogFailed(key, 0);
 		}
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Finds the URL of the check with a key.
+	/// Each further municipality needs its own dead-man file, option and branch here.
+	/// </summary>
+	/// <param name="key">The key of the check.</param>
+	/// <returns>The URL, or <see langword="null"/> when the key has no check.</returns>
+	private string? UrlOf(string key)
+	{
+		var urls = options.Value;
+		if (string.Equals(key, nameof(DeadManOptions.Roadworks), StringComparison.Ordinal))
+		{
+			return urls.Roadworks;
+		}
+
+		if (string.Equals(key, DeadManOptions.BruxellesKey, StringComparison.Ordinal))
+		{
+			return urls.Bruxelles;
+		}
+
+		return string.Equals(key, nameof(DeadManOptions.Region), StringComparison.Ordinal) ? urls.Region : null;
 	}
 	#endregion
 

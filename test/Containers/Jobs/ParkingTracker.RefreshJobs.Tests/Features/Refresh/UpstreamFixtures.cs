@@ -14,6 +14,11 @@ internal static class UpstreamFixtures
 	/// A point in Web Mercator inside Brussels.
 	/// </summary>
 	private const string Point = "{\"type\":\"Point\",\"coordinates\":[485000,6590000]}";
+
+	/// <summary>
+	/// A small square polygon in Web Mercator inside Brussels.
+	/// </summary>
+	private const string Square = "{\"type\":\"Polygon\",\"coordinates\":[[[485000,6590000],[485100,6590000],[485100,6590100],[485000,6590100],[485000,6590000]]]}";
 	#endregion
 
 	#region Public Methods
@@ -60,6 +65,35 @@ internal static class UpstreamFixtures
 	/// <param name="operatorName">The operator.</param>
 	/// <returns>The feature.</returns>
 	public static string Charger(string operatorName) => Feature($"\"operator_name\":\"{operatorName}\",\"charging_points\":\"4\",\"power\":\"22 kW\"");
+
+	/// <summary>
+	/// Builds a maille: a small square polygon with the zone code and the French name.
+	/// </summary>
+	/// <param name="zoneCode">The zone code.</param>
+	/// <returns>The feature.</returns>
+	public static string Maille(string zoneCode) =>
+		$"{{\"geometry\":{Square},\"properties\":{{\"zonecode\":\"{zoneCode}\",\"namefre\":\"Maille {zoneCode}\"}}}}";
+
+	/// <summary>
+	/// Builds a street surface of the zone layer of the City of Brussels: a small square polygon of a street where one can park.
+	/// </summary>
+	/// <param name="id">The identifier of the surface.</param>
+	/// <returns>The feature.</returns>
+	public static string Zone(string id) =>
+		$"{{\"geometry\":{Square},\"properties\":{{\"id\":\"{id}\",\"pn_name_fr\":\"Rue {id}\",\"pn_name_du\":\"Straat {id}\",\"mu_name_fr\":\"BRUXELLES\",\"typreg\":1,\"ZoneId1\":\"Z{id}\"}}}}";
+
+	/// <summary>
+	/// Builds a reserved space of the City of Brussels: a point with a reservation type.
+	/// </summary>
+	/// <returns>The feature.</returns>
+	public static string Space() => Feature("\"typres\":2");
+
+	/// <summary>
+	/// Builds an address point of the City of Brussels.
+	/// </summary>
+	/// <param name="number">The house number.</param>
+	/// <returns>The feature.</returns>
+	public static string Address(string number) => Feature($"\"adrn\":\"{number}\"");
 
 	/// <summary>
 	/// Builds the outline of a municipality: a small square multi-polygon with the properties of the UrbIS layer.

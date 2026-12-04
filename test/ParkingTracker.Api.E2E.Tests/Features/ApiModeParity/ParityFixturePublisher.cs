@@ -43,7 +43,7 @@ internal static class ParityFixturePublisher
 
 		if (data.Mailles is { } mailles)
 		{
-			await seeder.PublishAsync(city, SourceKind.Mailles, verifiedAt, (stager, id) => stager.StageSectorMaillesAsync(id, Stream(mailles))).ConfigureAwait(false);
+			await seeder.PublishAsync(region, SourceKind.Mailles, verifiedAt, (stager, id) => stager.StageSectorMaillesAsync(id, Stream(mailles))).ConfigureAwait(false);
 		}
 
 		if (data.AddressPoints is { } addresses)

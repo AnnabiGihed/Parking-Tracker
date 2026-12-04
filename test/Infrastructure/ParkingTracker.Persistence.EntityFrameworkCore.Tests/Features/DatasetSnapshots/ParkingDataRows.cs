@@ -43,7 +43,7 @@ internal static class ParkingDataRows
 	/// <returns>The area code.</returns>
 	public static AreaCode AreaOf(SourceKind source)
 	{
-		return source is SourceKind.Rules or SourceKind.Works or SourceKind.CarParks or SourceKind.Chargers or SourceKind.AreaOutlines ? AreaCode.Region : AreaCode.Create("bruxelles").Value;
+		return source is SourceKind.Rules or SourceKind.Works or SourceKind.CarParks or SourceKind.Chargers or SourceKind.AreaOutlines or SourceKind.Mailles ? AreaCode.Region : AreaCode.Create("bruxelles").Value;
 	}
 
 	/// <summary>

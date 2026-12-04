@@ -1118,10 +1118,12 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   not published or not fresh, or when a touched area has no fresh dataset of the source (a touched area that never
   published it is `Missing`, as an area of the 19 that is not yet covered is, until S7). An area the box does not touch never counts. A box outside the
   region touches no area and is a `200` without rows, with the outlines as its only freshness entry. The outlines are part
-  of the `freshness` entries and of the `ETag`. `GET /mailles/options` (one municipality, no box) and the region
-  sources (rules, works, car parks, charging points, the City documents) do not use the outlines. No
-  phone reads these endpoints before S9. Car parks and charging points use their 7 days, roadworks 3 hours, the
-  City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the statuses.
+  of the `freshness` entries and of the `ETag`. The mailles, `GET /mailles/options` and the region sources (rules,
+  works, car parks, charging points, the City documents) do not use the outlines: the mailles are a region source (5.6),
+  so the box endpoint reads the region dataset and `GET /mailles/options` answers the region's options, whatever valid
+  municipality it is asked for. No phone reads these endpoints before S9. Car parks and charging points use their 7
+  days, roadworks 3 hours, the City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the
+  statuses.
 - **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
   (the box, the code, and the moment: the exact instant when `at` is given, the minute when it defaults to now); `Cache-Control: private, max-age=300`; `304` for a matching
   `If-None-Match` (weak tags, lists and `*` accepted), decided after the freshness check so stale data is never `304`.
@@ -1144,8 +1146,8 @@ Recurring jobs, all in `Europe/Brussels` time, staggered so that at most two run
 
 | Job ID | Content | Schedule |
 | --- | --- | --- |
-| `refresh:<area-code>` (19) | zones, spaces, mailles, address points of one municipality | daily, staggered between 02:30 and 05:00 |
-| `refresh:region` | parking rules, car parks, charging points, municipality outlines | daily, 02:30 |
+| `refresh:<area-code>` (19) | zones, spaces, address points of one municipality | daily, staggered between 02:30 and 05:00 |
+| `refresh:region` | parking rules, car parks, charging points, municipality outlines, mailles | daily, 02:30 |
 | `refresh:roadworks` | roadworks and traffic events | hourly |
 | `check:city-documents` | fingerprints of the City sector documents | every 6 hours |
 | `cleanup:snapshots` | superseded snapshots after 7 days, rejected after 30, runs after 400 days, Hangfire history after 30 days, erasure log after 6 months | daily, 05:10 |
@@ -1187,10 +1189,13 @@ sequenceDiagram
 
 Rules:
 
-- **Partitioning.** Each upstream layer is read for the area's envelope in tiles small enough to stay under the WFS
-  `count` limits used today, with WFS 2.0 paging (`startIndex` and a stable `sortBy`). Features are assigned to the
-  area by their municipality attribute where the layer has one, otherwise by point-in-boundary against the UrbIS
-  municipality boundaries. A feature on a border belongs to one area.
+- **Partitioning.** The region layers are read for the region envelope in tiles small enough to stay under the WFS
+  `count` limits used today, with WFS 2.0 paging (`startIndex` and a stable `sortBy`). A municipality's layers are not
+  read by box: every layer of the municipal sources has a municipality attribute, so the features are filtered on the
+  server with the GeoServer `cql_filter` (no `bbox`) and paged the same way. A feature belongs to the one area its
+  attribute names, so a feature on a border is never in two areas and no point-in-boundary test is needed. The mailles
+  are a region source, because their codes cross the borders of the municipalities (`LIM_AUD_WABO`) and Bruxelles has
+  none of its own.
 - **Retries.** `AutomaticRetry` with 3 attempts after 5, 15 and 60 minutes, for transient failures only (`*.Timeout`,
   `*.Unavailable`, HTTP 5xx). A parse failure or a guard rejection fails the run without retry and waits for the next
   run or an admin.
@@ -1211,13 +1216,14 @@ Rules:
 As built in S6 pull request 7 (it depends on the egress firewall of pull request 7a, which must be merged and provisioned
 first, because the host now reads the upstream services):
 
-- **Jobs.** `refresh:region` (rules, car parks, chargers, and from pull request 8a the municipality outlines; daily from the area schedule, retried 3 times after 5, 15 and 60
-  minutes) and `refresh:roadworks` (the sites, then the traffic events, as one `Works` dataset; hourly at :10, retried once
-  after 5 minutes) run through one pipeline: start the run, publish each required source in its own transaction, finish
-  the run, ping the dead-man check on success. Only `Daily` and `Roadworks` of `region` are registered; the `bruxelles`
-  jobs follow in pull request 8. `cleanup:snapshots` deletes superseded snapshots 7 days after their replacement,
-  rejected ones after 30 days, staged ones after one day and runs after 400 days, with their rows and steps by cascade, in batches
-  of 500 with every batch in its own transaction.
+- **Jobs.** `refresh:region` (rules, car parks, chargers, and from pull request 8a the municipality outlines, and
+  from pull request 8b the mailles; daily from the area schedule, retried 3 times after 5, 15 and 60 minutes) and
+  `refresh:roadworks` (the sites, then the traffic events, as one `Works` dataset; hourly at :10, retried once after 5
+  minutes) run through one pipeline: start the run, publish each required source in its own transaction, finish the run,
+  ping the dead-man check on success. Pull request 7 registered `Daily` and `Roadworks` of `region`; pull request 8b
+  adds `refresh:bruxelles`, and the City documents check follows in pull request 8c. `cleanup:snapshots` deletes
+  superseded snapshots 7 days after their replacement, rejected ones after 30 days, staged ones after one day and runs
+  after 400 days, with their rows and steps by cascade, in batches of 500 with every batch in its own transaction.
   Hangfire keeps job history 30 days.
 - **Publication transaction.** One explicit transaction per source: `lock_timeout` of 20 s (below the 30 s command timeout), a row lock on the area
   (`SELECT ... FOR UPDATE`; another publication of the area waits, and a lock timeout or a command timeout during the wait becomes the transient `Refresh.AreaBusy`),
@@ -1909,7 +1915,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S4 | Provisioning on the shared OVH server (ADR-0028): DNS, the Caddy sites, PostgreSQL, nightly dumps and a restore test before any real data; back-end skeleton (AppHost, ServiceDefaults, ApiService with health, OpenAPI and Scalar, persistence with migrations, Dockerfiles, `backend.yml`, `pt-deploy`); runbook. Done 2026-11-19: DNS, the one-time setup of the runbook (protected `main`, the `production` environment, `provision.sh` on the server), the first deployment from `main` (`sha-6bb4a235d0d8`, `/health/ready` 200 through the shared Caddy; API 79 MiB, PostgreSQL 60 MiB), the second (`sha-4f72e2086b7b`), and the drill (run 44512786497: the health gate refused the release and the server fell back to `sha-6bb4a235d0d8`, exit code 3; the newer release was then rolled forward with `rollback`). The first two deploy jobs reported a failure after going live, from a `clean_up` bug fixed in the second release's helper. Moved to S6: the `Hangfire.PostgreSql` check on .NET 10, `/health/data` and the restore test's data queries; to S5: the anonymous `401` smoke check, and trusting forwarded headers only from the shared Caddy (the API trusts any sender on `web` until rate limiting uses the client address) | `/health/ready` green on the VPS through a deployment from `main`; a forced failed health check rolls back |
 | S5 | Credential Manager spike; session exchange, refresh, sign-out, `/me`, erasure, rate limiting. Done 2026-11-26: the Credential Manager spike passed on 2026-11-19 (see "S5 Credential Manager spike" below); the session exchange, `/me` and rate limits (pull request 36), refresh with rotation, sign-out and erasure (pull request 37) and the app's session client with the debug-only account sheet (pull request 38) are on `main` and live, with the authentication tests green in CI. The owner signed in from a Debug build on the local API 34 emulator against the server: the account was created, `/me` was read, the session survived an app restart, the app refreshed silently after the 15-minute access token expired, and sign-out stayed signed out after a restart. The production Google project was set up on 2026-12-01 (published consent screen, the release-key Android client moved from the development project, its Web client used by release builds and added to the API audiences). The owner signed in from the release APK v1.0.149 on a physical phone on 2026-12-01, through the production project | Authentication tests green; the owner signs in from a debug build against the VPS |
 | S5A | Done 2026-11-27 (pull requests 45 to 50; the owner backed up `subject_hash_key` and `profile_key_current` on paper on 2026-12-01): account profile (ADR-0032): body retry in the app's authenticated handler; `AccountProfile` store, cipher, `profile_key` and erasure; `GET` and `PUT /me/profile` with the rate limit `profile`; the Account menu; device schema step 3 with the account binding and the wipes on sign-out and deletion; the phone's sync service and merge; then the new privacy notice, ADR-0032 accepted, deploy and release | A home set on one emulator appears after sign-in on a second one; concurrent edits keep the newest; sign-out and deletion leave nothing on the phone and, for deletion, on the server |
-| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035); pull request 7a adds the egress firewall (ADR-0036) and one dead-man file per refresh job; pull request 7 adds the refresh pipeline with the region job, the roadworks job and the cleanup job, the publication transaction with the per-source guard, and the dead-man pings (it needs the egress firewall of pull request 7a merged and provisioned first); pull request 8a adds the municipality outlines (the `AreaOutlines` source of the region job, the `area_outlines` table, migration `AddAreaOutlines`) and the box-to-area check, so that a municipal box answer checks exactly the areas the box touches (5.5) | API-mode parity green; no verdict difference on fresh data |
+| S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035); pull request 7a adds the egress firewall (ADR-0036) and one dead-man file per refresh job; pull request 7 adds the refresh pipeline with the region job, the roadworks job and the cleanup job, the publication transaction with the per-source guard, and the dead-man pings (it needs the egress firewall of pull request 7a merged and provisioned first); pull request 8a adds the municipality outlines (the `AreaOutlines` source of the region job, the `area_outlines` table, migration `AddAreaOutlines`) and the box-to-area check, so that a municipal box answer checks exactly the areas the box touches (5.5); pull request 8b adds the first municipal job, `refresh:bruxelles` (zones, spaces and address points read with a server-side `cql_filter` on the municipality attribute of each layer, no box, 5.6), makes the mailles a source of the region job (the mailles box endpoint now reads the region dataset), and adds the `deadman_refresh_bruxelles_url` secret | API-mode parity green; no verdict difference on fresh data |
 | S7 | The other 18 municipalities (the City document check moved to S6 with the Bruxelles pilot) | Every area fresh for 7 consecutive days |
 | S8 | Admin web app: sign-in and allow-list, freshness board, runs, details, schedules, run now, rejected datasets, alerts, `/jobs` | Admin tests green; outside checks show only allow-listed access; the owner uses it for a week |
 | S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only | Emulator scenarios green; one week of owner use without a wrong answer |

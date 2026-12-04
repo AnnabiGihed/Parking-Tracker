@@ -127,11 +127,13 @@ services:
     secrets:
       - source: jobs_connection
         target: ConnectionStrings__ParkingData
-      # The dead-man ping URL of each refresh job; empty means no ping (read from S6 PR 7 on).
+      # The dead-man ping URL of each refresh job; empty means no ping.
       - source: deadman_refresh_region_url
         target: DeadMan__Region
       - source: deadman_refresh_roadworks_url
         target: DeadMan__Roadworks
+      - source: deadman_refresh_bruxelles_url
+        target: DeadMan__Bruxelles
     tmpfs:
       - /tmp
     # data: PostgreSQL; egress: HTTPS to public addresses only (ADR-0036). No inbound network, no published port.
@@ -164,6 +166,8 @@ secrets:
     file: ${PT_SECRETS}/app/deadman_refresh_region_url
   deadman_refresh_roadworks_url:
     file: ${PT_SECRETS}/app/deadman_refresh_roadworks_url
+  deadman_refresh_bruxelles_url:
+    file: ${PT_SECRETS}/app/deadman_refresh_bruxelles_url
   proxy_key:
     file: ${PT_SECRETS}/app/proxy_key
   token_signing_key_current:

@@ -30,6 +30,11 @@ public sealed class DeadManPingerTests
 	/// The address of the roadworks check.
 	/// </summary>
 	private const string RoadworksAddress = "https://hc.example/ping/roadworks-secret";
+
+	/// <summary>
+	/// The address of the check of the City of Brussels.
+	/// </summary>
+	private const string BruxellesAddress = "https://hc.example/ping/bruxelles-secret";
 	#endregion
 
 	#region Fields
@@ -77,6 +82,22 @@ public sealed class DeadManPingerTests
 		await PingerOf(handler, new DeadManOptions { Region = RegionAddress, Roadworks = RoadworksAddress }, new CollectingLogger()).PingAsync("Roadworks", CancellationToken.None);
 
 		handler.Addresses.Should().Equal(new Uri(RoadworksAddress));
+	}
+
+	/// <summary>
+	/// Verifies that the key of the City of Brussels pings its own address, and that a key without a check pings nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Ping_WithTheBruxellesKey_ShouldSendOneRequestToItsAddressAndAnUnknownKeyNothing()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		var pinger = PingerOf(handler, new DeadManOptions { Region = RegionAddress, Roadworks = RoadworksAddress, Bruxelles = BruxellesAddress }, new CollectingLogger());
+
+		await pinger.PingAsync("bruxelles", CancellationToken.None);
+		await pinger.PingAsync("ixelles", CancellationToken.None);
+
+		handler.Addresses.Should().Equal(new Uri(BruxellesAddress));
 	}
 
 	/// <summary>
@@ -166,7 +187,7 @@ public sealed class DeadManPingerTests
 
 	#region Options Tests
 	/// <summary>
-	/// Verifies that the addresses are read from the two secret files and trimmed.
+	/// Verifies that the addresses are read from the three secret files and trimmed.
 	/// </summary>
 	[Fact]
 	public void ReadMissingFrom_WithBothFiles_ShouldReadAndTrimThem()
@@ -174,12 +195,14 @@ public sealed class DeadManPingerTests
 		var directory = NewDirectory();
 		File.WriteAllText(Path.Combine(directory, DeadManOptions.RegionFile), RegionAddress + "\n");
 		File.WriteAllText(Path.Combine(directory, DeadManOptions.RoadworksFile), "  " + RoadworksAddress + "  ");
+		File.WriteAllText(Path.Combine(directory, DeadManOptions.BruxellesFile), BruxellesAddress);
 		var options = new DeadManOptions();
 
 		options.ReadMissingFrom(directory);
 
 		options.Region.Should().Be(RegionAddress);
 		options.Roadworks.Should().Be(RoadworksAddress);
+		options.Bruxelles.Should().Be(BruxellesAddress);
 	}
 
 	/// <summary>
@@ -262,6 +285,22 @@ public sealed class DeadManPingerTests
 
 		result.Value.Status.Should().Be(ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.RunStatus.Succeeded);
 	}
+
+	/// <summary>
+	/// Verifies that a succeeded run of the City of Brussels pings its own address once, not the region one.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenTheBruxellesRunSucceeds_ShouldPingItsOwnAddress()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithRegion().WithBruxelles(), 50, services => Configure(services, handler));
+
+		var result = await host.RunBruxellesAsync();
+
+		result.IsSuccess.Should().BeTrue();
+		handler.Addresses.Should().Equal(new Uri(BruxellesAddress));
+	}
 	#endregion
 
 	#region Private Helpers
@@ -276,6 +315,7 @@ public sealed class DeadManPingerTests
 		{
 			options.Region = RegionAddress;
 			options.Roadworks = RoadworksAddress;
+			options.Bruxelles = BruxellesAddress;
 		});
 		_ = services.AddHttpClient(UpstreamHttpRegistration.DeadManClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
 	}

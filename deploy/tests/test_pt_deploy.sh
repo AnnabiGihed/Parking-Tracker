@@ -598,7 +598,7 @@ provision_dead_man_files_scenario() {
 		app=$SECRETS_DIR/app
 		mkdir -p "$app"
 		create_dead_man_files >/dev/null
-		for name in deadman_refresh_region_url deadman_refresh_roadworks_url; do
+		for name in deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url; do
 			[[ -e $app/$name && ! -s $app/$name ]]
 		done
 		[[ ! -e $app/deadman_refresh_url ]]
@@ -626,7 +626,7 @@ provision_dead_man_files_scenario() {
 	rm -rf "$work"
 	return "$status"
 }
-check "provision.sh creates the two dead-man files once, keeps their content and retires only an empty deadman_refresh_url" accept provision_dead_man_files_scenario
+check "provision.sh creates the three dead-man files once, keeps their content and retires only an empty deadman_refresh_url" accept provision_dead_man_files_scenario
 
 # --- S6 PR 7a: the egress firewall and the dead-man files ---
 

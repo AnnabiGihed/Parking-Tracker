@@ -1,8 +1,11 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Infrastructure.Upstream.Features.Areas;
 using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
@@ -16,10 +19,11 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Builds the download of each region source (architecture 5.6, section 6.2 of the design): the rules from the rules API
+/// Purpose     : Builds the download of each source (architecture 5.6, section 6.2 of the design). Region sources: the rules from the rules API
 ///              (pages of 500), the car parks and the chargers from their layers, the outlines of the municipalities from UrbIS
 ///              (refused unless all 19 come exactly once), and the works from the roadworks layer followed by the traffic events
-///              layer, in one dataset. The envelope is cut into tiles with the shared tiler; at the default span the
+///              layer, in one dataset, and the mailles in one untiled layer. Municipality sources: the zones, the spaces and the address points, each one
+///              layer filtered on the server by the municipality, with no box. The envelope is cut into tiles with the shared tiler; at the default span the
 ///              region is one tile, so no feature can come twice. A download is new for every run and must not be reused.
 /// </summary>
 public sealed class SourceDownloads
@@ -69,12 +73,34 @@ public sealed class SourceDownloads
 
 	#region Public Methods
 	/// <summary>
-	/// Creates the download of a source.
+	/// Creates the download of a source of an area: a region source for the region, a municipality source for a municipality.
+	/// </summary>
+	/// <param name="areaCode">The code of the area.</param>
+	/// <param name="source">The source.</param>
+	/// <returns>The new download.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentOutOfRangeException">The source is not downloaded for the area, or the area is not the region or one of the 19 municipalities.</exception>
+	public IDatasetDownload Create(string areaCode, SourceKind source)
+	{
+		ArgumentNullException.ThrowIfNull(areaCode);
+		var area = AreaCode.Create(areaCode);
+		if (area.IsFailure)
+		{
+			throw new ArgumentOutOfRangeException(nameof(areaCode), areaCode, "The area code is not valid.");
+		}
+
+		return area.Value.IsRegion ? CreateRegion(source) : CreateMunicipality(area.Value, source);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Creates the download of a region source.
 	/// </summary>
 	/// <param name="source">The source.</param>
 	/// <returns>The new download.</returns>
 	/// <exception cref="ArgumentOutOfRangeException">The source is not a region source.</exception>
-	public IDatasetDownload Create(SourceKind source)
+	private IDatasetDownload CreateRegion(SourceKind source)
 	{
 		var tiles = GeoBoxTiles.Split(RefreshPlan.RegionEnvelope, settings.TileSpanDegrees);
 		return source switch
@@ -84,12 +110,77 @@ public sealed class SourceDownloads
 			SourceKind.Chargers => Tiled(source, WfsLayer.Chargers, UpstreamService.Mobility, ChargingPointParser.What, ChargingPointParser.Parse, tiles, (stager, id, rows, token) => stager.StageChargingPointsAsync(id, rows, token)),
 			SourceKind.Works => Works(tiles),
 			SourceKind.AreaOutlines => AreaOutlines(),
-			_ => throw new ArgumentOutOfRangeException(nameof(source), source, "Only the region sources are downloaded here."),
+			SourceKind.Mailles => Mailles(),
+			_ => throw new ArgumentOutOfRangeException(nameof(source), source, "Only the region sources are downloaded for the region."),
 		};
 	}
-	#endregion
 
-	#region Private Helpers
+	/// <summary>
+	/// Creates the download of a municipality source: one layer filtered on the server by the municipality, read page by page. The
+	/// layers carry no usable box for a municipality, so the filter is the municipality attribute of each layer: the zone name of the
+	/// zones, the national code of the spaces and the UrbIS identifier of the address points.
+	/// </summary>
+	/// <param name="area">The municipality.</param>
+	/// <param name="source">The source.</param>
+	/// <returns>The new download.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The source is not a municipality source, or the area is not one of the 19 municipalities.</exception>
+	private IDatasetDownload CreateMunicipality(AreaCode area, SourceKind source)
+	{
+		var zoneName = ZoneMunicipalityNames.Find(area);
+		if (zoneName is null || area.NationalCode is null || area.UrbisId is null)
+		{
+			throw new ArgumentOutOfRangeException(nameof(area), area.Value, "The area is not one of the municipalities of the region.");
+		}
+
+		return source switch
+		{
+			SourceKind.Zones => Filtered(source, WfsLayer.Zones, $"mu_name_fr='{zoneName}'", UpstreamService.ParkingBrussels, ZoneSurfaceParser.What, ZoneSurfaceParser.Parse, (stager, id, rows, token) => stager.StageZoneSurfacesAsync(id, rows, token)),
+			SourceKind.Spaces => Filtered(source, WfsLayer.Spaces, $"muniscode='{area.NationalCode}'", UpstreamService.ParkingBrussels, ReservedSpaceParser.What, ReservedSpaceParser.Parse, (stager, id, rows, token) => stager.StageReservedSpacesAsync(id, rows, token)),
+			SourceKind.AddressPoints => Filtered(source, WfsLayer.AddressPoints, $"mu_id={area.UrbisId.Value.ToString(CultureInfo.InvariantCulture)}", UpstreamService.Urbis, AddressPointParser.What, AddressPointParser.Parse, (stager, id, rows, token) => stager.StageAddressPointsAsync(id, rows, token)),
+			_ => throw new ArgumentOutOfRangeException(nameof(source), source, "Only the municipality sources are downloaded for a municipality."),
+		};
+	}
+
+	/// <summary>
+	/// Creates the download of a source with one layer filtered on the server.
+	/// </summary>
+	/// <typeparam name="TRow">The type of the rows.</typeparam>
+	/// <param name="source">The source.</param>
+	/// <param name="layer">The layer.</param>
+	/// <param name="filter">The CQL filter.</param>
+	/// <param name="service">The service, for the failure code.</param>
+	/// <param name="what">The name of the data in failure messages.</param>
+	/// <param name="parse">Reads the rows of a body.</param>
+	/// <param name="stage">Writes the rows with the stager.</param>
+	/// <returns>The download.</returns>
+	private PagedDownload<TRow> Filtered<TRow>(
+		SourceKind source,
+		WfsLayer layer,
+		string filter,
+		UpstreamService service,
+		string what,
+		Func<string, Result<IReadOnlyList<TRow>>> parse,
+		Func<ISnapshotRowStager, DatasetSnapshotId, IAsyncEnumerable<TRow>, CancellationToken, Task<StagedRows>> stage)
+	{
+		var paged = new PagedLayer<TRow>(
+			new SourceCall(service, what, timeouts.Request),
+			settings.PageSize,
+			(start, size) => SourceRequests.FilteredPage(layer, filter, start, size),
+			parse);
+		return new PagedDownload<TRow>(source, [paged], reader, settings.MaxPages, stage);
+	}
+
+	/// <summary>
+	/// Creates the download of the mailles: the whole envelope in one layer, never in tiles, because a maille that crosses a tile
+	/// edge would come twice.
+	/// </summary>
+	/// <returns>The download.</returns>
+	private PagedDownload<SectorMaille> Mailles()
+	{
+		var layer = Layer(WfsLayer.Mailles, RefreshPlan.RegionEnvelope, UpstreamService.ParkingBrussels, SectorMailleParser.What, SectorMailleParser.Parse);
+		return new PagedDownload<SectorMaille>(SourceKind.Mailles, [layer], reader, settings.MaxPages, (stager, id, rows, token) => stager.StageSectorMaillesAsync(id, rows, token));
+	}
+
 	/// <summary>
 	/// Creates the download of the parking rules.
 	/// </summary>
@@ -150,7 +241,7 @@ public sealed class SourceDownloads
 		string what,
 		Func<string, Result<IReadOnlyList<TRow>>> parse,
 		IReadOnlyList<GeoBox> tiles,
-		Func<ISnapshotRowStager, ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshotId, IAsyncEnumerable<TRow>, CancellationToken, Task<StagedRows>> stage)
+		Func<ISnapshotRowStager, DatasetSnapshotId, IAsyncEnumerable<TRow>, CancellationToken, Task<StagedRows>> stage)
 	{
 		var layers = tiles.Select(tile => Layer(layer, tile, service, what, parse)).ToList();
 		return new PagedDownload<TRow>(source, layers, reader, settings.MaxPages, stage);

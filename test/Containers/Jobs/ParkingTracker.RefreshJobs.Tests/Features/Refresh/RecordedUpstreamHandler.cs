@@ -27,6 +27,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	private static readonly (string Marker, string Layer)[] Layers =
 	[
 		("regulations_rules", "rules"), ("chantiers_actu", "roadworks"), ("bm_traffic:events", "events"), ("parkingpublic", "carparks"), ("bm_equipment:evse", "chargers"), ("urbadm_mu", "outlines"),
+		("permit_secteurs_mailles", "mailles"), ("regulation_zones", "zones"), ("on_street", "spaces"), ("urbadm_adpt", "addresses"),
 	];
 	#endregion
 
@@ -82,7 +83,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <summary>
 	/// Records a successful answer.
 	/// </summary>
-	/// <param name="layer">The layer: <c>rules</c>, <c>roadworks</c>, <c>events</c>, <c>carparks</c>, <c>chargers</c> or <c>outlines</c>.</param>
+	/// <param name="layer">The layer: <c>rules</c>, <c>roadworks</c>, <c>events</c>, <c>carparks</c>, <c>chargers</c>, <c>outlines</c>, <c>mailles</c>, <c>zones</c>, <c>spaces</c> or <c>addresses</c>.</param>
 	/// <param name="start">The start index or offset of the page.</param>
 	/// <param name="body">The body.</param>
 	/// <returns>The same handler.</returns>
@@ -139,8 +140,8 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	}
 
 	/// <summary>
-	/// Records the default answers of the region: three rules, two car parks, four chargers over three pages and the outlines of
-	/// the 19 municipalities.
+	/// Records the default answers of the region: three rules, two car parks, four chargers over three pages, the outlines of
+	/// the 19 municipalities and two mailles.
 	/// </summary>
 	/// <returns>The same handler.</returns>
 	public RecordedUpstreamHandler WithRegion()
@@ -152,7 +153,24 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 			.Page("chargers", 2, UpstreamFixtures.Collection(UpstreamFixtures.Charger("C"), UpstreamFixtures.Charger("D")))
 			.Page("chargers", 4, UpstreamFixtures.Collection())
 			.Page("outlines", 0, UpstreamFixtures.Collection(UpstreamFixtures.Outlines()))
-			.Page("outlines", 19, UpstreamFixtures.Collection());
+			.Page("outlines", 19, UpstreamFixtures.Collection())
+			.Page("mailles", 0, UpstreamFixtures.Collection(UpstreamFixtures.Maille("IXLR_1"), UpstreamFixtures.Maille("LIM_AUD_WABO")))
+			.Page("mailles", 2, UpstreamFixtures.Collection());
+	}
+
+	/// <summary>
+	/// Records the default answers of the City of Brussels: three zones, two spaces and three address points, each layer over the
+	/// pages of two that the tests use.
+	/// </summary>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler WithBruxelles()
+	{
+		return Page("zones", 0, UpstreamFixtures.Collection(UpstreamFixtures.Zone("1"), UpstreamFixtures.Zone("2")))
+			.Page("zones", 2, UpstreamFixtures.Collection(UpstreamFixtures.Zone("3")))
+			.Page("spaces", 0, UpstreamFixtures.Collection(UpstreamFixtures.Space(), UpstreamFixtures.Space()))
+			.Page("spaces", 2, UpstreamFixtures.Collection())
+			.Page("addresses", 0, UpstreamFixtures.Collection(UpstreamFixtures.Address("1"), UpstreamFixtures.Address("2")))
+			.Page("addresses", 2, UpstreamFixtures.Collection(UpstreamFixtures.Address("3")));
 	}
 
 	/// <summary>

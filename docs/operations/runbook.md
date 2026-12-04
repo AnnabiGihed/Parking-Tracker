@@ -113,9 +113,10 @@ The same rule holds as for the other secrets: run `provision.sh` from the branch
 It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords `secrets/postgres/pt_jobs_password`
 and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
 read by the jobs host as `ConnectionStrings__ParkingData`) and `secrets/app/shadow_connection` (role `pt_shadow`, which
-cannot sign in until pull request 9), and the empty dead-man files `secrets/app/deadman_refresh_region_url` and
-`deadman_refresh_roadworks_url` (owner uid 1654, mode 0400), mounted on the jobs host as `DeadMan__Region` and
-`DeadMan__Roadworks`: write the URL of each check
+cannot sign in until pull request 9), and the empty dead-man files `secrets/app/deadman_refresh_region_url`,
+`deadman_refresh_roadworks_url` and (S6 pull request 8b) `deadman_refresh_bruxelles_url` (owner uid 1654, mode 0400),
+mounted on the jobs host as `DeadMan__Region`, `DeadMan__Roadworks` and `DeadMan__Bruxelles`: write the URL of each
+check
 into its file (an `https` address on port 443, the only port the egress firewall lets out); an empty file means that
 no ping is sent. The script deletes an empty `deadman_refresh_url`, which nothing reads any more; one with content is
 kept for you to move its URL. The pull request that adds the jobs host needs `provision.sh` from its branch run on the
@@ -222,10 +223,10 @@ minutes. When there is none, read `docker compose logs jobs`: a refused start-up
 cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
 left `Running` as `Abandoned`, seeds the pilot areas `region` and `bruxelles` with their schedules when they are missing
 (it never overwrites an area or schedule the admin changed) and registers the recurring jobs: `heartbeat`,
-`cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30) and `refresh:roadworks` (hourly at :10), each in
-Brussels time and with the schedule of its area; it removes every other recurring job. The refresh jobs need the egress
-firewall of pull request 7a to be merged and provisioned first: the jobs host reads the upstream services over the
-outbound network that change sets up.
+`cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30), `refresh:bruxelles` (daily 02:45) and
+`refresh:roadworks` (hourly at :10), each in Brussels time and with the schedule of its area; it removes every other
+recurring job. The refresh jobs need the egress firewall of pull request 7a to be merged and provisioned first: the jobs
+host reads the upstream services over the outbound network that change sets up.
 
 ### Reading a refresh run
 
@@ -239,22 +240,37 @@ docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT \"A
 docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT \"Source\", \"RowCount\", \"VerifiedAtUtc\", \"LastFailureCode\" FROM published_datasets ORDER BY \"Source\""
 ```
 
-The region job also publishes the municipality outlines (the `AreaOutlines` source), which the municipal box answers need
-to tell which areas a box touches. The release that adds them has no outlines until the next run of `refresh:region`
-(daily 02:30), so until then the zones, spaces, mailles and address points answer `503` stale; the phone reads none of
-them before stage S9. Check `AreaOutlines` in the `published_datasets` query above after that run. The outlines come from
-the same UrbIS host as the address points, so the egress firewall needs no change.
+The region job also publishes the mailles (the `Mailles` source, 91 features, the whole layer: their codes cross the
+borders of the municipalities) and the municipality outlines (the `AreaOutlines` source), which the municipal box
+answers need to tell which areas a box touches. The release that adds them has no outlines until the next run of
+`refresh:region` (daily 02:30), so until then the zones, spaces, mailles and address points answer `503` stale; the
+phone reads none of them before stage S9. Check `AreaOutlines` in the `published_datasets` query above after that run.
+The outlines come from the same UrbIS host as the address points, so the egress firewall needs no change.
 
-A transient failure (`*.Timeout`, `*.Unavailable`, `Refresh.AreaBusy`) is retried by Hangfire: the region job 3 times after
-5, 15 and 60 minutes, the roadworks job once after 5 minutes. A guard rejection, a bad answer, `Refresh.PageLimit` and
-`Refresh.ResponseTooLarge` are not retried; the previous data stays served until the next run.
+### The Bruxelles run
+
+`refresh:bruxelles` publishes the zones, the spaces and the address points of the City of Brussels under the area code
+`bruxelles`. Each layer is read page by page with a filter on the server (`cql_filter`: the zone name `BRUXELLES` for
+the zones, the national code `21004` for the spaces, the UrbIS id `7400` for the address points) and no box; about
+6,700, 42,800 and 36,200 features. The first run after the release is the scheduled one at 02:45 (the host has no
+run-now before the admin app, stage S8), after the region run of 02:30. Until then the zones, spaces and address points
+answer `503` stale and the mailles `503` until the region run has published them. After the first run, check the three
+sources of `bruxelles` in the `published_datasets` query above and read `memory.peak` of the run line (`docker compose
+logs jobs | grep "bruxelles"`): it must stay clearly below the 288 MB limit of the jobs container; if it does not, lower
+`RefreshJobs:Upstream:PageSize` before the other municipalities follow.
+
+A transient failure (`*.Timeout`, `*.Unavailable`, `Refresh.AreaBusy`) is retried by Hangfire: the region and
+municipality jobs 3 times after 5, 15 and 60 minutes, the roadworks job once after 5 minutes. A guard rejection, a bad
+answer, `Refresh.PageLimit` and `Refresh.ResponseTooLarge` are not retried; the previous data stays served until the
+next run.
 
 ### Dead-man checks of the refresh
 
-The two files `deadman_refresh_region_url` and `deadman_refresh_roadworks_url` in the secrets folder hold one https
-address each (mode 0400, owner uid 1654). The jobs host reads them at start-up and pings the address after every run that
-succeeded, never after a failed run; a missing or empty file means no ping. The address is never logged: the HTTP client of the ping has its logging removed. Restart the jobs
-host after changing a file. The files are mounted into the container by the egress firewall change (pull request 7a).
+The three files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url` and `deadman_refresh_bruxelles_url` in the
+secrets folder hold one https address each (mode 0400, owner uid 1654). The jobs host reads them at start-up and pings
+the address after every run that succeeded, never after a failed run; a missing or empty file means no ping. The address
+is never logged: the HTTP client of the ping has its logging removed. Restart the jobs host after changing a file. The
+files are mounted into the container by the egress firewall change (pull request 7a).
 
 ## Egress firewall
 

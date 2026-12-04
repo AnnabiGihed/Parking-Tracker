@@ -13,8 +13,9 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetM
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetMaillesQuery"/>: reads the published mailles that intersect the box from the datasets
-///              of the areas the box touches, and lets <see cref="PublishedDataComposer"/> check the freshness of the outlines and of those areas and build the answer.
+/// Purpose     : Handles <see cref="GetMaillesQuery"/>: reads the published mailles that intersect the box from the dataset
+///              of the region (the mailles are a region source, because their codes cross the borders of the municipalities), and lets
+///              <see cref="PublishedDataComposer"/> check its freshness and build the answer.
 /// </summary>
 public sealed class GetMaillesQueryHandler : IQueryHandler<GetMaillesQuery, DataAnswer<SectorMaille>>
 {
@@ -56,14 +57,13 @@ public sealed class GetMaillesQueryHandler : IQueryHandler<GetMaillesQuery, Data
 			return Result.Failure<DataAnswer<SectorMaille>>(box.Error, box.ResultExceptionType);
 		}
 
-		var touched = await reader.ReadTouchedAreasAsync(box.Value, cancellationToken).ConfigureAwait(false);
-		var read = await reader.ReadSectorMaillesAsync(new DataQuery(Box: box.Value, RowLimit: RowCaps.Layer, Areas: touched.Areas), cancellationToken).ConfigureAwait(false);
+		var read = await reader.ReadSectorMaillesAsync(new DataQuery(Area: AreaCode.Region, Box: box.Value, RowLimit: RowCaps.Layer), cancellationToken).ConfigureAwait(false);
 		if (read.Exceeded)
 		{
 			return Result.Failure<DataAnswer<SectorMaille>>(PublishedDataErrors.BoxTooLarge);
 		}
 
-		return await composer.ComposeForAreasAsync(SourceKind.Mailles, touched, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), cancellationToken).ConfigureAwait(false);
+		return await composer.ComposeAsync(SourceKind.Mailles, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), null, cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 }

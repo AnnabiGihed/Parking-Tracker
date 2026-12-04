@@ -105,11 +105,11 @@ public sealed class StreetDataController : ParkingDataController
 	/// </summary>
 	/// <param name="municipality">The code of the municipality.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>200 with the options and their freshness, 304 for a matching If-None-Match, 400, 401, 429, or 503 when the data is not fresh or the municipality has none.</returns>
+	/// <returns>200 with the options and their freshness, 304 for a matching If-None-Match, 400, 401, 429, or 503 when the data is not fresh or no mailles are published.</returns>
 	[HttpGet("mailles/options")]
 	[EndpointName("getMailleOptions")]
 	[EndpointSummary("Get the maille options of a municipality")]
-	[EndpointDescription("Returns one option per zone code of the published mailles of the municipality, for the card form. A municipality with no published mailles answers 503 like data that is not fresh. Same caching and 503 rule as the zones. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns one option per zone code of the published mailles of the region, for the card form; the municipality must be a valid area code and the caller keeps the codes of its own municipality, because maille codes cross municipal borders. No published mailles answers 503 like data that is not fresh. Same caching and 503 rule as the zones. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<MailleOptionsResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType(StatusCodes.Status304NotModified)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]

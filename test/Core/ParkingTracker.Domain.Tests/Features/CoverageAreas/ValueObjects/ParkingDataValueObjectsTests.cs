@@ -86,6 +86,34 @@ public sealed class ParkingDataValueObjectsTests
 	}
 
 	/// <summary>
+	/// Verifies that the national code and the UrbIS identifier of a municipality are derived from its slug.
+	/// </summary>
+	/// <param name="slug">The area code.</param>
+	/// <param name="nationalCode">The expected national code.</param>
+	/// <param name="urbisId">The expected UrbIS identifier.</param>
+	[Theory]
+	[InlineData("anderlecht", "21001", 7100)]
+	[InlineData("bruxelles", "21004", 7400)]
+	[InlineData("woluwe-pierre", "21019", 8900)]
+	public void AreaCode_NationalCodeAndUrbisId_OfAMunicipality_ShouldBeDerivedFromTheSlug(string slug, string nationalCode, int urbisId)
+	{
+		var code = AreaCode.Create(slug).Value;
+
+		code.NationalCode.Should().Be(nationalCode);
+		code.UrbisId.Should().Be(urbisId);
+	}
+
+	/// <summary>
+	/// Verifies that the region has neither a national code nor an UrbIS identifier.
+	/// </summary>
+	[Fact]
+	public void AreaCode_NationalCodeAndUrbisId_OfTheRegion_ShouldBeNull()
+	{
+		AreaCode.Region.NationalCode.Should().BeNull();
+		AreaCode.Region.UrbisId.Should().BeNull();
+	}
+
+	/// <summary>
 	/// Verifies that a code outside the 19 municipalities, or none, is refused.
 	/// </summary>
 	/// <param name="nationalCode">The national code.</param>

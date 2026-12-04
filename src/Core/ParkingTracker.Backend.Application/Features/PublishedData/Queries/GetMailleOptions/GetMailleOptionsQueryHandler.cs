@@ -12,8 +12,9 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetM
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetMailleOptionsQuery"/>: reads the published mailles of the municipality and keeps one option per
-///              zone code, ordered by code. A municipality with no published mailles is missing data, like any unknown area.
+/// Purpose     : Handles <see cref="GetMailleOptionsQuery"/>: reads the published mailles of the region (a region source, because their codes
+///              cross the borders of the municipalities) and keeps one option per zone code, ordered by code; the caller keeps the codes of its
+///              municipality. The municipality is only checked to be a valid area code. No published mailles is missing data, like any unknown area.
 /// </summary>
 public sealed class GetMailleOptionsQueryHandler : IQueryHandler<GetMailleOptionsQuery, DataAnswer<MailleOption>>
 {
@@ -55,7 +56,7 @@ public sealed class GetMailleOptionsQueryHandler : IQueryHandler<GetMailleOption
 			return Result.Failure<DataAnswer<MailleOption>>(code.Error, ResultExceptionType.ValidationError);
 		}
 
-		var read = await reader.ReadSectorMaillesAsync(new DataQuery(Area: code.Value), cancellationToken).ConfigureAwait(false);
+		var read = await reader.ReadSectorMaillesAsync(new DataQuery(Area: AreaCode.Region), cancellationToken).ConfigureAwait(false);
 		var options = read.Rows
 			.GroupBy(maille => maille.ZoneCode, StringComparer.Ordinal)
 			.OrderBy(group => group.Key, StringComparer.Ordinal)

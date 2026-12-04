@@ -55,6 +55,7 @@ prepare() {
 	write_secret "$dir/app/shadow_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_shadow;Password=$shadow_password;Maximum Pool Size=2"
 	write_secret "$dir/app/deadman_refresh_region_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_roadworks_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_refresh_bruxelles_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/proxy_key" "$DOTNET_APP_UID" "$(openssl rand -hex 32)"
 	local signing_key subject_key profile_key
 	signing_key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256) || error "openssl could not make a signing key"

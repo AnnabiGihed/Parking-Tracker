@@ -31,12 +31,13 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	/// <summary>
 	/// The sources the daily job of a municipality refreshes.
 	/// </summary>
-	private static readonly SourceKind[] MunicipalityDailySources = [SourceKind.Zones, SourceKind.Spaces, SourceKind.Mailles, SourceKind.AddressPoints];
+	private static readonly SourceKind[] MunicipalityDailySources = [SourceKind.Zones, SourceKind.Spaces, SourceKind.AddressPoints];
 
 	/// <summary>
-	/// The sources the daily job of the region refreshes: the rules, the car parks, the chargers and the outlines of the municipalities.
+	/// The sources the daily job of the region refreshes: the rules, the car parks, the chargers, the outlines of the municipalities
+	/// and the mailles, whose codes cross the borders of the municipalities.
 	/// </summary>
-	private static readonly SourceKind[] RegionDailySources = [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines];
+	private static readonly SourceKind[] RegionDailySources = [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles];
 	#endregion
 
 	#region Fields

@@ -177,21 +177,23 @@ public sealed class PublishedDataHandlerTests
 	}
 
 	/// <summary>
-	/// Verifies that the three other municipal box queries ask the reader for the touched areas only.
+	/// Verifies that the maille box query reads the dataset of the region, without looking for the areas the box touches.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetMailleAndAddressPointBoxes_ShouldReadOnlyTheTouchedAreas()
+	public async Task GetMailles_ShouldReadTheRegionDatasetWithoutTouchedAreas()
 	{
 		var snapshot = DatasetSnapshotId.New();
 		var verifiedAt = PublishedDataTestData.Now.AddHours(-1);
-		GivenTouchedArea("ixelles", SourceKind.Mailles, snapshot, verifiedAt);
-		_ = reader.ReadSectorMaillesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<SectorMaille>([], [PublishedDataTestData.ReadOf("ixelles", snapshot, verifiedAt)]));
+		GivenArea("region", SourceKind.Mailles, snapshot, verifiedAt);
+		_ = reader.ReadSectorMaillesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<SectorMaille>([], [PublishedDataTestData.ReadOf("region", snapshot, verifiedAt)]));
 
 		var result = await new GetMaillesQueryHandler(reader, Composer()).Handle(new GetMaillesQuery("4.34,50.84,4.36,50.86"), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
-		await reader.Received(1).ReadSectorMaillesAsync(Arg.Is<DataQuery>(query => query.Areas!.Select(area => area.Value).SequenceEqual(IxellesOnly)), Arg.Any<CancellationToken>());
+		result.Value.Freshness.Should().ContainSingle().Which.Source.Should().Be(SourceKind.Mailles);
+		await reader.Received(1).ReadSectorMaillesAsync(Arg.Is<DataQuery>(query => query.Area == AreaCode.Region && query.Areas == null && query.Box != null), Arg.Any<CancellationToken>());
+		await reader.DidNotReceiveWithAnyArgs().ReadTouchedAreasAsync(default!, default);
 	}
 	#endregion
 
@@ -367,24 +369,24 @@ public sealed class PublishedDataHandlerTests
 	#region Option And Document Tests
 	/// <summary>
 	/// Verifies that the options are one per zone code, ordered, with the first name that is not empty, and that the read is
-	/// limited to the municipality.
+	/// the dataset of the region, whose mailles cross the borders of the municipalities.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetMailleOptions_ShouldGiveOneOptionPerZoneCodeForTheMunicipality()
+	public async Task GetMailleOptions_ShouldGiveOneOptionPerZoneCodeFromTheRegionDataset()
 	{
 		var snapshot = DatasetSnapshotId.New();
 		var verifiedAt = PublishedDataTestData.Now.AddHours(-1);
-		GivenArea("ixelles", SourceKind.Mailles, snapshot, verifiedAt);
+		GivenArea("region", SourceKind.Mailles, snapshot, verifiedAt);
 		var shape = new SurfaceShape([]);
 		_ = reader.ReadSectorMaillesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<SectorMaille>(
 			[new SectorMaille("B2", null, shape), new SectorMaille("A1", "Maille A", shape), new SectorMaille("B2", "Maille B", shape), new SectorMaille("A1", "Other", shape)],
-			[PublishedDataTestData.ReadOf("ixelles", snapshot, verifiedAt)]));
+			[PublishedDataTestData.ReadOf("region", snapshot, verifiedAt)]));
 
 		var result = await new GetMailleOptionsQueryHandler(reader, Composer()).Handle(new GetMailleOptionsQuery("ixelles"), CancellationToken.None);
 
 		result.Value.Rows.Should().Equal(new MailleOption("A1", "Maille A"), new MailleOption("B2", "Maille B"));
-		await reader.Received(1).ReadSectorMaillesAsync(Arg.Is<DataQuery>(query => query.Area == AreaCode.Create("ixelles").Value && query.Box == null), Arg.Any<CancellationToken>());
+		await reader.Received(1).ReadSectorMaillesAsync(Arg.Is<DataQuery>(query => query.Area == AreaCode.Region && query.Box == null), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

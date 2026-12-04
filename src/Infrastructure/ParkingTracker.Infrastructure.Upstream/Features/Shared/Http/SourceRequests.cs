@@ -153,6 +153,29 @@ public static class SourceRequests
 	}
 
 	/// <summary>
+	/// Builds one page of a layer filtered on the server with a CQL filter instead of a box, sorted by the layer's key so that
+	/// paging is stable. It is for the layers whose features carry the municipality they belong to.
+	/// </summary>
+	/// <param name="layer">The layer to request.</param>
+	/// <param name="cqlFilter">The CQL filter, for example <c>mu_id=7400</c>; it is URL-encoded here.</param>
+	/// <param name="startIndex">Zero-based index of the first feature of the page.</param>
+	/// <param name="pageSize">Number of features of the page, from 1 to 5000.</param>
+	/// <returns>Request address of the page.</returns>
+	/// <exception cref="ArgumentException">The filter is empty.</exception>
+	/// <exception cref="ArgumentOutOfRangeException">The start index is negative or the page size is outside 1 to 5000.</exception>
+	public static string FilteredPage(WfsLayer layer, string cqlFilter, int startIndex, int pageSize)
+	{
+		ArgumentNullException.ThrowIfNull(layer);
+		ArgumentException.ThrowIfNullOrWhiteSpace(cqlFilter);
+		ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+		ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, MaxPageSize);
+
+		var properties = layer.PropertyNames is null ? string.Empty : $"&propertyName={layer.PropertyNames}";
+		return $"{layer.BaseAddress}?{WfsPrefix}&typeNames={layer.TypeName}&srsName=EPSG:3857{properties}&sortBy={layer.SortKey}+ASC&startIndex={startIndex}&count={pageSize}&cql_filter={Uri.EscapeDataString(cqlFilter)}";
+	}
+
+	/// <summary>
 	/// Builds one page of the parking rules API, which pages with an offset.
 	/// </summary>
 	/// <param name="offset">Zero-based index of the first rule of the page.</param>
