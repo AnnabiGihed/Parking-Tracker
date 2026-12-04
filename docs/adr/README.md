@@ -35,7 +35,7 @@
 | 31 | [Keep one vehicle profile on the phone](0031-keep-one-vehicle-profile-on-the-phone.md) | Proposed |
 | 32 | [Keep the driver's profile with the account, encrypted on the server](0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) | Accepted |
 | 33 | [Detect parking from activity transitions and a confirmed drive, with GPS only while driving](0033-detect-parking-from-activity-transitions-and-a-confirmed-drive-with-gps-only-while-driving.md) | Accepted |
-| 34 | [Share the upstream parsers in a domain-only infrastructure project](0034-share-the-upstream-parsers-in-a-domain-only-infrastructure-project.md) | Proposed |
-| 35 | [Let the jobs host install and upgrade the Hangfire schema at start-up, as the owner of that schema](0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) | Proposed |
-| 36 | [Restrict the egress network with host firewall rules that match only its own bridge](0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) | Proposed |
-| 37 | [Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role](0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) | Proposed |
+| 34 | [Share the upstream parsers in a domain-only infrastructure project](0034-share-the-upstream-parsers-in-a-domain-only-infrastructure-project.md) | Accepted |
+| 35 | [Let the jobs host install and upgrade the Hangfire schema at start-up, as the owner of that schema](0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) | Accepted |
+| 36 | [Restrict the egress network with host firewall rules that match only its own bridge](0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) | Accepted |
+| 37 | [Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role](0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) | Accepted |

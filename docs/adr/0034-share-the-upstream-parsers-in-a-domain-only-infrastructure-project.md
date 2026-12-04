@@ -1,6 +1,6 @@
 # ADR-0034: Share the upstream parsers in a domain-only infrastructure project
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: Gihed Annabi
 
@@ -67,14 +67,14 @@ references only `ParkingTracker.Domain` and `Pivot.Framework.Domain`.
 
 ## Consequences
 
-**Positive**
+### Positive
 
 - The server parses with the very code the phone runs, which is what API-mode parity measures.
 - The jobs host and the API stay free of phone Application, Nominatim and the legacy readers (ADR-0021).
 - The two `SourceKind` names no longer collide.
 - Storing validity periods lets `/parking-rules?at=` and `/works?at=` answer for any moment.
 
-**Negative**
+### Negative
 
 - The APK gains one more assembly.
 - About twenty types become public, and their signatures are now a contract between the phone and the server.
