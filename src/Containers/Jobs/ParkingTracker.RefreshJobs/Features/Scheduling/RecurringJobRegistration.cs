@@ -9,7 +9,8 @@ namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 /// </summary>
 /// <param name="Id">The identifier of the recurring job.</param>
 /// <param name="Register">Adds or updates the recurring job with a cron expression and options.</param>
-public sealed record RecurringJobRegistration(string Id, Action<IRecurringJobManager, string, RecurringJobOptions> Register)
+/// <param name="Schedule">Creates a one-off run of the same job, scheduled after a delay, and returns the Hangfire job identifier.</param>
+public sealed record RecurringJobRegistration(string Id, Action<IRecurringJobManager, string, RecurringJobOptions> Register, Func<IBackgroundJobClient, TimeSpan, string> Schedule)
 {
 	#region Public Methods
 	/// <summary>
@@ -21,6 +22,17 @@ public sealed record RecurringJobRegistration(string Id, Action<IRecurringJobMan
 	public void AddOrUpdate(IRecurringJobManager manager, string cron, RecurringJobOptions options)
 	{
 		Register(manager, cron, options);
+	}
+
+	/// <summary>
+	/// Creates a one-off run of the job that waits in the scheduled state, so the caller can set job parameters before it is enqueued.
+	/// </summary>
+	/// <param name="client">Creates the Hangfire job.</param>
+	/// <param name="delay">How long the job waits; the caller enqueues it earlier.</param>
+	/// <returns>The Hangfire job identifier.</returns>
+	public string CreateScheduled(IBackgroundJobClient client, TimeSpan delay)
+	{
+		return Schedule(client, delay);
 	}
 	#endregion
 }

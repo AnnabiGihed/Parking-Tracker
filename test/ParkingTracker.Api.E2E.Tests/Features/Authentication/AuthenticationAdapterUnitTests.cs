@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using ParkingTracker.ApiService.Features.Authentication;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
+using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.Authentication;
 
@@ -25,6 +26,43 @@ public sealed class AuthenticationAdapterUnitTests
 	/// The subject hash key the tests use, base64 of 32 bytes.
 	/// </summary>
 	private const string HashKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+	/// <summary>
+	/// The Google subject the tests put on the admin allow-list.
+	/// </summary>
+	private const string AdminSubject = "google-admin-1";
+	#endregion
+
+	#region Helpers
+	/// <summary>
+	/// Creates the hasher the tests share.
+	/// </summary>
+	/// <returns>The hasher.</returns>
+	private static SubjectHasher NewHasher()
+	{
+		return new SubjectHasher(Options.Create(new AccountOptions { SubjectHashKey = HashKey }));
+	}
+
+	/// <summary>
+	/// Creates an allow-list of the given Google subjects.
+	/// </summary>
+	/// <param name="subjects">The subjects, one per line in the secret file.</param>
+	/// <returns>The allow-list.</returns>
+	private static AdminAllowList NewAdmins(string? subjects)
+	{
+		return new AdminAllowList(Options.Create(new AdminOptions { Subjects = subjects }), NewHasher());
+	}
+
+	/// <summary>
+	/// Creates the issuer of a test with the given allow-list.
+	/// </summary>
+	/// <param name="ring">The signing keys.</param>
+	/// <param name="admins">The allow-list.</param>
+	/// <returns>The issuer.</returns>
+	private static AccessTokenIssuer NewIssuer(SigningKeyRing ring, AdminAllowList admins)
+	{
+		return new AccessTokenIssuer(ring, Options.Create(new TokenOptions { Issuer = "https://api.test.example" }), admins);
+	}
 	#endregion
 
 	#region Subject Hasher Tests
@@ -71,13 +109,13 @@ public sealed class AuthenticationAdapterUnitTests
 	{
 		var pem = ApiSecrets.NewSigningKeyPem();
 		using var ring = new SigningKeyRing(new SigningKeyOptions { Current = pem });
-		var issuer = new AccessTokenIssuer(ring, Options.Create(new TokenOptions { Issuer = "https://api.test.example" }));
+		var issuer = NewIssuer(ring, NewAdmins(null));
 		var accountId = UserAccountId.New();
 		var familyId = Guid.NewGuid();
 		var now = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
 		using var key = AccessTokenForger.ReadKey(pem);
 
-		var issued = issuer.Issue(accountId, familyId, now);
+		var issued = issuer.Issue(accountId, SubjectHash.Create(NewHasher().Hash("google-driver-1")).Value, familyId, now);
 
 		var token = new JsonWebTokenHandler().ReadJsonWebToken(issued.Token);
 		token.Alg.Should().Be("ES256");
@@ -89,6 +127,56 @@ public sealed class AuthenticationAdapterUnitTests
 		new DateTimeOffset(token.ValidFrom).Should().Be(now);
 		issued.ExpiresAt.Should().Be(now.AddMinutes(15));
 		new DateTimeOffset(token.ValidTo).Should().Be(issued.ExpiresAt);
+		token.TryGetClaim(AccessTokenIssuer.RoleClaim, out _).Should().BeFalse("a driver never carries the admin role");
+	}
+
+	/// <summary>
+	/// Verifies that the role claim is written for a listed subject only.
+	/// </summary>
+	[Fact]
+	public void AccessTokenIssuer_Issue_ShouldWriteTheAdminRoleOnlyForAListedSubject()
+	{
+		using var ring = new SigningKeyRing(new SigningKeyOptions { Current = ApiSecrets.NewSigningKeyPem() });
+		var issuer = NewIssuer(ring, NewAdmins($"other\n{AdminSubject}\n"));
+		var listed = SubjectHash.Create(NewHasher().Hash(AdminSubject)).Value;
+		var unlisted = SubjectHash.Create(NewHasher().Hash("google-driver-1")).Value;
+
+		var admin = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(UserAccountId.New(), listed, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
+		var driver = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(UserAccountId.New(), unlisted, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
+
+		admin.GetClaim(AccessTokenIssuer.RoleClaim).Value.Should().Be(AccessTokenIssuer.AdminRole);
+		driver.TryGetClaim(AccessTokenIssuer.RoleClaim, out _).Should().BeFalse();
+	}
+	#endregion
+
+	#region Admin Allow-List Tests
+	/// <summary>
+	/// Verifies that the list holds the hashed subjects, ignoring blank lines and surrounding spaces.
+	/// </summary>
+	[Fact]
+	public void AdminAllowList_Subjects_ShouldBeHashedTrimmedAndMatchedByHash()
+	{
+		var admins = NewAdmins($"  {AdminSubject}  \r\n\nsecond\n");
+
+		admins.Count.Should().Be(2);
+		admins.Contains(SubjectHash.Create(NewHasher().Hash(AdminSubject)).Value).Should().BeTrue();
+		admins.Contains(SubjectHash.Create(NewHasher().Hash("nobody")).Value).Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a missing or empty file means nobody is an administrator.
+	/// </summary>
+	/// <param name="subjects">The content of the secret file.</param>
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData("  \n \n")]
+	public void AdminAllowList_NoSubjects_ShouldContainNobody(string? subjects)
+	{
+		var admins = NewAdmins(subjects);
+
+		admins.Count.Should().Be(0);
+		admins.Contains(SubjectHash.Create(NewHasher().Hash(AdminSubject)).Value).Should().BeFalse();
 	}
 	#endregion
 
@@ -157,8 +245,8 @@ public sealed class AuthenticationAdapterUnitTests
 		using var both = new SigningKeyRing(new SigningKeyOptions { Current = currentPem, Previous = previousPem });
 		using var onlyPrevious = new SigningKeyRing(new SigningKeyOptions { Previous = previousPem });
 
-		var signedByBoth = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(both, options).Issue(UserAccountId.New(), Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
-		var signedByOnlyPrevious = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(onlyPrevious, options).Issue(UserAccountId.New(), Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
+		var signedByBoth = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(both, options, NewAdmins(null)).Issue(UserAccountId.New(), SubjectHash.Create(NewHasher().Hash("s")).Value, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
+		var signedByOnlyPrevious = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(onlyPrevious, options, NewAdmins(null)).Issue(UserAccountId.New(), SubjectHash.Create(NewHasher().Hash("s")).Value, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
 		var oldToken = AccessTokenForger.Create(previousKey, "someone");
 		var validation = await new JsonWebTokenHandler().ValidateTokenAsync(oldToken, new Microsoft.IdentityModel.Tokens.TokenValidationParameters
 		{

@@ -11,7 +11,7 @@ namespace ParkingTracker.ApiService.Features.Authentication;
 /// Purpose     : Configures JWT bearer authentication against the API own keys (ADR-0014): ES256 only, signed tokens only, the
 ///              configured issuer and the audience <see cref="TokenOptions.Audience"/> checked, 30 seconds of skew, the current and
 ///              previous key accepted (so a rotation does not sign everyone out), and claims left as they are in the token
-///              (<c>sub</c> stays <c>sub</c>). It reads the keys from the registered ring, so the validation and the issuing share one
+///              (<c>sub</c> stays <c>sub</c>), with <c>role</c> as the role claim so the admin policy reads it. It reads the keys from the registered ring, so the validation and the issuing share one
 ///              source.
 /// </summary>
 public sealed class ApiJwtBearerConfigurator : IConfigureNamedOptions<JwtBearerOptions>
@@ -77,6 +77,7 @@ public sealed class ApiJwtBearerConfigurator : IConfigureNamedOptions<JwtBearerO
 			IssuerSigningKeys = keys.ValidationKeys,
 			ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
 			NameClaimType = JwtRegisteredClaimNames.Sub,
+			RoleClaimType = AccessTokenIssuer.RoleClaim,
 		};
 	}
 

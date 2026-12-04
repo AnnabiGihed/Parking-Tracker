@@ -162,7 +162,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 			return Refuse(SignInFailureReason.SaveFailed);
 		}
 
-		var accessToken = tokenIssuer.Issue(started.Value.Account.Id, started.Value.Session.FamilyId, now);
+		var accessToken = tokenIssuer.Issue(started.Value.Account.Id, subjectHash.Value, started.Value.Session.FamilyId, now);
 		return new ExchangeGoogleIdTokenResponse(accessToken.Token, accessToken.ExpiresAt, refreshToken);
 	}
 

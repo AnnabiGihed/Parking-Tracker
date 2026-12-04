@@ -145,6 +145,19 @@ public sealed class DatasetSnapshot : LightweightAggregateRoot<DatasetSnapshotId
 	public Result ApprovePublication() => MoveTo(SnapshotStatus.Published, SnapshotStatus.Rejected);
 
 	/// <summary>
+	/// Checks that an admin may discard the snapshot: only a rejected one may go, because every other snapshot is on its way to
+	/// being served, is served, or is history the cleanup removes. The caller deletes the snapshot with its rows after a success;
+	/// the aggregate keeps its status, because a discarded snapshot no longer exists.
+	/// </summary>
+	/// <returns>Success, or a <see cref="ResultExceptionType.Conflict"/> failure unless the snapshot is rejected.</returns>
+	public Result Discard()
+	{
+		return Status == SnapshotStatus.Rejected
+			? Result.Success()
+			: Result.Failure(DatasetSnapshotErrors.DiscardNotAllowed(Status), ResultExceptionType.Conflict);
+	}
+
+	/// <summary>
 	/// Records that a newer snapshot of the same area and source was published.
 	/// </summary>
 	/// <returns>Success, or a <see cref="ResultExceptionType.Conflict"/> failure unless the snapshot is published.</returns>

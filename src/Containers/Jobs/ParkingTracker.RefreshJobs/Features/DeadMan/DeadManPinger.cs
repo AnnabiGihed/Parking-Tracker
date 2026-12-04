@@ -52,7 +52,7 @@ public sealed partial class DeadManPinger
 	/// <summary>
 	/// Pings the check with a key, when it has a URL.
 	/// </summary>
-	/// <param name="key">The key of the check, <c>Region</c>, <c>Roadworks</c> or <c>bruxelles</c> (<see cref="DeadManOptions.BruxellesKey"/>); any other key has no check.</param>
+	/// <param name="key">The key of the check, <c>Region</c>, <c>Roadworks</c>, <c>CityDocuments</c> or <c>bruxelles</c> (<see cref="DeadManOptions.BruxellesKey"/>); any other key has no check.</param>
 	/// <param name="cancellationToken">Cancels the ping.</param>
 	/// <returns>A task that completes when the ping was sent, skipped or failed.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
@@ -93,6 +93,11 @@ public sealed partial class DeadManPinger
 		if (string.Equals(key, nameof(DeadManOptions.Roadworks), StringComparison.Ordinal))
 		{
 			return urls.Roadworks;
+		}
+
+		if (string.Equals(key, nameof(DeadManOptions.CityDocuments), StringComparison.Ordinal))
+		{
+			return urls.CityDocuments;
 		}
 
 		if (string.Equals(key, DeadManOptions.BruxellesKey, StringComparison.Ordinal))

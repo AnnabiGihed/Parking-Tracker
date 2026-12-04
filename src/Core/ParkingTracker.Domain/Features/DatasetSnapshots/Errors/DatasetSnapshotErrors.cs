@@ -21,5 +21,15 @@ public static class DatasetSnapshotErrors
 	{
 		return new Error("DatasetSnapshot.Status.TransitionNotAllowed", $"A {from} snapshot cannot become {to}.");
 	}
+
+	/// <summary>
+	/// Creates the error of a discard that the status of the snapshot does not allow: only a rejected snapshot is discarded.
+	/// </summary>
+	/// <param name="status">The current status.</param>
+	/// <returns>The error.</returns>
+	public static Error DiscardNotAllowed(SnapshotStatus status)
+	{
+		return new Error("DatasetSnapshot.Discard.NotAllowed", $"A {status} snapshot cannot be discarded; only a rejected one can.");
+	}
 	#endregion
 }

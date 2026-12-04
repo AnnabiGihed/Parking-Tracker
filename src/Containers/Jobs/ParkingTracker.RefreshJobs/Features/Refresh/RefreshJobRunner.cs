@@ -20,6 +20,11 @@ public sealed class RefreshJobRunner
 	/// The name of the Hangfire job parameter that holds the identifier of the run.
 	/// </summary>
 	public const string RunIdParameter = "RefreshRunId";
+
+	/// <summary>
+	/// The name of the Hangfire job parameter that marks a run an administrator requested; without it a first attempt is scheduled.
+	/// </summary>
+	public const string ManualParameter = "RefreshManual";
 	#endregion
 
 	#region Fields
@@ -65,7 +70,7 @@ public sealed class RefreshJobRunner
 	{
 		ArgumentNullException.ThrowIfNull(plan);
 		var retryOf = ReadRetryOf(context);
-		var trigger = retryOf is null ? RunTrigger.Scheduled : RunTrigger.Retry;
+		var trigger = TriggerOf(context, retryOf);
 		var result = await pipeline.RunAsync(plan, trigger, retryOf, id => context?.SetJobParameter(RunIdParameter, id.ToString()), cancellationToken).ConfigureAwait(false);
 		if (result.IsFailure)
 		{
@@ -89,6 +94,32 @@ public sealed class RefreshJobRunner
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Decides what started the run: an earlier attempt makes it a retry, the manual marker a manual run, anything else a scheduled run.
+	/// </summary>
+	/// <param name="context">The context of the Hangfire job, or <see langword="null"/>.</param>
+	/// <param name="retryOf">The run an earlier attempt started, or <see langword="null"/>.</param>
+	/// <returns>The trigger.</returns>
+	private static RunTrigger TriggerOf(PerformContext? context, Guid? retryOf)
+	{
+		if (retryOf is not null)
+		{
+			return RunTrigger.Retry;
+		}
+
+		return IsManual(context) ? RunTrigger.Manual : RunTrigger.Scheduled;
+	}
+
+	/// <summary>
+	/// Tells whether an administrator requested the Hangfire job.
+	/// </summary>
+	/// <param name="context">The context of the Hangfire job, or <see langword="null"/>.</param>
+	/// <returns><see langword="true"/> when the job carries the manual marker.</returns>
+	private static bool IsManual(PerformContext? context)
+	{
+		return string.Equals(context?.GetJobParameter<string>(ManualParameter), bool.TrueString, StringComparison.Ordinal);
+	}
+
 	/// <summary>
 	/// Reads the run an earlier attempt of this Hangfire job started.
 	/// </summary>

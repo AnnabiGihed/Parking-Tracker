@@ -7,7 +7,8 @@
 -- grants.sql, which runs after the migrator, when every table of the release exists.
 --
 -- pt_owner owns the database and the public schema and runs the migrations. pt_api serves the API, pt_jobs the jobs
--- host and owns the hangfire schema, pt_shadow is the shadow comparison's role (it cannot sign in until S6 PR 9).
+-- host and owns the hangfire schema, pt_shadow is the shadow comparison's role: it reads the published data and writes
+-- only its own shadow.comparisons table (S6 PR 9, removed in S7).
 
 \set ON_ERROR_STOP on
 \set owner_password `cat /run/secrets/pt_owner_password`
@@ -23,8 +24,8 @@ SELECT format('ALTER ROLE pt_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PAS
 SELECT format('ALTER ROLE pt_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', :'api_password') \gexec
 -- Two pools (EF 4, Hangfire 5) and room for one more; a leak cannot take the shared server's connections.
 SELECT format('ALTER ROLE pt_jobs LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 10 PASSWORD %L', :'jobs_password') \gexec
--- No sign-in until the shadow host exists (S6 PR 9 switches it to LOGIN).
-SELECT format('ALTER ROLE pt_shadow NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', :'shadow_password') \gexec
+-- The shadow host keeps one small pool of its own; two connections are all it may take from the shared server.
+SELECT format('ALTER ROLE pt_shadow LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 2 PASSWORD %L', :'shadow_password') \gexec
 
 SELECT 'CREATE DATABASE parkingdata OWNER pt_owner'
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'parkingdata') \gexec
@@ -40,7 +41,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO pt_owner;
-GRANT USAGE ON SCHEMA public TO pt_api, pt_jobs;
+GRANT USAGE ON SCHEMA public TO pt_api, pt_jobs, pt_shadow;
 
 -- Hangfire (ADR-0035): an empty schema owned by pt_jobs. The jobs host creates and upgrades its tables at start-up, so
 -- pt_jobs needs no CREATE right on the database and no other role can write there.

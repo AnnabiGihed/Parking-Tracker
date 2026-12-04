@@ -149,6 +149,8 @@ In Visual Studio, set `ParkingTracker.AppHost` as the startup project and use th
 at `https://localhost:17214`. The first run downloads the `postgis/postgis` image, generates the database password
 and keeps it in the AppHost's user secrets, and the `migrate` resource applies the migrations before the API starts.
 The AppHost also starts the `jobs` host (Hangfire on the local superuser, which creates its `hangfire` schema itself).
+It also starts the `shadow` host, the hourly comparison of the phone's engine on the live upstream and on the
+published data (it stores its rows in `shadow.comparisons`).
 The API's reference page (Scalar, Development only) is the "API reference" link on the `api` resource. The tests that
 need PostgreSQL start their own container through Testcontainers, so `dotnet test` also needs Docker.
 

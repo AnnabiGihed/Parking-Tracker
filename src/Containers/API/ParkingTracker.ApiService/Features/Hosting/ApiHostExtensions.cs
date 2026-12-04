@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using ParkingTracker.ApiService.Features.Authentication;
+using ParkingTracker.ApiService.Features.Health;
 using ParkingTracker.ApiService.Features.OpenApi;
 using ParkingTracker.ApiService.Features.Profiles;
 using ParkingTracker.ApiService.Features.RateLimiting;
@@ -23,7 +24,7 @@ namespace ParkingTracker.ApiService.Features.Hosting;
 /// Date        : 11-2026
 /// Purpose     : The composition of the API host (ADR-0014, ADR-0016, ADR-0023, ADR-0028). The registrations: the service defaults, the
 ///              connection string (from configuration or the server's secret file), the database context, the readiness check on
-///              the database, the use cases of the server, the sign-in (settings, ports, JWT bearer, fallback policy), API versioning,
+///              the database, the use cases of the server (with the inbox that makes a command with an idempotency key run once), the sign-in (settings, ports, JWT bearer, fallback policy), API versioning,
 ///              controllers and the OpenAPI document "v1". The pipeline: Pivot's exception handler first, the answer to a request the server refused while reading it (a body over its limit), the proxy-key filter and
 ///              the forwarded headers (ADR-0029), routing, authentication, the rate limiter (after authentication, so the
 ///              per-account limit sees the user), authorization, the two health endpoints in every environment under their rate
@@ -79,6 +80,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddHealthChecks().AddPostgreSqlHealthCheck(connectionString);
 		TagRegistrationsAsReady(builder.Services);
 		_ = builder.Services.AddBackendApplication();
+		_ = builder.Services.AddParkingDataIdempotentCommands();
 		_ = builder.Services.AddParkingAuthentication(builder.Configuration);
 		_ = builder.Services.AddParkingProfiles(builder.Configuration);
 		_ = builder.Services.AddPivotApiVersioning();
@@ -107,6 +109,7 @@ public static class ApiHostExtensions
 		_ = app.UseAuthorization();
 		var health = app.MapGroup(string.Empty).RequireRateLimiting(RateLimitSettings.HealthPolicyName).AllowAnonymous();
 		_ = health.MapDefaultEndpoints();
+		_ = health.MapDataHealth();
 		_ = app.MapControllers();
 
 		// The fallback policy would answer 401 to a path that does not exist; this anonymous endpoint keeps it a plain 404, files like swagger.json included.

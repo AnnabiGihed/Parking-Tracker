@@ -18,21 +18,24 @@ public static class RecurringJobCatalog
 	/// </summary>
 	private static readonly RecurringJobRegistration Region = new(
 		RegionRefreshJob.RecurringJobId,
-		(manager, cron, options) => manager.AddOrUpdate<RegionRefreshJob>(RegionRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options));
+		(manager, cron, options) => manager.AddOrUpdate<RegionRefreshJob>(RegionRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options),
+		(client, delay) => client.Schedule<RegionRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
 
 	/// <summary>
 	/// The hourly refresh of the works of the region.
 	/// </summary>
 	private static readonly RecurringJobRegistration Roadworks = new(
 		RoadworksRefreshJob.RecurringJobId,
-		(manager, cron, options) => manager.AddOrUpdate<RoadworksRefreshJob>(RoadworksRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options));
+		(manager, cron, options) => manager.AddOrUpdate<RoadworksRefreshJob>(RoadworksRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options),
+		(client, delay) => client.Schedule<RoadworksRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
 
 	/// <summary>
 	/// The check of the City documents of the City of Brussels.
 	/// </summary>
 	private static readonly RecurringJobRegistration CityDocuments = new(
 		CityDocumentsCheckJob.RecurringJobId,
-		(manager, cron, options) => manager.AddOrUpdate<CityDocumentsCheckJob>(CityDocumentsCheckJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options));
+		(manager, cron, options) => manager.AddOrUpdate<CityDocumentsCheckJob>(CityDocumentsCheckJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options),
+		(client, delay) => client.Schedule<CityDocumentsCheckJob>(job => job.RunAsync(null, CancellationToken.None), delay));
 	#endregion
 
 	#region Public Methods
@@ -74,7 +77,10 @@ public static class RecurringJobCatalog
 	private static RecurringJobRegistration Municipality(string areaCode)
 	{
 		var id = MunicipalityRefreshJob.RecurringJobIdOf(areaCode);
-		return new RecurringJobRegistration(id, (manager, cron, options) => manager.AddOrUpdate<MunicipalityRefreshJob>(id, job => job.RunAsync(areaCode, null, CancellationToken.None), cron, options));
+		return new RecurringJobRegistration(
+			id,
+			(manager, cron, options) => manager.AddOrUpdate<MunicipalityRefreshJob>(id, job => job.RunAsync(areaCode, null, CancellationToken.None), cron, options),
+			(client, delay) => client.Schedule<MunicipalityRefreshJob>(job => job.RunAsync(areaCode, null, CancellationToken.None), delay));
 	}
 	#endregion
 }

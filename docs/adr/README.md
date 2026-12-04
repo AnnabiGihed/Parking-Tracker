@@ -38,3 +38,4 @@
 | 34 | [Share the upstream parsers in a domain-only infrastructure project](0034-share-the-upstream-parsers-in-a-domain-only-infrastructure-project.md) | Proposed |
 | 35 | [Let the jobs host install and upgrade the Hangfire schema at start-up, as the owner of that schema](0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) | Proposed |
 | 36 | [Restrict the egress network with host firewall rules that match only its own bridge](0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) | Proposed |
+| 37 | [Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role](0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) | Proposed |

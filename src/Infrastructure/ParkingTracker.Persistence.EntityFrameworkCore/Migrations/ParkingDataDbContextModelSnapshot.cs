@@ -741,6 +741,72 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.ToTable("zone_surfaces", (string)null);
                 });
 
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Shadow.ShadowComparison", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Card")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Class")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PointId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("RunAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ServerDetail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ServerNotes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ServerTariff")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ServerVerdict")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ServerVerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ServerZoneId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UpstreamDetail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UpstreamNotes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UpstreamTariff")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UpstreamVerdict")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UpstreamZoneId")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunAtUtc");
+
+                    b.ToTable("comparisons", "shadow");
+                });
+
             modelBuilder.Entity("Pivot.Framework.Infrastructure.Abstraction.Outbox.Models.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

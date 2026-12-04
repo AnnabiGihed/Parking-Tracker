@@ -18,6 +18,11 @@ public sealed class RecurringJobSyncTests
 {
 	#region Fields
 	/// <summary>
+	/// How long a test waits for the outbox drain to handle the events of the start-up seeding.
+	/// </summary>
+	private static readonly TimeSpan OutboxTimeout = TimeSpan.FromSeconds(30);
+
+	/// <summary>
 	/// The shared server.
 	/// </summary>
 	private readonly PostgisServer server;
@@ -75,6 +80,26 @@ public sealed class RecurringJobSyncTests
 	}
 
 	/// <summary>
+	/// Verifies that one stored cron expression Hangfire refuses is skipped: the synchronization does not throw, the other jobs are registered, and the
+	/// job of the bad row keeps the registration it had.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Synchronize_WithAStoredCronHangfireRefuses_ShouldSkipThatRowAndKeepTheOthers()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(jsonb_set(\"Schedules\", '{Roadworks,Cron}', '\"99 * * * *\"'), '{Daily,Cron}', '\"15 3 * * *\"') WHERE \"Code\" = 'region'");
+
+		var act = () => harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
+
+		_ = await act.Should().NotThrowAsync();
+		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat");
+		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("15 3 * * *");
+		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
+	}
+
+	/// <summary>
 	/// Verifies that a recurring job the host does not know is removed.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -83,6 +108,10 @@ public sealed class RecurringJobSyncTests
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 		await harness.StartAsync();
+
+		// Seeding the pilot areas writes schedule-changed events whose handler synchronizes again; wait for them so that sync
+		// cannot remove the stale job before the test looks for it.
+		(await JobsHostHarness.WaitUntilAsync(() => IsOutboxDrainedAsync(harness), OutboxTimeout)).Should().BeTrue();
 		harness.Host.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate("stale:job", () => Console.Write(string.Empty), "0 0 1 1 *");
 		(await Registered(harness)).Should().Contain("stale:job");
 
@@ -108,6 +137,17 @@ public sealed class RecurringJobSyncTests
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Tells whether the outbox drain has handled every event in the outbox.
+	/// </summary>
+	/// <param name="harness">The harness of the host.</param>
+	/// <returns><see langword="true"/> when no event is left unprocessed.</returns>
+	private static async Task<bool> IsOutboxDrainedAsync(JobsHostHarness harness)
+	{
+		var left = await harness.ScalarAsync("SELECT count(*) FROM \"OutboxMessages\" WHERE NOT \"Processed\"").ConfigureAwait(false);
+		return Convert.ToInt64(left, System.Globalization.CultureInfo.InvariantCulture) == 0;
+	}
+
 	/// <summary>
 	/// Lists the identifiers of the recurring jobs in the storage.
 	/// </summary>

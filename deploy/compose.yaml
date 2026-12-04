@@ -7,11 +7,11 @@
 # here needs the check changed first.
 #
 # Variables, written by pt-deploy-root into the release's .env:
-#   API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE  images by digest
+#   API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, MIGRATOR_IMAGE  images by digest
 #   RELEASE                    the release tag (sha-<12>); the jobs host names its Hangfire server after it
 #   PT_SECRETS                 folder of the secret files (/opt/apps/parking-tracker/secrets on the server)
 #
-# Memory: 256 + 224 + 288 MB (768) while running, the migrator's 128 MB only during a deployment (ADR-0028 budget).
+# Memory: 256 + 224 + 288 + 128 MB (896) while running, the migrator's 128 MB only during a deployment (ADR-0028 budget).
 name: parking-tracker
 
 x-hardened: &hardened
@@ -102,6 +102,8 @@ services:
         target: Profiles__Keys__Current
       - source: profile_key_previous
         target: Profiles__Keys__Previous
+      - source: admin_subjects
+        target: Admin__Subjects
     tmpfs:
       - /tmp
     networks:
@@ -134,11 +136,38 @@ services:
         target: DeadMan__Roadworks
       - source: deadman_refresh_bruxelles_url
         target: DeadMan__Bruxelles
+      - source: deadman_check_city_documents_url
+        target: DeadMan__CityDocuments
     tmpfs:
       - /tmp
     # data: PostgreSQL; egress: HTTPS to public addresses only (ADR-0036). No inbound network, no published port.
     networks: [data, egress]
     mem_limit: 288m
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The shadow comparison (S6): an hourly worker that asks the phone's engine twice, on the upstream sources and on the published
+  # data, and stores how the two answers relate. It reads the published tables and writes only shadow.comparisons (pt_shadow).
+  shadow:
+    <<: *hardened
+    image: ${SHADOW_IMAGE:?SHADOW_IMAGE is not set}
+    user: "1654:1654"
+    restart: unless-stopped
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      DOTNET_gcServer: "0"
+      DOTNET_GCConserveMemory: "7"
+    secrets:
+      - source: shadow_connection
+        target: ConnectionStrings__ParkingData
+      - source: deadman_shadow_url
+        target: DeadMan__Shadow
+    tmpfs:
+      - /tmp
+    # data: PostgreSQL; egress: HTTPS to public addresses only (ADR-0036). No inbound network, no published port.
+    networks: [data, egress]
+    mem_limit: 128m
     depends_on:
       postgres:
         condition: service_healthy
@@ -162,12 +191,19 @@ secrets:
     file: ${PT_SECRETS}/app/api_connection
   jobs_connection:
     file: ${PT_SECRETS}/app/jobs_connection
+  shadow_connection:
+    file: ${PT_SECRETS}/app/shadow_connection
   deadman_refresh_region_url:
     file: ${PT_SECRETS}/app/deadman_refresh_region_url
   deadman_refresh_roadworks_url:
     file: ${PT_SECRETS}/app/deadman_refresh_roadworks_url
   deadman_refresh_bruxelles_url:
     file: ${PT_SECRETS}/app/deadman_refresh_bruxelles_url
+  deadman_check_city_documents_url:
+    file: ${PT_SECRETS}/app/deadman_check_city_documents_url
+  # Read by the shadow comparison host.
+  deadman_shadow_url:
+    file: ${PT_SECRETS}/app/deadman_shadow_url
   proxy_key:
     file: ${PT_SECRETS}/app/proxy_key
   token_signing_key_current:
@@ -176,6 +212,8 @@ secrets:
     file: ${PT_SECRETS}/app/token_signing_key_previous.pem
   subject_hash_key:
     file: ${PT_SECRETS}/app/subject_hash_key
+  admin_subjects:
+    file: ${PT_SECRETS}/app/admin_subjects
   profile_key_current:
     file: ${PT_SECRETS}/app/profile_key_current
   profile_key_previous:

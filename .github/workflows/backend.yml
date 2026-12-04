@@ -2,11 +2,11 @@ name: Back end
 
 # Builds, checks and deploys the back end (ADR-0023, ADR-0028; docs/operations/runbook.md):
 #   1. scripts  - the deploy scripts: ShellCheck, the command-parsing tests and the Compose checker's tests
-#   2. build    - the API, jobs and migrator images from their Dockerfiles; pull requests build only
-#   3. smoke    - starts PostgreSQL, the migrator, the API and the jobs host from deploy/compose.yaml on the runner, as in production,
+#   2. build    - the API, jobs, shadow and migrator images from their Dockerfiles; pull requests build only
+#   3. smoke    - starts PostgreSQL, the migrator, the API, the jobs host and the shadow host from deploy/compose.yaml on the runner, as in production,
 #                 and checks /health/live and /health/ready (200), that /scalar and /swagger are not mapped (404) and that the
 #                 jobs host runs with a Hangfire heartbeat
-#   4. publish  - main only: pushes ghcr.io/annabigihed/parking-tracker-{api,jobs,migrator} tagged sha-<12> and
+#   4. publish  - main only: pushes ghcr.io/annabigihed/parking-tracker-{api,jobs,shadow,migrator} tagged sha-<12> and
 #                 1.<run_number>, with SBOM and provenance; a tag that already exists is not pushed again
 #   5. deploy   - main only, environment `production`: `deploy sha-<12>` through the forced command on the server; a
 #                 manual run with `drill` deploys the same way but must roll back (S4's rollback proof)
@@ -107,6 +107,19 @@ jobs:
             github_packages_user=${{ github.actor }}
             github_packages_token=${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build the shadow image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: src/Containers/Shadow/ParkingTracker.ShadowCompare/Dockerfile
+          tags: parking-tracker-shadow:smoke
+          load: true
+          cache-from: type=gha,scope=shadow
+          cache-to: type=gha,scope=shadow,mode=max
+          secrets: |
+            github_packages_user=${{ github.actor }}
+            github_packages_token=${{ secrets.GITHUB_TOKEN }}
+
       - name: Build the migrator image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -121,7 +134,7 @@ jobs:
             github_packages_token=${{ secrets.GITHUB_TOKEN }}
 
       - name: Save the images for the smoke test
-        run: docker save parking-tracker-api:smoke parking-tracker-jobs:smoke parking-tracker-migrator:smoke | gzip >"$RUNNER_TEMP/images.tar.gz"
+        run: docker save parking-tracker-api:smoke parking-tracker-jobs:smoke parking-tracker-shadow:smoke parking-tracker-migrator:smoke | gzip >"$RUNNER_TEMP/images.tar.gz"
 
       - name: Upload the images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -160,6 +173,7 @@ jobs:
           PT_SECRETS: ${{ runner.temp }}/secrets
           API_IMAGE: parking-tracker-api:smoke
           JOBS_IMAGE: parking-tracker-jobs:smoke
+          SHADOW_IMAGE: parking-tracker-shadow:smoke
           RELEASE: sha-000000000000
           MIGRATOR_IMAGE: parking-tracker-migrator:smoke
         run: bash tools/ci/backend-smoke.sh start
@@ -169,6 +183,7 @@ jobs:
           PT_SECRETS: ${{ runner.temp }}/secrets
           API_IMAGE: parking-tracker-api:smoke
           JOBS_IMAGE: parking-tracker-jobs:smoke
+          SHADOW_IMAGE: parking-tracker-shadow:smoke
           MIGRATOR_IMAGE: parking-tracker-migrator:smoke
           RELEASE: sha-000000000000
         run: bash tools/ci/backend-smoke.sh check "$CURL_IMAGE"
@@ -183,6 +198,7 @@ jobs:
           PT_SECRETS: ${{ runner.temp }}/secrets
           API_IMAGE: parking-tracker-api:smoke
           JOBS_IMAGE: parking-tracker-jobs:smoke
+          SHADOW_IMAGE: parking-tracker-shadow:smoke
           RELEASE: sha-000000000000
           MIGRATOR_IMAGE: parking-tracker-migrator:smoke
         run: docker compose -f deploy/compose.yaml logs --no-color
@@ -225,7 +241,7 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          for image in api jobs migrator; do
+          for image in api jobs shadow migrator; do
             if docker buildx imagetools inspect "$REGISTRY/parking-tracker-$image:$TAG" >/dev/null 2>&1; then
               echo "$image=true" >>"$GITHUB_OUTPUT"
               echo "parking-tracker-$image:$TAG is already published; it is not pushed again."
@@ -264,6 +280,23 @@ jobs:
             ${{ env.REGISTRY }}/parking-tracker-jobs:${{ steps.tag.outputs.tag }}
             ${{ env.REGISTRY }}/parking-tracker-jobs:1.${{ github.run_number }}
           cache-from: type=gha,scope=jobs
+          secrets: |
+            github_packages_user=${{ github.actor }}
+            github_packages_token=${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the shadow image
+        if: steps.existing.outputs.shadow != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: src/Containers/Shadow/ParkingTracker.ShadowCompare/Dockerfile
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: |
+            ${{ env.REGISTRY }}/parking-tracker-shadow:${{ steps.tag.outputs.tag }}
+            ${{ env.REGISTRY }}/parking-tracker-shadow:1.${{ github.run_number }}
+          cache-from: type=gha,scope=shadow
           secrets: |
             github_packages_user=${{ github.actor }}
             github_packages_token=${{ secrets.GITHUB_TOKEN }}

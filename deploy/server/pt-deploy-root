@@ -49,8 +49,8 @@ readonly PROJECT=parking-tracker
 readonly HEALTH_URL=https://api.parking.pivotsoftwares.com/health/ready
 readonly DRILL_URL=https://api.parking.pivotsoftwares.com/health/drill-is-never-healthy
 readonly HEALTH_TIMEOUT_SECONDS=90
-# The images a release may name, as <NAME>_IMAGE variables of its compose.yaml; ADMIN joins in S8, SHADOW in S6 PR 9.
-readonly KNOWN_IMAGES="API JOBS MIGRATOR"
+# The images a release may name, as <NAME>_IMAGE variables of its compose.yaml; ADMIN joins in S8.
+readonly KNOWN_IMAGES="API JOBS SHADOW MIGRATOR"
 readonly JOBS_TIMEOUT_SECONDS=90
 readonly KEEP_PRE_DEPLOY_DUMPS=5
 readonly KEEP_RELEASE_DIRS=5

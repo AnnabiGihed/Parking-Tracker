@@ -254,7 +254,7 @@ The outlines come from the same UrbIS host as the address points, so the egress 
 `bruxelles`. Each layer is read page by page with a filter on the server (`cql_filter`: the zone name `BRUXELLES` for
 the zones, the national code `21004` for the spaces, the UrbIS id `7400` for the address points) and no box; about
 6,700, 42,800 and 36,200 features. The first run after the release is the scheduled one at 02:45 (the host has no
-run-now before the admin app, stage S8), after the region run of 02:30. Until then the zones, spaces and address points
+run-now button before the admin app, stage S8; ask for a run through the admin API, see "Run now"), after the region run of 02:30. Until then the zones, spaces and address points
 answer `503` stale and the mailles `503` until the region run has published them. After the first run, check the three
 sources of `bruxelles` in the `published_datasets` query above and read `memory.peak` of the run line (`docker compose
 logs jobs | grep "bruxelles"`): it must stay clearly below the 288 MB limit of the jobs container; if it does not, lower
@@ -282,16 +282,152 @@ To read a failure, look at the run line (`docker compose logs jobs | grep "CityD
 of the source: `City.Unavailable` or `City.Timeout` is retried twice (after 5 and 15 minutes); `City.Refused` (the
 address answers 404 or 403, so the City moved or removed a document) and `City.BadResponse` (the address answers a page
 that is not a PDF) are not retried. Both leave the previous dataset published until it goes stale, so open the address
-in a browser and, if the document really moved, update `city-sectors.json` with `tools/build_city_sectors.py`. This
-check has no dead-man ping and no alert yet; they come with pull request 10.
+in a browser and, if the document really moved, update `city-sectors.json` with `tools/build_city_sectors.py`. The
+check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the refresh"); it has no alert yet.
 
 ### Dead-man checks of the refresh
 
-The three files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url` and `deadman_refresh_bruxelles_url` in the
-secrets folder hold one https address each (mode 0400, owner uid 1654). The jobs host reads them at start-up and pings
+The four files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url` and
+`deadman_check_city_documents_url` in the secrets folder hold one https address each (mode 0400, owner uid 1654). The jobs host reads them at start-up and pings
 the address after every run that succeeded, never after a failed run; a missing or empty file means no ping. The address
 is never logged: the HTTP client of the ping has its logging removed. Restart the jobs host after changing a file. The
 files are mounted into the container by the egress firewall change (pull request 7a).
+
+The fifth file, `deadman_shadow_url`, belongs to the shadow host (see "The shadow comparison"). `provision.sh` creates
+all of them empty, with mode 0400 and owner 1654, and never overwrites one that has content. To switch a check on:
+create the check in the dead-man service with a period slightly above the schedule (6 hours for the City documents,
+1 hour with the night off for the shadow comparison), write its address into the file with `printf '%s' 'https://...' >
+file` (an in-place write keeps the file the container mounted), and restart the host that reads it (`docker compose
+restart jobs`, or `shadow`). The address is a secret: never paste it into a ticket or a log.
+
+### Run now
+
+An admin asks for one refresh job of an area to run at once, whatever its schedule, with
+`POST /api/v1/admin/areas/{code}/refresh-requests` and the body `{"requestId": "<new GUID>", "job": "Daily"}` (`job`
+is `Daily`, `Roadworks` or `CityDocuments`; `Roadworks` and `CityDocuments` exist for the area `region` and for
+`bruxelles` as the schedule says; a job the area does not run is `400`, an unknown area `404`). The caller chooses
+`requestId`; send the same value again after a lost answer and the answer is `202` again without a second run. A new run
+needs a new GUID. The answer `202` carries `Location`, the run list of the area
+(`GET /api/v1/admin/refresh-runs?area=<code>`); the run appears there within seconds with the trigger `Manual`, because
+the jobs host starts it when it drains the outbox. Caveat (ADR-0037): the idempotency check is not atomic, so two requests
+with the same `requestId` sent at the same moment can start two runs; a retry after the first answer is always safe.
+The call needs an access token of an allow-listed admin; the endpoints are limited to 60 requests per minute per account
+(burst 20) and Caddy does not route `/api/v1/admin` from the internet, so call it from the server on the internal
+network until the admin app of S8 exists.
+
+### The admin allow-list
+
+The secret file `/opt/apps/parking-tracker/secrets/app/admin_subjects` (mounted as `Admin__Subjects` into the `api`
+service) lists the Google `sub` of each admin, one per line, nothing else on the line. `provision.sh` creates it empty,
+so nobody is an admin until the owner fills it. The `sub` is the number Google gives the account (the `sub` claim of
+its ID token), not the e-mail address. The API hashes the list with the subject hash key at start, so a change needs a
+restart of the API:
+
+```bash
+cd /opt/apps/parking-tracker/releases/current
+# add or remove a line (keeps the file the container mounted)
+printf '%s\n' '112233445566778899001' > /opt/apps/parking-tracker/secrets/app/admin_subjects
+docker compose restart api
+```
+
+The file is rewritten as a whole by that command: write every admin's `sub`, one per line. After the restart, a token
+issued to a removed admin stops working at its next request (the allow-list is checked again on every request), and a
+new sign-in no longer gets the admin role. Confirm with `docker compose logs api` that the API started and with
+`curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` that it is ready. Keep the
+file mode 0400 and owner 1654.
+
+### Change a schedule
+
+`PUT /api/v1/admin/areas/{code}/schedules/{job}` stores a cron expression, read in Brussels time, and whether the job is
+enabled. The API refuses an expression with `400` unless it has exactly five numeric fields (minute 0-59, hour 0-23,
+day of month 1-31, month 1-12, day of week 0-7), each `*` or a comma list of `n`, `a-b`, `*/s` or `a-b/s`; month and day
+names and `?`, `L`, `W` and `#` are not accepted. It also refuses a minute field whose runs, the wrap to the next hour
+included, are less than 5 minutes apart (`*/2 * * * *`, `0,3 * * * *`); the check looks at the minute field only, so it
+is stricter than needed for an expression that runs in a few hours of the day. The jobs host applies a valid change within
+seconds; a stored expression Hangfire still refuses (an old row) is logged as a warning with its area, job and
+cron, skipped, and the job keeps the registration it had.
+
+### Approve or discard a rejected dataset
+
+A snapshot that the publication guard rejected stays stored until an admin approves or discards it
+(`POST /api/v1/admin/datasets/{id}/approval`, `DELETE /api/v1/admin/datasets/{id}`). Approval publishes it in place of the
+dataset that is published now. It is refused with `409` (`DatasetSnapshot.OlderThanPublished`) when the snapshot was
+fetched before the published dataset, because that would put older data over newer data; discard such a snapshot
+instead. A snapshot that is not rejected, or whose area is gone, is refused as well.
+
+### Reading `/health/data`
+
+`GET /health/data` is anonymous (limit: 60 per minute per address) and reads no row of data: it answers from the
+freshness of each dataset of each area. `200` with `"status": "Healthy"` means every dataset is `Fresh`; `503` with
+`"Degraded"` means at least one is `Stale`, `Failing` or `Missing`, or that the database could not be read (an empty
+list). The body lists each area with the status of each of its sources, so the first thing to read after a `503` is
+which source:
+
+```bash
+curl -s https://api.parking.pivotsoftwares.com/health/data
+```
+
+A source `Stale` after the night's run, or `Missing` for a municipality that is not yet covered, is read with the
+`published_datasets` and `refresh_runs` queries of "Reading a refresh run". The outside monitor watches this address for
+the keyword `Healthy`. A `503` here never rolls a deployment back: the deploy gate reads `/health/ready` only.
+
+## The shadow comparison
+
+The `shadow` service (`ParkingTracker.ShadowCompare`, 128 MB, networks `data` and `egress`, role `pt_shadow`, no
+inbound port, ADR-0037) runs hourly at :35 from 07:00 to 22:00 Brussels time. Each run takes the next 10 points of
+`shadow-points.json` in rotation, adds up to 3 current roadworks sites, and for each point and each of three cards (none,
+Bruxelles, Ixelles) asks the phone's engine twice: once on the live upstream services and once on the published data.
+One row per question goes into `shadow.comparisons`, then the host pings `deadman_shadow_url`. A run takes a few
+minutes. Check that it works:
+
+```bash
+cd /opt/apps/parking-tracker/releases/current
+docker compose ps shadow
+docker compose logs --tail 20 shadow | grep "Shadow run"
+```
+
+A line `Shadow run stored 39 comparisons` per hour is a healthy run (13 points, 3 cards). A `Shadow run failed` line with an
+exception is a failed run: no row is stored and no ping is sent, so the dead-man check raises the alarm after its
+period. `Shadow:RunOnStart=true` (a setting, never in production) makes the host run once at start.
+
+The classes of a pair are `Same` (verdict, zone, tariff, detail and notes agree), `Lag` (only the notes differ),
+`NotComparable` (either side cannot verify, for example a source that is not published) and `Different`.
+
+### The two-week pass rule
+
+The clock starts at the first row of the deployed release. The comparison passes when, over 14 days, at least 90 % of
+the pairs are comparable, there is no `Different`, and every `Lag` has been reviewed. The report:
+
+```bash
+docker compose exec -T postgres psql -U postgres -d parkingdata -c "
+SELECT count(*) AS pairs,
+       count(*) FILTER (WHERE \"Class\" = 'Same') AS same,
+       count(*) FILTER (WHERE \"Class\" = 'Lag') AS lag,
+       count(*) FILTER (WHERE \"Class\" = 'NotComparable') AS not_comparable,
+       count(*) FILTER (WHERE \"Class\" = 'Different') AS different,
+       round(100.0 * count(*) FILTER (WHERE \"Class\" <> 'NotComparable') / NULLIF(count(*), 0), 1) AS comparable_pct,
+       min(\"RunAtUtc\") AS first_run,
+       max(\"RunAtUtc\") AS last_run
+FROM shadow.comparisons
+WHERE \"RunAtUtc\" > now() - interval '14 days'"
+```
+
+The pass needs `comparable_pct` of 90 or more, `different` of 0 and `last_run` minus `first_run` of 14 days. Read the pairs
+that need a decision:
+
+```bash
+docker compose exec -T postgres psql -U postgres -d parkingdata -c "
+SELECT \"RunAtUtc\", \"PointId\", \"Card\", \"Class\", \"UpstreamVerdict\", \"ServerVerdict\",
+       \"UpstreamNotes\", \"ServerNotes\", \"ServerVerifiedAtUtc\"
+FROM shadow.comparisons
+WHERE \"RunAtUtc\" > now() - interval '14 days' AND \"Class\" IN ('Different', 'Lag')
+ORDER BY \"RunAtUtc\" DESC, \"PointId\", \"Card\""
+```
+
+A `Different` row is a defect of the server data or of the engine wiring: compare `UpstreamDetail` with `ServerDetail`,
+`UpstreamZoneId` with `ServerZoneId`, and the dataset age in `ServerVerifiedAtUtc`. A `Lag` is a source that moved between
+the two reads (read the notes) or a note that the two sides word differently; write the reviewed ones in the pull
+request. Many `NotComparable` rows mean a source is not published or not fresh: read `/health/data`.
 
 ## Egress firewall
 

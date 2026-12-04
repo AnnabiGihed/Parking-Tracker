@@ -35,6 +35,11 @@ public sealed class DeadManPingerTests
 	/// The address of the check of the City of Brussels.
 	/// </summary>
 	private const string BruxellesAddress = "https://hc.example/ping/bruxelles-secret";
+
+	/// <summary>
+	/// The address of the check of the City documents.
+	/// </summary>
+	private const string CityDocumentsAddress = "https://hc.example/ping/city-documents-secret";
 	#endregion
 
 	#region Fields
@@ -98,6 +103,22 @@ public sealed class DeadManPingerTests
 		await pinger.PingAsync("ixelles", CancellationToken.None);
 
 		handler.Addresses.Should().Equal(new Uri(BruxellesAddress));
+	}
+
+	/// <summary>
+	/// Verifies that the key of the City documents check pings its own address only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Ping_WithTheCityDocumentsKey_ShouldSendOneRequestToItsAddress()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		var pinger = PingerOf(handler, new DeadManOptions { Region = RegionAddress, Bruxelles = BruxellesAddress, CityDocuments = CityDocumentsAddress, Shadow = "https://hc.example/ping/shadow-secret" }, new CollectingLogger());
+
+		await pinger.PingAsync("CityDocuments", CancellationToken.None);
+		await pinger.PingAsync("Shadow", CancellationToken.None);
+
+		handler.Addresses.Should().Equal(new Uri(CityDocumentsAddress));
 	}
 
 	/// <summary>
@@ -206,6 +227,25 @@ public sealed class DeadManPingerTests
 	}
 
 	/// <summary>
+	/// Verifies that the City documents and the shadow addresses are read from their secret files and trimmed.
+	/// </summary>
+	[Fact]
+	public void ReadMissingFrom_WithTheCityDocumentsAndShadowFiles_ShouldReadAndTrimThem()
+	{
+		var directory = NewDirectory();
+		File.WriteAllText(Path.Combine(directory, DeadManOptions.CityDocumentsFile), CityDocumentsAddress + "\n");
+		File.WriteAllText(Path.Combine(directory, DeadManOptions.ShadowFile), "  https://hc.example/ping/shadow-secret ");
+		var options = new DeadManOptions();
+
+		options.ReadMissingFrom(directory);
+
+		DeadManOptions.CityDocumentsFile.Should().Be("deadman_check_city_documents_url");
+		DeadManOptions.ShadowFile.Should().Be("deadman_shadow_url");
+		options.CityDocuments.Should().Be(CityDocumentsAddress);
+		options.Shadow.Should().Be("https://hc.example/ping/shadow-secret");
+	}
+
+	/// <summary>
 	/// Verifies that a missing or empty file leaves no address, so nothing is pinged.
 	/// </summary>
 	[Fact]
@@ -301,6 +341,22 @@ public sealed class DeadManPingerTests
 		result.IsSuccess.Should().BeTrue();
 		handler.Addresses.Should().Equal(new Uri(BruxellesAddress));
 	}
+
+	/// <summary>
+	/// Verifies that a succeeded City documents check pings its own address once.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenTheCityDocumentsCheckSucceeds_ShouldPingItsOwnAddress()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithDocuments(), 50, services => Configure(services, handler));
+
+		var result = await host.RunCityDocumentsAsync();
+
+		result.IsSuccess.Should().BeTrue();
+		handler.Addresses.Should().Equal(new Uri(CityDocumentsAddress));
+	}
 	#endregion
 
 	#region Private Helpers
@@ -316,6 +372,7 @@ public sealed class DeadManPingerTests
 			options.Region = RegionAddress;
 			options.Roadworks = RoadworksAddress;
 			options.Bruxelles = BruxellesAddress;
+			options.CityDocuments = CityDocumentsAddress;
 		});
 		_ = services.AddHttpClient(UpstreamHttpRegistration.DeadManClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
 	}

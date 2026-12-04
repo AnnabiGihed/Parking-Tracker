@@ -62,7 +62,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	public RefreshSessionCommandHandlerTests()
 	{
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success()));
-		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<Guid>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
+		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<SubjectHash>(), Arg.Any<Guid>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
 	}
 	#endregion
 
@@ -87,7 +87,7 @@ public sealed class RefreshSessionCommandHandlerTests
 		next.FamilyId.Should().Be(first.FamilyId);
 		next.TokenHash.Value.Should().Be(RandomToken.Hash(result.Value.RefreshToken));
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-		issuer.Received(1).Issue(account.Id, first.FamilyId, clock.GetUtcNow());
+		issuer.Received(1).Issue(account.Id, account.SubjectHash, first.FamilyId, clock.GetUtcNow());
 		logger.Lines.Should().BeEmpty();
 	}
 	#endregion
@@ -108,7 +108,7 @@ public sealed class RefreshSessionCommandHandlerTests
 		AssertRefused(result, RefreshFailureReason.TokenReused);
 		account.Sessions.Should().OnlyContain(session => session.Revoked, "the whole family is revoked");
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default);
+		issuer.DidNotReceiveWithAnyArgs().Issue(default!, default!, Guid.Empty, default);
 	}
 
 	/// <summary>
@@ -278,7 +278,7 @@ public sealed class RefreshSessionCommandHandlerTests
 		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
 
 		AssertRefused(result, RefreshFailureReason.SaveFailed);
-		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default);
+		issuer.DidNotReceiveWithAnyArgs().Issue(default!, default!, Guid.Empty, default);
 	}
 	#endregion
 

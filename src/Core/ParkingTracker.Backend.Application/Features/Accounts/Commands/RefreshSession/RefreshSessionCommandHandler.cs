@@ -123,7 +123,7 @@ public sealed partial class RefreshSessionCommandHandler : ICommandHandler<Refre
 			return Refuse(RefreshFailureReason.SaveFailed);
 		}
 
-		var accessToken = tokenIssuer.Issue(account.Id, rotation.Value.FamilyId, now);
+		var accessToken = tokenIssuer.Issue(account.Id, account.SubjectHash, rotation.Value.FamilyId, now);
 		return new RefreshSessionResponse(accessToken.Token, accessToken.ExpiresAt, next);
 	}
 	#endregion
