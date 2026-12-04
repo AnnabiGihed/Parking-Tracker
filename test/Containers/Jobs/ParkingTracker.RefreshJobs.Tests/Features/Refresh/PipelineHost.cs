@@ -113,6 +113,12 @@ internal sealed class PipelineHost : IAsyncDisposable
 	public Task<Result<FinishedRun>> RunBruxellesAsync() => RunAsync(RefreshPlan.Municipality(AreaCode.Create("bruxelles").Value), null, null);
 
 	/// <summary>
+	/// Runs the City documents check of the City of Brussels once.
+	/// </summary>
+	/// <returns>How the run ended.</returns>
+	public Task<Result<FinishedRun>> RunCityDocumentsAsync() => RunAsync(RefreshPlan.CityDocuments(AreaCode.Create("bruxelles").Value), null, null);
+
+	/// <summary>
 	/// Runs the roadworks plan of the region once.
 	/// </summary>
 	/// <returns>How the run ended.</returns>

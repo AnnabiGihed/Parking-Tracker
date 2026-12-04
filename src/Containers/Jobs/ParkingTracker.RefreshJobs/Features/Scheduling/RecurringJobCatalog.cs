@@ -7,8 +7,8 @@ namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the two jobs of the region and the daily job of each
-///              of the 19 municipalities; any other pair, such as the City documents, is served by a later pull request and maps to nothing.
+/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the two jobs of the region, the daily job of each
+///              of the 19 municipalities and the City documents check of the City of Brussels; any other pair maps to nothing.
 /// </summary>
 public static class RecurringJobCatalog
 {
@@ -26,6 +26,13 @@ public static class RecurringJobCatalog
 	private static readonly RecurringJobRegistration Roadworks = new(
 		RoadworksRefreshJob.RecurringJobId,
 		(manager, cron, options) => manager.AddOrUpdate<RoadworksRefreshJob>(RoadworksRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options));
+
+	/// <summary>
+	/// The check of the City documents of the City of Brussels.
+	/// </summary>
+	private static readonly RecurringJobRegistration CityDocuments = new(
+		CityDocumentsCheckJob.RecurringJobId,
+		(manager, cron, options) => manager.AddOrUpdate<CityDocumentsCheckJob>(CityDocumentsCheckJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options));
 	#endregion
 
 	#region Public Methods
@@ -45,6 +52,11 @@ public static class RecurringJobCatalog
 				RefreshJob.Roadworks => Roadworks,
 				_ => null,
 			};
+		}
+
+		if (job == RefreshJob.CityDocuments)
+		{
+			return string.Equals(areaCode, CityDocumentsCheckJob.Area, StringComparison.Ordinal) ? CityDocuments : null;
 		}
 
 		return job == RefreshJob.Daily && AreaCode.Create(areaCode) is { IsSuccess: true } code && code.Value.NationalCode is not null

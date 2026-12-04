@@ -147,6 +147,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddTransient<RegionRefreshJob>();
 		_ = services.AddTransient<MunicipalityRefreshJob>();
 		_ = services.AddTransient<RoadworksRefreshJob>();
+		_ = services.AddTransient<CityDocumentsCheckJob>();
 		_ = services.AddTransient<SnapshotCleanupJob>();
 		_ = services.AddSingleton<RecurringJobSynchronizer>();
 	}

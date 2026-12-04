@@ -56,6 +56,7 @@ public sealed class ServerGrantsTests
 		["zone_surfaces"] = "INSERT",
 		["reserved_spaces"] = "INSERT",
 		["address_points"] = "INSERT",
+		["official_documents"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};

@@ -12,6 +12,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server's jobs host now checks the official documents of the City of Brussels (stage S6, pull request 8c). Every 6
+  hours at :20 it downloads the 10 PDF documents the street lists come from and publishes their fingerprints (address,
+  `ETag`, size, last-modified date and SHA-256) for `GET /official-documents`. A download that fails, an error status or
+  a body that is not a PDF keeps the previous fingerprints; a document that changed publishes new ones and raises the
+  official-list event. The check has no dead-man ping or alert yet (pull request 10), so this release adds no server
+  secret. The phone app does not change: it checks the documents as before.
+
 - The server's jobs host now also refreshes the City of Brussels on its own (stage S6, pull request 8b). Every day at
   02:45 it reads the street surfaces, the reserved spaces and the address points of the City, each from its layer with a
   filter on the municipality instead of a map box, and publishes them as the other datasets are published. The mailles

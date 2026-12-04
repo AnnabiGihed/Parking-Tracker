@@ -223,10 +223,11 @@ minutes. When there is none, read `docker compose logs jobs`: a refused start-up
 cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
 left `Running` as `Abandoned`, seeds the pilot areas `region` and `bruxelles` with their schedules when they are missing
 (it never overwrites an area or schedule the admin changed) and registers the recurring jobs: `heartbeat`,
-`cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30), `refresh:bruxelles` (daily 02:45) and
-`refresh:roadworks` (hourly at :10), each in Brussels time and with the schedule of its area; it removes every other
-recurring job. The refresh jobs need the egress firewall of pull request 7a to be merged and provisioned first: the jobs
-host reads the upstream services over the outbound network that change sets up.
+`cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30), `refresh:bruxelles` (daily 02:45),
+`check:city-documents` (every 6 hours at :20) and `refresh:roadworks` (hourly at :10), each in Brussels time and with
+the schedule of its area; it removes every other recurring job. The refresh jobs need the egress firewall of pull
+request 7a to be merged and provisioned first: the jobs host reads the upstream services over the outbound network that
+change sets up.
 
 ### Reading a refresh run
 
@@ -263,6 +264,26 @@ A transient failure (`*.Timeout`, `*.Unavailable`, `Refresh.AreaBusy`) is retrie
 municipality jobs 3 times after 5, 15 and 60 minutes, the roadworks job once after 5 minutes. A guard rejection, a bad
 answer, `Refresh.PageLimit` and `Refresh.ResponseTooLarge` are not retried; the previous data stays served until the
 next run.
+
+### The City documents check
+
+`check:city-documents` (every 6 hours at :20, Brussels time) downloads the ten official PDF documents of the City of
+Brussels listed in `city-sectors.json` and publishes their fingerprints (address, `ETag`, size, `Last-Modified` and
+SHA-256) as the `CityDocuments` source of `bruxelles`; `GET /official-documents` reads them. The data is stale after 7
+hours. A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
+dataset and raises the official-list event. The first run after the release is the next one on the schedule. Check it
+with the `published_datasets` query above (`CityDocuments`, 10 rows) and with:
+
+```bash
+docker compose exec -T postgres psql -U postgres -d parkingdata -c "SELECT \"Url\", \"Length\", \"Sha256\" FROM official_documents ORDER BY \"Url\""
+```
+
+To read a failure, look at the run line (`docker compose logs jobs | grep "CityDocuments"`) and the `LastFailureCode`
+of the source: `City.Unavailable` or `City.Timeout` is retried twice (after 5 and 15 minutes); `City.Refused` (the
+address answers 404 or 403, so the City moved or removed a document) and `City.BadResponse` (the address answers a page
+that is not a PDF) are not retried. Both leave the previous dataset published until it goes stale, so open the address
+in a browser and, if the document really moved, update `city-sectors.json` with `tools/build_city_sectors.py`. This
+check has no dead-man ping and no alert yet; they come with pull request 10.
 
 ### Dead-man checks of the refresh
 

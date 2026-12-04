@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Options;
+using ParkingTracker.Infrastructure.Upstream.Features.Documents;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.RefreshJobs.Features.Hosting;
 using Pivot.Framework.Domain.Shared;
@@ -76,6 +77,23 @@ public sealed class UpstreamPageReader
 		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
 		return SourceHttp.RunAsync(call, token => SendAsync(client, call, address, token), cancellationToken);
 	}
+
+	/// <summary>
+	/// Reads one document and fingerprints it, with the same client, the same places per host, the same status rules and the same size
+	/// limit as a page; the bytes are not kept after the fingerprint.
+	/// </summary>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The address of the document.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The fingerprint with the headers, or a <c>Timeout</c>, <c>Unavailable</c>, <c>Refused</c> or <c>ResponseTooLarge</c> failure.</returns>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public Task<Result<UpstreamDocument>> ReadDocumentAsync(SourceCall call, string address, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(call);
+		ArgumentNullException.ThrowIfNull(address);
+		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
+		return SourceHttp.RunAsync(call, token => SendDocumentAsync(client, call, address, token), cancellationToken);
+	}
 	#endregion
 
 	#region Private Helpers
@@ -128,6 +146,56 @@ public sealed class UpstreamPageReader
 
 			return new UpstreamPage(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), buffer.Length);
 		}
+	}
+
+	/// <summary>
+	/// Waits for a place at the host, sends the request and fingerprints the body.
+	/// </summary>
+	/// <param name="client">The client.</param>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The address of the document.</param>
+	/// <param name="cancellationToken">Cancels the request when the limit is reached.</param>
+	/// <returns>The document, or the failure.</returns>
+	private async Task<Result<UpstreamDocument>> SendDocumentAsync(HttpClient client, SourceCall call, string address, CancellationToken cancellationToken)
+	{
+		using var place = await gate.EnterAsync(new Uri(address), cancellationToken).ConfigureAwait(false);
+		using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+		var status = (int)response.StatusCode;
+		if (!response.IsSuccessStatusCode)
+		{
+			return IsTransient(status)
+				? Result.Failure<UpstreamDocument>(SourceFailures.HttpStatus(call.Source, call.What, status))
+				: Result.Failure<UpstreamDocument>(RefreshFailures.Refused(call.Source, call.What, status));
+		}
+
+		var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+		await using (stream.ConfigureAwait(false))
+		{
+			// The size limit is enforced while reading, so an endless body never reaches the hash.
+			using var limited = new LimitedStream(stream, maxResponseBytes);
+			try
+			{
+				var content = await DocumentFingerprint.ReadAsync(limited, cancellationToken).ConfigureAwait(false);
+				return new UpstreamDocument(content, HeaderText(response, "ETag"), HeaderText(response, "Last-Modified"));
+			}
+			catch (LimitedStream.LimitExceededException)
+			{
+				return Result.Failure<UpstreamDocument>(RefreshFailures.ResponseTooLarge);
+			}
+		}
+	}
+
+	/// <summary>
+	/// Reads one header of a response as text.
+	/// </summary>
+	/// <param name="response">The HTTP response.</param>
+	/// <param name="name">The name of the header, for example ETag.</param>
+	/// <returns>The header value, or <see langword="null"/> when the header is absent.</returns>
+	private static string? HeaderText(HttpResponseMessage response, string name)
+	{
+		return response.Headers.NonValidated.TryGetValues(name, out var values) || response.Content.Headers.NonValidated.TryGetValues(name, out values)
+			? values.ToString()
+			: null;
 	}
 
 	/// <summary>

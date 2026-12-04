@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
+using ParkingTracker.Infrastructure.Upstream.Features.Documents;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Domain.Shared;
 
@@ -13,25 +13,6 @@ namespace ParkingTracker.Infrastructure.Features.Shared.Http;
 /// </summary>
 internal static class DocumentHttp
 {
-	#region Constants
-	/// <summary>
-	/// The number of bytes that tell a PDF.
-	/// </summary>
-	private const int PdfSignatureLength = 4;
-
-	/// <summary>
-	/// The size of the read buffer, in bytes.
-	/// </summary>
-	private const int ReadBufferLength = 81920;
-	#endregion
-
-	#region Static Instances
-	/// <summary>
-	/// The first bytes of every PDF.
-	/// </summary>
-	private static readonly byte[] PdfSignature = "%PDF"u8.ToArray();
-	#endregion
-
 	#region Internal Methods
 	/// <summary>
 	/// Asks for the headers of a document. Any HTTP status is a result: the check of the document decides what it means.
@@ -71,40 +52,13 @@ internal static class DocumentHttp
 
 			var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
 			await using var bodyDisposal = body.ConfigureAwait(false);
-			return Result.Success(await FingerprintAsync(body, token).ConfigureAwait(false));
+			var content = await DocumentFingerprint.ReadAsync(body, token).ConfigureAwait(false);
+			return Result.Success(new DownloadedDocument(content.IsPdf, content.Sha256));
 		}, cancellationToken);
 	}
 	#endregion
 
 	#region Private Helpers
-	/// <summary>
-	/// Reads the document stream once, to hash it and to check its first bytes.
-	/// </summary>
-	/// <param name="body">The response content stream, read once from start to end.</param>
-	/// <param name="cancellationToken">Cancels the request when the time limit is reached.</param>
-	/// <returns>The hash, the size and whether the bytes start like a PDF.</returns>
-	private static async Task<DownloadedDocument> FingerprintAsync(Stream body, CancellationToken cancellationToken)
-	{
-		using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-		var signature = new byte[PdfSignatureLength];
-		var buffer = new byte[ReadBufferLength];
-		var length = 0;
-		int read;
-		while ((read = await body.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-		{
-			if (length < PdfSignatureLength)
-			{
-				buffer.AsSpan(0, Math.Min(read, PdfSignatureLength - length)).CopyTo(signature.AsSpan(length));
-			}
-
-			hash.AppendData(buffer, 0, read);
-			length += read;
-		}
-
-		var isPdf = length > PdfSignatureLength && signature.AsSpan().SequenceEqual(PdfSignature);
-		return new DownloadedDocument(isPdf, Convert.ToHexStringLower(hash.GetHashAndReset()));
-	}
-
 	/// <summary>
 	/// Reads one header of a response as text.
 	/// </summary>

@@ -8,12 +8,12 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : What one refresh job does: the area, the job of the area, the sources in the order they are downloaded, and the key
-///              of its dead-man check. The region has two plans, the daily one and the roadworks one; a municipality has its daily plan.
+///              of its dead-man check. The region has two plans, the daily one and the roadworks one; a municipality has its daily plan and, for the City of Brussels, the check of its City documents.
 /// </summary>
 /// <param name="AreaCode">The code of the area.</param>
 /// <param name="Job">The refresh job of the area.</param>
 /// <param name="Sources">The sources, in download order.</param>
-/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c>, <c>Roadworks</c> or the area code of a municipality.</param>
+/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c>, <c>Roadworks</c>, <c>CityDocuments</c> or the area code of a municipality.</param>
 public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<SourceKind> Sources, string DeadManKey)
 {
 	#region Static Instances
@@ -34,6 +34,19 @@ public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<
 	#endregion
 
 	#region Factory Methods
+	/// <summary>
+	/// Creates the check of the City documents of an area: the one source, with the key <c>CityDocuments</c> for its dead-man check,
+	/// which has no address yet.
+	/// </summary>
+	/// <param name="areaCode">The code of the area.</param>
+	/// <returns>The plan.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> is <see langword="null"/>.</exception>
+	public static RefreshPlan CityDocuments(RegionArea areaCode)
+	{
+		ArgumentNullException.ThrowIfNull(areaCode);
+		return new RefreshPlan(areaCode.Value, RefreshJob.CityDocuments, [SourceKind.CityDocuments], nameof(RefreshJob.CityDocuments));
+	}
+
 	/// <summary>
 	/// Creates the daily refresh of a municipality: the zones, the spaces and the address points, with the area code as the key of
 	/// its dead-man check.
