@@ -18,6 +18,11 @@ public sealed class RecurringJobSyncTests
 {
 	#region Fields
 	/// <summary>
+	/// How long a test waits for the outbox drain to handle the events of the start-up seeding.
+	/// </summary>
+	private static readonly TimeSpan OutboxTimeout = TimeSpan.FromSeconds(30);
+
+	/// <summary>
 	/// The shared server.
 	/// </summary>
 	private readonly PostgisServer server;
@@ -103,6 +108,10 @@ public sealed class RecurringJobSyncTests
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 		await harness.StartAsync();
+
+		// Seeding the pilot areas writes schedule-changed events whose handler synchronizes again; wait for them so that sync
+		// cannot remove the stale job before the test looks for it.
+		(await JobsHostHarness.WaitUntilAsync(() => IsOutboxDrainedAsync(harness), OutboxTimeout)).Should().BeTrue();
 		harness.Host.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate("stale:job", () => Console.Write(string.Empty), "0 0 1 1 *");
 		(await Registered(harness)).Should().Contain("stale:job");
 
@@ -128,6 +137,17 @@ public sealed class RecurringJobSyncTests
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Tells whether the outbox drain has handled every event in the outbox.
+	/// </summary>
+	/// <param name="harness">The harness of the host.</param>
+	/// <returns><see langword="true"/> when no event is left unprocessed.</returns>
+	private static async Task<bool> IsOutboxDrainedAsync(JobsHostHarness harness)
+	{
+		var left = await harness.ScalarAsync("SELECT count(*) FROM \"OutboxMessages\" WHERE NOT \"Processed\"").ConfigureAwait(false);
+		return Convert.ToInt64(left, System.Globalization.CultureInfo.InvariantCulture) == 0;
+	}
+
 	/// <summary>
 	/// Lists the identifiers of the recurring jobs in the storage.
 	/// </summary>
