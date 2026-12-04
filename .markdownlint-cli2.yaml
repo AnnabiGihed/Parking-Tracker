@@ -1,0 +1,17 @@
+# Markdownlint rules of the repository (docs-quality-gates R5 and R7): the defaults, with 120-character lines as the
+# docs are wrapped; tables and code blocks keep their own width. No globs: the commit check lints only the staged
+# files; lint the whole repository with `markdownlint-cli2 "**/*.md"`.
+config:
+  default: true
+  MD013: { line_length: 120, code_blocks: false, tables: false }
+  MD024: { siblings_only: true }
+  MD033: { allowed_elements: [br, details, summary, sub, sup] }
+  MD046: { style: fenced }
+ignores:
+  - "**/node_modules"
+  - "**/bin"
+  - "**/obj"
+  - ".claude"
+  - ".agents"
+  - ".codex"
+  - ".agent-kit"

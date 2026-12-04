@@ -1,6 +1,6 @@
 # ADR-0036: Restrict the egress network with host firewall rules that match only its own bridge
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: Gihed Annabi
 - Supersedes: ADR-0028 (in part: Parking Tracker has no host firewall rules of its own)
@@ -46,7 +46,7 @@ We restrict the network with host firewall rules that match only its own bridge 
   - `filter DOCKER-USER` to `PT-EGRESS`: replies return; DNS (UDP and TCP 53) returns only to the non-loopback IPv4
     resolvers read from `resolv.conf` and Docker's `daemon.json` on every run; the IANA special-purpose IPv4 ranges
     and every Docker subnet found at apply time are dropped; TCP 443 returns; everything else is dropped, logged at
-    most 5 times a minute with the prefix `pt-egress-drop: `.
+    most 5 times a minute with the prefix `pt-egress-drop:` and a space.
   - `ip6tables raw PREROUTING` drops all IPv6 from the bridge.
 - The chains only drop or return, never accept, so a rule that another application keeps further down `DOCKER-USER`
   still applies to Parking Tracker's traffic.

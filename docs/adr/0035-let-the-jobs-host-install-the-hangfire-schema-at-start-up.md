@@ -1,9 +1,10 @@
 # ADR-0035: Let the jobs host install and upgrade the Hangfire schema at start-up, as the owner of that schema
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Deciders: Gihed Annabi
-- Supersedes: ADR-0013 (in part: who creates the `hangfire` schema and its tables, and when), ADR-0023 (in part: "hosts never migrate at start-up", for the `hangfire` schema only)
+- Supersedes: ADR-0013 (in part: who creates the `hangfire` schema and its tables, and when), ADR-0023 (in part: "hosts
+  never migrate at start-up", for the `hangfire` schema only)
 
 ## Context
 

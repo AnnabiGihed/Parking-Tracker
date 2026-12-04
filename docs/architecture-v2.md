@@ -736,7 +736,8 @@ domain services over them. Aggregates appear where something has identity and a 
 | `UserAccount` (`AggregateRoot<UserAccountId>`) | `SubjectHash`, created on (day), last seen on (day), child entities `DeviceSession` (family ID, refresh token hash, created, last used day, absolute expiry, revoked) | One account per subject hash; at most 5 active sessions (the oldest is revoked); a refresh token is used once, and reuse of a rotated token revokes its whole family; last seen is rounded to the day; erasure deletes the account and its sessions (hard delete, no soft delete) | none dispatched (sign-in, refresh and erasure finish in their command) |
 
 The snapshot rows (`zone_surfaces`, `reserved_spaces`, `sector_mailles`, `address_points`, `parking_rules`, `works`,
-`car_parks`, `charging_points`, `official_documents`, `area_outlines`) are not aggregate state. They are immutable facts keyed by
+`car_parks`, `charging_points`, `official_documents`, `area_outlines`) are not aggregate state. They are immutable facts
+keyed by
 `DatasetSnapshotId`, written by `COPY` and read by queries, in the shapes of the existing value objects.
 
 `CoverageArea.GetFreshness(SourceKind, DateTimeOffset now, FreshnessPolicy)` returns `Fresh`, `Stale(age)`,
@@ -1035,7 +1036,8 @@ then the row count. A value is a tag byte and a little-endian payload: null, tex
 64-bit integers, boolean, decimal (`decimal.GetBits` without trailing zeros), integer array, and geometry (length and
 little-endian WKB without SRID). The same rows in the same order give the same hash; a changed, added, removed or
 reordered row gives another, and a change of the encoding needs a new version tag. The reader
-(`IPublishedDataReader`, whose `ReadTouchedAreasAsync` finds the areas a box touches) is a no-tracking query that joins the rows to `published_datasets` in one statement, so only
+(`IPublishedDataReader`, whose `ReadTouchedAreasAsync` finds the areas a box touches) is a no-tracking query that joins
+the rows to `published_datasets` in one statement, so only
 the published snapshot is visible, by area code or by an EPSG:4326 bounding box (`ST_Intersects` on the GiST index),
 and returns the datasets read with their `VerifiedAtUtc` so a caller can tell a missing dataset from an empty one.
 
@@ -1043,10 +1045,13 @@ Hangfire's tables live in the schema `hangfire` and are managed by `Hangfire.Pos
 `AddInboxSupport` creates holds the idempotency keys of "run now" (5.5). Database roles (7.2): `pt_owner` owns the
 schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs. Since
 S6 pull request 6 those rights are per table: `deploy/sql/grants.sql` revokes and grants them again after every
-migration, in one transaction, and `pt_shadow` (the shadow comparison, pull request 9) has a login with `CONNECTION LIMIT 2`, SELECT on the published-data tables and
-SELECT and INSERT on `shadow.comparisons` (migration `AddShadowComparisons`), nothing else. Since pull request 7 `pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
+migration, in one transaction, and `pt_shadow` (the shadow comparison, pull request 9) has a login with `CONNECTION
+LIMIT 2`, SELECT on the published-data tables and
+SELECT and INSERT on `shadow.comparisons` (migration `AddShadowComparisons`), nothing else. Since pull request 7
+`pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
 and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into `parking_rules`,
-`works`, `car_parks`, `charging_points` and `area_outlines`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION LIMIT 10`, and no `CREATE` right on the database or
+`works`, `car_parks`, `charging_points` and `area_outlines`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION
+LIMIT 10`, and no `CREATE` right on the database or
 on `public`.
 
 ### 5.5 API contract outline (v1)
@@ -1095,11 +1100,14 @@ breaking change creates `v2` beside `v1`, and `v1` stays until the last app vers
 active installs. The full operation descriptions, schemas and examples follow `docs-api-contracts` and live in the
 OpenAPI document, not here.
 
-As built in S6 pull request 9 (the admin endpoints): every route under `/api/v1/admin` carries the policy `AdminOnly` (6.2) and
+As built in S6 pull request 9 (the admin endpoints): every route under `/api/v1/admin` carries the policy `AdminOnly`
+(6.2) and
 the rate limit `admin`, a token bucket per account of 60 requests per minute with a burst of 20. Run now is the command
-`RequestRefreshCommand`, idempotent on the caller's `requestId` through the inbox; it raises `RefreshRequestedDomainEvent`, which
+`RequestRefreshCommand`, idempotent on the caller's `requestId` through the inbox; it raises
+`RefreshRequestedDomainEvent`, which
 the jobs host handles when it drains the outbox, so the run appears in the run list, with the trigger `Manual`, within seconds.
-Pivot's idempotency check is not atomic, so two concurrent requests with the same `requestId` can both start a run (ADR-0037); a
+Pivot's idempotency check is not atomic, so two concurrent requests with the same `requestId` can both start a run
+(ADR-0037); a
 sequential retry is always safe. The OpenAPI snapshot `openapi.v1.json` lists the admin operations.
 
 As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no admin):
@@ -1121,10 +1129,12 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   `parking-data-stale`. The four municipal box sources (zones, spaces, mailles, address points) check exactly the areas
   the box touches: the server stores the UrbIS outlines of the 19 municipalities (`AreaOutlines`, a region dataset
   refreshed daily and fresh for 7 days; the job refuses an answer that misses a municipality or names one twice, since a
-  box over a missing one would touch no area and be answered without rows), and a box touches an area when it, grown by 50 metres (a feature assigned to an
+  box over a missing one would touch no area and be answered without rows), and a box touches an area when it, grown by
+  50 metres (a feature assigned to an
   area by attribute can sit just over its border), intersects the outline. The answer is `503` when the outlines are
   not published or not fresh, or when a touched area has no fresh dataset of the source (a touched area that never
-  published it is `Missing`, as an area of the 19 that is not yet covered is, until S7). An area the box does not touch never counts. A box outside the
+  published it is `Missing`, as an area of the 19 that is not yet covered is, until S7). An area the box does not touch
+  never counts. A box outside the
   region touches no area and is a `200` without rows, with the outlines as its only freshness entry. The outlines are part
   of the `freshness` entries and of the `ETag`. The mailles, `GET /mailles/options` and the region sources (rules,
   works, car parks, charging points, the City documents) do not use the outlines: the mailles are a region source (5.6),
@@ -1133,7 +1143,8 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   days, roadworks 3 hours, the City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the
   statuses.
 - **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
-  (the box, the code, and the moment: the exact instant when `at` is given, the minute when it defaults to now); `Cache-Control: private, max-age=300`; `304` for a matching
+  (the box, the code, and the moment: the exact instant when `at` is given, the minute when it defaults to now);
+  `Cache-Control: private, max-age=300`; `304` for a matching
   `If-None-Match` (weak tags, lists and `*` accepted), decided after the freshness check so stale data is never `304`.
   `503` is `no-store`; `/freshness` is `private, no-cache`.
 - **Limit.** The `data` policy: a token bucket per account of 120 requests per minute with a burst of 30, its own
@@ -1144,7 +1155,8 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   The phone adapter answers the header check of a document from its stored fingerprint (a document the server does not
   hold is a `404`) and its download as a PDF with the stored hash, because the server stores only documents that were
   downloaded as a PDF; the check job (pull request 8) must keep that rule. The adapter reads the status once and keeps it
-  for its lifetime, so one decision makes one request. The check of `verifiedAt` against the phone's clock (5.7) is stage S9
+  for its lifetime, so one decision makes one request. The check of `verifiedAt` against the phone's clock (5.7) is
+  stage S9
   work and is not in the adapter. `GET /mailles/options` needs a municipality that the phone port does not give, so the
   adapter takes it as a constructor argument.
 
@@ -1233,8 +1245,10 @@ first, because the host now reads the upstream services):
   superseded snapshots 7 days after their replacement, rejected ones after 30 days, staged ones after one day and runs
   after 400 days, with their rows and steps by cascade, in batches of 500 with every batch in its own transaction.
   Hangfire keeps job history 30 days.
-- **Publication transaction.** One explicit transaction per source: `lock_timeout` of 20 s (below the 30 s command timeout), a row lock on the area
-  (`SELECT ... FOR UPDATE`; another publication of the area waits, and a lock timeout or a command timeout during the wait becomes the transient `Refresh.AreaBusy`),
+- **Publication transaction.** One explicit transaction per source: `lock_timeout` of 20 s (below the 30 s command
+  timeout), a row lock on the area
+  (`SELECT ... FOR UPDATE`; another publication of the area waits, and a lock timeout or a command timeout during the
+  wait becomes the transient `Refresh.AreaBusy`),
   a deferred check of the snapshot keys (they are `DEFERRABLE INITIALLY IMMEDIATE`, so rows are copied with Npgsql
   binary `COPY` before the snapshot row is saved), the snapshot, the dataset, the step and the outbox messages, then one
   commit. A failed save, such as an outbox insert that fails, leaves nothing visible; the published snapshot stays served
@@ -1243,14 +1257,17 @@ first, because the host now reads the upstream services):
   (50 percent, because roadworks change in bursts). A refused snapshot is saved as `Rejected` with its rows, for the admin
   to approve, and the run records `Refresh.GuardRejected`.
 - **Upstream reads.** Standard resilience is removed from the upstream client: one attempt per request, 12 s per call, no
-  client timeout. A gate allows 2 requests in flight per host. A layer is read page by page in key order, each page starting after the features received, and ends only on an empty page, because a
+  client timeout. A gate allows 2 requests in flight per host. A layer is read page by page in key order, each page
+  starting after the features received, and ends only on an empty page, because a
   service may cap a page below the size asked for; more than `MaxPages` fails with `Refresh.PageLimit`, an answer over
   `MaxResponseBytes` with `Refresh.ResponseTooLarge`. 408, 429 and 5xx are `Unavailable` (transient); other statuses are
   `Refused`.
-- **Runs never stay running.** The pipeline finishes every run it starts, except on shutdown; when the finish fails the run is
+- **Runs never stay running.** The pipeline finishes every run it starts, except on shutdown; when the finish fails the
+  run is
   abandoned, and the next start of a job abandons a run of the same area and job that has been running for more than
   `RefreshJobs:StuckRunAfter` (2 hours).
-- **Run history.** `RefreshRun` now carries its `Job`; the index on the runs is `(AreaCode, Job, ScheduledForDate)`, and a
+- **Run history.** `RefreshRun` now carries its `Job`; the index on the runs is `(AreaCode, Job, ScheduledForDate)`, and
+  a
   retry is allowed only for the latest run of its area and job, once.
 - **Deviations from the design.** `DatasetSnapshot.Stage` has an overload that takes the snapshot identifier, because the
   rows are copied under it before the snapshot exists; the index is on `ScheduledForDate`, not on the started time, which
@@ -1429,7 +1446,8 @@ sequenceDiagram
     (`IStartupGate`) before every read and write, **outside** any scope (the move needs the write gate, so waiting inside
     a scope would deadlock). Every reader, including the background service, the boot receiver, `HandleParked`,
     `TimerRestorer` and `ParkingAlertCoordinator`, reads through this store, so an early read starts the gate and
-    waits for the move instead of caching "no card". The gate creates the schema, and the store checks it again on first use.
+    waits for the move instead of caching "no card". The gate creates the schema, and the store checks it again on first
+    use.
   - *Backup.* `backup_rules.xml` and `data_extraction_rules.xml` exclude `parkingtracker.db` and its `-journal`, `-wal`
     and `-shm` files (domain `file`, the app's files directory, `FileSystem.AppDataDirectory`), the preferences file of
     `SecureStorage` with the key and the plain preferences file. Checked against the source of .NET MAUI Essentials
@@ -1542,6 +1560,7 @@ sequenceDiagram
     end
     P->>L: base revision, dirty = 0 (only if no section changed)
 ```
+
 - The upgrade job of `android.yml` gets a second leg: install the latest release, seed card, car and timer through the
   test hooks, install the new APK over it, and check that the card comes from the database and the marker says
   `migrated`.
@@ -1695,7 +1714,8 @@ Upstream: per-call timeouts as today (12 s, 30 s for documents), Hangfire retrie
 inside a run. Phone to API: 12 s timeout, no automatic retry (a timeout is a failed source; the fallback decides).
 Database: Npgsql connection resiliency on; migrations run before the new version starts. Outbox: `OutboxRetryOptions`
 with 5 attempts. Google: the API caches Google's signing keys, so a Google outage stops new sign-ins but not requests
-with the API's own tokens. The refresh pipeline of S6 pull request 7 makes one attempt per request and gives each call 12 s;
+with the API's own tokens. The refresh pipeline of S6 pull request 7 makes one attempt per request and gives each call
+12 s;
 the retry belongs to Hangfire and only for a transient failure.
 
 ### 6.6 Configuration and secrets
@@ -1704,7 +1724,12 @@ Server hosts read non-secret defaults from `appsettings.json` and secrets from f
 (`AddKeyPerFile`): the database passwords per role, the token signing keys, the subject hash key, the proxy key
 (ADR-0029), the jobs host's connection string (`jobs_connection`, role `pt_jobs`), the optional dead-man URL of each
 refresh job (`deadman_refresh_region_url` and `deadman_refresh_roadworks_url`, mounted as `DeadMan__Region` and
-`DeadMan__Roadworks`, empty until the owner fills them), the admin client secret and the allow-list. The check of the City documents has its own dead-man URL (`deadman_check_city_documents_url`, `DeadMan__CityDocuments`) and the shadow comparison another (`deadman_shadow_url`, `DeadMan__Shadow`, mounted into the `shadow` service only), and the shadow host has its own connection string (`shadow_connection`, role `pt_shadow`); the admin allow-list is `admin_subjects` (`Admin__Subjects`, one Google `sub` per line, mounted into the `api` service, empty until the owner fills it). All of them are created empty by `provision.sh`. The token signing
+`DeadMan__Roadworks`, empty until the owner fills them), the admin client secret and the allow-list. The check of the
+City documents has its own dead-man URL (`deadman_check_city_documents_url`, `DeadMan__CityDocuments`) and the shadow
+comparison another (`deadman_shadow_url`, `DeadMan__Shadow`, mounted into the `shadow` service only), and the shadow
+host has its own connection string (`shadow_connection`, role `pt_shadow`); the admin allow-list is `admin_subjects`
+(`Admin__Subjects`, one Google `sub` per line, mounted into the `api` service, empty until the owner fills it). All of
+them are created empty by `provision.sh`. The token signing
 keys are two P-256 files, current and
 previous (`token_signing_key_current.pem` and `token_signing_key_previous.pem`, empty until the first rotation, mounted
 as `Tokens__SigningKeys__Current` and `Tokens__SigningKeys__Previous`), with the JWK thumbprint as `kid`;
@@ -1714,7 +1739,8 @@ refuses to start without the current key and the subject hash key, with a key th
 settings (metadata address, issuers) that are not those of Google, so a test issuer cannot be switched on in a
 deployment. After S5A (ADR-0032) a third key file, `profile_key` (current and previous, base64 of 32 bytes each),
 encrypts the account profiles; `provision.sh` creates it once and the owner keeps a paper copy offline,
-because losing it makes every stored profile unreadable. The subject hash key is never rotated: a new key orphans every account and
+because losing it makes every stored profile unreadable. The subject hash key is never rotated: a new key orphans every
+account and
 the erasure log, so the owner keeps a paper copy offline. The Google client IDs are configuration
 (`appsettings.Production.json`), not secrets. Development secrets are AppHost user secrets. The phone has the API
 base URL and the Web client ID per build configuration; nothing secret ships in the APK.
@@ -1779,7 +1805,8 @@ send TCP 443 to public addresses and DNS to the host's upstream resolvers only: 
 private, special-purpose and Docker ranges, other ports and all IPv6 are dropped. The rules match only `pt-egress`,
 are applied at boot, whenever Docker starts and every 5 minutes, and a deployment is refused while they are not in
 place. When `apply` fails, the unit disconnects every container still attached to the network, so a failed run fails
-closed. The running total is 896 MB today (api 224, jobs 288, shadow 128, PostgreSQL 256) and 1056 MB with the admin app of S8; the hosts use the workstation
+closed. The running total is 896 MB today (api 224, jobs 288, shadow 128, PostgreSQL 256) and 1056 MB with the admin app
+of S8; the hosts use the workstation
 garbage collector with `DOTNET_GCConserveMemory`, and the Jobs host runs one job at a time. Stage S6 measures each
 container during a full refresh; a limit that is too small leads to an owner decision on a larger server, not a silent
 raise.
@@ -1849,7 +1876,8 @@ sequenceDiagram
     end
 ```
 
-Rules: hosts never migrate at start-up (the one exception is the jobs host's `hangfire` schema, ADR-0035); migrations follow expand and contract, so the previous release always runs on
+Rules: hosts never migrate at start-up (the one exception is the jobs host's `hangfire` schema, ADR-0035); migrations
+follow expand and contract, so the previous release always runs on
 the new schema; a schema rollback is a manual restore of the pre-deploy dump; `pt-deploy` refuses to deploy between
 02:30 and 05:00 unless forced; API changes stay backward compatible with the app versions in use, because phones
 update late. The release's `compose.yaml` and role SQL travel inside the migrator image (`/deploy`), so hand edits
@@ -1871,7 +1899,8 @@ before it. The runbook is [docs/operations/runbook.md](operations/runbook.md).
 There is no off-site copy (ADR-0028). The nightly dump restores one database without touching the other applications;
 OVH's backup restores the whole server, dumps included. A monthly timer at 05:30, after the job window, restores the
 latest dump into a throw-away container with a 256 MB limit, runs `restore-checks.sql` (every area has a current dataset,
-the newest `verifiedAt` is under 48 h) and the erasure SQL inside a transaction that is rolled back and pings a dead-man switch. After S5A the dumps hold the
+the newest `verifiedAt` is under 48 h) and the erasure SQL inside a transaction that is rolled back and pings a dead-man
+switch. After S5A the dumps hold the
 account profiles encrypted with `profile_key`, which the dumps do not contain; OVH's whole-server backup holds both, so
 it is protected only as well as the server (ADR-0032). After a total loss of the
 server and its backups, drivers sign in again, the owner re-enters the admin allow-list from the runbook, and the run
@@ -1931,9 +1960,9 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0025](adr/0025-test-the-api-path-with-api-mode-parity-and-testcontainers.md) | API-mode parity and Testcontainers PostgreSQL, no in-memory providers | Proof that the server path changes no verdict |
 | [0026](adr/0026-store-the-drivers-data-with-sqlite-net-pcl-on-the-phone.md) | Device database through sqlite-net-pcl, hand-written repositories per aggregate, `schema_version` steps; supersedes ADR-0018's storage technology, restating its other rules | EF Core missed the S3 budget (+40.09 MB, +827 ms); sqlite-net-pcl met it (+2.84 MB, +97 ms) |
 | [0032](adr/0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) (Accepted, 2026-11-27) | The places, the vehicle and the card follow the account: one profile per account, encrypted on the server, synchronised with revisions; supersedes in part ADR-0015 and ADR-0031 | The owner's multi-device requirement; a database-only leak exposes nothing readable |
-| [0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) (Proposed) | The jobs host installs and upgrades the `hangfire` schema at start-up as `pt_jobs`, its owner; `roles.sql` creates the empty schema | Hangfire keeps its own upgrade path and `pt_jobs` needs no right on the database; the cost is a host that changes a schema at start-up, the one exception to ADR-0023 |
-| [0036](adr/0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) (Proposed) | Host firewall rules on the `pt-egress` bridge only: HTTPS to public addresses and DNS; the host, other apps and private ranges dropped | Lateral movement from the jobs host on a shared server |
-| [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Proposed) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check, no separate audience until S8 | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
+| [0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) (Accepted, 2026-12-04) | The jobs host installs and upgrades the `hangfire` schema at start-up as `pt_jobs`, its owner; `roles.sql` creates the empty schema | Hangfire keeps its own upgrade path and `pt_jobs` needs no right on the database; the cost is a host that changes a schema at start-up, the one exception to ADR-0023 |
+| [0036](adr/0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) (Accepted, 2026-12-04) | Host firewall rules on the `pt-egress` bridge only: HTTPS to public addresses and DNS; the host, other apps and private ranges dropped | Lateral movement from the jobs host on a shared server |
+| [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Accepted, 2026-12-04) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check, no separate audience until S8 | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
 
 ## 9. Staged plan
 
@@ -2075,7 +2104,10 @@ sign-in requirement ships in the APK); a fix is a new release.
    public users stay on direct upstream calls.
 1. **Q2.** The domain name and registrar. The API host name is compiled into the APK, so it is chosen once.
 1. **Q3 (answered 2026-12-01).** The owner, through the dead-man service already used for the dumps and the restore
-   test (e-mail and push), with one check each for the region, Bruxelles, City document, roadworks and shadow jobs (wired in S6 pull request 9: the secret files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url`, `deadman_check_city_documents_url` and `deadman_shadow_url`, each empty until the owner creates the check and fills the file);
+   test (e-mail and push), with one check each for the region, Bruxelles, City document, roadworks and shadow jobs
+   (wired in S6 pull request 9: the secret files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`,
+   `deadman_refresh_bruxelles_url`, `deadman_check_city_documents_url` and `deadman_shadow_url`, each empty until the
+   owner creates the check and fills the file);
    `/admin/alerts` stays the in-app view for S8.
 
 ### 10.4 Validation performed
