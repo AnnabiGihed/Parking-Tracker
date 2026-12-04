@@ -126,6 +126,38 @@ public sealed class DatasetSnapshotTests
 		snapshot.Status.Should().Be(SnapshotStatus.Published);
 		snapshot.MarkSuperseded().IsSuccess.Should().BeTrue();
 	}
+
+	/// <summary>
+	/// Verifies that an admin may discard a rejected snapshot, which keeps its status because the caller deletes it.
+	/// </summary>
+	[Fact]
+	public void Discard_Rejected_ShouldSucceed()
+	{
+		var snapshot = Staged();
+		snapshot.MarkValidated();
+		snapshot.Reject(FailureCode.GuardRejected);
+
+		snapshot.Discard().IsSuccess.Should().BeTrue();
+
+		snapshot.Status.Should().Be(SnapshotStatus.Rejected);
+	}
+
+	/// <summary>
+	/// Verifies that a snapshot that is not rejected cannot be discarded: not a staged, a validated, a published or a superseded one.
+	/// </summary>
+	[Fact]
+	public void Discard_NotRejected_ShouldConflict()
+	{
+		var snapshot = Staged();
+
+		AssertDiscardRefused(snapshot, SnapshotStatus.Staged);
+		snapshot.MarkValidated();
+		AssertDiscardRefused(snapshot, SnapshotStatus.Validated);
+		snapshot.MarkPublished();
+		AssertDiscardRefused(snapshot, SnapshotStatus.Published);
+		snapshot.MarkSuperseded();
+		AssertDiscardRefused(snapshot, SnapshotStatus.Superseded);
+	}
 	#endregion
 
 	#region Refused Move Tests
@@ -167,6 +199,20 @@ public sealed class DatasetSnapshotTests
 	/// </summary>
 	/// <returns>The hash.</returns>
 	private static ContentHash Hash() => ContentHash.Create(new string('c', 64)).Value;
+
+	/// <summary>
+	/// Asserts that discarding a snapshot is refused as a conflict that names its status, and changes nothing.
+	/// </summary>
+	/// <param name="snapshot">The snapshot.</param>
+	/// <param name="status">The status the snapshot has.</param>
+	private static void AssertDiscardRefused(DatasetSnapshot snapshot, SnapshotStatus status)
+	{
+		var result = snapshot.Discard();
+
+		result.Error.Should().Be(DatasetSnapshotErrors.DiscardNotAllowed(status));
+		result.ResultExceptionType.Should().Be(ResultExceptionType.Conflict);
+		snapshot.Status.Should().Be(status);
+	}
 
 	/// <summary>
 	/// Asserts that a move was refused as a conflict between two statuses.

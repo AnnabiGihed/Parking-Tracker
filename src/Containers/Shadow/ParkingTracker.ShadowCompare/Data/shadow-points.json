@@ -1,0 +1,285 @@
+{
+  "generated": "2026-12-04 from the live zone layer and the phone street list",
+  "points": [
+    {
+      "id": "parity-area-ixelles-ouest",
+      "description": "Parity scenario area-ixelles-ouest",
+      "latitude": 50.824905,
+      "longitude": 4.360564,
+      "sector": null
+    },
+    {
+      "id": "parity-area-louise-city",
+      "description": "Parity scenario area-louise-city",
+      "latitude": 50.826647,
+      "longitude": 4.364997,
+      "sector": "louise"
+    },
+    {
+      "id": "parity-check-street-nerviens-schuman",
+      "description": "Parity scenario check-street-nerviens-schuman",
+      "latitude": 50.839128,
+      "longitude": 4.387751,
+      "sector": "schuman"
+    },
+    {
+      "id": "parity-check-the-number-washington",
+      "description": "Parity scenario check-the-number-washington",
+      "latitude": 50.82553,
+      "longitude": 4.36359,
+      "sector": "louise"
+    },
+    {
+      "id": "parity-red-zone",
+      "description": "Parity scenario red-zone",
+      "latitude": 50.826043,
+      "longitude": 4.360519,
+      "sector": "louise"
+    },
+    {
+      "id": "parity-reserved-delivery-space",
+      "description": "Parity scenario reserved-delivery-space",
+      "latitude": 50.828526,
+      "longitude": 4.362997,
+      "sector": "louise"
+    },
+    {
+      "id": "parity-tunnel-bailli-louise",
+      "description": "Parity scenario tunnel-bailli-louise",
+      "latitude": 50.82603,
+      "longitude": 4.365081,
+      "sector": "louise"
+    },
+    {
+      "id": "street-louise",
+      "description": "Avenue Louise",
+      "latitude": 50.83445,
+      "longitude": 4.35648,
+      "sector": null
+    },
+    {
+      "id": "street-washington",
+      "description": "Rue Washington",
+      "latitude": 50.825595,
+      "longitude": 4.363439,
+      "sector": null
+    },
+    {
+      "id": "street-toison",
+      "description": "Avenue de la Toison d'Or",
+      "latitude": 50.838009,
+      "longitude": 4.361297,
+      "sector": null
+    },
+    {
+      "id": "sector-pentagone",
+      "description": "Street of sector pentagone: Avenue de la Toison d'Or",
+      "latitude": 50.838009,
+      "longitude": 4.361297,
+      "sector": "pentagone"
+    },
+    {
+      "id": "sector-nord",
+      "description": "Street of sector nord: Allée Verte",
+      "latitude": 50.862995,
+      "longitude": 4.353655,
+      "sector": "nord"
+    },
+    {
+      "id": "sector-schuman",
+      "description": "Street of sector schuman: Avenue d'Auderghem",
+      "latitude": 50.84181,
+      "longitude": 4.384221,
+      "sector": "schuman"
+    },
+    {
+      "id": "sector-louise",
+      "description": "Street of sector louise: Allée du Cloître",
+      "latitude": 50.818936,
+      "longitude": 4.373171,
+      "sector": "louise"
+    },
+    {
+      "id": "sector-roosevelt",
+      "description": "Street of sector roosevelt: Avenue Air Marshal Coningham",
+      "latitude": 50.805945,
+      "longitude": 4.386887,
+      "sector": "roosevelt"
+    },
+    {
+      "id": "sector-bois-cambre",
+      "description": "Street of sector bois-cambre: Avenue de Diane",
+      "latitude": 50.80766,
+      "longitude": 4.373574,
+      "sector": "bois-cambre"
+    },
+    {
+      "id": "sector-laeken",
+      "description": "Street of sector laeken: Avenue Adrien Bayet",
+      "latitude": 50.89191,
+      "longitude": 4.332325,
+      "sector": "laeken"
+    },
+    {
+      "id": "sector-heysel",
+      "description": "Street of sector heysel: Avenue de Bouchout",
+      "latitude": 50.893151,
+      "longitude": 4.339028,
+      "sector": "heysel"
+    },
+    {
+      "id": "sector-noh",
+      "description": "Street of sector noh: Allée des Moutons",
+      "latitude": 50.898307,
+      "longitude": 4.373371,
+      "sector": "noh"
+    },
+    {
+      "id": "sector-haren",
+      "description": "Street of sector haren: Ancienne chaussée de Haecht",
+      "latitude": 50.893464,
+      "longitude": 4.431187,
+      "sector": "haren"
+    },
+    {
+      "id": "colour-0",
+      "description": "Zone surface of colour 0: Chaussée de Vilvorde",
+      "latitude": 50.878259,
+      "longitude": 4.366359,
+      "sector": null
+    },
+    {
+      "id": "colour-1",
+      "description": "Zone surface of colour 1: Place Emile Bockstael",
+      "latitude": 50.877272,
+      "longitude": 4.347514,
+      "sector": null
+    },
+    {
+      "id": "colour-3",
+      "description": "Zone surface of colour 3: Impasse du Chapelet",
+      "latitude": 50.847248,
+      "longitude": 4.353839,
+      "sector": null
+    },
+    {
+      "id": "colour-4",
+      "description": "Zone surface of colour 4: Chemin de l'Aube",
+      "latitude": 50.812887,
+      "longitude": 4.376964,
+      "sector": null
+    },
+    {
+      "id": "colour-5",
+      "description": "Zone surface of colour 5: Rue de l'Aérodrome",
+      "latitude": 50.887519,
+      "longitude": 4.427243,
+      "sector": null
+    },
+    {
+      "id": "colour-none",
+      "description": "Zone surface of colour none: Boulevard Emile Bockstael",
+      "latitude": 50.869889,
+      "longitude": 4.342782,
+      "sector": null
+    },
+    {
+      "id": "spread-26",
+      "description": "Zone Rue Gustave Gilson",
+      "latitude": 50.885965,
+      "longitude": 4.33794,
+      "sector": null
+    },
+    {
+      "id": "spread-27",
+      "description": "Zone Rue du Meiboom",
+      "latitude": 50.851522,
+      "longitude": 4.361071,
+      "sector": null
+    },
+    {
+      "id": "spread-28",
+      "description": "Zone Font Saint Landry",
+      "latitude": 50.909398,
+      "longitude": 4.396719,
+      "sector": null
+    },
+    {
+      "id": "spread-29",
+      "description": "Zone Boulevard Emile Bockstael",
+      "latitude": 50.870728,
+      "longitude": 4.343758,
+      "sector": null
+    },
+    {
+      "id": "spread-30",
+      "description": "Zone Rue aux Fleurs",
+      "latitude": 50.852506,
+      "longitude": 4.352186,
+      "sector": null
+    },
+    {
+      "id": "spread-31",
+      "description": "Zone Rue de la Science",
+      "latitude": 50.843782,
+      "longitude": 4.372064,
+      "sector": null
+    },
+    {
+      "id": "spread-32",
+      "description": "Zone Boulevard du Midi",
+      "latitude": 50.843163,
+      "longitude": 4.339644,
+      "sector": null
+    },
+    {
+      "id": "spread-33",
+      "description": "Zone Rue du Rempart des Moines",
+      "latitude": 50.849505,
+      "longitude": 4.342855,
+      "sector": null
+    },
+    {
+      "id": "spread-34",
+      "description": "Zone Rue Marie-Christine",
+      "latitude": 50.876854,
+      "longitude": 4.349602,
+      "sector": null
+    },
+    {
+      "id": "spread-35",
+      "description": "Zone Avenue Franklin Roosevelt",
+      "latitude": 50.815121,
+      "longitude": 4.376603,
+      "sector": null
+    },
+    {
+      "id": "spread-36",
+      "description": "Zone Boulevard de l'Abattoir",
+      "latitude": 50.84689,
+      "longitude": 4.33846,
+      "sector": null
+    },
+    {
+      "id": "spread-37",
+      "description": "Zone Place de l'Yser",
+      "latitude": 50.85794,
+      "longitude": 4.34859,
+      "sector": null
+    },
+    {
+      "id": "spread-38",
+      "description": "Zone Rue Antoine Dansaert",
+      "latitude": 50.849625,
+      "longitude": 4.346978,
+      "sector": null
+    },
+    {
+      "id": "spread-39",
+      "description": "Zone Quai au Bois à Brûler",
+      "latitude": 50.851882,
+      "longitude": 4.348361,
+      "sector": null
+    }
+  ]
+}

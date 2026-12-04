@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(7);
+		applied.Should().HaveCount(8);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddAreaOutlines");
+		applied.Last().Should().EndWith("_AddShadowComparisons");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAreaOutlines");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddShadowComparisons");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -149,6 +149,30 @@ public sealed class ParkingDataDbContextMigrationTests
 	}
 
 	/// <summary>
+	/// Verifies that the shadow migration adds only the schema <c>shadow</c> with its table and nothing to the public schema.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddShadowComparisons_FromTheAreaOutlinesMigration_ShouldAddOnlyTheShadowSchemaAndItsTable()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAreaOutlines", StringComparison.Ordinal)));
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync();
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Should().BeEquivalentTo(before, "the migration adds nothing to the public schema");
+		var shadow = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'shadow'").ToListAsync();
+		shadow.Should().Equal("comparisons");
+		var columns = await context.Database.SqlQueryRaw<string>("SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_schema = 'shadow' AND table_name = 'comparisons'").ToListAsync();
+		columns.Should().Contain(["Id", "RunAtUtc", "PointId", "Card", "Class", "UpstreamVerdict", "ServerVerdict", "ServerVerifiedAtUtc"]);
+	}
+
+	/// <summary>
 	/// Verifies that the model has no change that is missing from the migrations, the equivalent of
 	/// <c>dotnet ef migrations has-pending-model-changes</c>.
 	/// </summary>
@@ -172,7 +196,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(7);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(8);
 	}
 
 	/// <summary>
@@ -189,7 +213,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(7L);
+		(await read.ExecuteScalarAsync()).Should().Be(8L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

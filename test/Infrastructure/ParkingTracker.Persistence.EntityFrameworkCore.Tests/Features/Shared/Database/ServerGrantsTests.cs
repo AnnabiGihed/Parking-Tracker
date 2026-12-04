@@ -10,9 +10,10 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Shared.D
 /// Purpose     : Tests for the server policy of <c>deploy/sql/roles.sql</c> and <c>deploy/sql/grants.sql</c> (ADR-0010, ADR-0012,
 ///              ADR-0035) on a migrated PostGIS database: the tests apply them as the superuser, the way the deploy script does, on
 ///              a database that starts with the broad default grants of the test server, so they also prove that the policy takes
-///              them away. The rights are read with <c>has_table_privilege</c>: the API serves the parking data read only and
-///              has no right on the outbox, the jobs role holds exactly what the start-up work and the outbox need and owns the
-///              hangfire schema, the shadow role holds nothing, and every table a migration adds needs a decision in the file.
+///              them away. The rights are read with <c>has_table_privilege</c>: the API serves the parking data and changes only what
+///              the admin endpoints change (schedules, the published datasets, the snapshots) and writes the outbox without ever
+///              changing a message, the jobs role holds exactly what the start-up work and the outbox need and owns the
+///              hangfire schema, the shadow role reads the published data and writes only its own table, and every table a migration adds needs a decision in the file.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
 public sealed class ServerGrantsTests
@@ -26,16 +27,32 @@ public sealed class ServerGrantsTests
 	/// <summary>
 	/// The tables that hold parking data and are only read by the API.
 	/// </summary>
-	private static readonly string[] ParkingDataTables =
+	private static readonly string[] ReadOnlyParkingDataTables =
 	[
-		"coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots",
+		"refresh_runs", "source_fetches",
 		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
 	];
 
 	/// <summary>
-	/// The outbox and inbox tables of the unit of work.
+	/// The rights of the API role on the tables the admin endpoints change, by table.
 	/// </summary>
-	private static readonly string[] OutboxTables = ["OutboxMessages", "OutboxMessageConsumers"];
+	private static readonly Dictionary<string, string> ApiAdminRights = new(StringComparer.Ordinal)
+	{
+		["coverage_areas"] = "SELECT,UPDATE",
+		["published_datasets"] = "INSERT,SELECT,UPDATE",
+		["dataset_snapshots"] = "DELETE,SELECT,UPDATE",
+		["OutboxMessages"] = "INSERT",
+		["OutboxMessageConsumers"] = "INSERT,SELECT",
+	};
+
+	/// <summary>
+	/// The tables the shadow role reads, the published data and what it hangs from; it writes none of them.
+	/// </summary>
+	private static readonly string[] ShadowReadTables =
+	[
+		"coverage_areas", "published_datasets", "dataset_snapshots",
+		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
+	];
 
 	/// <summary>
 	/// The rights of the jobs role, by table; every other table gives it nothing.
@@ -97,7 +114,7 @@ public sealed class ServerGrantsTests
 	}
 
 	/// <summary>
-	/// Verifies that the API role only reads the parking data tables, and that it can run a read as itself.
+	/// Verifies that the API role only reads the parking data tables the admin endpoints do not change, and that it can run a read as itself.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -105,7 +122,7 @@ public sealed class ServerGrantsTests
 	{
 		var database = await MigrateAndApplyPolicyAsync();
 
-		foreach (var table in ParkingDataTables)
+		foreach (var table in ReadOnlyParkingDataTables)
 		{
 			(await PrivilegesOfAsync(database, PostgisServer.ApiRole, table)).Should().Be("SELECT", table);
 		}
@@ -117,18 +134,40 @@ public sealed class ServerGrantsTests
 	}
 
 	/// <summary>
-	/// Verifies that the API role has no right on the outbox tables, which it never writes.
+	/// Verifies that the API role holds exactly the rights of the admin endpoints on the tables they change: no right to delete a
+	/// published dataset or to change an outbox message.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task ApiRole_OnTheOutboxTables_ShouldHaveNoRight()
+	public async Task ApiRole_OnTheTablesTheAdminEndpointsChange_ShouldHoldExactlyTheAdminRights()
 	{
 		var database = await MigrateAndApplyPolicyAsync();
 
-		foreach (var table in OutboxTables)
+		foreach (var (table, rights) in ApiAdminRights)
 		{
-			(await PrivilegesOfAsync(database, PostgisServer.ApiRole, table)).Should().BeEmpty(table);
+			(await PrivilegesOfAsync(database, PostgisServer.ApiRole, table)).Should().Be(rights, table);
 		}
+	}
+
+	/// <summary>
+	/// Verifies that the API role can write the outbox as itself, the way a unit of work saves an admin change.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ApiRole_InsertingAnOutboxMessage_ShouldBeAllowedAndUpdatingItRefused()
+	{
+		var database = await MigrateAndApplyPolicyAsync();
+		using var connection = new NpgsqlConnection(database.ApiConnectionString);
+		await connection.OpenAsync();
+		using var insert = new NpgsqlCommand(
+			"INSERT INTO \"OutboxMessages\" (\"Id\", \"Payload\", \"EventType\", \"CreatedAtUtc\", \"RetryCount\", \"Processed\", \"Kind\") VALUES (gen_random_uuid(), '{}', 'X', now(), 0, false, 0)",
+			connection);
+		(await insert.ExecuteNonQueryAsync()).Should().Be(1);
+		using var update = new NpgsqlCommand("UPDATE \"OutboxMessages\" SET \"Processed\" = true", connection);
+
+		var act = async () => await update.ExecuteNonQueryAsync().ConfigureAwait(false);
+
+		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);
 	}
 	#endregion
 
@@ -202,18 +241,54 @@ public sealed class ServerGrantsTests
 
 	#region Shadow Role Tests
 	/// <summary>
-	/// Verifies that the shadow role holds no right on any table.
+	/// Verifies that the shadow role reads exactly the published-data tables and nothing else of the public schema, and that it
+	/// has no right to write any table of it: it cannot touch the published data it compares.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task ShadowRole_ShouldHaveNoTableRight()
+	public async Task ShadowRole_ShouldOnlyReadThePublishedDataTablesAndWriteNoPublicTable()
 	{
 		var database = await MigrateAndApplyPolicyAsync();
 
 		foreach (var table in await ApplicationTablesAsync(database))
 		{
-			(await PrivilegesOfAsync(database, PostgisServer.ShadowRole, table)).Should().BeEmpty(table);
+			var expected = ShadowReadTables.Contains(table, StringComparer.Ordinal) ? "SELECT" : string.Empty;
+			(await PrivilegesOfAsync(database, PostgisServer.ShadowRole, table)).Should().Be(expected, table);
 		}
+	}
+
+	/// <summary>
+	/// Verifies that the shadow role can read and insert in its own table, can neither change nor delete a row there, and can
+	/// create nothing in the schema.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ShadowRole_OnItsOwnTable_ShouldSelectAndInsertOnly()
+	{
+		var database = await MigrateAndApplyPolicyAsync();
+
+		(await ScalarAsync(database, "SELECT has_schema_privilege('pt_shadow', 'shadow', 'USAGE')")).Should().Be(true);
+		(await ScalarAsync(database, "SELECT has_schema_privilege('pt_shadow', 'shadow', 'CREATE')")).Should().Be(false);
+		foreach (var (privilege, expected) in new[] { ("SELECT", true), ("INSERT", true), ("UPDATE", false), ("DELETE", false), ("TRUNCATE", false) })
+		{
+			(await ScalarAsync(database, $"SELECT has_table_privilege('pt_shadow', 'shadow.comparisons', '{privilege}')")).Should().Be(expected, privilege);
+		}
+
+		(await ScalarAsync(database, "SELECT has_schema_privilege('pt_api', 'shadow', 'USAGE') OR has_schema_privilege('pt_jobs', 'shadow', 'USAGE')")).Should().Be(false, "only the shadow role reads its table");
+	}
+
+	/// <summary>
+	/// Verifies that <c>roles.sql</c> lets the shadow role sign in, with a limit of two connections; the test server creates its
+	/// own roles, so the text of the file is what can be checked here.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RolesFile_ShouldLetTheShadowRoleSignInWithAConnectionLimitOfTwo()
+	{
+		var roles = await File.ReadAllTextAsync("roles.sql");
+
+		roles.Should().Contain("ALTER ROLE pt_shadow LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 2");
+		roles.Should().NotContain("ALTER ROLE pt_shadow NOLOGIN");
 	}
 	#endregion
 

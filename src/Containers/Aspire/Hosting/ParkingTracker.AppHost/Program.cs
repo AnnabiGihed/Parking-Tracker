@@ -71,6 +71,10 @@ public static class Program
 			.WithReference(parkingData, connectionName: ConnectionName)
 			.WaitForCompletion(migrate);
 
+		_ = builder.AddProject<Projects.ParkingTracker_ShadowCompare>("shadow")
+			.WithReference(parkingData, connectionName: ConnectionName)
+			.WaitForCompletion(migrate);
+
 		builder.Build().Run();
 	}
 	#endregion

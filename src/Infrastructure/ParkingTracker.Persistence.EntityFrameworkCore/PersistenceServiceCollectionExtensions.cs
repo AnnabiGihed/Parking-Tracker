@@ -1,19 +1,28 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Backend.Application.Features.Administration.Abstractions;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Administration;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 using Pivot.Framework.Application.Abstractions;
+using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Repositories;
+using Pivot.Framework.Infrastructure.Abstraction.Inbox;
+using Pivot.Framework.Infrastructure.Abstraction.Inbox.Repositories;
 using Pivot.Framework.Infrastructure.Abstraction.Outbox.DomainEventPublisher;
 using Pivot.Framework.Infrastructure.Abstraction.Outbox.Repositories;
+using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Inbox;
+using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Inbox.Behaviors;
+using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Inbox.Repositories;
 using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Outbox.Publisher;
 using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Outbox.Repositories;
 using Pivot.Framework.Infrastructure.Persistence.PostgreSQL.Extensions;
@@ -27,8 +36,9 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore;
 ///              spatial types that the next stages store map to PostGIS geometry. It registers the unit of work with Pivot's
 ///              outbox writer (ADR-0012): domain events are written to the outbox in the same save, and nothing is drained,
 ///              published or hosted here; the Jobs host adds the draining. The host must register
-///              <see cref="ICurrentUserProvider"/>, which names the actor of the audit. Hosts never migrate (ADR-0023); the
-///              migration bundle does.
+///              <see cref="ICurrentUserProvider"/>, which names the actor of the audit. The API host also calls
+///              <see cref="AddParkingDataIdempotentCommands"/>, which adds Pivot's inbox and the behavior that makes a command with an
+///              idempotency key run once. Hosts never migrate (ADR-0023); the migration bundle does.
 /// </summary>
 public static class PersistenceServiceCollectionExtensions
 {
@@ -57,6 +67,7 @@ public static class PersistenceServiceCollectionExtensions
 		_ = services.AddScoped<IPublicationTransactions>(provider => new PublicationTransactions(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IExpiredDataCleaner>(provider => new ExpiredDataCleaner(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IPublishedDataReader>(provider => new PublishedDataReader(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IAdminReader>(provider => new AdminReader(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IOutboxRepository<ParkingDataDbContext>>(provider => new OutboxRepository<ParkingDataDbContext>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IDomainEventPublisher<ParkingDataDbContext>>(provider => new DomainEventPublisher<ParkingDataDbContext>(
 			provider.GetRequiredService<IOutboxRepository<ParkingDataDbContext>>(),
@@ -68,6 +79,24 @@ public static class PersistenceServiceCollectionExtensions
 			provider.GetRequiredService<ILogger<ParkingDataUnitOfWork>>()));
 		_ = services.AddScoped<ISignInChallengeStore>(provider => new SignInChallengeStore(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IErasureLog>(provider => new ErasureLog(provider.GetRequiredService<ParkingDataDbContext>()));
+		return services;
+	}
+
+	/// <summary>
+	/// Registers Pivot's inbox on <see cref="ParkingDataDbContext"/> and the pipeline behavior that answers success, without running
+	/// the handler, to a command with an idempotency key (<c>IIdempotentCommand</c>) that the inbox has recorded. The behavior records
+	/// the key after a successful handler, in the same database. The jobs host registers the inbox itself, for its outbox drain, and
+	/// does not need the behavior.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	/// <returns>The same service collection.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+	public static IServiceCollection AddParkingDataIdempotentCommands(this IServiceCollection services)
+	{
+		ArgumentNullException.ThrowIfNull(services);
+		services.TryAddScoped(typeof(IInboxRepository<>), typeof(InboxRepository<>));
+		services.TryAddScoped<IInboxService, InboxService<ParkingDataDbContext>>();
+		_ = services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 		return services;
 	}
 	#endregion

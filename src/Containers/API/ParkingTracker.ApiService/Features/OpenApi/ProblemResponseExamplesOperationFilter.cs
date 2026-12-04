@@ -44,6 +44,7 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	{
 		["400"] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["IdToken"] = new JsonArray("The IdToken field is required.") } },
 		["401"] = new JsonObject { ["title"] = "Unauthorized", ["status"] = 401 },
+		["403"] = new JsonObject { ["title"] = "Forbidden", ["status"] = 403 },
 		["404"] = new JsonObject { ["type"] = "Profile.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The account has no profile yet." },
 		["409"] = new JsonObject { ["type"] = "Persistence.Concurrency", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The data changed while it was being saved." },
 		["412"] = new JsonObject { ["type"] = "Profile.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "Read the profile again before writing." },
@@ -63,6 +64,16 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	/// The example of a box that holds more rows than one answer may carry.
 	/// </summary>
 	private static readonly JsonObject BoxTooLarge = new() { ["type"] = "box-too-large", ["title"] = "Too many rows in the box", ["status"] = 413, ["detail"] = "The bounding box holds more rows than one answer carries. Send a smaller box." };
+
+	/// <summary>
+	/// The example of an unknown area on the admin endpoints.
+	/// </summary>
+	private static readonly JsonObject AdminNotFound = new() { ["type"] = "CoverageArea.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The coverage area does not exist." };
+
+	/// <summary>
+	/// The example of a snapshot that cannot be approved or discarded on the admin endpoints.
+	/// </summary>
+	private static readonly JsonObject AdminConflict = new() { ["type"] = "DatasetSnapshot.Status.TransitionNotAllowed", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "A Published snapshot cannot become Published." };
 
 	/// <summary>
 	/// The example of the refused sign-in.
@@ -91,7 +102,7 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 			if (response is OpenApiResponse concrete
 				&& concrete.Content is not null
 				&& concrete.Content.TryGetValue(ProblemMediaType, out var media)
-				&& ExampleOf(status, operation) is { } example)
+				&& ExampleOf(status, operation, context) is { } example)
 			{
 				media.Example = example.DeepClone();
 			}
@@ -105,8 +116,9 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	/// </summary>
 	/// <param name="status">The status code of the response.</param>
 	/// <param name="operation">The operation the response belongs to.</param>
+	/// <param name="context">The context of the operation, which knows its route.</param>
 	/// <returns>The example, or <see langword="null"/> when the status has none.</returns>
-	private static JsonObject? ExampleOf(string status, OpenApiOperation operation)
+	private static JsonObject? ExampleOf(string status, OpenApiOperation operation, OperationFilterContext context)
 	{
 		var operationId = operation.OperationId;
 		if (string.Equals(status, "401", StringComparison.Ordinal) && string.Equals(operationId, SignInOperationId, StringComparison.Ordinal))
@@ -117,6 +129,16 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		if (string.Equals(status, "401", StringComparison.Ordinal) && string.Equals(operationId, RefreshOperationId, StringComparison.Ordinal))
 		{
 			return RefreshRefused;
+		}
+
+		if (IsAdminOperation(context))
+		{
+			if (string.Equals(status, "404", StringComparison.Ordinal))
+			{
+				return AdminNotFound;
+			}
+
+			return string.Equals(status, "409", StringComparison.Ordinal) ? AdminConflict : ByStatus.GetValueOrDefault(status);
 		}
 
 		if (DataParameterOf(operation) is { } parameter)
@@ -133,6 +155,16 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		}
 
 		return ByStatus.GetValueOrDefault(status);
+	}
+
+	/// <summary>
+	/// Tells whether an operation is one of the admin endpoints, whose not-found and conflict answers are about areas and snapshots.
+	/// </summary>
+	/// <param name="context">The context of the operation.</param>
+	/// <returns><see langword="true"/> when the route starts with <c>api/v1/admin</c>.</returns>
+	private static bool IsAdminOperation(OperationFilterContext context)
+	{
+		return context.ApiDescription.RelativePath?.StartsWith("api/v1/admin", StringComparison.Ordinal) == true;
 	}
 
 	/// <summary>

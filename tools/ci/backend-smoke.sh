@@ -7,7 +7,7 @@
 #                                            subject hash key and the profile keys as provision.sh makes them, and the
 #                                            `web` and `parking-tracker-egress` networks
 #   backend-smoke.sh start                   PostgreSQL, deploy/sql/roles.sql, the migrator, deploy/sql/grants.sql, then the
-#                                            API and the jobs host; needs PT_SECRETS, API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE
+#                                            API and the jobs host; needs PT_SECRETS, API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, MIGRATOR_IMAGE
 #                                            and RELEASE in the environment
 #   backend-smoke.sh check <curl image>      from a container on `web`, as the shared Caddy reaches the API:
 #                                            /health/live and /health/ready 200, /scalar and /swagger 404, and
@@ -56,6 +56,9 @@ prepare() {
 	write_secret "$dir/app/deadman_refresh_region_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_roadworks_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_bruxelles_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_check_city_documents_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_shadow_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/admin_subjects" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/proxy_key" "$DOTNET_APP_UID" "$(openssl rand -hex 32)"
 	local signing_key subject_key profile_key
 	signing_key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256) || error "openssl could not make a signing key"
@@ -80,7 +83,7 @@ run_sql() {
 }
 
 start() {
-	: "${PT_SECRETS:?}" "${API_IMAGE:?}" "${JOBS_IMAGE:?}" "${MIGRATOR_IMAGE:?}" "${RELEASE:?}"
+	: "${PT_SECRETS:?}" "${API_IMAGE:?}" "${JOBS_IMAGE:?}" "${SHADOW_IMAGE:?}" "${MIGRATOR_IMAGE:?}" "${RELEASE:?}"
 	compose up -d --wait postgres || error "PostgreSQL did not become healthy"
 	run_sql deploy/sql/roles.sql postgres ""
 	compose --profile migrate run --rm migrator || error "the migrator failed"
@@ -88,7 +91,7 @@ start() {
 	# Both steps run again, as on the second deployment, to prove they stay idempotent.
 	run_sql deploy/sql/roles.sql postgres " on its second run"
 	run_sql deploy/sql/grants.sql parkingdata " on its second run"
-	compose up -d --no-deps api jobs || error "the API or the jobs host did not start"
+	compose up -d --no-deps api jobs shadow || error "the API, the jobs host or the shadow host did not start"
 }
 
 # Runs one query on the parking database as the superuser and prints the single value.
@@ -114,12 +117,24 @@ check_jobs() {
 	container=$(compose ps -q jobs)
 	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the jobs host is not running"
 	expect_query "Hangfire servers of the release" 		"SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-${RELEASE}:%' AND lastheartbeat > now() - interval '2 minutes'" 1
-	expect_query "recurring jobs of the pilot" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:refresh:region', 'recurring-job:refresh:roadworks')" 4
+	expect_query "recurring jobs of the pilot" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:refresh:region', 'recurring-job:refresh:roadworks', 'recurring-job:refresh:bruxelles', 'recurring-job:check:city-documents')" 6
 	expect_query "pilot schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 4
 	expect_query "pilot areas" "SELECT count(*) FROM coverage_areas" 2
 	[[ -z $(docker port "$container") ]] || error "the jobs host publishes a port"
 	expect_query "pt_jobs cannot create tables in public" "SELECT has_schema_privilege('pt_jobs', 'public', 'CREATE')" f
-	expect_query "pt_api cannot write the outbox" "SELECT has_table_privilege('pt_api', '\"OutboxMessages\"', 'INSERT')" f
+	# The API writes the admin changes and their events, and still cannot rewrite or delete history or the published rows.
+	expect_query "pt_api can write the outbox" "SELECT has_table_privilege('pt_api', '\"OutboxMessages\"', 'INSERT')" t
+	expect_query "pt_api cannot delete published datasets" "SELECT has_table_privilege('pt_api', 'published_datasets', 'DELETE')" f
+	expect_query "pt_api cannot change the outbox" "SELECT has_table_privilege('pt_api', '\"OutboxMessages\"', 'UPDATE')" f
+}
+
+check_shadow() {
+	local container
+	container=$(compose ps -q shadow)
+	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the shadow host is not running"
+	[[ -z $(docker port "$container") ]] || error "the shadow host publishes a port"
+	expect_query "pt_shadow cannot write the published rows" "SELECT has_table_privilege('pt_shadow', 'zone_surfaces', 'INSERT')" f
+	expect_query "pt_shadow can store its comparisons" "SELECT has_table_privilege('pt_shadow', 'shadow.comparisons', 'INSERT')" t
 }
 
 expect_status() {
@@ -148,7 +163,11 @@ check() {
 	# Every endpoint but the health, challenge and sign-in ones needs a token; the challenge works without one.
 	expect_status "$curl_image" /api/v1/me 401
 	expect_status "$curl_image" /api/v1/sessions/challenges 200 -X POST
+	# A fresh smoke database has published nothing yet, so every required dataset is Missing and the data health is 503; the
+	# check proves that the endpoint is routed, anonymous and answers from the database as pt_api.
+	expect_status "$curl_image" /health/data 503
 	check_jobs
+	check_shadow
 }
 
 case "${1:-}" in

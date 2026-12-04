@@ -1,6 +1,6 @@
 # Configuration reference
 
-The configuration sections of the server hosts (`ParkingTracker.ApiService` and `ParkingTracker.RefreshJobs`), with their defaults and which keys are
+The configuration sections of the server hosts (`ParkingTracker.ApiService`, `ParkingTracker.RefreshJobs` and `ParkingTracker.ShadowCompare`), with their defaults and which keys are
 secrets. Non-secret defaults live in `appsettings.json` and `appsettings.Production.json`; secrets are mounted as one
 file per key under `/run/secrets`, named like the key with `__` for `:` (see
 [the architecture, 6.6](../architecture-v2.md)). The OpenAPI document is the reference of the endpoints, not this page.
@@ -20,6 +20,7 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `Accounts:SubjectHashKey` | none | yes | Base64 of 32 random bytes, the key of the subject hash; outside Development it is required; never rotated |
 | `Profiles:Keys:Current` | none | yes | Base64 of 32 random bytes, the AES-256-GCM key that encrypts the stored account profiles (ADR-0032); outside Development it is required; losing it makes every stored profile unreadable, so the owner keeps a copy |
 | `Profiles:Keys:Previous` | empty | yes | The profile key of the rotation before, used to decrypt only; empty when there is none. The provisioning script creates it empty and has no rotation of the profile key yet |
+| `Admin:Subjects` | empty | yes | The Google `sub` of each admin, one per line (the server's `admin_subjects` file); hashed with the subject hash key when the API starts, so a change needs a restart of the API. Empty means nobody is an admin; the admin endpoints answer `403` (ADR-0037) |
 
 ## Jobs host (`ParkingTracker.RefreshJobs`)
 
@@ -44,13 +45,36 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `DeadMan:Region` | none | yes | The https address pinged after each succeeded `refresh:region` run; when empty, the host reads the file `deadman_refresh_region_url` |
 | `DeadMan:Roadworks` | none | yes | The https address pinged after each succeeded `refresh:roadworks` run; when empty, the host reads the file `deadman_refresh_roadworks_url` |
 | `DeadMan:Bruxelles` | none | yes | The https address pinged after each succeeded `refresh:bruxelles` run; when empty, the host reads the file `deadman_refresh_bruxelles_url` |
+| `DeadMan:CityDocuments` | none | yes | The https address pinged after each succeeded `check:city-documents` run; when empty, the host reads the file `deadman_check_city_documents_url` |
 
 The files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url` and `deadman_refresh_bruxelles_url` of the server's
 secrets folder are mounted on the jobs host as `DeadMan:Region`, `DeadMan:Roadworks` and `DeadMan:Bruxelles` (S6 pull
 requests 7a and 8b). When those keys are empty the host also reads `/run/secrets/deadman_refresh_region_url`,
-`/run/secrets/deadman_refresh_roadworks_url` and `/run/secrets/deadman_refresh_bruxelles_url`. A missing or empty
+`/run/secrets/deadman_refresh_roadworks_url` and `/run/secrets/deadman_refresh_bruxelles_url` (and `deadman_check_city_documents_url` for `DeadMan:CityDocuments`). A missing or empty
 value, or an address that is not https, means no ping; the address is never written to a log. The older file
 `deadman_refresh_url` is not read.
+
+The refresh schedules stored in `coverage_areas` (changed through `PUT /api/v1/admin/areas/{code}/schedules/{job}`) must
+have five numeric cron fields and no run closer than 5 minutes (the minute field is checked, wrap to the next hour
+included); the rule is `CronScheduleRule` and the runbook, "Change a schedule", lists it. `RefreshJobs:HeartbeatCron`
+and `RefreshJobs:CleanupCron` are not checked by it.
+
+## Shadow host (`ParkingTracker.ShadowCompare`)
+
+The shadow host (ADR-0037) reads `appsettings.json` and the secret files like the jobs host. It has no HTTP endpoint and
+runs the comparison of the phone's engine on the live upstream and on the published data.
+
+| Key | Default | Secret | Meaning |
+| --- | --- | --- | --- |
+| `ConnectionStrings:ParkingData` | none | yes | The PostgreSQL connection string of the role `pt_shadow` (the server's `shadow_connection`, pool 2, `CONNECTION LIMIT 2`); the host refuses to start without it |
+| `DeadMan:Shadow` | none | yes | The https address pinged after each run that stored its rows; read from the file `deadman_shadow_url` (mounted as `DeadMan__Shadow`); empty or not https means no ping |
+| `Shadow:PointsPerRun` | `10` | no | How many of the points of `shadow-points.json` a run asks about; the points take turns by the hour |
+| `Shadow:RoadworkSites` | `3` | no | The most current roadworks sites a run adds to its points |
+| `Shadow:MinuteOfHour` | `35` | no | The minute of the hour a run starts at |
+| `Shadow:FirstHour` | `7` | no | The first hour, in the zone below, with a run |
+| `Shadow:LastHour` | `22` | no | The last hour, in the zone below, with a run |
+| `Shadow:TimeZone` | `Europe/Brussels` | no | The zone of the hours |
+| `Shadow:RunOnStart` | `false` | no | Runs once at start, before the schedule; for a check by hand, never in production |
 
 ## Development
 

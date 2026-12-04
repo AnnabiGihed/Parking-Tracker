@@ -16,10 +16,18 @@ namespace ParkingTracker.ApiService.Features.Authentication;
 /// Purpose     : Registers the sign-in of the API (ADR-0014): the settings with their start-up checks, the ports of the sign-in
 ///              (Google ID token validator, access token issuer, subject hasher), JWT bearer authentication against the own keys,
 ///              the fallback policy that requires an authenticated user on every endpoint that does not allow anonymous access, and
-///              Pivot current-user contracts from the <c>sub</c> claim.
+///              Pivot current-user contracts from the <c>sub</c> claim, the admin allow-list and the <c>AdminOnly</c> policy: an
+///              authenticated caller with the admin role whose account is still on the allow-list (ADR-0037).
 /// </summary>
 public static class AuthenticationExtensions
 {
+	#region Constants
+	/// <summary>
+	/// The name of the authorization policy of the admin endpoints.
+	/// </summary>
+	public const string AdminPolicyName = "AdminOnly";
+	#endregion
+
 	#region Public Methods
 	/// <summary>
 	/// Registers the authentication of the API.
@@ -36,13 +44,22 @@ public static class AuthenticationExtensions
 		services.TryAddSingleton(TimeProvider.System);
 		_ = services.AddHttpClient();
 		_ = services.AddSingleton(provider => new SigningKeyRing(provider.GetRequiredService<IOptions<TokenOptions>>().Value.SigningKeys));
-		_ = services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 		_ = services.AddSingleton<ISubjectHasher, SubjectHasher>();
+		_ = services.AddSingleton<AdminAllowList>();
+		_ = services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 		_ = services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(CreateGoogleConfigurationManager);
 		_ = services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
 		_ = services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ApiJwtBearerConfigurator>();
 		_ = services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
-		_ = services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+		_ = services.AddAuthorization(options =>
+		{
+			options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+			options.AddPolicy(AdminPolicyName, policy => policy
+				.RequireAuthenticatedUser()
+				.RequireRole(AccessTokenIssuer.AdminRole)
+				.AddRequirements(new AdminAllowListRequirement()));
+		});
+		_ = services.AddScoped<IAuthorizationHandler, AdminAllowListHandler>();
 		_ = services.AddHttpContextAccessor();
 		_ = services.AddScoped<AccountCurrentUser>();
 		_ = services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<AccountCurrentUser>());
@@ -62,6 +79,7 @@ public static class AuthenticationExtensions
 		_ = services.AddOptions<GoogleAuthenticationOptions>().Bind(configuration.GetSection(GoogleAuthenticationOptions.SectionName)).ValidateOnStart();
 		_ = services.AddOptions<TokenOptions>().Bind(configuration.GetSection(TokenOptions.SectionName)).ValidateOnStart();
 		_ = services.AddOptions<AccountOptions>().Bind(configuration.GetSection(AccountOptions.SectionName)).ValidateOnStart();
+		_ = services.AddOptions<AdminOptions>().Bind(configuration.GetSection(AdminOptions.SectionName));
 		_ = services.AddSingleton<IValidateOptions<GoogleAuthenticationOptions>, GoogleAuthenticationOptionsValidator>();
 		_ = services.AddSingleton<IValidateOptions<TokenOptions>, TokenOptionsValidator>();
 		_ = services.AddSingleton<IValidateOptions<AccountOptions>, AccountOptionsValidator>();

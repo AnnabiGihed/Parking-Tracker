@@ -47,7 +47,7 @@ internal static class ApiOnlyPortGuard
 	{
 		#region IAccessTokenIssuer Implementation
 		/// <inheritdoc />
-		public IssuedAccessToken Issue(UserAccountId accountId, Guid familyId, DateTimeOffset now)
+		public IssuedAccessToken Issue(UserAccountId accountId, SubjectHash subjectHash, Guid familyId, DateTimeOffset now)
 		{
 			throw new InvalidOperationException(Message);
 		}

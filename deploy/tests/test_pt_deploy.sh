@@ -385,7 +385,7 @@ image_variables_of() {
 }
 
 repository_image_variables() {
-	[[ $(image_variables_of "$SERVER_DIR/../compose.yaml") == "API_IMAGE JOBS_IMAGE MIGRATOR_IMAGE " ]]
+	[[ $(image_variables_of "$SERVER_DIR/../compose.yaml") == "API_IMAGE JOBS_IMAGE SHADOW_IMAGE MIGRATOR_IMAGE " ]]
 }
 check "release_image_variables finds the API, jobs and migrator images of the repository compose.yaml" accept repository_image_variables
 
@@ -598,7 +598,7 @@ provision_dead_man_files_scenario() {
 		app=$SECRETS_DIR/app
 		mkdir -p "$app"
 		create_dead_man_files >/dev/null
-		for name in deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url; do
+		for name in deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url deadman_check_city_documents_url deadman_shadow_url; do
 			[[ -e $app/$name && ! -s $app/$name ]]
 		done
 		[[ ! -e $app/deadman_refresh_url ]]
@@ -626,7 +626,28 @@ provision_dead_man_files_scenario() {
 	rm -rf "$work"
 	return "$status"
 }
-check "provision.sh creates the three dead-man files once, keeps their content and retires only an empty deadman_refresh_url" accept provision_dead_man_files_scenario
+check "provision.sh creates the five dead-man files once, keeps their content and retires only an empty deadman_refresh_url" accept provision_dead_man_files_scenario
+
+provision_admin_subjects_scenario() {
+	local work status=0
+	work=$(mktemp -d)
+	provision_copy "$work"
+	bash -c '
+		set -euo pipefail
+		source "$1/provision.sh"
+		chown() { :; }
+		app=$SECRETS_DIR/app
+		mkdir -p "$app"
+		create_admin_subjects_file >/dev/null
+		[[ -e $app/admin_subjects && ! -s $app/admin_subjects ]]
+		write_secret "$app/admin_subjects" 1654 "google-subject-1"
+		create_admin_subjects_file >/dev/null
+		[[ $(cat "$app/admin_subjects") == "google-subject-1" ]]
+	' _ "$work" || status=$?
+	rm -rf "$work"
+	return "$status"
+}
+check "provision.sh creates an empty admin_subjects once and never overwrites it" accept provision_admin_subjects_scenario
 
 # --- S6 PR 7a: the egress firewall and the dead-man files ---
 

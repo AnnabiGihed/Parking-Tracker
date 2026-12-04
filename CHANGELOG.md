@@ -12,6 +12,20 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server now has admin endpoints, a data health check and a shadow comparison (stage S6, pull request 9). An admin
+  on the allow-list (the new secret file `admin_subjects`, one Google `sub` per line, empty until filled) can list the
+  areas and their schedules, change or pause a schedule, ask for a refresh job to run now with a `requestId` (a repeat
+  of the same `requestId` starts nothing a second time), read the runs, the datasets, the source health and the alerts,
+  and approve a rejected dataset (refused with `409` when it is older than the published one) or discard it, all under `/api/v1/admin` with a limit of 60 requests a minute. A schedule needs a five-field numeric cron
+  expression with runs at least 5 minutes apart; anything else is refused with `400`. The
+  anonymous `GET /health/data` answers `200` when every dataset is fresh and `503` otherwise. The City documents check
+  and the new `shadow` service have their own dead-man files, `deadman_check_city_documents_url` and
+  `deadman_shadow_url`: run `provision.sh` from the branch on the server before the release. The `shadow` service
+  (128 MB, the read-only role `pt_shadow`) asks the phone's engine the same question hourly from 07:00 to 22:00 on
+  the live upstream and on the published data, and stores how the answers relate in the new table
+  `shadow.comparisons` (migration `AddShadowComparisons`); the two-week check starts at the deployment (ADR-0037, the
+  runbook has the report). The phone app does not change.
+
 - The server's jobs host now checks the official documents of the City of Brussels (stage S6, pull request 8c). Every 6
   hours at :20 it downloads the 10 PDF documents the street lists come from and publishes their fingerprints (address,
   `ETag`, size, last-modified date and SHA-256) for `GET /official-documents`. A download that fails, an error status or

@@ -1,11 +1,14 @@
 using Hangfire;
+using Pivot.Framework.Application.Abstractions.Messaging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ParkingTracker.Backend.Application;
+using ParkingTracker.Domain.Features.CoverageAreas.Events;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 using ParkingTracker.RefreshJobs.Features.Cleanup;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
+using ParkingTracker.RefreshJobs.Features.Events;
 using ParkingTracker.RefreshJobs.Features.Heartbeat;
 using ParkingTracker.RefreshJobs.Features.Refresh;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
@@ -13,6 +16,7 @@ using ParkingTracker.RefreshJobs.Features.Startup;
 using ParkingTracker.RefreshJobs.Features.Upstream;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
 using Pivot.Framework.Application.Abstractions;
+using Pivot.Framework.Application.Abstractions.Messaging.Events;
 using Pivot.Framework.Infrastructure.Abstraction.Outbox.DrainMode;
 using Pivot.Framework.Infrastructure.Messaging.EntityFrameworkCore.Extensions;
 using Pivot.Framework.Infrastructure.Messaging.EntityFrameworkCore.Inbox.Extensions;
@@ -150,6 +154,8 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddTransient<CityDocumentsCheckJob>();
 		_ = services.AddTransient<SnapshotCleanupJob>();
 		_ = services.AddSingleton<RecurringJobSynchronizer>();
+		_ = services.AddTransient<INotificationHandler<DomainEventNotification<RefreshRequestedDomainEvent>>, RefreshRequestedHandler>();
+		_ = services.AddTransient<INotificationHandler<DomainEventNotification<CoverageAreaScheduleChangedDomainEvent>>, CoverageAreaScheduleChangedHandler>();
 	}
 	#endregion
 }

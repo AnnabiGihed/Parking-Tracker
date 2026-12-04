@@ -100,8 +100,9 @@ public sealed partial class RecurringJobSynchronizer
 		{
 			if (RecurringJobCatalog.Find(entry.AreaCode, entry.Job) is { } registration)
 			{
-				registration.AddOrUpdate(recurringJobs, entry.Cron, timeZone);
+				// The id stays wanted when its cron is refused, so the registration made earlier keeps running instead of being removed.
 				wanted.Add(registration.Id);
+				TryRegister(registration, entry, timeZone);
 			}
 		}
 
@@ -116,6 +117,26 @@ public sealed partial class RecurringJobSynchronizer
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Registers one schedule; a stored cron that Hangfire refuses is logged and skipped, so one bad row never blocks the others.
+	/// </summary>
+	/// <param name="registration">The registration of the job.</param>
+	/// <param name="entry">The stored schedule.</param>
+	/// <param name="timeZone">The options with the time zone.</param>
+	private void TryRegister(RecurringJobRegistration registration, ParkingTracker.Backend.Application.Features.CoverageAreas.Models.RefreshScheduleEntry entry, RecurringJobOptions timeZone)
+	{
+#pragma warning disable CA1031 // Hangfire reports a bad expression with its own exception types; any of them is one bad row.
+		try
+		{
+			registration.AddOrUpdate(recurringJobs, entry.Cron, timeZone);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			LogScheduleRefused(entry.AreaCode, entry.Job.ToString(), entry.Cron, exception);
+		}
+#pragma warning restore CA1031
+	}
+
 	/// <summary>
 	/// Reads the schedules of every area in a scope of its own.
 	/// </summary>
@@ -149,6 +170,16 @@ public sealed partial class RecurringJobSynchronizer
 	#endregion
 
 	#region Logging
+	/// <summary>
+	/// Logs a stored schedule that Hangfire refused.
+	/// </summary>
+	/// <param name="area">The area code.</param>
+	/// <param name="job">The job.</param>
+	/// <param name="cron">The stored cron expression.</param>
+	/// <param name="exception">The refusal.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The schedule of {Area}/{Job} was refused and skipped: '{Cron}'")]
+	private partial void LogScheduleRefused(string area, string job, string cron, Exception exception);
+
 	/// <summary>
 	/// Logs the end of the synchronization.
 	/// </summary>

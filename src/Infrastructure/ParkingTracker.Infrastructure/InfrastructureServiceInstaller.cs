@@ -45,12 +45,7 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		}
 
 		// After the convention-based registration, so that the typed clients below are the ones that resolve.
-		services.AddSingleton(SourceTimeouts.Default);
-		AddSourceClient<IParkingBrusselsClient, ParkingBrusselsClient>(services);
-		AddSourceClient<IAddressPointsClient, AddressPointsClient>(services);
-		AddSourceClient<IParkingRulesClient, ParkingRulesClient>(services);
-		AddSourceClient<IMobilityLayersClient, MobilityLayersClient>(services);
-		AddSourceClient<ICityDocumentsClient, CityDocumentsClient>(services);
+		services.AddUpstreamSourceClients();
 
 		// One gate for every search: the usage policy of Nominatim is per application, not per client instance.
 		services.AddSingleton(_ => new AddressSearchGate(TimeProvider.System));
@@ -102,7 +97,7 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 	/// <typeparam name="TClient">The HTTP client that implements the port.</typeparam>
 	/// <param name="services">The service collection.</param>
 	/// <param name="configure">Extra settings of the HTTP client of this source, or <see langword="null"/> for none.</param>
-	private static void AddSourceClient<TPort, TClient>(IServiceCollection services, Action<HttpClient>? configure = null)
+	internal static void AddSourceClient<TPort, TClient>(IServiceCollection services, Action<HttpClient>? configure = null)
 		where TPort : class
 		where TClient : class, TPort
 	{

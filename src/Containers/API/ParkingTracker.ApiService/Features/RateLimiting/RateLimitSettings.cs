@@ -5,7 +5,7 @@ namespace ParkingTracker.ApiService.Features.RateLimiting;
 /// Date        : 11-2026
 /// Purpose     : The names and limits of the rate limits, in one place: the health policy, the per-address policy of the session endpoints,
 ///              the per-address policy of the refresh endpoint, the per-account policy of the authenticated endpoints, the per-account policy of
-///              the profile endpoints and the per-account policy of the data endpoints.
+///              the profile endpoints, the per-account policy of the data endpoints and the per-account policy of the admin endpoints.
 /// </summary>
 public static class RateLimitSettings
 {
@@ -41,6 +41,11 @@ public static class RateLimitSettings
 	/// its own, so reading map data never uses up the sign-out or the account endpoints.
 	/// </summary>
 	public const string DataPolicyName = "data";
+
+	/// <summary>
+	/// The name of the policy of the admin endpoints, per account.
+	/// </summary>
+	public const string AdminPolicyName = "admin";
 
 	/// <summary>
 	/// The number of requests the whole API handles at once; more are refused, none waits.
@@ -106,6 +111,21 @@ public static class RateLimitSettings
 	/// The tokens a profile bucket gets back per replenishment period: one.
 	/// </summary>
 	public const int ProfileTokensPerPeriod = 1;
+
+	/// <summary>
+	/// The most requests one admin may make at once to the admin endpoints: the capacity of the token bucket.
+	/// </summary>
+	public const int AdminBurst = 20;
+
+	/// <summary>
+	/// The requests per minute one admin may sustain on the admin endpoints.
+	/// </summary>
+	public const int AdminPermitsPerMinute = 60;
+
+	/// <summary>
+	/// The tokens an admin bucket gets back per replenishment period: the sustained rate per second.
+	/// </summary>
+	public const int AdminTokensPerPeriod = AdminPermitsPerMinute / 60;
 	#endregion
 
 	#region Fields

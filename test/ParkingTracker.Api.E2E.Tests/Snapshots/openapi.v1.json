@@ -122,6 +122,1086 @@
         ]
       }
     },
+    "/api/v1/admin/areas": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List the coverage areas",
+        "description": "Returns every coverage area with the cron schedule and the enabled flag of each of its refresh jobs and the freshness of each source it publishes (Fresh, Stale, Failing or Missing). Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "listAdminAreas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAreasResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/areas/{code}/schedules/{job}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change the schedule of a job",
+        "description": "Sets the cron expression (five or six fields, read in Europe/Brussels time) and the enabled flag of one refresh job of an area. A disabled job still runs when an admin requests it. Setting what is already set changes nothing. The jobs host registers the new schedule within seconds. 400 for a cron expression of the wrong shape or a job the area does not run, 404 for an unknown area. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "changeAreaSchedule",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RefreshJob"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeScheduleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeScheduleRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CoverageArea.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The coverage area does not exist."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "DatasetSnapshot.Status.TransitionNotAllowed",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "A Published snapshot cannot become Published."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/areas/{code}/refresh-requests": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Run a refresh job now",
+        "description": "Asks for one refresh job of an area to run now, whatever its schedule. The caller chooses requestId; a repeat of the same requestId answers 202 again and starts nothing a second time, so a retry after a lost answer is safe. The run starts when the jobs host drains the request, usually within seconds: the Location header is the run list of the area, where the run appears with the trigger Manual. 400 for a job the area does not run, 404 for an unknown area. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "requestAreaRefresh",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestRefreshRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestRefreshRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestRefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CoverageArea.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The coverage area does not exist."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "DatasetSnapshot.Status.TransitionNotAllowed",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "A Published snapshot cannot become Published."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/datasets": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List the dataset snapshots",
+        "description": "Returns at most 200 dataset snapshots, newest first, narrowed by the optional query values area (an area code), source (Zones, Spaces, Mailles, AddressPoints, Rules, Works, CarParks, Chargers, CityDocuments or AreaOutlines) and status (Staged, Validated, Published, Rejected or Superseded), with the row count and, for a refused snapshot, the reason. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "listDatasets",
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SourceKind"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SnapshotStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSnapshotsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/datasets/{id}/approval": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Approve a rejected snapshot",
+        "description": "Publishes a snapshot the publication guard refused, without asking the guard again: the area serves its rows from now on, the snapshot it replaces is superseded and the publication events are written in the same save. 409 for a snapshot that is not rejected, 404 for an unknown one. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "approveDataset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CoverageArea.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The coverage area does not exist."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "DatasetSnapshot.Status.TransitionNotAllowed",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "A Published snapshot cannot become Published."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/datasets/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Discard a rejected snapshot",
+        "description": "Deletes a snapshot the publication guard refused, with its rows. Only a rejected snapshot can be discarded: 409 for any other status, so the dataset an area serves can never be deleted here. 404 for an unknown snapshot. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "discardDataset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CoverageArea.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The coverage area does not exist."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "DatasetSnapshot.Status.TransitionNotAllowed",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "A Published snapshot cannot become Published."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/sources/health": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get the health of the upstream services",
+        "description": "Returns, for each source with a fetch in the last days (default 30, from 1 to 90), the number of fetches, the share that got an answer from upstream (successRate, from 0 to 1) and the median duration in milliseconds, computed from the fetches of the refresh runs. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "getSourceHealth",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceHealthReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/alerts": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List the open alerts",
+        "description": "Returns the open problems: the sources of an area that are not Fresh, the refresh runs that failed in the last 24 hours with no later success of the same job, and the rejected snapshots that wait for an approval or a discard. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "listAlerts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAlertsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/refresh-runs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List the refresh runs",
+        "description": "Returns one page of 50 refresh runs, newest first, narrowed by the optional query values area (an area code), status (Running, Succeeded, Failed or Abandoned), from (inclusive) and to (exclusive), both ISO 8601 moments of the start of the run, and page (from 1, default 1). Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "listRefreshRuns",
+        "parameters": [
+          {
+            "name": "area",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RunStatus"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshRunsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/refresh-runs/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get one refresh run",
+        "description": "Returns the run with the step of each source it fetched: outcome, requests, rows, bytes, duration, the failure and the snapshot. 404 for an unknown run. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "getRefreshRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshRunDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CoverageArea.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The coverage area does not exist."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/freshness": {
       "get": {
         "tags": [
@@ -1916,6 +2996,193 @@
           ]
         }
       },
+      "AdminAlertResponse": {
+        "required": [
+          "areaCode",
+          "detail",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "areaCode": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "job": {
+            "type": "string",
+            "nullable": true
+          },
+          "reference": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "kind": "SnapshotRejected",
+          "areaCode": "bruxelles",
+          "source": "Zones",
+          "job": null,
+          "reference": "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+          "detail": "The Zones snapshot of 120 rows was refused (Refresh.GuardRejected); approve or discard it.",
+          "since": "2026-12-04T01:30:40+00:00"
+        }
+      },
+      "AdminAlertsResponse": {
+        "required": [
+          "alerts"
+        ],
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAlertResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "alerts": [
+            {
+              "kind": "SnapshotRejected",
+              "areaCode": "bruxelles",
+              "source": "Zones",
+              "job": null,
+              "reference": "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+              "detail": "The Zones snapshot of 120 rows was refused (Refresh.GuardRejected); approve or discard it.",
+              "since": "2026-12-04T01:30:40+00:00"
+            }
+          ]
+        }
+      },
+      "AdminAreaResponse": {
+        "required": [
+          "areaCode",
+          "kind",
+          "schedules",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "areaCode": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminScheduleResponse"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntryResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "areaCode": "bruxelles",
+          "kind": "Municipality",
+          "schedules": [
+            {
+              "job": "Daily",
+              "cron": "30 2 * * *",
+              "enabled": true
+            }
+          ],
+          "sources": [
+            {
+              "areaCode": "bruxelles",
+              "source": "Zones",
+              "verifiedAt": "2026-12-02T03:00:00+00:00",
+              "status": "Fresh"
+            }
+          ]
+        }
+      },
+      "AdminAreasResponse": {
+        "required": [
+          "areas"
+        ],
+        "type": "object",
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAreaResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "areas": [
+            {
+              "areaCode": "bruxelles",
+              "kind": "Municipality",
+              "schedules": [
+                {
+                  "job": "Daily",
+                  "cron": "30 2 * * *",
+                  "enabled": true
+                }
+              ],
+              "sources": [
+                {
+                  "areaCode": "bruxelles",
+                  "source": "Zones",
+                  "verifiedAt": "2026-12-02T03:00:00+00:00",
+                  "status": "Fresh"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "AdminScheduleResponse": {
+        "required": [
+          "cron",
+          "enabled",
+          "job"
+        ],
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "job": "Daily",
+          "cron": "30 2 * * *",
+          "enabled": true
+        }
+      },
       "CarParkResponse": {
         "required": [
           "address",
@@ -2011,6 +3278,26 @@
               "status": "Fresh"
             }
           ]
+        }
+      },
+      "ChangeScheduleRequest": {
+        "required": [
+          "cron",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "cron": "30 2 * * *",
+          "enabled": true
         }
       },
       "ChargingPointResponse": {
@@ -2113,6 +3400,82 @@
         "additionalProperties": false,
         "example": {
           "idToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>"
+        }
+      },
+      "DatasetSnapshotResponse": {
+        "required": [
+          "areaCode",
+          "fetchedAt",
+          "id",
+          "rowCount",
+          "source",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaCode": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "rowCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rejectionCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "id": "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+          "areaCode": "bruxelles",
+          "source": "Zones",
+          "status": "Rejected",
+          "rowCount": 120,
+          "fetchedAt": "2026-12-04T01:30:40+00:00",
+          "rejectionCode": "Refresh.GuardRejected"
+        }
+      },
+      "DatasetSnapshotsResponse": {
+        "required": [
+          "snapshots"
+        ],
+        "type": "object",
+        "properties": {
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatasetSnapshotResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "snapshots": [
+            {
+              "id": "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+              "areaCode": "bruxelles",
+              "source": "Zones",
+              "status": "Rejected",
+              "rowCount": 120,
+              "fetchedAt": "2026-12-04T01:30:40+00:00",
+              "rejectionCode": "Refresh.GuardRejected"
+            }
+          ]
         }
       },
       "FreshnessEntryResponse": {
@@ -2910,6 +4273,175 @@
         },
         "additionalProperties": false
       },
+      "RefreshJob": {
+        "enum": [
+          1,
+          2,
+          3
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
+      "RefreshRunDetailResponse": {
+        "required": [
+          "fetches",
+          "run"
+        ],
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RefreshRunResponse"
+          },
+          "fetches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceFetchResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "run": {
+            "id": "0b6c8f1e-52d4-4c35-8a0f-7d1e9a3b4c21",
+            "areaCode": "bruxelles",
+            "job": "Daily",
+            "trigger": "Manual",
+            "attempt": 1,
+            "scheduledForDate": "2026-12-04",
+            "status": "Succeeded",
+            "startedAt": "2026-12-04T01:30:00+00:00",
+            "finishedAt": "2026-12-04T01:31:12+00:00",
+            "failureCode": null
+          },
+          "fetches": [
+            {
+              "source": "Zones",
+              "outcome": "Published",
+              "requests": 12,
+              "rows": 4800,
+              "bytes": 2400000,
+              "durationMs": 18500,
+              "failureCode": null,
+              "failureMessage": null,
+              "snapshotId": "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36"
+            }
+          ]
+        }
+      },
+      "RefreshRunResponse": {
+        "required": [
+          "areaCode",
+          "attempt",
+          "id",
+          "job",
+          "scheduledForDate",
+          "startedAt",
+          "status",
+          "trigger"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaCode": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scheduledForDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "id": "0b6c8f1e-52d4-4c35-8a0f-7d1e9a3b4c21",
+          "areaCode": "bruxelles",
+          "job": "Daily",
+          "trigger": "Manual",
+          "attempt": 1,
+          "scheduledForDate": "2026-12-04",
+          "status": "Succeeded",
+          "startedAt": "2026-12-04T01:30:00+00:00",
+          "finishedAt": "2026-12-04T01:31:12+00:00",
+          "failureCode": null
+        }
+      },
+      "RefreshRunsResponse": {
+        "required": [
+          "page",
+          "pageSize",
+          "runs",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefreshRunResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "runs": [
+            {
+              "id": "0b6c8f1e-52d4-4c35-8a0f-7d1e9a3b4c21",
+              "areaCode": "bruxelles",
+              "job": "Daily",
+              "trigger": "Manual",
+              "attempt": 1,
+              "scheduledForDate": "2026-12-04",
+              "status": "Succeeded",
+              "startedAt": "2026-12-04T01:30:00+00:00",
+              "finishedAt": "2026-12-04T01:31:12+00:00",
+              "failureCode": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 50,
+          "total": 1
+        }
+      },
       "RefreshSessionRequest": {
         "required": [
           "refreshToken"
@@ -2923,6 +4455,27 @@
         "additionalProperties": false,
         "example": {
           "refreshToken": "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE"
+        }
+      },
+      "RequestRefreshRequest": {
+        "required": [
+          "job",
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "requestId": "6f1d0c52-3b7e-4a58-9c0d-2e8a41b7f6d3",
+          "job": "Daily"
         }
       },
       "ReservedSpaceResponse": {
@@ -2987,6 +4540,16 @@
           ]
         }
       },
+      "RunStatus": {
+        "enum": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
       "SessionResponse": {
         "required": [
           "accessToken",
@@ -3033,6 +4596,157 @@
           "nonce": "q7Zx0mR2oVwq3k8c4yT1bN5hJd9sLpEa6uFgXzCvWiM",
           "expiresAt": "2026-11-20T10:05:00+00:00"
         }
+      },
+      "SnapshotStatus": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
+      "SourceFetchResponse": {
+        "required": [
+          "bytes",
+          "durationMs",
+          "outcome",
+          "requests",
+          "rows",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "failureMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "snapshotId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "source": "Zones",
+          "outcome": "Published",
+          "requests": 12,
+          "rows": 4800,
+          "bytes": 2400000,
+          "durationMs": 18500,
+          "failureCode": null,
+          "failureMessage": null,
+          "snapshotId": "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36"
+        }
+      },
+      "SourceHealthReportResponse": {
+        "required": [
+          "days",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceHealthResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "days": 30,
+          "sources": [
+            {
+              "source": "Zones",
+              "fetches": 30,
+              "successRate": 0.9667,
+              "medianDurationMs": 17800
+            }
+          ]
+        }
+      },
+      "SourceHealthResponse": {
+        "required": [
+          "fetches",
+          "medianDurationMs",
+          "source",
+          "successRate"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "fetches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "successRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianDurationMs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "source": "Zones",
+          "fetches": 30,
+          "successRate": 0.9667,
+          "medianDurationMs": 17800
+        }
+      },
+      "SourceKind": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "type": "integer",
+        "format": "int32"
       },
       "ValidationProblemDetails": {
         "type": "object",
@@ -3313,6 +5027,9 @@
   "tags": [
     {
       "name": "Account"
+    },
+    {
+      "name": "Admin"
     },
     {
       "name": "Parking data"

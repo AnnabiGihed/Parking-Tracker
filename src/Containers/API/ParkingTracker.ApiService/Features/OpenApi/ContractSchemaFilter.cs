@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Contracts.Features.Sessions;
@@ -137,6 +138,21 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["checkedAt"] = "2026-12-02T06:00:00+00:00",
 			["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "CityDocuments")),
 		},
+		[typeof(AdminScheduleResponse)] = ScheduleExample(),
+		[typeof(AdminAreaResponse)] = AreaExample(),
+		[typeof(AdminAreasResponse)] = new JsonObject { ["areas"] = new JsonArray(AreaExample()) },
+		[typeof(ChangeScheduleRequest)] = new JsonObject { ["cron"] = "30 2 * * *", ["enabled"] = true },
+		[typeof(RequestRefreshRequest)] = new JsonObject { ["requestId"] = "6f1d0c52-3b7e-4a58-9c0d-2e8a41b7f6d3", ["job"] = "Daily" },
+		[typeof(RefreshRunResponse)] = RunExample(),
+		[typeof(RefreshRunsResponse)] = new JsonObject { ["runs"] = new JsonArray(RunExample()), ["page"] = 1, ["pageSize"] = 50, ["total"] = 1 },
+		[typeof(SourceFetchResponse)] = FetchExample(),
+		[typeof(RefreshRunDetailResponse)] = new JsonObject { ["run"] = RunExample(), ["fetches"] = new JsonArray(FetchExample()) },
+		[typeof(DatasetSnapshotResponse)] = SnapshotExample(),
+		[typeof(DatasetSnapshotsResponse)] = new JsonObject { ["snapshots"] = new JsonArray(SnapshotExample()) },
+		[typeof(SourceHealthResponse)] = HealthExample(),
+		[typeof(SourceHealthReportResponse)] = new JsonObject { ["days"] = 30, ["sources"] = new JsonArray(HealthExample()) },
+		[typeof(AdminAlertResponse)] = AlertExample(),
+		[typeof(AdminAlertsResponse)] = new JsonObject { ["alerts"] = new JsonArray(AlertExample()) },
 		[typeof(ProblemDetails)] = new JsonObject { ["type"] = "Error.Code", ["title"] = "Short title of the problem", ["status"] = 400, ["detail"] = "What went wrong, without private data." },
 	};
 	#endregion
@@ -179,6 +195,116 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 	private static JsonObject FreshnessEntry(string area, string source)
 	{
 		return new JsonObject { ["areaCode"] = area, ["source"] = source, ["verifiedAt"] = "2026-12-02T03:00:00+00:00", ["status"] = "Fresh" };
+	}
+
+	/// <summary>
+	/// Builds the example of the schedule of one job.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject ScheduleExample()
+	{
+		return new JsonObject { ["job"] = "Daily", ["cron"] = "30 2 * * *", ["enabled"] = true };
+	}
+
+	/// <summary>
+	/// Builds the example of an area of the admin overview.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject AreaExample()
+	{
+		return new JsonObject
+		{
+			["areaCode"] = "bruxelles",
+			["kind"] = "Municipality",
+			["schedules"] = new JsonArray(ScheduleExample()),
+			["sources"] = new JsonArray(FreshnessEntry("bruxelles", "Zones")),
+		};
+	}
+
+	/// <summary>
+	/// Builds the example of a refresh run.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject RunExample()
+	{
+		return new JsonObject
+		{
+			["id"] = "0b6c8f1e-52d4-4c35-8a0f-7d1e9a3b4c21",
+			["areaCode"] = "bruxelles",
+			["job"] = "Daily",
+			["trigger"] = "Manual",
+			["attempt"] = 1,
+			["scheduledForDate"] = "2026-12-04",
+			["status"] = "Succeeded",
+			["startedAt"] = "2026-12-04T01:30:00+00:00",
+			["finishedAt"] = "2026-12-04T01:31:12+00:00",
+			["failureCode"] = null,
+		};
+	}
+
+	/// <summary>
+	/// Builds the example of the step of one source.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject FetchExample()
+	{
+		return new JsonObject
+		{
+			["source"] = "Zones",
+			["outcome"] = "Published",
+			["requests"] = 12,
+			["rows"] = 4800,
+			["bytes"] = 2400000,
+			["durationMs"] = 18500,
+			["failureCode"] = null,
+			["failureMessage"] = null,
+			["snapshotId"] = "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+		};
+	}
+
+	/// <summary>
+	/// Builds the example of a dataset snapshot.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject SnapshotExample()
+	{
+		return new JsonObject
+		{
+			["id"] = "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+			["areaCode"] = "bruxelles",
+			["source"] = "Zones",
+			["status"] = "Rejected",
+			["rowCount"] = 120,
+			["fetchedAt"] = "2026-12-04T01:30:40+00:00",
+			["rejectionCode"] = "Refresh.GuardRejected",
+		};
+	}
+
+	/// <summary>
+	/// Builds the example of the health of one source.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject HealthExample()
+	{
+		return new JsonObject { ["source"] = "Zones", ["fetches"] = 30, ["successRate"] = 0.9667, ["medianDurationMs"] = 17800 };
+	}
+
+	/// <summary>
+	/// Builds the example of an alert.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject AlertExample()
+	{
+		return new JsonObject
+		{
+			["kind"] = "SnapshotRejected",
+			["areaCode"] = "bruxelles",
+			["source"] = "Zones",
+			["job"] = null,
+			["reference"] = "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
+			["detail"] = "The Zones snapshot of 120 rows was refused (Refresh.GuardRejected); approve or discard it.",
+			["since"] = "2026-12-04T01:30:40+00:00",
+		};
 	}
 
 	/// <summary>

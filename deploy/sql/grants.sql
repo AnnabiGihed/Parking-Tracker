@@ -21,12 +21,21 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles
 	TO pt_api;
 
--- API: the parking data it serves, read only (ADR-0011).
+-- API: the parking data it serves and the history of the runs it lists (ADR-0011).
 GRANT SELECT ON TABLE
 	coverage_areas, published_datasets, dataset_snapshots, refresh_runs, source_fetches,
 	zone_surfaces, reserved_spaces, sector_mailles, address_points, parking_rules, works, car_parks, charging_points,
 	official_documents, area_outlines
 	TO pt_api;
+
+-- API: the admin endpoints (S6 PR 9): change a schedule, approve a rejected snapshot (the area publishes it) or discard one, and
+-- raise the events that the jobs host drains. Never a DELETE on the published rows or the runs, never a change to the outbox
+-- messages. The delete of a snapshot cascades to its rows as the owner of the row tables, so the API needs no right on them.
+GRANT UPDATE ON TABLE coverage_areas TO pt_api;
+GRANT INSERT, UPDATE ON TABLE published_datasets TO pt_api;
+GRANT UPDATE, DELETE ON TABLE dataset_snapshots TO pt_api;
+GRANT INSERT ON TABLE "OutboxMessages" TO pt_api;
+GRANT SELECT, INSERT ON TABLE "OutboxMessageConsumers" TO pt_api;
 
 -- Jobs host, start-up work and the refresh pipeline (S6 PR 6 and 7): seeds and updates the coverage areas, publishes datasets,
 -- records the runs and their steps, writes the snapshots and deletes the expired ones.
@@ -44,6 +53,17 @@ GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_out
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;
 GRANT SELECT, INSERT ON TABLE "OutboxMessageConsumers" TO pt_jobs;
 
--- pt_shadow: nothing until S6 PR 9. "__EFMigrationsHistory": the owner only.
+-- Shadow comparison host (S6 PR 9, removed in S7): reads the published data through the query handlers of the API and nothing
+-- else of the application; writes only its own table. It has no right on the outbox, the runs, the accounts or any published
+-- table beyond SELECT. "__EFMigrationsHistory": the owner only.
+GRANT SELECT ON TABLE
+	coverage_areas, published_datasets, dataset_snapshots,
+	zone_surfaces, reserved_spaces, sector_mailles, address_points, parking_rules, works, car_parks, charging_points,
+	official_documents, area_outlines
+	TO pt_shadow;
+REVOKE ALL ON SCHEMA shadow FROM pt_shadow;
+GRANT USAGE ON SCHEMA shadow TO pt_shadow;
+REVOKE ALL ON ALL TABLES IN SCHEMA shadow FROM pt_shadow;
+GRANT SELECT, INSERT ON TABLE shadow.comparisons TO pt_shadow;
 
 COMMIT;
