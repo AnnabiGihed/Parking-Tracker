@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Sectors;
 
@@ -230,6 +231,20 @@ public sealed class ReferenceDataProviderTests
 		uccle.NameNl.Should().Be("Ukkel");
 		uccle.Mu.Should().Be("UCCLE");
 		uccle.Note.Should().NotBeNullOrWhiteSpace();
+	}
+
+	/// <summary>
+	/// Verifies that the area codes made from the 19 national codes are exactly the ids of the municipalities, so a municipality
+	/// outline always finds the area of its data.
+	/// </summary>
+	[Fact]
+	public void Municipalities_NationalCodes_ShouldMapToTheMunicipalityIds()
+	{
+		var codes = Enumerable.Range(21001, 19).Select(code => code.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+		var areas = codes.Select(code => AreaCode.FromNationalCode(code).Value.Value).ToList();
+
+		areas.Should().BeEquivalentTo(Data().Municipalities.Select(municipality => municipality.Id));
 	}
 	#endregion
 }

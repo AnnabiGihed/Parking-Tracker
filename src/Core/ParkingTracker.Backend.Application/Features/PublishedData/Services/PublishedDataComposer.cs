@@ -20,9 +20,11 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Services;
 ///              serve rows without having asked. A read that found no published dataset at all is missing data, not an empty answer.
 ///              A fresh answer gets a strong entity tag from the snapshots served, the moments they were verified and the part of the
 ///              query that decides the rows.
-///              Every area that published the source counts, not only the areas the box touches: the areas carry no outline in the
-///              server, and a box near a border must not be answered when a neighbouring municipality cannot be verified (decided by
-///              default, architecture 10.2).
+///              A municipal box answer (zones, spaces, mailles, address points) checks exactly the areas whose outline the box
+///              touches: the published outlines must be fresh, and every touched area must have a fresh dataset of the source, so a
+///              touched area that never published it makes the answer stale. An area the box does not touch never counts. A box
+///              outside the region touches no area and is answered with no rows. The outlines are part of the freshness entries and of
+///              the entity tag.
 /// </summary>
 public sealed class PublishedDataComposer
 {
@@ -100,6 +102,61 @@ public sealed class PublishedDataComposer
 		}
 
 		return new DataAnswer<TRow>(rows, freshness, TagOf(read, variant), at);
+	}
+
+	/// <summary>
+	/// Checks the freshness of the outlines and of the touched areas, and builds the answer of a municipal box query.
+	/// </summary>
+	/// <typeparam name="TRow">The type of the rows.</typeparam>
+	/// <param name="source">The municipal source that was read.</param>
+	/// <param name="touched">The areas the box touches and the outlines that told so.</param>
+	/// <param name="read">The datasets that were read, one per touched area that published the source.</param>
+	/// <param name="rows">The rows to answer with.</param>
+	/// <param name="variant">The part of the query, besides the datasets, that decides the rows.</param>
+	/// <param name="cancellationToken">Cancels the read of the areas.</param>
+	/// <returns>The answer, or the stale error naming what is not fresh; an answer without rows when the box touches no area.</returns>
+	public async Task<Result<DataAnswer<TRow>>> ComposeForAreasAsync<TRow>(
+		SourceKind source,
+		TouchedAreas touched,
+		IReadOnlyList<PublishedSource> read,
+		IReadOnlyList<TRow> rows,
+		string variant,
+		CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(touched);
+		ArgumentNullException.ThrowIfNull(read);
+		ArgumentNullException.ThrowIfNull(rows);
+		ArgumentNullException.ThrowIfNull(variant);
+		if (touched.Outlines is null)
+		{
+			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"No {SourceKind.AreaOutlines} data is published."));
+		}
+
+		var knownAreas = (await areas.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(area => area.Code);
+		var now = clock.GetUtcNow();
+		var served = new List<PublishedSource> { touched.Outlines };
+		var freshness = new List<FreshnessEntry> { Evaluate(SourceKind.AreaOutlines, touched.Outlines, knownAreas, now) };
+		foreach (var area in touched.Areas)
+		{
+			var dataset = read.FirstOrDefault(found => found.Area == area);
+			if (dataset is null)
+			{
+				freshness.Add(new FreshnessEntry(area, source, null, FreshnessStatus.Missing));
+				continue;
+			}
+
+			served.Add(dataset);
+			freshness.Add(Evaluate(source, dataset, knownAreas, now));
+		}
+
+		var notFresh = freshness.Where(entry => entry.Status != FreshnessStatus.Fresh).ToList();
+		if (notFresh.Count > 0)
+		{
+			var names = string.Join(", ", notFresh.Select(entry => $"{entry.Area} {entry.Source} {entry.Status}"));
+			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {names}."));
+		}
+
+		return new DataAnswer<TRow>(touched.Areas.Count == 0 ? [] : rows, freshness, TagOf(served, variant), null);
 	}
 	#endregion
 

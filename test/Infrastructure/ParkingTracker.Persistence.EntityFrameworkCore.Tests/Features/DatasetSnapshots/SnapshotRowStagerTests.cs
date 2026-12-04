@@ -9,6 +9,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
 using ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Shared.Database;
 using ParkingTracker.Testing.PostgreSql;
 
@@ -175,6 +176,29 @@ public sealed class SnapshotRowStagerTests
 		var read = await RoundTripAsync(SourceKind.CityDocuments, rows, (stager, id, stream) => stager.StageOfficialDocumentsAsync(id, stream), reader => reader.ReadOfficialDocumentsAsync(new DataQuery()), "official_documents");
 
 		read.Should().BeEquivalentTo(rows, options => options.WithStrictOrdering());
+	}
+
+	/// <summary>
+	/// Verifies that the outlines of municipalities are copied with their codes, names and shapes, and that the same outlines give
+	/// the same hash and a moved outline another.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AreaOutlines_Staged_ShouldKeepTheRowsAndHashThemByContent()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		AreaOutline[] rows = [ParkingDataRows.Outline("ixelles", "21009", 0, 0, 100, 100), ParkingDataRows.Outline("bruxelles", "21004", 100, 0, 200, 100)];
+		var first = await SaveAndStageOutlinesAsync(connection, 1, rows);
+		var second = await SaveAndStageOutlinesAsync(connection, 2, rows);
+		var moved = await SaveAndStageOutlinesAsync(connection, 3, [rows[0], ParkingDataRows.Outline("bruxelles", "21004", 100, 0, 201, 100)]);
+
+		second.Should().Be(first);
+		moved.ContentHash.Should().NotBe(first.ContentHash);
+		first.RowCount.Should().Be(2);
+		(await CountAsync(connection, "area_outlines")).Should().Be(6);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+		var stored = await context.Set<AreaOutlineRow>().AsNoTracking().Where(row => row.Ordinal == 1).OrderBy(row => row.SnapshotId).ToListAsync();
+		stored.Should().OnlyContain(row => row.AreaCode == "bruxelles" && row.NationalCode == "21004" && row.Shape.SRID == 3857);
 	}
 	#endregion
 
@@ -352,6 +376,20 @@ public sealed class SnapshotRowStagerTests
 		using var context = ParkingDataTestSupport.CreateContext(connection);
 		await new CoverageAreaRepository(context).AddAsync(area).ConfigureAwait(false);
 		await context.SaveChangesAsync().ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Stages outlines into a new snapshot of the region and returns what the stager reported.
+	/// </summary>
+	/// <param name="connection">The connection string.</param>
+	/// <param name="seed">A number that makes the snapshot differ from another's.</param>
+	/// <param name="rows">The outlines to stage.</param>
+	/// <returns>The row count and hash.</returns>
+	private static async Task<StagedRows> SaveAndStageOutlinesAsync(string connection, byte seed, IReadOnlyList<AreaOutline> rows)
+	{
+		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.AreaOutlines, seed, AreaCode.Region).ConfigureAwait(false);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+		return await new SnapshotRowStager(context).StageAreaOutlinesAsync(snapshot.Id, ParkingDataRows.Stream(rows)).ConfigureAwait(false);
 	}
 
 	/// <summary>

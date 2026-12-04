@@ -76,6 +76,16 @@ public sealed class PagedRequestsTests
 	}
 
 	/// <summary>
+	/// Verifies the exact address of a page of the municipality outlines, sorted by the national code.
+	/// </summary>
+	[Fact]
+	public void Page_AreaOutlines_ShouldAskForTheNamesAndTheGeometrySortedByNationalCode()
+	{
+		SourceRequests.Page(WfsLayer.AreaOutlines, Box, 0, 5000).Should().Be(
+			$"https://data.mobility.brussels/geoserver/bm_urbis/wfs?{Prefix}&typeNames=bm_urbis:urbadm_mu&srsName=EPSG:3857&propertyName=national_code,name_fr,name_nl,geom&sortBy=national_code+ASC&startIndex=0&count=5000&bbox={BoxText}");
+	}
+
+	/// <summary>
 	/// Verifies that the sort key is written with a plus sign, as the other builders write their parameters, and not percent-encoded.
 	/// </summary>
 	[Fact]

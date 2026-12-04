@@ -392,6 +392,43 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.ToTable("address_points", (string)null);
                 });
 
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlineRow", b =>
+                {
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AreaCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DutchName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FrenchName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NationalCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<MultiPolygon>("Shape")
+                        .IsRequired()
+                        .HasColumnType("geometry(MultiPolygon,3857)");
+
+                    b.HasKey("SnapshotId", "Ordinal");
+
+                    b.HasIndex("Shape");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
+
+                    b.ToTable("area_outlines", (string)null);
+                });
+
             modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParkRow", b =>
                 {
                     b.Property<Guid>("SnapshotId")
@@ -906,6 +943,15 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                 });
 
             modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPointRow", b =>
+                {
+                    b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlineRow", b =>
                 {
                     b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                         .WithMany()

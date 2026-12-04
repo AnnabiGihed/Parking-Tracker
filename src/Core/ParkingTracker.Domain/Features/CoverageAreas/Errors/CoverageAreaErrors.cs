@@ -66,6 +66,11 @@ public static class CoverageAreaErrors
 	/// The area has no published dataset of the source.
 	/// </summary>
 	public static readonly Error DatasetNotFound = new("CoverageArea.Dataset.NotFound", "The area has no published dataset of this source.");
+
+	/// <summary>
+	/// The national (NIS) code is not one of the 19 municipalities of the region.
+	/// </summary>
+	public static readonly Error NationalCodeUnknown = new("CoverageArea.Code.NationalCodeUnknown", "The national code is not one of the 19 municipalities of the Brussels-Capital Region.");
 	#endregion
 
 	#region Public Methods

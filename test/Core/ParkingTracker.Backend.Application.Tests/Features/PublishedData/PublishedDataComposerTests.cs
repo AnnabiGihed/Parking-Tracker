@@ -185,6 +185,120 @@ public sealed class PublishedDataComposerTests
 	}
 	#endregion
 
+	#region Municipal Box Tests
+	/// <summary>
+	/// Verifies that fresh outlines and fresh datasets of every touched area are answered with the outlines first in the envelope.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_EveryTouchedAreaFresh_ShouldAnswerWithTheOutlinesAndTheAreas()
+	{
+		var world = Municipal(("ixelles", -1), ("bruxelles", -2));
+
+		var result = await Composer().ComposeForAreasAsync(SourceKind.Zones, world.Touched, world.Read, ["row"], "box", CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.Rows.Should().Equal("row");
+		result.Value.Freshness.Select(entry => (entry.Area.Value, entry.Source)).Should().Equal(("region", SourceKind.AreaOutlines), ("ixelles", SourceKind.Zones), ("bruxelles", SourceKind.Zones));
+	}
+
+	/// <summary>
+	/// Verifies that outlines that were never published are the stale error before any area is looked at.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_WithoutOutlines_ShouldBeTheStaleError()
+	{
+		var result = await Composer().ComposeForAreasAsync(SourceKind.Zones, new TouchedAreas(null, []), [], ["row"], "box", CancellationToken.None);
+
+		result.Error.Code.Should().Be(PublishedDataErrors.StaleCode);
+		result.Error.Message.Should().Contain("AreaOutlines");
+		await areas.DidNotReceive().ListAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that outlines older than seven days make every municipal box answer stale, and that five days are still fresh.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_StaleOutlines_ShouldBeTheStaleErrorAndFiveDaysAreFresh()
+	{
+		var stale = MunicipalWith(TimeSpan.FromDays(8), ("ixelles", -1));
+		var refused = await Composer().ComposeForAreasAsync(SourceKind.Zones, stale.Touched, stale.Read, ["row"], "box", CancellationToken.None);
+		var fresh = MunicipalWith(TimeSpan.FromDays(5), ("ixelles", -1));
+		var answered = await Composer().ComposeForAreasAsync(SourceKind.Zones, fresh.Touched, fresh.Read, ["row"], "box", CancellationToken.None);
+
+		refused.Error.Message.Should().Contain("region AreaOutlines Stale");
+		answered.IsSuccess.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a box that touches no area is answered with no rows and the outlines entry only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_BoxOutsideTheRegion_ShouldAnswerWithNoRows()
+	{
+		var world = Municipal();
+
+		var result = await Composer().ComposeForAreasAsync(SourceKind.Zones, world.Touched, [], ["row"], "box", CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.Rows.Should().BeEmpty();
+		result.Value.Freshness.Should().ContainSingle().Which.Source.Should().Be(SourceKind.AreaOutlines);
+	}
+
+	/// <summary>
+	/// Verifies that a touched area that never published the source is a missing entry and the stale error naming it.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_TouchedAreaWithoutDataset_ShouldBeTheStaleErrorAsMissing()
+	{
+		var world = Municipal(("ixelles", -1));
+		var touched = world.Touched with { Areas = [AreaCode.Create("ixelles").Value, AreaCode.Create("uccle").Value] };
+
+		var result = await Composer().ComposeForAreasAsync(SourceKind.Zones, touched, world.Read, ["row"], "box", CancellationToken.None);
+
+		result.Error.Message.Should().Contain("uccle Zones Missing").And.NotContain("ixelles Zones");
+	}
+
+	/// <summary>
+	/// Verifies that a stale area the box does not touch is ignored, and a stale touched area refuses the answer.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_StaleAreaNotTouched_ShouldBeIgnored()
+	{
+		var untouched = Municipal(("ixelles", -1), ("uccle", -50));
+		var touchedOnlyIxelles = untouched.Touched with { Areas = [AreaCode.Create("ixelles").Value] };
+		var answered = await Composer().ComposeForAreasAsync(SourceKind.Zones, touchedOnlyIxelles, untouched.Read.Where(read => read.Area == touchedOnlyIxelles.Areas[0]).ToList(), ["row"], "box", CancellationToken.None);
+		var touchedStale = Municipal(("ixelles", -50));
+		var refused = await Composer().ComposeForAreasAsync(SourceKind.Zones, touchedStale.Touched, touchedStale.Read, ["row"], "box", CancellationToken.None);
+
+		answered.IsSuccess.Should().BeTrue();
+		refused.Error.Message.Should().Contain("ixelles Zones Stale");
+	}
+
+	/// <summary>
+	/// Verifies that the outlines are part of the entity tag.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ComposeForAreas_Tag_ShouldFollowTheOutlinesSnapshot()
+	{
+		var world = Municipal(("ixelles", -1));
+		var otherOutlines = world.Touched with { Outlines = PublishedDataTestData.ReadOf("region", DatasetSnapshotId.New(), PublishedDataTestData.Now.AddHours(-1)) };
+
+		var first = await Composer().ComposeForAreasAsync(SourceKind.Zones, world.Touched, world.Read, ["row"], "box", CancellationToken.None);
+		var second = await Composer().ComposeForAreasAsync(SourceKind.Zones, world.Touched, world.Read, ["row"], "box", CancellationToken.None);
+		var changed = await Composer().ComposeForAreasAsync(SourceKind.Zones, otherOutlines, world.Read, ["row"], "box", CancellationToken.None);
+
+		second.Value.EntityTag.Should().Be(first.Value.EntityTag);
+		changed.Value.EntityTag.Should().NotBe(first.Value.EntityTag);
+	}
+	#endregion
+
 	#region Tag Tests
 	/// <summary>
 	/// Verifies that the tag is the same for the same snapshots and variant, and differs when the snapshot, the verification or the
@@ -231,6 +345,39 @@ public sealed class PublishedDataComposerTests
 	/// </summary>
 	/// <returns>The composer.</returns>
 	private PublishedDataComposer Composer() => new(areas, clock);
+
+	/// <summary>
+	/// Makes the region publish outlines and each given municipality publish zones, lists them all as the known areas, and describes
+	/// what a read of a box touching all the municipalities returns.
+	/// </summary>
+	/// <param name="municipalities">The municipalities and the hours (negative) before now their zones were verified.</param>
+	/// <returns>The touched areas, and the datasets the read found.</returns>
+	private (TouchedAreas Touched, List<PublishedSource> Read) Municipal(params (string Code, int Hours)[] municipalities) => MunicipalWith(TimeSpan.FromHours(1), municipalities);
+
+	/// <summary>
+	/// Makes the region publish outlines of a given age and each given municipality publish zones, as <see cref="Municipal"/> does.
+	/// </summary>
+	/// <param name="outlinesAge">How old the outlines are.</param>
+	/// <param name="municipalities">The municipalities and the hours (negative) before now their zones were verified.</param>
+	/// <returns>The touched areas, and the datasets the read found.</returns>
+	private (TouchedAreas Touched, List<PublishedSource> Read) MunicipalWith(TimeSpan outlinesAge, params (string Code, int Hours)[] municipalities)
+	{
+		var outlinesSnapshot = DatasetSnapshotId.New();
+		var outlinesVerifiedAt = PublishedDataTestData.Now - outlinesAge;
+		var known = new List<CoverageArea> { PublishedDataTestData.AreaPublishing("region", SourceKind.AreaOutlines, outlinesSnapshot, outlinesVerifiedAt) };
+		var read = new List<PublishedSource>();
+		foreach (var (code, hours) in municipalities)
+		{
+			var snapshot = DatasetSnapshotId.New();
+			var verifiedAt = PublishedDataTestData.Now.AddHours(hours);
+			known.Add(PublishedDataTestData.AreaPublishing(code, SourceKind.Zones, snapshot, verifiedAt));
+			read.Add(PublishedDataTestData.ReadOf(code, snapshot, verifiedAt));
+		}
+
+		Given([.. known]);
+		var touched = new TouchedAreas(PublishedDataTestData.ReadOf("region", outlinesSnapshot, outlinesVerifiedAt), [.. municipalities.Select(municipality => AreaCode.Create(municipality.Code).Value)]);
+		return (touched, read);
+	}
 
 	/// <summary>
 	/// Makes the repository list the given areas.

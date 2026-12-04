@@ -38,11 +38,11 @@ public sealed class RegionRefreshPipelineTests
 
 	#region Publication Tests
 	/// <summary>
-	/// Verifies that a run with the recorded pages publishes the rules, the car parks and the chargers with their rows, steps and events.
+	/// Verifies that a run with the recorded pages publishes the rules, the car parks, the chargers and the municipality outlines with their rows, steps and events.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Run_WithRecordedPages_ShouldPublishRulesCarParksAndChargersAndSucceed()
+	public async Task Run_WithRecordedPages_ShouldPublishRulesCarParksChargersAndOutlinesAndSucceed()
 	{
 		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithRegion());
 		var before = await host.CountAsync("SELECT count(*) FROM \"OutboxMessages\"");
@@ -51,16 +51,18 @@ public sealed class RegionRefreshPipelineTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM parking_rules")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM car_parks")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM charging_points WHERE \"Ordinal\" = 3")).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Published' AND \"Requests\" > 0 AND \"Bytes\" > 0")).Should().Be(3);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Published'")).Should().Be(3);
-		(await host.OutboxAsync("DatasetPublished")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM area_outlines")).Should().Be(19);
+		(await host.CountAsync("SELECT count(*) FROM area_outlines WHERE \"AreaCode\" = 'bruxelles' AND \"NationalCode\" = '21004'")).Should().Be(1);
+		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Published' AND \"Requests\" > 0 AND \"Bytes\" > 0")).Should().Be(4);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Published'")).Should().Be(4);
+		(await host.OutboxAsync("DatasetPublished")).Should().Be(4);
 		(await host.OutboxAsync("RefreshRunSucceeded")).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM \"OutboxMessages\"")).Should().Be(before + 5);
+		(await host.CountAsync("SELECT count(*) FROM \"OutboxMessages\"")).Should().Be(before + 6);
 	}
 
 	/// <summary>
@@ -78,7 +80,7 @@ public sealed class RegionRefreshPipelineTests
 		chargers.Should().HaveCount(3);
 		chargers.Select(query => query.Contains("sortBy=gid+ASC", StringComparison.Ordinal)).Should().AllBeEquivalentTo(true);
 		chargers.Select(query => query.Split("startIndex=")[1].Split('&')[0]).Should().Equal("0", "2", "4");
-		host.Upstream.Requested.Should().HaveCount(7);
+		host.Upstream.Requested.Should().HaveCount(9);
 	}
 
 	/// <summary>
@@ -133,9 +135,9 @@ public sealed class RegionRefreshPipelineTests
 		var second = await host.RunRegionAsync();
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
-		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(4);
 		(await host.Harness.ScalarAsync("SELECT min(\"VerifiedAtUtc\") FROM published_datasets")).Should().NotBe(verified);
 	}
 
@@ -152,7 +154,48 @@ public sealed class RegionRefreshPipelineTests
 		var result = await host.RunRegionAsync();
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(2);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(3);
+	}
+
+	/// <summary>
+	/// Verifies that an outline with an unknown national code fails the outlines source as a bad response and publishes no outline,
+	/// while the other sources still publish.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenAnOutlineHasAnUnknownNationalCode_ShouldFailTheOutlinesAndKeepTheOthers()
+	{
+		var upstream = new RecordedUpstreamHandler().WithRegion().Forget("outlines").Page("outlines", 0, UpstreamFixtures.Collection(UpstreamFixtures.Outline("21004", "Bruxelles"), UpstreamFixtures.Outline("99999", "Elsewhere")));
+		await using var host = await PipelineHost.StartAsync(server, upstream);
+
+		var result = await host.RunRegionAsync();
+
+		result.Value.Status.Should().Be(RunStatus.Failed);
+		(await host.CountAsync("SELECT count(*) FROM area_outlines")).Should().Be(0);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'AreaOutlines'")).Should().Be(0);
+	}
+
+	/// <summary>
+	/// Verifies that an answer missing a municipality, or naming one twice, fails the outlines source as a bad response and
+	/// publishes no outline: a box over the missing municipality would otherwise be answered with no rows instead of refused.
+	/// </summary>
+	/// <param name="duplicate">Whether the left-out municipality is replaced by a second copy of another one.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task Run_WhenTheOutlinesAreIncomplete_ShouldFailTheOutlinesAndKeepTheOthers(bool duplicate)
+	{
+		string[] outlines = duplicate ? [.. UpstreamFixtures.Outlines("21009"), UpstreamFixtures.Outline("21004", "Again")] : UpstreamFixtures.Outlines("21009");
+		var upstream = new RecordedUpstreamHandler().WithRegion().Forget("outlines").Page("outlines", 0, UpstreamFixtures.Collection(outlines)).Page("outlines", outlines.Length, UpstreamFixtures.Collection());
+		await using var host = await PipelineHost.StartAsync(server, upstream);
+
+		var result = await host.RunRegionAsync();
+
+		result.Value.Status.Should().Be(RunStatus.Failed);
+		(await host.CountAsync("SELECT count(*) FROM area_outlines")).Should().Be(0);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'AreaOutlines'")).Should().Be(0);
 	}
 	#endregion
 
@@ -339,9 +382,9 @@ public sealed class RegionRefreshPipelineTests
 		var result = await host.RunRegionAsync();
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
-		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Published'")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Published'")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'Chargers' AND \"RowCount\" = 4")).Should().Be(1);
 	}
 	#endregion

@@ -4,6 +4,7 @@ using Npgsql;
 using NpgsqlTypes;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
@@ -167,6 +168,18 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 			snapshotId,
 			rows,
 			row => [row.Url, row.ETag, row.Length, row.LastModified, row.Sha256],
+			cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<StagedRows> StageAreaOutlinesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<AreaOutline> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync(
+			"area_outlines",
+			[Text("AreaCode"), Text("NationalCode"), Text("FrenchName"), Text("DutchName"), Shape("Shape")],
+			snapshotId,
+			rows,
+			row => [row.Area.Value, row.NationalCode, row.FrenchName, row.DutchName, SnapshotGeometry.ToMultiPolygon(row.Shape)],
 			cancellationToken);
 	}
 	#endregion

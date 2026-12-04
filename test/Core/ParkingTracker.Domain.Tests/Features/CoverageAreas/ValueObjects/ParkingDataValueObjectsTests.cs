@@ -54,6 +54,61 @@ public sealed class ParkingDataValueObjectsTests
 		AreaCode.Region.IsRegion.Should().BeTrue();
 		AreaCode.Create("bruxelles").Value.IsRegion.Should().BeFalse();
 	}
+
+	/// <summary>
+	/// Verifies that each of the 19 national codes gives the slug of its municipality, the id of the reference data.
+	/// </summary>
+	/// <param name="nationalCode">The national code.</param>
+	/// <param name="slug">The expected slug.</param>
+	[Theory]
+	[InlineData("21001", "anderlecht")]
+	[InlineData("21002", "auderghem")]
+	[InlineData("21003", "berchem")]
+	[InlineData("21004", "bruxelles")]
+	[InlineData("21005", "etterbeek")]
+	[InlineData("21006", "evere")]
+	[InlineData("21007", "forest")]
+	[InlineData("21008", "ganshoren")]
+	[InlineData("21009", "ixelles")]
+	[InlineData("21010", "jette")]
+	[InlineData("21011", "koekelberg")]
+	[InlineData("21012", "molenbeek")]
+	[InlineData("21013", "saint-gilles")]
+	[InlineData("21014", "saint-josse")]
+	[InlineData("21015", "schaerbeek")]
+	[InlineData("21016", "uccle")]
+	[InlineData("21017", "watermael")]
+	[InlineData("21018", "woluwe-lambert")]
+	[InlineData("21019", "woluwe-pierre")]
+	public void AreaCode_FromNationalCode_Known_ShouldGiveTheSlug(string nationalCode, string slug)
+	{
+		AreaCode.FromNationalCode(nationalCode).Value.Value.Should().Be(slug);
+	}
+
+	/// <summary>
+	/// Verifies that a code outside the 19 municipalities, or none, is refused.
+	/// </summary>
+	/// <param name="nationalCode">The national code.</param>
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData("21000")]
+	[InlineData("21020")]
+	[InlineData("11001")]
+	public void AreaCode_FromNationalCode_Unknown_ShouldFail(string? nationalCode)
+	{
+		AreaCode.FromNationalCode(nationalCode).Error.Should().Be(CoverageAreaErrors.NationalCodeUnknown);
+	}
+
+	/// <summary>
+	/// Verifies that the default policy gives the municipality outlines the age of the map layers.
+	/// </summary>
+	[Fact]
+	public void FreshnessPolicy_Default_ShouldCoverTheOutlinesWithTheMapLayerAge()
+	{
+		FreshnessPolicy.Default.MaximumAgeOf(SourceKind.AreaOutlines).Should().Be(FreshnessPolicy.MapLayerMaximumAge);
+		Enum.GetValues<SourceKind>().Should().OnlyContain(source => FreshnessPolicy.Default.MaximumAges.ContainsKey(source));
+	}
 	#endregion
 
 	#region Failure Code Tests

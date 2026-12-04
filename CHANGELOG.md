@@ -12,6 +12,15 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server now knows which municipalities a map box touches (stage S6, pull request 8a). The daily region job also
+  reads the outlines of the 19 municipalities from UrbIS, and the answers for street surfaces, reserved spaces, mailles
+  and address points check the data of exactly the municipalities whose outline the box touches (grown by 50 metres):
+  when one of them has no fresh data, or the outlines are older than seven days, the answer is `503` stale, and a stale
+  municipality that the box does not touch no longer counts. A box outside the region is answered without rows. The
+  freshness report lists the new `AreaOutlines` source. The first region run after the release publishes the outlines;
+  until then these answers are `503`. The phone app does not change yet, because it does not read the server data
+  before stage S9.
+
 - The server's jobs host now refreshes the parking data on its own (stage S6, pull request 7). Once a day it reads the
   parking rules, the car parks and the charging points of the Brussels region, every hour it reads the roadworks and
   the traffic events, and every day it deletes snapshots and runs that are past their retention. A new dataset replaces

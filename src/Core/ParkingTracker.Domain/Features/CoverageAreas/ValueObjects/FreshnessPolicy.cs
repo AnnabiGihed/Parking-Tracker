@@ -30,13 +30,14 @@ public sealed class FreshnessPolicy
 	public static readonly TimeSpan CityDocumentsMaximumAge = TimeSpan.FromHours(7);
 
 	/// <summary>
-	/// The maximum age of the car parks and charging points, which only feed map layers.
+	/// The maximum age of the car parks, the charging points and the municipality outlines: the first two only feed map layers, and
+	/// the outlines change rarely, so a failed night must not stop every box answer.
 	/// </summary>
 	public static readonly TimeSpan MapLayerMaximumAge = TimeSpan.FromDays(7);
 
 	/// <summary>
 	/// The policy of the architecture: 36 hours for the daily layers, 3 hours for roadworks, 7 hours for the City documents and 7
-	/// days for car parks and chargers.
+	/// days for car parks, chargers and the municipality outlines.
 	/// </summary>
 	public static readonly FreshnessPolicy Default = new(new Dictionary<SourceKind, TimeSpan>
 	{
@@ -49,6 +50,7 @@ public sealed class FreshnessPolicy
 		[SourceKind.CarParks] = MapLayerMaximumAge,
 		[SourceKind.Chargers] = MapLayerMaximumAge,
 		[SourceKind.CityDocuments] = CityDocumentsMaximumAge,
+		[SourceKind.AreaOutlines] = MapLayerMaximumAge,
 	});
 	#endregion
 

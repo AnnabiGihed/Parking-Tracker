@@ -13,8 +13,8 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetZ
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetZonesQuery"/>: reads the published street surfaces that intersect the box and lets
-///              <see cref="PublishedDataComposer"/> check the freshness of the datasets and build the answer.
+/// Purpose     : Handles <see cref="GetZonesQuery"/>: reads the published street surfaces that intersect the box from the datasets
+///              of the areas the box touches, and lets <see cref="PublishedDataComposer"/> check the freshness of the outlines and of those areas and build the answer.
 /// </summary>
 public sealed class GetZonesQueryHandler : IQueryHandler<GetZonesQuery, DataAnswer<ZoneSurface>>
 {
@@ -56,13 +56,14 @@ public sealed class GetZonesQueryHandler : IQueryHandler<GetZonesQuery, DataAnsw
 			return Result.Failure<DataAnswer<ZoneSurface>>(box.Error, box.ResultExceptionType);
 		}
 
-		var read = await reader.ReadZoneSurfacesAsync(new DataQuery(Box: box.Value, RowLimit: RowCaps.Zones), cancellationToken).ConfigureAwait(false);
+		var touched = await reader.ReadTouchedAreasAsync(box.Value, cancellationToken).ConfigureAwait(false);
+		var read = await reader.ReadZoneSurfacesAsync(new DataQuery(Box: box.Value, RowLimit: RowCaps.Zones, Areas: touched.Areas), cancellationToken).ConfigureAwait(false);
 		if (read.Exceeded)
 		{
 			return Result.Failure<DataAnswer<ZoneSurface>>(PublishedDataErrors.BoxTooLarge);
 		}
 
-		return await composer.ComposeAsync(SourceKind.Zones, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), null, cancellationToken).ConfigureAwait(false);
+		return await composer.ComposeForAreasAsync(SourceKind.Zones, touched, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 }

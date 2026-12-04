@@ -16,7 +16,8 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 ///              each one, one request at a time, until a page has fewer features than its size (the raw count, because the parsers
 ///              drop features without a geometry) or the page limit is reached. Rows are streamed to the stager as they are parsed, and
 ///              the body of a page lives only inside <c>ReadPageAsync</c>, so one page is in memory at a time. A failure sets
-///              <see cref="Failure"/> and ends the stream; the caller then discards the rows already written.
+///              <see cref="Failure"/> and ends the stream; the caller then discards the rows already written. A source whose rows
+///              must be checked as a whole (the municipality outlines) passes a check; its rows are then also kept until the end.
 /// </summary>
 /// <typeparam name="TRow">The type of the rows the source gives.</typeparam>
 public sealed class PagedDownload<TRow> : IDatasetDownload
@@ -43,6 +44,11 @@ public sealed class PagedDownload<TRow> : IDatasetDownload
 	private readonly Func<ISnapshotRowStager, DatasetSnapshotId, IAsyncEnumerable<TRow>, CancellationToken, Task<StagedRows>> stage;
 
 	/// <summary>
+	/// Checks every row of the download once the last page is read, or <see langword="null"/> when the rows need no such check.
+	/// </summary>
+	private readonly Func<IReadOnlyCollection<TRow>, Result>? checkAll;
+
+	/// <summary>
 	/// The number of requests sent.
 	/// </summary>
 	private int requests;
@@ -62,13 +68,15 @@ public sealed class PagedDownload<TRow> : IDatasetDownload
 	/// <param name="reader">Reads one page.</param>
 	/// <param name="maxPages">The most pages read from one layer.</param>
 	/// <param name="stage">Writes the rows with the stager.</param>
+	/// <param name="checkAll">Checks every row of the download once the last page is read; a failure becomes <see cref="Failure"/>.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
 	public PagedDownload(
 		SourceKind source,
 		IReadOnlyList<PagedLayer<TRow>> layers,
 		UpstreamPageReader reader,
 		int maxPages,
-		Func<ISnapshotRowStager, DatasetSnapshotId, IAsyncEnumerable<TRow>, CancellationToken, Task<StagedRows>> stage)
+		Func<ISnapshotRowStager, DatasetSnapshotId, IAsyncEnumerable<TRow>, CancellationToken, Task<StagedRows>> stage,
+		Func<IReadOnlyCollection<TRow>, Result>? checkAll = null)
 	{
 		ArgumentNullException.ThrowIfNull(layers);
 		ArgumentNullException.ThrowIfNull(reader);
@@ -78,6 +86,7 @@ public sealed class PagedDownload<TRow> : IDatasetDownload
 		this.reader = reader;
 		this.maxPages = maxPages;
 		this.stage = stage;
+		this.checkAll = checkAll;
 	}
 	#endregion
 
@@ -113,6 +122,7 @@ public sealed class PagedDownload<TRow> : IDatasetDownload
 	/// <returns>The rows; the stream ends early when <see cref="Failure"/> is set.</returns>
 	private async IAsyncEnumerable<TRow> ReadRowsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
 	{
+		var kept = checkAll is null ? null : new List<TRow>();
 		foreach (var layer in layers)
 		{
 			var start = 0;
@@ -139,11 +149,18 @@ public sealed class PagedDownload<TRow> : IDatasetDownload
 
 				foreach (var row in read.Value.Rows)
 				{
+					kept?.Add(row);
 					yield return row;
 				}
 
 				start += read.Value.RawCount;
 			}
+		}
+
+		var checkedAll = kept is null ? Result.Success() : checkAll!(kept);
+		if (checkedAll.IsFailure)
+		{
+			Failure = checkedAll.Error;
 		}
 	}
 

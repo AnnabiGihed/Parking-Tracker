@@ -136,6 +136,23 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 	}
 
 	/// <summary>
+	/// Publishes the municipality outlines of the region for the given areas. Test data, not the real outlines: every given area gets
+	/// the same rectangle, the whole envelope of Brussels, so a box touches all the given areas and none other, whatever its position.
+	/// </summary>
+	/// <param name="verifiedAt">When the dataset was verified.</param>
+	/// <param name="areas">The codes of the areas whose outline the box touches.</param>
+	/// <returns>A task that completes when the dataset is published.</returns>
+	public Task PublishOutlinesAsync(DateTimeOffset verifiedAt, params string[] areas)
+	{
+		ArgumentNullException.ThrowIfNull(areas);
+		var southWest = WebMercator.ToMercator(new GeoPoint(50.74, 4.22));
+		var northEast = WebMercator.ToMercator(new GeoPoint(50.94, 4.50));
+		MercatorPoint[] ring = [southWest, new(northEast.X, southWest.Y), northEast, new(southWest.X, northEast.Y), southWest];
+		var outlines = areas.Select(area => new AreaOutline(AreaCode.Create(area).Value, "21000", area, area, new SurfaceShape([[ring]]))).ToArray();
+		return PublishAsync(AreaCode.RegionValue, SourceKind.AreaOutlines, verifiedAt, (stager, id) => stager.StageAreaOutlinesAsync(id, Stream(outlines)));
+	}
+
+	/// <summary>
 	/// Publishes the rules of the region: A1 replaced on 2026-11-01 by a new rule, and B2.
 	/// </summary>
 	/// <param name="verifiedAt">When the dataset was verified.</param>

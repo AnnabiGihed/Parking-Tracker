@@ -136,6 +136,7 @@ public sealed class ParkingDataEndpointTests
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "ixelles");
 		await seeder.PublishZonesAsync("ixelles", DateTimeOffset.UtcNow.AddHours(-1));
 		var fresh = await GetAsync(harness, ZonesRoute, device.AccessToken);
 		var tag = fresh.Headers.ETag!;
@@ -151,8 +152,8 @@ public sealed class ParkingDataEndpointTests
 	}
 
 	/// <summary>
-	/// Verifies that one stale municipality refuses the answer for a box in a fresh one: the areas have no outline, so a box near a
-	/// border is never answered while a neighbour cannot be verified (architecture 3.3).
+	/// Verifies that a stale municipality whose outline the box touches refuses the answer, even when another touched area is fresh
+	/// (architecture 3.3, 5.5).
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -161,12 +162,57 @@ public sealed class ParkingDataEndpointTests
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "bruxelles", "ixelles");
 		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-1));
 		await seeder.PublishZonesAsync("ixelles", DateTimeOffset.UtcNow.AddHours(-50));
 
 		var response = await GetAsync(harness, ZonesRoute, device.AccessToken);
 
 		response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+	}
+
+	/// <summary>
+	/// Verifies that a stale municipality whose outline the box does not touch is ignored: the box is answered from the fresh one.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithAStaleAreaTheBoxDoesNotTouch_ShouldAnswer200FromTheTouchedOne()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "bruxelles");
+		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-1));
+		await seeder.PublishZonesAsync("ixelles", DateTimeOffset.UtcNow.AddHours(-50));
+
+		var response = await GetAsync(harness, ZonesRoute, device.AccessToken);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		using var body = await ReadAsync(response);
+		body.RootElement.GetProperty("freshness").EnumerateArray().Select(entry => entry.GetProperty("areaCode").GetString()).Should().Equal("region", "bruxelles");
+	}
+
+	/// <summary>
+	/// Verifies that a touched municipality that never published the source is a 503 naming it as missing, and that missing
+	/// outlines are a 503 too.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithATouchedAreaWithoutDataOrWithoutOutlines_ShouldAnswer503()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-1));
+		var withoutOutlines = await GetAsync(harness, ZonesRoute, device.AccessToken);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "bruxelles", "uccle");
+
+		var withoutData = await GetAsync(harness, ZonesRoute, device.AccessToken);
+
+		withoutOutlines.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+		withoutData.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+		using var problem = await ReadAsync(withoutData);
+		problem.RootElement.GetProperty("detail").GetString().Should().Contain("uccle Zones Missing");
 	}
 	#endregion
 
@@ -183,6 +229,7 @@ public sealed class ParkingDataEndpointTests
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
 		var verifiedAt = DateTimeOffset.UtcNow.AddHours(-1);
+		await seeder.PublishOutlinesAsync(verifiedAt, "bruxelles");
 		await seeder.PublishZonesAsync("bruxelles", verifiedAt);
 
 		var response = await GetAsync(harness, ZonesRoute, device.AccessToken);
@@ -202,7 +249,9 @@ public sealed class ParkingDataEndpointTests
 		var corner = zones[0].GetProperty("polygons")[0][0][0];
 		corner.GetArrayLength().Should().Be(2);
 		corner[0].GetDouble().Should().BeInRange(480000, 490000, "EPSG:3857 metres, not degrees");
-		var entry = body.RootElement.GetProperty("freshness").EnumerateArray().Should().ContainSingle().Which;
+		var freshness = body.RootElement.GetProperty("freshness").EnumerateArray().ToList();
+		freshness.Select(item => item.GetProperty("source").GetString()).Should().Equal("AreaOutlines", "Zones");
+		var entry = freshness[1];
 		entry.GetProperty("areaCode").GetString().Should().Be("bruxelles");
 		entry.GetProperty("source").GetString().Should().Be("Zones");
 		entry.GetProperty("status").GetString().Should().Be("Fresh");
@@ -219,6 +268,7 @@ public sealed class ParkingDataEndpointTests
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "bruxelles");
 		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-1));
 
 		var response = await GetAsync(harness, "/api/v1/zones?bbox=4.24,50.76,4.26,50.78", device.AccessToken);
@@ -226,7 +276,7 @@ public sealed class ParkingDataEndpointTests
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		using var body = await ReadAsync(response);
 		body.RootElement.GetProperty("zones").GetArrayLength().Should().Be(0);
-		body.RootElement.GetProperty("freshness").GetArrayLength().Should().Be(1);
+		body.RootElement.GetProperty("freshness").GetArrayLength().Should().Be(2);
 	}
 
 	/// <summary>
@@ -240,6 +290,7 @@ public sealed class ParkingDataEndpointTests
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
 		var recent = DateTimeOffset.UtcNow.AddHours(-1);
+		await seeder.PublishOutlinesAsync(recent, "bruxelles");
 		await seeder.PublishSpacesAsync("bruxelles", recent);
 		await seeder.PublishMaillesAsync("bruxelles", recent);
 		await seeder.PublishAddressPointsAsync("bruxelles", recent);
@@ -425,6 +476,7 @@ public sealed class ParkingDataEndpointTests
 		var device = await harness.SignInAsync(Subject);
 		var empty = await GetAsync(harness, "/api/v1/freshness", device.AccessToken);
 		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-50));
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "bruxelles");
 
 		var response = await GetAsync(harness, "/api/v1/freshness", device.AccessToken);
 
@@ -437,6 +489,7 @@ public sealed class ParkingDataEndpointTests
 		var entries = body.RootElement.GetProperty("entries").EnumerateArray().ToList();
 		EntryOf(entries, "Zones").GetProperty("status").GetString().Should().Be("Stale");
 		EntryOf(entries, "AddressPoints").GetProperty("status").GetString().Should().Be("Missing");
+		EntryOf(entries, "AreaOutlines").GetProperty("status").GetString().Should().Be("Fresh");
 		EntryOf(entries, "CityDocuments").GetProperty("verifiedAt").ValueKind.Should().Be(JsonValueKind.Null);
 	}
 	#endregion
@@ -453,6 +506,7 @@ public sealed class ParkingDataEndpointTests
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-2), "bruxelles");
 		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-2));
 		var first = await GetAsync(harness, ZonesRoute, device.AccessToken);
 		var tag = first.Headers.ETag!.Tag;
@@ -536,6 +590,7 @@ public sealed class ParkingDataEndpointTests
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-1), "bruxelles");
 		await seeder.PublishZonesAsync("bruxelles", DateTimeOffset.UtcNow.AddHours(-1));
 
 		var response = await GetAsync(harness, "/api/v1/zones?bbox=" + box, device.AccessToken);
@@ -557,6 +612,7 @@ public sealed class ParkingDataEndpointTests
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
 		var route = "/api/v1/zones?bbox=" + ParkingDataSeeder.Box;
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-2), "bruxelles");
 		await seeder.PublishManyZonesAsync("bruxelles", 3000, DateTimeOffset.UtcNow.AddHours(-2));
 
 		var atCap = await GetAsync(harness, route, device.AccessToken);
@@ -579,6 +635,7 @@ public sealed class ParkingDataEndpointTests
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
 		var route = "/api/v1/reserved-spaces?bbox=" + ParkingDataSeeder.Box;
+		await seeder.PublishOutlinesAsync(DateTimeOffset.UtcNow.AddHours(-2), "bruxelles");
 		await seeder.PublishManySpacesAsync("bruxelles", 5000, DateTimeOffset.UtcNow.AddHours(-2));
 
 		var atCap = await GetAsync(harness, route, device.AccessToken);

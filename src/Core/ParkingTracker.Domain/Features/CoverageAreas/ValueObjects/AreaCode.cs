@@ -8,7 +8,8 @@ namespace ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 /// Date        : 12-2026
 /// Purpose     : The code of a coverage area: the lower-case slug of a municipality ID of the reference data (<c>bruxelles</c>,
 ///              <c>ixelles</c>), or <c>region</c>. It names the refresh jobs and keys the snapshots, so its shape is checked here;
-///              that a municipality slug exists in the reference data is the caller's check.
+///              that a municipality slug exists in the reference data is the caller's check, except for the codes made from a national code,
+///              which are the reference data's own ids.
 /// </summary>
 public sealed record AreaCode
 {
@@ -29,6 +30,32 @@ public sealed record AreaCode
 	/// The code of the region area.
 	/// </summary>
 	public static readonly AreaCode Region = new(RegionValue);
+
+	/// <summary>
+	/// The area code of each municipality by its national (NIS) code, the slugs of the reference data of the municipalities.
+	/// </summary>
+	private static readonly Dictionary<string, string> MunicipalityByNationalCode = new Dictionary<string, string>(StringComparer.Ordinal)
+	{
+		["21001"] = "anderlecht",
+		["21002"] = "auderghem",
+		["21003"] = "berchem",
+		["21004"] = "bruxelles",
+		["21005"] = "etterbeek",
+		["21006"] = "evere",
+		["21007"] = "forest",
+		["21008"] = "ganshoren",
+		["21009"] = "ixelles",
+		["21010"] = "jette",
+		["21011"] = "koekelberg",
+		["21012"] = "molenbeek",
+		["21013"] = "saint-gilles",
+		["21014"] = "saint-josse",
+		["21015"] = "schaerbeek",
+		["21016"] = "uccle",
+		["21017"] = "watermael",
+		["21018"] = "woluwe-lambert",
+		["21019"] = "woluwe-pierre",
+	};
 	#endregion
 
 	#region Properties
@@ -63,6 +90,23 @@ public sealed record AreaCode
 	public static Result<AreaCode> Create(string? text)
 	{
 		return IsSlug(text) ? new AreaCode(text!) : Result.Failure<AreaCode>(CoverageAreaErrors.AreaCodeInvalid);
+	}
+
+	/// <summary>
+	/// Gets the number of municipalities with a national (NIS) code: a complete set of outlines has exactly this many.
+	/// </summary>
+	public static int MunicipalityCount => MunicipalityByNationalCode.Count;
+
+	/// <summary>
+	/// Creates the code of a municipality from its national (NIS) code, which UrbIS gives its municipality outlines.
+	/// </summary>
+	/// <param name="nationalCode">The national code, for example <c>21004</c>.</param>
+	/// <returns>The code, or a <see cref="CoverageAreaErrors.NationalCodeUnknown"/> failure.</returns>
+	public static Result<AreaCode> FromNationalCode(string? nationalCode)
+	{
+		return nationalCode is not null && MunicipalityByNationalCode.TryGetValue(nationalCode, out var slug)
+			? new AreaCode(slug)
+			: Result.Failure<AreaCode>(CoverageAreaErrors.NationalCodeUnknown);
 	}
 	#endregion
 

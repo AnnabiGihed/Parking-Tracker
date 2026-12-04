@@ -34,9 +34,9 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	private static readonly SourceKind[] MunicipalityDailySources = [SourceKind.Zones, SourceKind.Spaces, SourceKind.Mailles, SourceKind.AddressPoints];
 
 	/// <summary>
-	/// The sources the daily job of the region refreshes.
+	/// The sources the daily job of the region refreshes: the rules, the car parks, the chargers and the outlines of the municipalities.
 	/// </summary>
-	private static readonly SourceKind[] RegionDailySources = [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers];
+	private static readonly SourceKind[] RegionDailySources = [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines];
 	#endregion
 
 	#region Fields

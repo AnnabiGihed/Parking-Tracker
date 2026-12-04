@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
@@ -24,10 +25,20 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapsho
 ///              exactly those snapshot identifiers. A publication between the two statements cannot mix snapshots, because the rows
 ///              are never chosen by the pointer again; the result is the view of the first statement, and a snapshot is not deleted
 ///              while it is published. Staged, rejected and superseded snapshots are never pointed to. A bounding box becomes a
-///              rectangle in EPSG:3857 and an <c>ST_Intersects</c> filter that the GiST index of the geometry column serves.
+///              rectangle in EPSG:3857 and an <c>ST_Intersects</c> filter that the GiST index of the geometry column serves. The areas a
+///              box touches are the ones whose published outline intersects the box grown by 50 metres; a read of a query that lists
+///              areas only joins the datasets of those areas.
 /// </summary>
 internal sealed class PublishedDataReader : IPublishedDataReader
 {
+	#region Constants
+	/// <summary>
+	/// How far a box grows before it is checked against the outlines, in metres: a feature assigned to an area by attribute can sit
+	/// just over its border.
+	/// </summary>
+	private const double TouchBufferMetres = 50;
+	#endregion
+
 	#region Fields
 	/// <summary>
 	/// The server database context; its queries are never tracked.
@@ -137,6 +148,35 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 			row => new SourceFingerprint(row.Url, row.ETag, row.Length, row.LastModified, row.Sha256),
 			cancellationToken);
 	}
+
+	/// <inheritdoc />
+	public async Task<TouchedAreas> ReadTouchedAreasAsync(GeoBox box, CancellationToken cancellationToken = default)
+	{
+		var found = await (
+			from dataset in dbContext.Set<PublishedDataset>().AsNoTracking()
+			join snapshot in dbContext.Set<DatasetSnapshot>().AsNoTracking() on dataset.SnapshotId equals snapshot.Id
+			where dataset.Source == SourceKind.AreaOutlines
+			select new { snapshot.AreaCode, SnapshotId = snapshot.Id, dataset.VerifiedAtUtc })
+			.FirstOrDefaultAsync(cancellationToken)
+			.ConfigureAwait(false);
+		if (found is null)
+		{
+			return new TouchedAreas(null, []);
+		}
+
+		var snapshotId = found.SnapshotId;
+		var rectangle = SnapshotGeometry.ToRectangle(box, TouchBufferMetres);
+		var codes = await dbContext.Set<AreaOutlineRow>().AsNoTracking()
+			.Where(row => row.SnapshotId == snapshotId && row.Shape.Intersects(rectangle))
+			.Select(row => row.AreaCode)
+			.Distinct()
+			.OrderBy(code => code)
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+		return new TouchedAreas(
+			new PublishedSource(found.AreaCode, snapshotId, found.VerifiedAtUtc),
+			[.. codes.Select(code => AreaCode.Create(code).Value)]);
+	}
 	#endregion
 
 	#region Private Helpers
@@ -166,6 +206,12 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 		if (area is not null)
 		{
 			snapshots = snapshots.Where(snapshot => snapshot.AreaCode == area);
+		}
+
+		var areas = query.Areas;
+		if (areas is not null)
+		{
+			snapshots = snapshots.Where(snapshot => areas.Contains(snapshot.AreaCode));
 		}
 
 		var sources = await (

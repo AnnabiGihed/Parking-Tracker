@@ -35,6 +35,7 @@ public sealed class CoverageAreaFreshnessTests
 	[InlineData(SourceKind.CityDocuments, 7)]
 	[InlineData(SourceKind.CarParks, 7 * 24)]
 	[InlineData(SourceKind.Chargers, 7 * 24)]
+	[InlineData(SourceKind.AreaOutlines, 7 * 24)]
 	public void GetFreshness_AtAndBeyondMaximumAge_ShouldTurnStale(SourceKind source, int maximumAgeHours)
 	{
 		var area = AreaPublishing(source);
@@ -161,7 +162,7 @@ public sealed class CoverageAreaFreshnessTests
 	/// <returns>The area.</returns>
 	private static CoverageArea AreaPublishing(SourceKind source)
 	{
-		var regional = source is SourceKind.Rules or SourceKind.Works or SourceKind.CarParks or SourceKind.Chargers;
+		var regional = source is SourceKind.Rules or SourceKind.Works or SourceKind.CarParks or SourceKind.Chargers or SourceKind.AreaOutlines;
 		var area = regional
 			? CoverageArea.Create(AreaCode.Region, AreaKind.Region).Value
 			: CoverageArea.Create(AreaCode.Create(CoverageArea.CityOfBrusselsCode).Value, AreaKind.Municipality).Value;

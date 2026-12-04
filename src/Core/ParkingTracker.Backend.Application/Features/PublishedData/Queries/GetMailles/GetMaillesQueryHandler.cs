@@ -13,8 +13,8 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetM
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetMaillesQuery"/>: reads the published mailles that intersect the box and lets
-///              <see cref="PublishedDataComposer"/> check the freshness of the datasets and build the answer.
+/// Purpose     : Handles <see cref="GetMaillesQuery"/>: reads the published mailles that intersect the box from the datasets
+///              of the areas the box touches, and lets <see cref="PublishedDataComposer"/> check the freshness of the outlines and of those areas and build the answer.
 /// </summary>
 public sealed class GetMaillesQueryHandler : IQueryHandler<GetMaillesQuery, DataAnswer<SectorMaille>>
 {
@@ -56,13 +56,14 @@ public sealed class GetMaillesQueryHandler : IQueryHandler<GetMaillesQuery, Data
 			return Result.Failure<DataAnswer<SectorMaille>>(box.Error, box.ResultExceptionType);
 		}
 
-		var read = await reader.ReadSectorMaillesAsync(new DataQuery(Box: box.Value, RowLimit: RowCaps.Layer), cancellationToken).ConfigureAwait(false);
+		var touched = await reader.ReadTouchedAreasAsync(box.Value, cancellationToken).ConfigureAwait(false);
+		var read = await reader.ReadSectorMaillesAsync(new DataQuery(Box: box.Value, RowLimit: RowCaps.Layer, Areas: touched.Areas), cancellationToken).ConfigureAwait(false);
 		if (read.Exceeded)
 		{
 			return Result.Failure<DataAnswer<SectorMaille>>(PublishedDataErrors.BoxTooLarge);
 		}
 
-		return await composer.ComposeAsync(SourceKind.Mailles, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), null, cancellationToken).ConfigureAwait(false);
+		return await composer.ComposeForAreasAsync(SourceKind.Mailles, touched, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 }

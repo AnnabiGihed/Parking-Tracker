@@ -8,6 +8,7 @@ using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetFreshness;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetMailleOptions;
+using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetMailles;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetOfficialDocuments;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetParkingRules;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetReservedSpaces;
@@ -34,6 +35,13 @@ namespace ParkingTracker.Backend.Application.Tests.Features.PublishedData;
 /// </summary>
 public sealed class PublishedDataHandlerTests
 {
+	#region Static Instances
+	/// <summary>
+	/// The area codes of a box that touches Ixelles only.
+	/// </summary>
+	private static readonly string[] IxellesOnly = ["ixelles"];
+	#endregion
+
 	#region Fields
 	/// <summary>
 	/// The clock the handlers read.
@@ -61,7 +69,7 @@ public sealed class PublishedDataHandlerTests
 	{
 		var snapshot = DatasetSnapshotId.New();
 		var zone = new ZoneSurface("Z", "Rue", "Straat", "Ixelles", 3, "A1", new SurfaceShape([]));
-		GivenArea("ixelles", SourceKind.Zones, snapshot, PublishedDataTestData.Now.AddHours(-1));
+		GivenTouchedArea("ixelles", SourceKind.Zones, snapshot, PublishedDataTestData.Now.AddHours(-1));
 		_ = reader.ReadZoneSurfacesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())
 			.Returns(new PublishedRows<ZoneSurface>([zone], [PublishedDataTestData.ReadOf("ixelles", snapshot, PublishedDataTestData.Now.AddHours(-1))]));
 
@@ -69,8 +77,12 @@ public sealed class PublishedDataHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Rows.Should().Equal(zone);
-		result.Value.Freshness.Should().ContainSingle().Which.Status.Should().Be(FreshnessStatus.Fresh);
-		await reader.Received(1).ReadZoneSurfacesAsync(Arg.Is<DataQuery>(query => query.Box == new GeoBox(50.84, 4.34, 50.86, 4.36) && query.Area == null), Arg.Any<CancellationToken>());
+		result.Value.Freshness.Should().OnlyContain(entry => entry.Status == FreshnessStatus.Fresh);
+		result.Value.Freshness.Select(entry => (entry.Area.Value, entry.Source)).Should().Equal(("region", SourceKind.AreaOutlines), ("ixelles", SourceKind.Zones));
+		await reader.Received(1).ReadTouchedAreasAsync(new GeoBox(50.84, 4.34, 50.86, 4.36), Arg.Any<CancellationToken>());
+		await reader.Received(1).ReadZoneSurfacesAsync(
+			Arg.Is<DataQuery>(query => query.Box == new GeoBox(50.84, 4.34, 50.86, 4.36) && query.Area == null && query.Areas!.Select(area => area.Value).SequenceEqual(IxellesOnly)),
+			Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -95,11 +107,13 @@ public sealed class PublishedDataHandlerTests
 	public async Task GetZones_WithNothingPublished_ShouldBeTheStaleError()
 	{
 		_ = areas.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+		_ = reader.ReadTouchedAreasAsync(Arg.Any<GeoBox>(), Arg.Any<CancellationToken>()).Returns(new TouchedAreas(null, []));
 		_ = reader.ReadZoneSurfacesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<ZoneSurface>([], []));
 
 		var result = await new GetZonesQueryHandler(reader, Composer()).Handle(new GetZonesQuery("4.34,50.84,4.36,50.86"), CancellationToken.None);
 
 		result.Error.Code.Should().Be(PublishedDataErrors.StaleCode);
+		result.Error.Message.Should().Contain("AreaOutlines");
 	}
 
 	/// <summary>
@@ -110,7 +124,7 @@ public sealed class PublishedDataHandlerTests
 	public async Task GetZones_WhenTheBoxHoldsMoreThanTheCap_ShouldBeTheBoxTooLargeError()
 	{
 		var snapshot = DatasetSnapshotId.New();
-		GivenArea("ixelles", SourceKind.Zones, snapshot, PublishedDataTestData.Now.AddHours(-1));
+		GivenTouchedArea("ixelles", SourceKind.Zones, snapshot, PublishedDataTestData.Now.AddHours(-1));
 		_ = reader.ReadZoneSurfacesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())
 			.Returns(new PublishedRows<ZoneSurface>([], [PublishedDataTestData.ReadOf("ixelles", snapshot, PublishedDataTestData.Now.AddHours(-1))], true));
 
@@ -131,7 +145,7 @@ public sealed class PublishedDataHandlerTests
 	public async Task GetReservedSpaces_WhenTheBoxHoldsMoreThanTheCap_ShouldBeTheBoxTooLargeError()
 	{
 		var snapshot = DatasetSnapshotId.New();
-		GivenArea("ixelles", SourceKind.Spaces, snapshot, PublishedDataTestData.Now.AddHours(-1));
+		GivenTouchedArea("ixelles", SourceKind.Spaces, snapshot, PublishedDataTestData.Now.AddHours(-1));
 		_ = reader.ReadReservedSpacesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())
 			.Returns(new PublishedRows<ReservedSpace>([], [PublishedDataTestData.ReadOf("ixelles", snapshot, PublishedDataTestData.Now.AddHours(-1))], true));
 
@@ -140,6 +154,44 @@ public sealed class PublishedDataHandlerTests
 		result.Error.Code.Should().Be(PublishedDataErrors.BoxTooLargeCode);
 		await reader.Received(1).ReadReservedSpacesAsync(Arg.Is<DataQuery>(query => query.RowLimit == RowCaps.Layer), Arg.Any<CancellationToken>());
 		RowCaps.Layer.Should().Be(5000);
+	}
+
+	/// <summary>
+	/// Verifies that a box outside the region touches no area and is answered with no rows, listing the outlines only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetZones_WithABoxOutsideTheRegion_ShouldAnswerWithNoRowsAndTheOutlinesEntry()
+	{
+		var outlines = DatasetSnapshotId.New();
+		var verifiedAt = PublishedDataTestData.Now.AddHours(-1);
+		_ = areas.ListAsync(Arg.Any<CancellationToken>()).Returns([PublishedDataTestData.AreaPublishing("region", SourceKind.AreaOutlines, outlines, verifiedAt)]);
+		_ = reader.ReadTouchedAreasAsync(Arg.Any<GeoBox>(), Arg.Any<CancellationToken>()).Returns(new TouchedAreas(PublishedDataTestData.ReadOf("region", outlines, verifiedAt), []));
+		_ = reader.ReadZoneSurfacesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<ZoneSurface>([], []));
+
+		var result = await new GetZonesQueryHandler(reader, Composer()).Handle(new GetZonesQuery("4.34,50.84,4.36,50.86"), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.Rows.Should().BeEmpty();
+		result.Value.Freshness.Should().ContainSingle().Which.Source.Should().Be(SourceKind.AreaOutlines);
+	}
+
+	/// <summary>
+	/// Verifies that the three other municipal box queries ask the reader for the touched areas only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetMailleAndAddressPointBoxes_ShouldReadOnlyTheTouchedAreas()
+	{
+		var snapshot = DatasetSnapshotId.New();
+		var verifiedAt = PublishedDataTestData.Now.AddHours(-1);
+		GivenTouchedArea("ixelles", SourceKind.Mailles, snapshot, verifiedAt);
+		_ = reader.ReadSectorMaillesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<SectorMaille>([], [PublishedDataTestData.ReadOf("ixelles", snapshot, verifiedAt)]));
+
+		var result = await new GetMaillesQueryHandler(reader, Composer()).Handle(new GetMaillesQuery("4.34,50.84,4.36,50.86"), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		await reader.Received(1).ReadSectorMaillesAsync(Arg.Is<DataQuery>(query => query.Areas!.Select(area => area.Value).SequenceEqual(IxellesOnly)), Arg.Any<CancellationToken>());
 	}
 	#endregion
 
@@ -433,6 +485,26 @@ public sealed class PublishedDataHandlerTests
 	/// </summary>
 	/// <returns>The composer.</returns>
 	private PublishedDataComposer Composer() => new(areas, clock);
+
+	/// <summary>
+	/// Makes the repository list a municipality that published a source and the region that published fresh outlines, and the reader
+	/// say that a box touches that municipality only.
+	/// </summary>
+	/// <param name="code">The area code of the municipality.</param>
+	/// <param name="source">The source it published.</param>
+	/// <param name="snapshot">The snapshot it published.</param>
+	/// <param name="verifiedAt">When its dataset was verified.</param>
+	private void GivenTouchedArea(string code, SourceKind source, DatasetSnapshotId snapshot, DateTimeOffset verifiedAt)
+	{
+		var outlines = DatasetSnapshotId.New();
+		var outlinesVerifiedAt = PublishedDataTestData.Now.AddHours(-1);
+		_ = areas.ListAsync(Arg.Any<CancellationToken>()).Returns([
+			PublishedDataTestData.AreaPublishing(code, source, snapshot, verifiedAt),
+			PublishedDataTestData.AreaPublishing("region", SourceKind.AreaOutlines, outlines, outlinesVerifiedAt),
+		]);
+		_ = reader.ReadTouchedAreasAsync(Arg.Any<GeoBox>(), Arg.Any<CancellationToken>())
+			.Returns(new TouchedAreas(PublishedDataTestData.ReadOf("region", outlines, outlinesVerifiedAt), [AreaCode.Create(code).Value]));
+	}
 
 	/// <summary>
 	/// Makes the repository list one area that published a source.

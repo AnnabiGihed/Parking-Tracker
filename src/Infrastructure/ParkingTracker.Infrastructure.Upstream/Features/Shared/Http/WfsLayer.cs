@@ -34,6 +34,11 @@ public sealed record WfsLayer(string BaseAddress, string TypeName, string SortKe
 	public static readonly WfsLayer AddressPoints = new(SourceRequests.UrbisWfs, "bm_urbis:urbadm_adpt", "ogc_fid", "adrn,geom,ogc_fid,mu_id");
 
 	/// <summary>
+	/// The outlines of the 19 municipalities of the region, which tell what areas a bounding box touches.
+	/// </summary>
+	public static readonly WfsLayer AreaOutlines = new(SourceRequests.UrbisWfs, "bm_urbis:urbadm_mu", "national_code", "national_code,name_fr,name_nl,geom");
+
+	/// <summary>
 	/// The roadworks sites.
 	/// </summary>
 	public static readonly WfsLayer Roadworks = new(SourceRequests.MobilityWfs, "bm_osiris:chantiers_actu", "objectid");

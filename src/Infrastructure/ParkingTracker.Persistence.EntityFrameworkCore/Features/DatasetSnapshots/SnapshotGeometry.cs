@@ -92,6 +92,24 @@ internal static class SnapshotGeometry
 	}
 
 	/// <summary>
+	/// Makes the rectangle of a bounding box given as latitude and longitude, in EPSG:3857, grown on every side by a distance on
+	/// the ground. The Web Mercator unit is longer than a metre away from the equator, so the growth is scaled by the latitude of
+	/// the middle of the box.
+	/// </summary>
+	/// <param name="box">The bounding box.</param>
+	/// <param name="metres">How far to grow the rectangle on every side, in metres on the ground.</param>
+	/// <returns>The grown rectangle as a polygon.</returns>
+	public static Geometry ToRectangle(GeoBox box, double metres)
+	{
+		var southWest = WebMercator.ToMercator(new GeoPoint(box.South, box.West));
+		var northEast = WebMercator.ToMercator(new GeoPoint(box.North, box.East));
+		var growth = metres / Math.Cos(((box.South + box.North) / 2) * Math.PI / 180);
+		var envelope = new Envelope(southWest.X, northEast.X, southWest.Y, northEast.Y);
+		envelope.ExpandBy(growth);
+		return Factory.ToGeometry(envelope);
+	}
+
+	/// <summary>
 	/// Reads the surface of a multi-polygon.
 	/// </summary>
 	/// <param name="geometry">The multi-polygon.</param>

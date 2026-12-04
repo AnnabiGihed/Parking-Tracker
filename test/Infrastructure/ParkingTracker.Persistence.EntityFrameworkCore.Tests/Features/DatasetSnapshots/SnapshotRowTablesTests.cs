@@ -13,7 +13,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.DatasetS
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Tests for the nine snapshot row tables on a real PostGIS server (ADR-0025): every table takes a row of its shape,
+/// Purpose     : Tests for the ten snapshot row tables on a real PostGIS server (ADR-0025): every table takes a row of its shape,
 ///              the geometry keeps its EPSG:3857 coordinates, every geometry column has a GiST index, every table has an index that
 ///              leads with the snapshot, and removing a snapshot removes its rows.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class SnapshotRowTablesTests
 	/// <summary>
 	/// The tables that hold a geometry, which each need a GiST index.
 	/// </summary>
-	private static readonly string[] GeometryTables = ["zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "works", "car_parks", "charging_points"];
+	private static readonly string[] GeometryTables = ["zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "works", "car_parks", "charging_points", "area_outlines"];
 
 	/// <summary>
 	/// Every snapshot row table.
@@ -100,7 +100,7 @@ public sealed class SnapshotRowTablesTests
 	}
 
 	/// <summary>
-	/// Verifies that each of the other eight tables accepts a row of its shape and returns it unchanged.
+	/// Verifies that each of the other nine tables accepts a row of its shape and returns it unchanged.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -144,7 +144,8 @@ public sealed class SnapshotRowTablesTests
 				},
 				new CarParkRow { SnapshotId = snapshotId, Ordinal = 0, Address = "Rue 1", Capacity = "250", Position = point },
 				new ChargingPointRow { SnapshotId = snapshotId, Ordinal = 0, Operator = "Op", Power = "22 kW", Position = point },
-				new OfficialDocumentRow { SnapshotId = snapshotId, Ordinal = 0, Url = "https://example.test/list.pdf", Length = 1024, Sha256 = new string('a', 64) });
+				new OfficialDocumentRow { SnapshotId = snapshotId, Ordinal = 0, Url = "https://example.test/list.pdf", Length = 1024, Sha256 = new string('a', 64) },
+				new AreaOutlineRow { SnapshotId = snapshotId, Ordinal = 0, AreaCode = "ixelles", NationalCode = "21009", FrenchName = "Ixelles", DutchName = "Elsene", Shape = Factory.CreateMultiPolygon() });
 			await write.SaveChangesAsync();
 		}
 
@@ -160,6 +161,8 @@ public sealed class SnapshotRowTablesTests
 		(await read.Set<CarParkRow>().AsNoTracking().SingleAsync()).Position.X.Should().Be(485050);
 		(await read.Set<ChargingPointRow>().AsNoTracking().SingleAsync()).Power.Should().Be("22 kW");
 		(await read.Set<OfficialDocumentRow>().AsNoTracking().SingleAsync()).Sha256.Should().HaveLength(64);
+		var outline = await read.Set<AreaOutlineRow>().AsNoTracking().SingleAsync();
+		(outline.AreaCode, outline.NationalCode, outline.DutchName).Should().Be(("ixelles", "21009", "Elsene"));
 		(await read.Set<SectorMailleRow>().AsNoTracking().SingleAsync()).NameFrench.Should().BeNull();
 	}
 	#endregion
