@@ -66,5 +66,14 @@ public static partial class RefreshRunLog
 	/// <param name="reason">Why it failed.</param>
 	[LoggerMessage(EventId = 7005, Level = LogLevel.Error, Message = "The run {RunId} could not be abandoned: {Reason}")]
 	public static partial void RunNotAbandoned(ILogger logger, Exception? exception, Guid runId, string reason);
+
+	/// <summary>
+	/// Logs a completeness check of the municipal runs that failed; the run itself is not changed.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">The exception, or <see langword="null"/>.</param>
+	/// <param name="reason">Why it failed, a failure code or an exception type.</param>
+	[LoggerMessage(EventId = 7006, Level = LogLevel.Warning, Message = "The check that all municipal runs succeeded did not complete: {Reason}")]
+	public static partial void MunicipalSetNotChecked(ILogger logger, Exception? exception, string reason);
 	#endregion
 }

@@ -1,6 +1,7 @@
 # Configuration reference
 
-The configuration sections of the server hosts (`ParkingTracker.ApiService`, `ParkingTracker.RefreshJobs` and `ParkingTracker.ShadowCompare`), with their defaults and which keys are
+The configuration sections of the server hosts (`ParkingTracker.ApiService`, `ParkingTracker.RefreshJobs` and
+`ParkingTracker.ShadowCompare`), with their defaults and which keys are
 secrets. Non-secret defaults live in `appsettings.json` and `appsettings.Production.json`; secrets are mounted as one
 file per key under `/run/secrets`, named like the key with `__` for `:` (see
 [the architecture, 6.6](../architecture-v2.md)). The OpenAPI document is the reference of the endpoints, not this page.
@@ -45,12 +46,16 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `DeadMan:Region` | none | yes | The https address pinged after each succeeded `refresh:region` run; when empty, the host reads the file `deadman_refresh_region_url` |
 | `DeadMan:Roadworks` | none | yes | The https address pinged after each succeeded `refresh:roadworks` run; when empty, the host reads the file `deadman_refresh_roadworks_url` |
 | `DeadMan:Bruxelles` | none | yes | The https address pinged after each succeeded `refresh:bruxelles` run; when empty, the host reads the file `deadman_refresh_bruxelles_url` |
+| `DeadMan:Municipalities` | none | yes | The https address pinged once every municipality with an enabled daily schedule has a succeeded daily run for the day (S7), by the run that completes the set; when empty, the host reads the file `deadman_refresh_municipalities_url` |
 | `DeadMan:CityDocuments` | none | yes | The https address pinged after each succeeded `check:city-documents` run; when empty, the host reads the file `deadman_check_city_documents_url` |
 
-The files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url` and `deadman_refresh_bruxelles_url` of the server's
-secrets folder are mounted on the jobs host as `DeadMan:Region`, `DeadMan:Roadworks` and `DeadMan:Bruxelles` (S6 pull
-requests 7a and 8b). When those keys are empty the host also reads `/run/secrets/deadman_refresh_region_url`,
-`/run/secrets/deadman_refresh_roadworks_url` and `/run/secrets/deadman_refresh_bruxelles_url` (and `deadman_check_city_documents_url` for `DeadMan:CityDocuments`). A missing or empty
+The files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url` and
+`deadman_refresh_municipalities_url` of the server's secrets folder are mounted on the jobs host as `DeadMan:Region`,
+`DeadMan:Roadworks`, `DeadMan:Bruxelles` and `DeadMan:Municipalities` (S6 pull requests 7a and 8b, S7).
+When those keys are empty the host also reads
+`/run/secrets/deadman_refresh_region_url`, `/run/secrets/deadman_refresh_roadworks_url`,
+`/run/secrets/deadman_refresh_bruxelles_url` and `/run/secrets/deadman_refresh_municipalities_url` (and
+`deadman_check_city_documents_url` for `DeadMan:CityDocuments`). A missing or empty
 value, or an address that is not https, means no ping; the address is never written to a log. The older file
 `deadman_refresh_url` is not read.
 
@@ -78,7 +83,8 @@ runs the comparison of the phone's engine on the live upstream and on the publis
 
 ## Development
 
-In Development the signing key, the subject hash key and the profile key may be missing: the API makes one for the life of the process, so
+In Development the signing key, the subject hash key and the profile key may be missing: the API makes one for the life
+of the process, so
 the tokens and the accounts of a run do not survive a restart. The audiences stay empty until a Web client identifier is
 configured, so no Google ID token is accepted. In every other environment the start-up checks above refuse a missing or
 unusable value, and name the key in the message without ever printing the value.

@@ -56,6 +56,7 @@ prepare() {
 	write_secret "$dir/app/deadman_refresh_region_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_roadworks_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_bruxelles_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_refresh_municipalities_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_check_city_documents_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_shadow_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/admin_subjects" "$DOTNET_APP_UID" ""

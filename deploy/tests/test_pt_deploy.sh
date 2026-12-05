@@ -598,7 +598,7 @@ provision_dead_man_files_scenario() {
 		app=$SECRETS_DIR/app
 		mkdir -p "$app"
 		create_dead_man_files >/dev/null
-		for name in deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url deadman_check_city_documents_url deadman_shadow_url; do
+		for name in deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url deadman_refresh_municipalities_url deadman_check_city_documents_url deadman_shadow_url; do
 			[[ -e $app/$name && ! -s $app/$name ]]
 		done
 		[[ ! -e $app/deadman_refresh_url ]]

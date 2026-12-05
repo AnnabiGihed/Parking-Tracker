@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using ParkingTracker.Backend.Application.Features.Administration.Queries.AreAllMunicipalRunsSucceeded;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Commands.PublishDataset;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.AbandonRefreshRun;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.FinishRefreshRun;
@@ -18,7 +19,8 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// Date        : 12-2026
 /// Purpose     : Runs one refresh plan (architecture 5.6): starts the run, publishes each source in its own scope and command, goes on
 ///              after a source that failed, always finishes the run, then logs one line and pings the dead-man check after a run that
-///              succeeded. Cancellation, which is a shutdown, is the one exception: the run stays running, the next start of the host
+///              succeeded; the run of a municipality that completes the set of the daily municipal runs of its date also pings the
+///              shared check of the municipalities. Cancellation, which is a shutdown, is the one exception: the run stays running, the next start of the host
 ///              marks it abandoned, and Hangfire runs the job again. A source that throws leaves no step and so fails the run with
 ///              <c>Refresh.SourceMissing</c>; the cause goes to the log.
 /// </summary>
@@ -114,7 +116,8 @@ public sealed class RefreshPipeline
 		ArgumentNullException.ThrowIfNull(plan);
 		ArgumentNullException.ThrowIfNull(started);
 		var begin = clock.GetUtcNow();
-		var start = await SendAsync(new StartRefreshRunCommand(plan.AreaCode, plan.Job, trigger, BrusselsToday(), retryOf, stuckRunAfter), cancellationToken).ConfigureAwait(false);
+		var scheduledForDate = BrusselsToday();
+		var start = await SendAsync(new StartRefreshRunCommand(plan.AreaCode, plan.Job, trigger, scheduledForDate, retryOf, stuckRunAfter), cancellationToken).ConfigureAwait(false);
 		if (start.IsFailure)
 		{
 			return Result.Failure<FinishedRun>(start.Error, start.ResultExceptionType);
@@ -144,6 +147,10 @@ public sealed class RefreshPipeline
 		if (finish.Value.Status == RunStatus.Succeeded)
 		{
 			await pinger.PingAsync(plan.DeadManKey, cancellationToken).ConfigureAwait(false);
+			if (IsMunicipalDaily(plan))
+			{
+				await PingMunicipalitiesWhenCompleteAsync(scheduledForDate, cancellationToken).ConfigureAwait(false);
+			}
 		}
 
 		return finish;
@@ -151,6 +158,53 @@ public sealed class RefreshPipeline
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Tells whether a plan is the daily refresh of a municipality, the runs the shared check of the municipalities waits for.
+	/// </summary>
+	/// <param name="plan">The plan.</param>
+	/// <returns><see langword="true"/> for a daily plan of an area that is not the region.</returns>
+	private static bool IsMunicipalDaily(RefreshPlan plan)
+	{
+		return plan.Job == RefreshJob.Daily && !string.Equals(plan.AreaCode, AreaCode.RegionValue, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// Pings the shared check of the municipalities when every municipality has a succeeded daily run for the date, that is, when
+	/// the run that just ended completed the set. A failure of the check is logged and never changes the run.
+	/// </summary>
+	/// <param name="scheduledForDate">The date the run refreshed the data for.</param>
+	/// <param name="cancellationToken">Cancels the work.</param>
+	/// <returns>A task that completes when the check and the ping were done or skipped.</returns>
+	private async Task PingMunicipalitiesWhenCompleteAsync(DateOnly scheduledForDate, CancellationToken cancellationToken)
+	{
+		try
+		{
+			var scope = scopeFactory.CreateAsyncScope();
+			await using (scope.ConfigureAwait(false))
+			{
+				var complete = await scope.ServiceProvider.GetRequiredService<ISender>()
+					.Send(new AreAllMunicipalRunsSucceededQuery(scheduledForDate), cancellationToken)
+					.ConfigureAwait(false);
+				if (complete.IsFailure)
+				{
+					RefreshRunLog.MunicipalSetNotChecked(logger, null, complete.Error.Code);
+					return;
+				}
+
+				if (!complete.Value)
+				{
+					return;
+				}
+			}
+
+			await pinger.PingAsync(nameof(DeadManOptions.Municipalities), cancellationToken).ConfigureAwait(false);
+		}
+		catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+		{
+			RefreshRunLog.MunicipalSetNotChecked(logger, exception, exception.GetType().Name);
+		}
+	}
+
 	/// <summary>
 	/// Finishes the run. When the finish fails or throws, the run is abandoned so that it does not stay running and block its job;
 	/// the failure is returned either way. Cancellation passes through, because a shutdown leaves the run to the next start.

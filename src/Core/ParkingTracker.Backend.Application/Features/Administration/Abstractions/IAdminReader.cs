@@ -6,7 +6,8 @@ namespace ParkingTracker.Backend.Application.Features.Administration.Abstraction
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Port that reads what the admin endpoints list (architecture 5.5): the refresh runs with their fetches, the dataset
-///              snapshots, the raw fetch samples of the source health and the failed runs of the alerts. Every read goes through a
+///              snapshots, the raw fetch samples of the source health, the failed runs of the alerts and whether the daily runs of the
+///              municipalities are complete for a date. Every read goes through a
 ///              no-tracking query, so a read never stages a change that a later save could write. Writes go through the aggregates
 ///              and their repositories, never through this port.
 /// </summary>
@@ -53,5 +54,14 @@ public interface IAdminReader
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>A task with the runs.</returns>
 	Task<IReadOnlyList<RunSummary>> ListFailedRunsWithoutLaterSuccessAsync(DateTime sinceUtc, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Tells whether every municipality with an enabled daily schedule has a daily run that succeeded for a date.
+	/// </summary>
+	/// <param name="scheduledForDate">The Brussels date the runs refresh the data for.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with <see langword="true"/> when the set is complete; <see langword="false"/> when a municipality lacks the
+	/// run, or when there is no such municipality.</returns>
+	Task<bool> AreAllMunicipalDailyRunsSucceededAsync(DateOnly scheduledForDate, CancellationToken cancellationToken = default);
 	#endregion
 }

@@ -11,7 +11,7 @@ namespace ParkingTracker.RefreshJobs.Features.Startup;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The work the jobs host does before it serves anything (architecture 5.6, ADR-0035), in this order: the runs left
-///              running by a host that stopped become abandoned, the pilot coverage areas are seeded, and the recurring jobs are
+///              running by a host that stopped become abandoned, the coverage areas are seeded, and the recurring jobs are
 ///              synchronized with the schedules of the areas, which also builds the Hangfire storage and so installs or upgrades its
 ///              schema. It must be the first
 ///              hosted service of the host: its start finishes before the Hangfire server starts, so a run that Hangfire queues
@@ -65,7 +65,7 @@ public sealed partial class StartupWorkService : IHostedService
 	public async Task StartAsync(CancellationToken cancellationToken)
 	{
 		var abandoned = await SendAsync(new AbandonRunningRefreshRunsCommand(), "abandon the runs left running", cancellationToken).ConfigureAwait(false);
-		var created = await SendAsync(new EnsureCoverageAreasCommand(PilotCoverageAreas.All), "seed the coverage areas", cancellationToken).ConfigureAwait(false);
+		var created = await SendAsync(new EnsureCoverageAreasCommand(SeededCoverageAreas.All), "seed the coverage areas", cancellationToken).ConfigureAwait(false);
 		var registered = await synchronizer.SynchronizeAsync(cancellationToken).ConfigureAwait(false);
 		LogDone(abandoned, created, registered.Count);
 	}

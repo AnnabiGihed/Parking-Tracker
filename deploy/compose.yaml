@@ -136,6 +136,8 @@ services:
         target: DeadMan__Roadworks
       - source: deadman_refresh_bruxelles_url
         target: DeadMan__Bruxelles
+      - source: deadman_refresh_municipalities_url
+        target: DeadMan__Municipalities
       - source: deadman_check_city_documents_url
         target: DeadMan__CityDocuments
     tmpfs:
@@ -199,6 +201,8 @@ secrets:
     file: ${PT_SECRETS}/app/deadman_refresh_roadworks_url
   deadman_refresh_bruxelles_url:
     file: ${PT_SECRETS}/app/deadman_refresh_bruxelles_url
+  deadman_refresh_municipalities_url:
+    file: ${PT_SECRETS}/app/deadman_refresh_municipalities_url
   deadman_check_city_documents_url:
     file: ${PT_SECRETS}/app/deadman_check_city_documents_url
   # Read by the shadow comparison host.

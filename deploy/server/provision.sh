@@ -15,7 +15,7 @@
 #   4. creates /opt/apps/parking-tracker and the secret files: database passwords generated here (they never leave
 #      the server), including the pt_jobs and pt_shadow passwords and the connection string of each host, the empty
 #      dead-man files deadman_refresh_region_url, deadman_refresh_roadworks_url, deadman_refresh_bruxelles_url,
-#      deadman_check_city_documents_url and deadman_shadow_url
+#      deadman_refresh_municipalities_url, deadman_check_city_documents_url and deadman_shadow_url
 #      that the owner fills (an empty, no longer used deadman_refresh_url is deleted), the proxy key, the token
 #      signing keys and the subject hash key (each generated once, never rotated by a rerun), the empty admin_subjects
 #      file that the owner fills with the Google subject IDs of the admins (never overwritten) and the GHCR read
@@ -236,11 +236,11 @@ write_connection() {
 }
 
 # Creates the dead-man URL files that are missing, empty: one file per refresh job, read by the jobs host as
-# DeadMan:Region, DeadMan:Roadworks, DeadMan:Bruxelles and DeadMan:CityDocuments (the shadow host reads
+# DeadMan:Region, DeadMan:Roadworks, DeadMan:Bruxelles, DeadMan:Municipalities and DeadMan:CityDocuments (the shadow host reads
 # deadman_shadow_url). The owner writes the URL of the check into each (owner uid 1654, mode 0400). An empty file
 # means that no ping is sent; a rerun keeps the content.
 create_dead_man_files() {
-	local name names=(deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url deadman_check_city_documents_url deadman_shadow_url)
+	local name names=(deadman_refresh_region_url deadman_refresh_roadworks_url deadman_refresh_bruxelles_url deadman_refresh_municipalities_url deadman_check_city_documents_url deadman_shadow_url)
 	for name in "${names[@]}"; do
 		if [[ ! -e $SECRETS_DIR/app/$name ]]; then
 			write_secret "$SECRETS_DIR/app/$name" "$DOTNET_APP_UID" ""

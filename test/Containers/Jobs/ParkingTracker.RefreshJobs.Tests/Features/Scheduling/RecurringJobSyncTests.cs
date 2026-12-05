@@ -1,6 +1,8 @@
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
+using ParkingTracker.RefreshJobs.Features.Startup;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.RefreshJobs.Tests.Features.Scheduling;
@@ -9,7 +11,7 @@ namespace ParkingTracker.RefreshJobs.Tests.Features.Scheduling;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Tests for the synchronization of the recurring jobs with the schedules of the coverage areas (architecture 5.6) on a real
-///              database, run as <c>pt_jobs</c>: the region, roadworks, City of Brussels, cleanup and heartbeat jobs are registered in Brussels time with
+///              database, run as <c>pt_jobs</c>: the region, roadworks, the 19 municipalities, cleanup and heartbeat jobs are registered in Brussels time with
 ///              the cron of their area, a disabled schedule removes its job, a job the host does not know is removed, the daily job of the City of
 ///              Brussels is registered from its schedule, and its City documents job is not registered yet.
 /// </summary>
@@ -41,22 +43,27 @@ public sealed class RecurringJobSyncTests
 
 	#region Synchronization Tests
 	/// <summary>
-	/// Verifies that the host registers exactly the six recurring jobs in Brussels time with the cron of the area schedules.
+	/// Verifies that the host registers exactly the 24 recurring jobs in Brussels time with the cron of the area schedules.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Start_ShouldRegisterRegionRoadworksBruxellesCityDocumentsCleanupAndHeartbeatInBrusselsTime()
+	public async Task Start_ShouldRegisterEveryAreaCityDocumentsCleanupAndHeartbeatInBrusselsTime()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 
 		await harness.StartAsync();
 
-		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat");
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
 		(await FieldAsync(harness, "check:city-documents", "Cron")).Should().Be("20 */6 * * *");
 		(await FieldAsync(harness, "refresh:bruxelles", "Cron")).Should().Be("45 2 * * *");
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("30 2 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
 		(await FieldAsync(harness, "cleanup:snapshots", "Cron")).Should().Be("10 5 * * *");
+		foreach (var seed in SeededCoverageAreas.All.Where(seed => seed.Code is not ("region" or "bruxelles")))
+		{
+			(await FieldAsync(harness, $"refresh:{seed.Code}", "Cron")).Should().Be(seed.Schedules[RefreshJob.Daily].CronExpression, seed.Code);
+		}
+
 		foreach (var id in await Registered(harness))
 		{
 			(await FieldAsync(harness, id, "TimeZoneId")).Should().Be("Europe/Brussels");
@@ -76,7 +83,7 @@ public sealed class RecurringJobSyncTests
 
 		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
-		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat");
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
 	}
 
 	/// <summary>
@@ -94,7 +101,7 @@ public sealed class RecurringJobSyncTests
 		var act = () => harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
 		_ = await act.Should().NotThrowAsync();
-		(await Registered(harness)).Should().BeEquivalentTo("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat");
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("15 3 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
 	}
@@ -109,7 +116,7 @@ public sealed class RecurringJobSyncTests
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 		await harness.StartAsync();
 
-		// Seeding the pilot areas writes schedule-changed events whose handler synchronizes again; wait for them so that sync
+		// Seeding the areas writes schedule-changed events whose handler synchronizes again; wait for them so that sync
 		// cannot remove the stale job before the test looks for it.
 		(await JobsHostHarness.WaitUntilAsync(() => IsOutboxDrainedAsync(harness), OutboxTimeout)).Should().BeTrue();
 		harness.Host.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate("stale:job", () => Console.Write(string.Empty), "0 0 1 1 *");
@@ -132,11 +139,25 @@ public sealed class RecurringJobSyncTests
 		await harness.StartAsync();
 
 		(await Registered(harness)).Where(id => id.Contains("document", StringComparison.Ordinal)).Should().Equal("check:city-documents");
-		(await Registered(harness)).Should().HaveCount(6);
+		(await Registered(harness)).Should().HaveCount(24);
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Adds the recurring jobs of the 18 municipalities that are neither the region nor Bruxelles to the expected identifiers.
+	/// </summary>
+	/// <param name="identifiers">The identifiers expected besides those.</param>
+	/// <returns>All the expected identifiers.</returns>
+	private static string[] WithOtherMunicipalities(params string[] identifiers)
+	{
+		return identifiers
+			.Concat(SeededCoverageAreas.All
+				.Where(seed => seed.Code is not ("region" or "bruxelles"))
+				.Select(seed => $"refresh:{seed.Code}"))
+			.ToArray();
+	}
+
 	/// <summary>
 	/// Tells whether the outbox drain has handled every event in the outbox.
 	/// </summary>

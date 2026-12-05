@@ -1,4 +1,5 @@
 using ParkingTracker.Backend.Application.Features.Administration.Models;
+using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.DatasetSnapshots.ValueObjects;
@@ -23,6 +24,11 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Administ
 public sealed class AdminReaderTests
 {
 	#region Fields
+	/// <summary>
+	/// The date the stored runs refresh the data for.
+	/// </summary>
+	private static readonly DateOnly RunDate = new(2026, 12, 2);
+
 	/// <summary>
 	/// The shared server.
 	/// </summary>
@@ -129,6 +135,93 @@ public sealed class AdminReaderTests
 	}
 	#endregion
 
+	#region Municipal Run Tests
+	/// <summary>
+	/// Verifies that the set is complete when every municipality with an enabled daily schedule has a succeeded daily run for the date.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AreAllMunicipalDailyRunsSucceeded_WhenEveryMunicipalityHasASucceededRun_ShouldBeTrue()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		await SaveMunicipalitiesAsync(connection, ("anderlecht", true), ("bruxelles", true));
+		_ = await SaveRunAsync(connection, AreaCode.Create("anderlecht").Value, TimeSpan.Zero, failed: false);
+		_ = await SaveRunAsync(connection, AreaCode.Create("bruxelles").Value, TimeSpan.FromHours(1), failed: false);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+
+		var complete = await new AdminReader(context).AreAllMunicipalDailyRunsSucceededAsync(RunDate);
+
+		complete.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that the set is incomplete when one municipality has no run, or a run of another date.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AreAllMunicipalDailyRunsSucceeded_WhenOneMunicipalityHasNoRunForTheDate_ShouldBeFalse()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		await SaveMunicipalitiesAsync(connection, ("anderlecht", true), ("bruxelles", true));
+		_ = await SaveRunAsync(connection, AreaCode.Create("anderlecht").Value, TimeSpan.Zero, failed: false);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+		var reader = new AdminReader(context);
+
+		(await reader.AreAllMunicipalDailyRunsSucceededAsync(RunDate)).Should().BeFalse();
+		(await reader.AreAllMunicipalDailyRunsSucceededAsync(RunDate.AddDays(1))).Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a municipality whose only run failed keeps the set incomplete.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AreAllMunicipalDailyRunsSucceeded_WhenOneRunFailed_ShouldBeFalse()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		await SaveMunicipalitiesAsync(connection, ("anderlecht", true), ("bruxelles", true));
+		_ = await SaveRunAsync(connection, AreaCode.Create("anderlecht").Value, TimeSpan.Zero, failed: false);
+		_ = await SaveRunAsync(connection, AreaCode.Create("bruxelles").Value, TimeSpan.FromHours(1), failed: true);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+
+		var complete = await new AdminReader(context).AreAllMunicipalDailyRunsSucceededAsync(RunDate);
+
+		complete.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a municipality whose daily schedule is disabled is not waited for.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AreAllMunicipalDailyRunsSucceeded_WhenAMunicipalityIsDisabled_ShouldIgnoreIt()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		await SaveMunicipalitiesAsync(connection, ("anderlecht", true), ("bruxelles", false));
+		_ = await SaveRunAsync(connection, AreaCode.Create("anderlecht").Value, TimeSpan.Zero, failed: false);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+
+		var complete = await new AdminReader(context).AreAllMunicipalDailyRunsSucceededAsync(RunDate);
+
+		complete.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a database without an enabled municipality is not a complete set.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AreAllMunicipalDailyRunsSucceeded_WithoutAnyEnabledMunicipality_ShouldBeFalse()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+
+		var complete = await new AdminReader(context).AreAllMunicipalDailyRunsSucceededAsync(RunDate);
+
+		complete.Should().BeFalse();
+	}
+	#endregion
+
 	#region Dataset Tests
 	/// <summary>
 	/// Verifies that the dataset list filters by status and honours the limit, newest first.
@@ -162,6 +255,25 @@ public sealed class AdminReaderTests
 
 	#region Private Helpers
 	/// <summary>
+	/// Stores municipalities, each with a daily schedule that is enabled or not.
+	/// </summary>
+	/// <param name="connection">The connection string.</param>
+	/// <param name="municipalities">The area codes and whether the daily schedule is enabled.</param>
+	/// <returns>A task that completes when the areas are saved.</returns>
+	private static async Task SaveMunicipalitiesAsync(string connection, params (string Code, bool Enabled)[] municipalities)
+	{
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+		foreach (var (code, enabled) in municipalities)
+		{
+			var area = CoverageArea.Create(AreaCode.Create(code).Value, AreaKind.Municipality).Value;
+			_ = area.ChangeSchedule(RefreshJob.Daily, RefreshSchedule.Create("50 2 * * *", enabled).Value, ParkingDataTestSupport.Start);
+			_ = context.Set<CoverageArea>().Add(area);
+		}
+
+		_ = await context.SaveChangesAsync().ConfigureAwait(false);
+	}
+
+	/// <summary>
 	/// Stores a run that started after the start of the tests, with one rules fetch that took 1.5 seconds.
 	/// </summary>
 	/// <param name="connection">The connection string.</param>
@@ -173,7 +285,7 @@ public sealed class AdminReaderTests
 	{
 		var clock = new ParkingDataTestSupport.StillClock();
 		clock.Advance(startsAfter);
-		var run = RefreshRun.Start(area, RefreshJob.Daily, RunTrigger.Scheduled, new DateOnly(2026, 12, 2), clock).Value;
+		var run = RefreshRun.Start(area, RefreshJob.Daily, RunTrigger.Scheduled, RunDate, clock).Value;
 		var fetchStartedAt = ParkingDataTestSupport.Start + startsAfter;
 		clock.Advance(TimeSpan.FromMilliseconds(1500));
 		if (failed)

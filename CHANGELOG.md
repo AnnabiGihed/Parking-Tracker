@@ -12,6 +12,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server's jobs host now refreshes the other 18 Brussels municipalities (stage S7). Each gets a daily refresh of
+  its zones, spaces and address points, one after the other every 5 minutes from 02:50 to 04:15 (Brussels time); the
+  start-up adds the missing areas, so the next start of the jobs host registers them without a migration. The 18 share
+  one dead-man check, `refresh-municipalities` (the new secret file `deadman_refresh_municipalities_url`, mounted as
+  `DeadMan__Municipalities`): it is pinged when every municipality with an enabled daily schedule has a succeeded run
+  for the day. Run `provision.sh` from the branch on the server and write the URL of the check into the new file
+  before the release is merged. The phone app does not change.
+
 - The server now has admin endpoints, a data health check and a shadow comparison (stage S6, pull request 9). An admin
   on the allow-list (the new secret file `admin_subjects`, one Google `sub` per line, empty until filled) can list the
   areas and their schedules, change or pause a schedule, ask for a refresh job to run now with a `requestId` (a repeat

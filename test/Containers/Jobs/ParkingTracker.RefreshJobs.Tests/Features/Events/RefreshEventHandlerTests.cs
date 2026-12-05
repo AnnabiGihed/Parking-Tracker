@@ -29,6 +29,11 @@ public sealed class RefreshEventHandlerTests
 {
 	#region Fields
 	/// <summary>
+	/// How long a test waits for the outbox drain to handle the events of the start-up seeding.
+	/// </summary>
+	private static readonly TimeSpan OutboxTimeout = TimeSpan.FromSeconds(30);
+
+	/// <summary>
 	/// The shared server.
 	/// </summary>
 	private readonly PostgisServer server;
@@ -106,6 +111,10 @@ public sealed class RefreshEventHandlerTests
 	{
 		await using var harness = await StartWithoutHangfireServerAsync();
 		var handler = harness.Host.Services.GetRequiredService<INotificationHandler<DomainEventNotification<CoverageAreaScheduleChangedDomainEvent>>>();
+
+		// The start-up seeding of the 20 areas writes schedule-changed events whose handler synchronizes again; wait for the
+		// drain so that it cannot see the disabled schedule before the test looks at the registration the start-up made.
+		(await JobsHostHarness.WaitUntilAsync(() => IsOutboxDrainedAsync(harness), OutboxTimeout)).Should().BeTrue();
 		await harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(\"Schedules\", '{Roadworks,Enabled}', 'false') WHERE \"Code\" = 'region'");
 		(await RecurringCountAsync(harness, "refresh:roadworks")).Should().Be(1L, "the start-up registered it before the change");
 
@@ -179,6 +188,17 @@ public sealed class RefreshEventHandlerTests
 	private static CoverageAreaScheduleChangedDomainEvent NewScheduleChange(string area, string job, bool enabled)
 	{
 		return new CoverageAreaScheduleChangedDomainEvent(Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid(), area, job, "0 6 * * *", enabled);
+	}
+
+	/// <summary>
+	/// Tells whether the outbox drain has handled every event in the outbox.
+	/// </summary>
+	/// <param name="harness">The harness.</param>
+	/// <returns><see langword="true"/> when no event is left unprocessed.</returns>
+	private static async Task<bool> IsOutboxDrainedAsync(JobsHostHarness harness)
+	{
+		var left = await harness.ScalarAsync("SELECT count(*) FROM \"OutboxMessages\" WHERE NOT \"Processed\"").ConfigureAwait(false);
+		return Convert.ToInt64(left, System.Globalization.CultureInfo.InvariantCulture) == 0;
 	}
 
 	/// <summary>

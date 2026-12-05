@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Backend.Application.Features.Administration.Abstractions;
 using ParkingTracker.Backend.Application.Features.Administration.Models;
+using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
@@ -13,7 +15,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Administration
 /// Date        : 12-2026
 /// Purpose     : Reads what the admin endpoints list, through no-tracking queries on the server context (architecture 5.5): the
 ///              refresh runs with their fetches, the dataset snapshots, the fetch samples of the source health and the failed runs
-///              of the alerts. The strongly typed identifiers and the value objects of the aggregates are converted in memory, after
+///              of the alerts, and whether the daily runs of the municipalities are complete for a date. The strongly typed identifiers and the value objects of the aggregates are converted in memory, after
 ///              the rows are read, so no conversion has to translate to SQL; every list is bounded by its filter or its limit.
 /// </summary>
 internal sealed class AdminReader : IAdminReader
@@ -178,6 +180,35 @@ internal sealed class AdminReader : IAdminReader
 			.Where(run => !succeeded.Any(later => later.AreaCode == run.AreaCode && later.Job == run.Job && later.Period.StartedAtUtc > run.Period.StartedAtUtc))
 			.Select(Summarize)
 			.ToList();
+	}
+
+	/// <inheritdoc />
+	public async Task<bool> AreAllMunicipalDailyRunsSucceededAsync(DateOnly scheduledForDate, CancellationToken cancellationToken = default)
+	{
+		var areas = await dbContext.Set<CoverageArea>()
+			.AsNoTracking()
+			.Where(area => area.Kind == AreaKind.Municipality)
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+
+		// The schedules are one JSON column, so the enabled ones are picked in memory, after the rows are read.
+		var expected = areas
+			.Where(area => area.Schedules.TryGetValue(RefreshJob.Daily, out var schedule) && schedule.Enabled)
+			.Select(area => area.Code.Value)
+			.ToList();
+		if (expected.Count == 0)
+		{
+			return false;
+		}
+
+		var succeeded = await dbContext.Set<RefreshRun>()
+			.AsNoTracking()
+			.Where(run => run.Job == RefreshJob.Daily && run.Status == RunStatus.Succeeded && run.ScheduledForDate == scheduledForDate)
+			.Select(run => run.AreaCode)
+			.ToListAsync(cancellationToken)
+			.ConfigureAwait(false);
+		var succeededCodes = succeeded.Select(code => code.Value).ToHashSet(StringComparer.Ordinal);
+		return expected.All(succeededCodes.Contains);
 	}
 	#endregion
 

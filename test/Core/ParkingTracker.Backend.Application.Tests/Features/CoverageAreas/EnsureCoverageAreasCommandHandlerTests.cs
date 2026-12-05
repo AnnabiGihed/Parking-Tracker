@@ -68,6 +68,34 @@ public sealed class EnsureCoverageAreasCommandHandlerTests
 	}
 
 	/// <summary>
+	/// Verifies that a store that only has the region and Bruxelles gets the other municipalities and nothing else.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_OnAStoreWithOnlyTheRegionAndBruxelles_ShouldAddTheOtherMunicipalities()
+	{
+		var added = new List<CoverageArea>();
+		_ = areas.AddAsync(Arg.Do<CoverageArea>(added.Add), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+		var existing = new Dictionary<string, CoverageArea>(StringComparer.Ordinal)
+		{
+			["region"] = CoverageArea.Create(AreaCode.Region, AreaKind.Region).Value,
+			["bruxelles"] = NewCity(new Dictionary<RefreshJob, RefreshSchedule>()),
+		};
+		_ = areas.FindByCodeAsync(Arg.Any<AreaCode>(), Arg.Any<CancellationToken>())
+			.Returns(call => Task.FromResult(existing.GetValueOrDefault(call.Arg<AreaCode>().Value)));
+		var municipalities = new[] { ("anderlecht", "50 2 * * *"), ("auderghem", "55 2 * * *"), ("woluwe-pierre", "15 4 * * *") }
+			.Select(pair => new CoverageAreaSeed(pair.Item1, AreaKind.Municipality, new Dictionary<RefreshJob, RefreshSchedule> { [RefreshJob.Daily] = Schedule(pair.Item2) }))
+			.ToList();
+		var seeds = new[] { RegionSeed("30 2 * * *"), CitySeed("45 2 * * *") }.Concat(municipalities).ToList();
+
+		var result = await Handler().Handle(new EnsureCoverageAreasCommand(seeds), CancellationToken.None);
+
+		result.Value.Should().Be(3);
+		added.Select(area => area.Code.Value).Should().Equal("anderlecht", "auderghem", "woluwe-pierre");
+		added.Should().OnlyContain(area => area.Kind == AreaKind.Municipality && area.Schedules.Count == 1 && area.Schedules.ContainsKey(RefreshJob.Daily));
+	}
+
+	/// <summary>
 	/// Verifies that an area that exists is not added again.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

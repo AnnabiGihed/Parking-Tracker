@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Backend.Application.Features.Administration.Abstractions;
 using ParkingTracker.Backend.Application.Features.Administration.Models;
+using ParkingTracker.Backend.Application.Features.Administration.Queries.AreAllMunicipalRunsSucceeded;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetAdminAreas;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetAlerts;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetRefreshRun;
@@ -180,6 +181,28 @@ public sealed class AdminQueryHandlerTests
 		result.Value.Should().Contain(alert => alert.Kind == AlertKind.RunFailed && alert.Reference == failed.Id);
 		result.Value.Should().Contain(alert => alert.Kind == AlertKind.SnapshotRejected && alert.Reference == rejected.Id);
 		await reader.Received(1).ListFailedRunsWithoutLaterSuccessAsync(clock.GetUtcNow().UtcDateTime - GetAlertsQueryHandler.RunWindow, Arg.Any<CancellationToken>());
+	}
+	#endregion
+
+	#region Municipal Run Tests
+	/// <summary>
+	/// Verifies that the answer of the reader for the date, whichever it is, is the answer of the query.
+	/// </summary>
+	/// <param name="complete">What the reader answers.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task AreAllMunicipalRunsSucceeded_ShouldAnswerWhatTheReaderAnswersForTheDate(bool complete)
+	{
+		var date = new DateOnly(2026, 12, 5);
+		_ = reader.AreAllMunicipalDailyRunsSucceededAsync(date, Arg.Any<CancellationToken>()).Returns(Task.FromResult(complete));
+		var handler = new AreAllMunicipalRunsSucceededQueryHandler(reader);
+
+		var result = await handler.Handle(new AreAllMunicipalRunsSucceededQuery(date), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.Should().Be(complete);
 	}
 	#endregion
 
