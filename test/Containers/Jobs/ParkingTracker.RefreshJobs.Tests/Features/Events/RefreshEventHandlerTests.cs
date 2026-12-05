@@ -147,18 +147,13 @@ public sealed class RefreshEventHandlerTests
 
 	#region Private Helpers
 	/// <summary>
-	/// Starts the jobs host and stops its Hangfire server, so a job that a handler enqueues is not run.
+	/// Starts the jobs host without its Hangfire server, so a job that a handler enqueues stays enqueued.
 	/// </summary>
 	/// <returns>The harness.</returns>
 	private async Task<JobsHostHarness> StartWithoutHangfireServerAsync()
 	{
-		var harness = await JobsHostHarness.PrepareAsync(server).ConfigureAwait(false);
+		var harness = await JobsHostHarness.PrepareAsync(server, RemoveHangfireServer).ConfigureAwait(false);
 		await harness.StartAsync().ConfigureAwait(false);
-		foreach (var service in harness.Host.Services.GetServices<IHostedService>().Where(service => string.Equals(service.GetType().Name, "BackgroundJobServerHostedService", StringComparison.Ordinal)))
-		{
-			await service.StopAsync(CancellationToken.None).ConfigureAwait(false);
-		}
-
 		await harness.ExecuteAsync("DELETE FROM hangfire.job").ConfigureAwait(false);
 		return harness;
 	}
@@ -195,6 +190,21 @@ public sealed class RefreshEventHandlerTests
 	private static async Task<long> RecurringCountAsync(JobsHostHarness harness, string id)
 	{
 		return Convert.ToInt64(await harness.ScalarAsync($"SELECT count(*) FROM hangfire.\"set\" WHERE \"key\" = 'recurring-jobs' AND \"value\" = '{id}'").ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>
+	/// Removes the registration of the Hangfire server before the host is built.
+	/// </summary>
+	/// <remarks>
+	/// Hangfire registers its server as a transient hosted service, so stopping the instances resolved after start-up stops new,
+	/// never-started copies while the running server still picks the job up.
+	/// </remarks>
+	/// <param name="services">The services of the jobs host.</param>
+	private static void RemoveHangfireServer(IServiceCollection services)
+	{
+		var servers = services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService) && descriptor.ImplementationFactory?.Method.ReturnType == typeof(BackgroundJobServerHostedService)).ToList();
+		servers.Should().ContainSingle("the jobs host registers exactly one Hangfire server");
+		_ = services.Remove(servers[0]);
 	}
 	#endregion
 }
