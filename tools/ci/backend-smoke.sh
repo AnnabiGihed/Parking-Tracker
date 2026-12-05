@@ -14,8 +14,8 @@
 #                                            /health/live 200 with a forged X-Forwarded-For and no proxy key, GET /api/v1/me 401
 #                                            without a token, and POST /api/v1/sessions/challenges 200 (the nonce is written
 #                                            as the less-privileged database role, so a missing grant fails here); then the
-#                                            jobs host: running, a Hangfire server with a heartbeat, the heartbeat and
-#                                            pilot schedules registered, the pilot areas seeded, no open port, and the
+#                                            jobs host: running, a Hangfire server with a heartbeat, the
+#                                            24 recurring jobs registered, the 20 areas seeded, no open port, and the
 #                                            database roles and their rights as designed
 # Exit code 0 on success; 1 with an ::error:: line otherwise. Uses sudo for chown, as GitHub's runners allow.
 set -euo pipefail
@@ -56,6 +56,7 @@ prepare() {
 	write_secret "$dir/app/deadman_refresh_region_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_roadworks_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_bruxelles_url" "$DOTNET_APP_UID" ""
+	write_secret "$dir/app/deadman_refresh_municipalities_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_check_city_documents_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_shadow_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/admin_subjects" "$DOTNET_APP_UID" ""
@@ -117,9 +118,9 @@ check_jobs() {
 	container=$(compose ps -q jobs)
 	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the jobs host is not running"
 	expect_query "Hangfire servers of the release" 		"SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-${RELEASE}:%' AND lastheartbeat > now() - interval '2 minutes'" 1
-	expect_query "recurring jobs of the pilot" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:refresh:region', 'recurring-job:refresh:roadworks', 'recurring-job:refresh:bruxelles', 'recurring-job:check:city-documents')" 6
-	expect_query "pilot schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 4
-	expect_query "pilot areas" "SELECT count(*) FROM coverage_areas" 2
+	expect_query "recurring jobs" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:check:city-documents') OR key LIKE 'recurring-job:refresh:%'" 24
+	expect_query "area schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 22
+	expect_query "seeded areas" "SELECT count(*) FROM coverage_areas" 20
 	[[ -z $(docker port "$container") ]] || error "the jobs host publishes a port"
 	expect_query "pt_jobs cannot create tables in public" "SELECT has_schema_privilege('pt_jobs', 'public', 'CREATE')" f
 	# The API writes the admin changes and their events, and still cannot rewrite or delete history or the published rows.

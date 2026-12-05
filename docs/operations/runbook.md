@@ -117,8 +117,9 @@ It creates the secrets of the jobs host (S6 pull request 6), each once: the pass
 and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
 read by the jobs host as `ConnectionStrings__ParkingData`) and `secrets/app/shadow_connection` (role `pt_shadow`, which
 cannot sign in until pull request 9), and the empty dead-man files `secrets/app/deadman_refresh_region_url`,
-`deadman_refresh_roadworks_url` and (S6 pull request 8b) `deadman_refresh_bruxelles_url` (owner uid 1654, mode 0400),
-mounted on the jobs host as `DeadMan__Region`, `DeadMan__Roadworks` and `DeadMan__Bruxelles`: write the URL of each
+`deadman_refresh_roadworks_url`, (S6 pull request 8b) `deadman_refresh_bruxelles_url` and (S7)
+`deadman_refresh_municipalities_url` (owner uid 1654, mode 0400), mounted on the jobs host as `DeadMan__Region`,
+`DeadMan__Roadworks`, `DeadMan__Bruxelles` and `DeadMan__Municipalities`: write the URL of each
 check
 into its file (an `https` address on port 443, the only port the egress firewall lets out); an empty file means that
 no ping is sent. The script deletes an empty `deadman_refresh_url`, which nothing reads any more; one with content is
@@ -224,11 +225,27 @@ docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT fie
 A server named `jobs-<release>:...` with a heartbeat under a minute old is alive; the `heartbeat` job runs every five
 minutes. When there is none, read `docker compose logs jobs`: a refused start-up (a missing connection string, a role that
 cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
-left `Running` as `Abandoned`, seeds the pilot areas `region` and `bruxelles` with their schedules when they are missing
-(it never overwrites an area or schedule the admin changed) and registers the recurring jobs: `heartbeat`,
+left `Running` as `Abandoned`, seeds the areas `region`, `bruxelles` and the 18 other municipalities with their
+schedules when they are missing (it never overwrites an area or schedule the admin changed) and registers the
+recurring jobs: `heartbeat`,
 `cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30), `refresh:bruxelles` (daily 02:45),
-`check:city-documents` (every 6 hours at :20) and `refresh:roadworks` (hourly at :10), each in Brussels time and with
-the schedule of its area; it removes every other recurring job. The refresh jobs need the egress firewall of pull
+`check:city-documents` (every 6 hours at :20), `refresh:roadworks` (hourly at :10) and one `refresh:<area>` per other
+municipality (S7, below), each in Brussels time and with the schedule of its area; it removes every other recurring
+job.
+
+The 18 other municipalities run one after the other, five minutes apart, in national-code order (daily, Brussels time):
+
+| Area | Time | Area | Time | Area | Time |
+| --- | --- | --- | --- | --- | --- |
+| `anderlecht` | 02:50 | `ganshoren` | 03:20 | `saint-josse` | 03:50 |
+| `auderghem` | 02:55 | `ixelles` | 03:25 | `schaerbeek` | 03:55 |
+| `berchem` | 03:00 | `jette` | 03:30 | `uccle` | 04:00 |
+| `etterbeek` | 03:05 | `koekelberg` | 03:35 | `watermael` | 04:05 |
+| `evere` | 03:10 | `molenbeek` | 03:40 | `woluwe-lambert` | 04:10 |
+| `forest` | 03:15 | `saint-gilles` | 03:45 | `woluwe-pierre` | 04:15 |
+
+The last run ends before the deploy window closes at 05:00 and the cleanup at 05:10. Merge a release that adds areas
+during the day, so that the first full night runs right after it. The refresh jobs need the egress firewall of pull
 request 7a to be merged and provisioned first: the jobs host reads the upstream services over the outbound network that
 change sets up.
 
@@ -292,14 +309,22 @@ refresh"); it has no alert yet.
 
 ### Dead-man checks of the refresh
 
-The four files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url` and
-`deadman_check_city_documents_url` in the secrets folder hold one https address each (mode 0400, owner uid 1654). The
+The five files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url`,
+`deadman_refresh_municipalities_url` and `deadman_check_city_documents_url` in the secrets folder hold one https
+address each (mode 0400, owner uid 1654). The
 jobs host reads them at start-up and pings
 the address after every run that succeeded, never after a failed run; a missing or empty file means no ping. The address
 is never logged: the HTTP client of the ping has its logging removed. Restart the jobs host after changing a file. The
 files are mounted into the container by the egress firewall change (pull request 7a).
 
-The fifth file, `deadman_shadow_url`, belongs to the shadow host (see "The shadow comparison"). `provision.sh` creates
+The municipalities other than Bruxelles share one check, `refresh-municipalities`, with the file
+`deadman_refresh_municipalities_url`. The run of a municipality that ends `Succeeded` asks whether every municipality with
+an enabled daily schedule has a `Succeeded` daily run for that Brussels date; the run that completes the set pings the
+file (a manual rerun later in the day pings again, which is harmless). Create the check in the dead-man service with
+period 1 day, grace 3 hours and time zone Europe/Brussels: a night without a ping means that at least one municipality
+did not succeed, so read the failed runs in `GET /api/v1/admin/alerts`. Bruxelles keeps its own check as well.
+
+The sixth file, `deadman_shadow_url`, belongs to the shadow host (see "The shadow comparison"). `provision.sh` creates
 all of them empty, with mode 0400 and owner 1654, and never overwrites one that has content. To switch a check on:
 create the check in the dead-man service with a period slightly above the schedule (6 hours for the City documents,
 1 hour with the night off for the shadow comparison), write its address into the file with `printf '%s' 'https://...' >
@@ -376,6 +401,16 @@ curl -s https://api.parking.pivotsoftwares.com/health/data
 A source `Stale` after the night's run, or `Missing` for a municipality that is not yet covered, is read with the
 `published_datasets` and `refresh_runs` queries of "Reading a refresh run". The outside monitor watches this address for
 the keyword `Healthy`. A `503` here never rolls a deployment back: the deploy gate reads `/health/ready` only.
+
+The exit check of S7 is 7 consecutive days with every area fresh: each day, after 04:30 (the last municipality ends
+about 04:15), the body lists the 20 areas, none with a source that is not `Fresh`, and the shared check
+`refresh-municipalities` has had its ping for the day. The 19 municipal daily runs of the night are listed with:
+
+```bash
+docker compose exec postgres psql -U pt_owner -d parkingdata -c "SELECT \"AreaCode\", \"Status\" FROM refresh_runs WHERE \"Job\" = 'Daily' AND \"ScheduledForDate\" = current_date ORDER BY 1"
+```
+
+The `memory.peak` of each municipal run line in `docker compose logs jobs` must stay below 240 MiB.
 
 ## The shadow comparison
 

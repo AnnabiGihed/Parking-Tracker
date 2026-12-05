@@ -78,17 +78,17 @@ public sealed class StartupWorkTests
 
 	#region Seed Tests
 	/// <summary>
-	/// Verifies that an empty database gets the two pilot areas with their schedules, stamped with the actor of the host.
+	/// Verifies that an empty database gets every seeded area with its schedules, stamped with the actor of the host.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Start_OnAnEmptyDatabase_ShouldSeedRegionAndBruxellesWithTheirSchedules()
+	public async Task Start_OnAnEmptyDatabase_ShouldSeedEveryAreaWithItsSchedules()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
 
 		await harness.StartAsync();
 
-		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(2L);
+		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(20L);
 		(await harness.ScalarAsync("SELECT \"Audit_CreatedBy\" FROM coverage_areas WHERE \"Code\" = 'region'")).Should().Be(JobsCurrentUser.Actor);
 		using var read = harness.CreateOwnerServices();
 		var areas = read.GetRequiredService<ICoverageAreaRepository>();
@@ -97,10 +97,11 @@ public sealed class StartupWorkTests
 		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks]);
 		var city = (await areas.FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
 		city.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.CityDocuments]);
-		foreach (var seed in PilotCoverageAreas.All)
+		foreach (var seed in SeededCoverageAreas.All)
 		{
-			var stored = string.Equals(seed.Code, "region", StringComparison.Ordinal) ? region : city;
-			stored.Schedules.Should().BeEquivalentTo(seed.Schedules);
+			var stored = (await areas.FindByCodeAsync(AreaCode.Create(seed.Code).Value))!;
+			stored.Kind.Should().Be(seed.Kind, seed.Code);
+			stored.Schedules.Should().BeEquivalentTo(seed.Schedules, seed.Code);
 		}
 	}
 
@@ -123,7 +124,7 @@ public sealed class StartupWorkTests
 
 		await harness.StartAsync();
 
-		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(2L);
+		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(20L);
 		using var read = harness.CreateOwnerServices();
 		var kept = (await read.GetRequiredService<ICoverageAreaRepository>().FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
 		kept.Schedules[RefreshJob.Daily].CronExpression.Should().Be("0 4 * * *");

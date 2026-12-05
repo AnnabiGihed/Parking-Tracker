@@ -1,7 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using ParkingTracker.Backend.Application.Features.Administration.Abstractions;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
 using ParkingTracker.RefreshJobs.Features.Upstream;
 using ParkingTracker.RefreshJobs.Tests.Features.Refresh;
@@ -40,6 +44,11 @@ public sealed class DeadManPingerTests
 	/// The address of the check of the City documents.
 	/// </summary>
 	private const string CityDocumentsAddress = "https://hc.example/ping/city-documents-secret";
+
+	/// <summary>
+	/// The address of the shared check of the municipalities.
+	/// </summary>
+	private const string MunicipalitiesAddress = "https://hc.example/ping/municipalities-secret";
 	#endregion
 
 	#region Fields
@@ -246,6 +255,22 @@ public sealed class DeadManPingerTests
 	}
 
 	/// <summary>
+	/// Verifies that the address of the shared municipalities check is read from its secret file and trimmed.
+	/// </summary>
+	[Fact]
+	public void ReadMissingFrom_WithTheMunicipalitiesFile_ShouldReadAndTrimIt()
+	{
+		var directory = NewDirectory();
+		File.WriteAllText(Path.Combine(directory, DeadManOptions.MunicipalitiesFile), " https://hc.example/ping/municipalities-secret" + "\n");
+		var options = new DeadManOptions();
+
+		options.ReadMissingFrom(directory);
+
+		DeadManOptions.MunicipalitiesFile.Should().Be("deadman_refresh_municipalities_url");
+		options.Municipalities.Should().Be("https://hc.example/ping/municipalities-secret");
+	}
+
+	/// <summary>
 	/// Verifies that a missing or empty file leaves no address, so nothing is pinged.
 	/// </summary>
 	[Fact]
@@ -343,6 +368,92 @@ public sealed class DeadManPingerTests
 	}
 
 	/// <summary>
+	/// Verifies that the key of the shared municipalities check pings its own address only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Ping_WithTheMunicipalitiesKey_ShouldSendOneRequestToItsAddress()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		var pinger = PingerOf(handler, new DeadManOptions { Bruxelles = BruxellesAddress, Municipalities = MunicipalitiesAddress }, new CollectingLogger());
+
+		await pinger.PingAsync("Municipalities", CancellationToken.None);
+
+		handler.Addresses.Should().Equal(new Uri(MunicipalitiesAddress));
+	}
+
+	/// <summary>
+	/// Verifies that a municipal run that leaves the set of the daily runs incomplete does not ping the shared check.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenOtherMunicipalitiesHaveNotSucceeded_ShouldNotPingTheMunicipalitiesCheck()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithRegion().WithBruxelles(), 50, services => Configure(services, handler));
+
+		_ = await host.RunBruxellesAsync();
+
+		handler.Addresses.Should().NotContain(new Uri(MunicipalitiesAddress));
+	}
+
+	/// <summary>
+	/// Verifies that the municipal run that completes the set pings the shared check after its own one.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenTheRunCompletesTheMunicipalSet_ShouldPingTheMunicipalitiesCheck()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithRegion().WithBruxelles(), 50, services => Configure(services, handler));
+		await host.Harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(\"Schedules\", '{Daily,Enabled}', 'false') WHERE \"Code\" NOT IN ('region', 'bruxelles')");
+
+		var result = await host.RunBruxellesAsync();
+
+		result.IsSuccess.Should().BeTrue();
+		handler.Addresses.Should().Equal(new Uri(BruxellesAddress), new Uri(MunicipalitiesAddress));
+	}
+
+	/// <summary>
+	/// Verifies that a failure of the check of the municipal set leaves the run succeeded and its own ping sent.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenTheCheckOfTheMunicipalSetFails_ShouldKeepTheRunAndItsOwnPing()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		var reader = Substitute.For<IAdminReader>();
+		_ = reader.AreAllMunicipalDailyRunsSucceededAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("reader down"));
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithRegion().WithBruxelles(), 50, services =>
+		{
+			Configure(services, handler);
+			_ = services.RemoveAll<IAdminReader>().AddScoped(_ => reader);
+		});
+
+		var result = await host.RunBruxellesAsync();
+
+		result.IsSuccess.Should().BeTrue();
+		handler.Addresses.Should().Equal(new Uri(BruxellesAddress));
+	}
+
+	/// <summary>
+	/// Verifies that a failed municipal run pings neither check, even when every other municipality succeeded.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Run_WhenTheLastMunicipalRunFails_ShouldPingNothing()
+	{
+		var handler = new PingHandler(HttpStatusCode.OK);
+		var upstream = new RecordedUpstreamHandler().WithBruxelles().Forget("spaces").Status("spaces", 0, HttpStatusCode.InternalServerError);
+		await using var host = await PipelineHost.StartAsync(server, upstream, 50, services => Configure(services, handler));
+		await host.Harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(\"Schedules\", '{Daily,Enabled}', 'false') WHERE \"Code\" NOT IN ('region', 'bruxelles')");
+
+		_ = await host.RunBruxellesAsync();
+
+		handler.Addresses.Should().BeEmpty();
+	}
+
+	/// <summary>
 	/// Verifies that a succeeded City documents check pings its own address once.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -373,6 +484,7 @@ public sealed class DeadManPingerTests
 			options.Roadworks = RoadworksAddress;
 			options.Bruxelles = BruxellesAddress;
 			options.CityDocuments = CityDocumentsAddress;
+			options.Municipalities = MunicipalitiesAddress;
 		});
 		_ = services.AddHttpClient(UpstreamHttpRegistration.DeadManClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
 	}

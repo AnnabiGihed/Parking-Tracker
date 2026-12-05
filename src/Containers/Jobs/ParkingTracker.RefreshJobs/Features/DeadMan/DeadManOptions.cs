@@ -4,7 +4,8 @@ namespace ParkingTracker.RefreshJobs.Features.DeadMan;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The dead-man check URLs of the refresh jobs, bound from the section <see cref="SectionName"/>. The server mounts one
-///              secret file per check, <c>deadman_refresh_region_url</c>, <c>deadman_refresh_roadworks_url</c> and <c>deadman_refresh_bruxelles_url</c> in the secrets folder, plus <c>deadman_check_city_documents_url</c>
+///              secret file per check, <c>deadman_refresh_region_url</c>, <c>deadman_refresh_roadworks_url</c>, <c>deadman_refresh_bruxelles_url</c>
+///              and <c>deadman_refresh_municipalities_url</c> (one check shared by every municipality) in the secrets folder, plus <c>deadman_check_city_documents_url</c>
 ///              (the City documents check) and <c>deadman_shadow_url</c> (read by the shadow host only); the host reads them by those names when the section holds no value. A missing or empty file, or an empty value, means
 ///              no ping. A URL is a secret and is never logged.
 /// </summary>
@@ -42,6 +43,11 @@ public sealed class DeadManOptions
 	public const string CityDocumentsFile = "deadman_check_city_documents_url";
 
 	/// <summary>
+	/// The name of the secret file that holds the URL of the shared check of the other municipalities.
+	/// </summary>
+	public const string MunicipalitiesFile = "deadman_refresh_municipalities_url";
+
+	/// <summary>
 	/// The name of the secret file that holds the URL of the check of the shadow comparison, which only the shadow host reads.
 	/// </summary>
 	public const string ShadowFile = "deadman_shadow_url";
@@ -72,6 +78,11 @@ public sealed class DeadManOptions
 	/// Gets or sets the URL pinged after a daily run of the City of Brussels that succeeded.
 	/// </summary>
 	public string? Bruxelles { get; set; }
+
+	/// <summary>
+	/// Gets or sets the URL pinged once every municipality has a daily run that succeeded for the day.
+	/// </summary>
+	public string? Municipalities { get; set; }
 	#endregion
 
 	#region Public Methods
@@ -84,6 +95,7 @@ public sealed class DeadManOptions
 		Region = string.IsNullOrWhiteSpace(Region) ? ReadFile(Path.Combine(secretsDirectory, RegionFile)) : Region;
 		Roadworks = string.IsNullOrWhiteSpace(Roadworks) ? ReadFile(Path.Combine(secretsDirectory, RoadworksFile)) : Roadworks;
 		Bruxelles = string.IsNullOrWhiteSpace(Bruxelles) ? ReadFile(Path.Combine(secretsDirectory, BruxellesFile)) : Bruxelles;
+		Municipalities = string.IsNullOrWhiteSpace(Municipalities) ? ReadFile(Path.Combine(secretsDirectory, MunicipalitiesFile)) : Municipalities;
 		CityDocuments = string.IsNullOrWhiteSpace(CityDocuments) ? ReadFile(Path.Combine(secretsDirectory, CityDocumentsFile)) : CityDocuments;
 		Shadow = string.IsNullOrWhiteSpace(Shadow) ? ReadFile(Path.Combine(secretsDirectory, ShadowFile)) : Shadow;
 	}
