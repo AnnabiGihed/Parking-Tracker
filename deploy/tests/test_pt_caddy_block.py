@@ -28,6 +28,7 @@ BLOCK_FILE = DEPLOY_DIR / "parking.Caddyfile"
 PAGE_FILE = DEPLOY_DIR / "site" / "privacy-notice.html"
 CADDY_IMAGE = "caddy:2"
 LOCAL_PORT = 18080
+ADMIN_LOCAL_PORT = 18082
 
 
 class RenderBlockTests(unittest.TestCase):
@@ -158,11 +159,14 @@ class ServedPageTests(unittest.TestCase):
         rendered = rendered.replace("\nparking.pivotsoftwares.com {", "\nhttp://:8080 {")
         rendered = rendered.replace("\napi.parking.pivotsoftwares.com {", "\nhttp://:8081 {")
         rendered = rendered.replace("\nadmin.parking.pivotsoftwares.com {", "\nhttp://:8082 {")
+        # A stand-in for the admin app that sends its own HSTS header, as the real one does.
+        rendered = rendered.replace("reverse_proxy parking-admin:8080 {", "reverse_proxy 127.0.0.1:8083 {")
+        rendered += '\nhttp://:8083 {\n\theader Strict-Transport-Security "max-age=1; includeSubDomains"\n\trespond "admin" 200\n}\n'
         caddyfile = Path(cls.folder) / "Caddyfile"
         caddyfile.write_text("{\n\tauto_https off\n}\n\n" + rendered, encoding="utf-8", newline="\n")
         # The file is copied in, not bind-mounted, so the test also works when the Docker daemon is not on this host.
         created = subprocess.run(
-            ["docker", "create", "-p", f"127.0.0.1:{LOCAL_PORT}:8080", CADDY_IMAGE],
+            ["docker", "create", "-p", f"127.0.0.1:{LOCAL_PORT}:8080", "-p", f"127.0.0.1:{ADMIN_LOCAL_PORT}:8082", CADDY_IMAGE],
             capture_output=True, text=True, check=True,
         )
         cls.container = created.stdout.strip()
@@ -188,8 +192,8 @@ class ServedPageTests(unittest.TestCase):
         raise RuntimeError("Caddy did not answer: " + logs.stdout + logs.stderr)
 
     @staticmethod
-    def get(path: str) -> http.client.HTTPResponse:
-        connection = http.client.HTTPConnection("127.0.0.1", LOCAL_PORT, timeout=5)
+    def get(path: str, port: int = LOCAL_PORT) -> http.client.HTTPResponse:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
         connection.request("GET", path, headers={"Accept-Encoding": "identity"})
         response = connection.getresponse()
         response.body = response.read()  # type: ignore[attr-defined]
@@ -213,6 +217,11 @@ class ServedPageTests(unittest.TestCase):
         self.assertEqual("nosniff", response.getheader("X-Content-Type-Options"))
         self.assertEqual("no-referrer", response.getheader("Referrer-Policy"))
         self.assertEqual("max-age=31536000", response.getheader("Strict-Transport-Security"))
+
+    def test_admin_site_sends_one_hsts_header_over_the_apps_own(self) -> None:
+        response = self.get("/", ADMIN_LOCAL_PORT)
+        self.assertEqual(200, response.status)
+        self.assertEqual(["max-age=31536000"], response.headers.get_all("Strict-Transport-Security"))
 
     def test_root_redirects_to_privacy(self) -> None:
         response = self.get("/")

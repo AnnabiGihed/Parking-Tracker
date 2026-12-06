@@ -219,6 +219,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The admin web app uses the theme font instead of the browser default, and `admin.parking.pivotsoftwares.com` sends one
+  `Strict-Transport-Security` header instead of two: the shared Caddy block now replaces the header the app sends. The
+  Caddy change takes effect when `provision.sh` runs again on the server.
 - The admin web app shows its pages after the sign-in again. Its container image shipped without
   `_framework/blazor.web.js`, because the image restores the project before its `.razor` files are copied and the SDK
   then skips the package that carries the script; every page stayed blank. The project now sets
