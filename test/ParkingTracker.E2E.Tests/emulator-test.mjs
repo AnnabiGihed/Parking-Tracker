@@ -21,8 +21,10 @@ const APK = 'apk/ParkingTracker-test.apk';
 const PKG = 'be.parkingtracker.app';
 const ACTIVITY = `${PKG}/${PKG}.MainActivity`; // the Java name is fixed by [Activity(Name = ...)], see ADR-0001
 const OUT = 'emulator-report';
-// A short drive that ends at Avenue Louise 216: fixes 2 s apart and about 24 m apart (12 m/s, above the 5.5 m/s of the detector).
-const DRIVE_STEPS = 14;
+// A drive of about 490 m that ends at Avenue Louise 216: fixes 2 s apart and about 24 m apart (12 m/s, above the 5.5 m/s of the
+// detector). The detector confirms a trip after 15 s of driving at 300 m from where it started, so the drive is long enough to pass
+// 300 m even when the first fixes arrive before the service has switched GPS on.
+const DRIVE_STEPS = 20;
 const DRIVE_STEP_DEGREES = 0.00022;
 const DRIVE_KNOTS = 23; // about 11.8 m/s
 const HOME = { name: 'Avenue Louise 216', lat: 50.82655, lon: 4.36505, expect: ['FREE ✓'] };
@@ -258,13 +260,27 @@ async function main() {
   check('platformStatus reports the service', (await evaluate('ptTest.platformStatus()'))?.service === true);
 
   stepTo('background parking alert');
-  // Drive along Avenue Louise above 20 km/h and stop at number 216, then leave the app and wait for the detector (2 minutes still).
-  for (let i = DRIVE_STEPS; i >= 1; i--) { geoMoving({ lat: HOME.lat + i * DRIVE_STEP_DEGREES, lon: HOME.lon }, DRIVE_KNOTS); await sleep(2000); }
-  geoMoving(HOME, 0);
+  // The background service keeps GPS off until Android's activity recognition sees driving (ADR-0033), and an emulator never
+  // produces activity transitions, so the test hands them in as Google Play services would: in a vehicle for the drive along
+  // Avenue Louise above 20 km/h, then out of it and walking at number 216, which is how the detector recognises a parking.
+  // The phone first stands at the start of the drive: the detector anchors the trip at the last position before the transition,
+  // and an anchor at number 216, where the phone was until now, would put the end of the drive at 0 m from its start.
+  const driveStart = { lat: HOME.lat + DRIVE_STEPS * DRIVE_STEP_DEGREES, lon: HOME.lon };
+  for (let i = 0; i < 3; i++) { geoMoving(driveStart, 0); await sleep(2000); }
+  report.parkingStateBeforeDrive = await evaluate(`ptTest.injectTransition('InVehicle', true)`);
+  await sleep(3000);
+  for (let i = DRIVE_STEPS - 1; i >= 1; i--) { geoMoving({ lat: HOME.lat + i * DRIVE_STEP_DEGREES, lon: HOME.lon }, DRIVE_KNOTS); await sleep(2000); }
+  for (let i = 0; i < 3; i++) { geoMoving(HOME, 0); await sleep(2000); }
+  // Read before the exit: leaving the vehicle without a confirmed trip clears the attempt, and with it what went wrong.
+  report.parkingStateAfterDrive = await evaluate('ptTest.parkingState()');
+  await evaluate(`ptTest.injectTransition('InVehicle', false)`);
+  report.parkingStateAtStop = await evaluate(`ptTest.injectTransition('Walking', true)`);
   pressHome();
   const alert = await waitForNotification(/android\.title=.*Free for you here/, 240000, () => geoMoving(HOME, 0));
   report.parkingAlert = alert;
-  check('Parking alert shown while the app is in the background', !!alert, alert || 'no alert after 4 minutes; notifications: ' + dumpsys(['notification', '--noredact']).split(/\r?\n/).filter((l) => /android\.(title|text)=/.test(l)).slice(0, 6).join(' | '));
+  const notifications = () => dumpsys(['notification', '--noredact']).split(/\r?\n/).filter((l) => /android\.(title|text)=/.test(l)).slice(0, 6).join(' | ');
+  check('Parking alert shown while the app is in the background', !!alert,
+    alert || `no alert after 4 minutes; detector after the drive: ${JSON.stringify(report.parkingStateAfterDrive)}; notifications: ${notifications()}`);
   tryAdb(['shell', 'am', 'start', '-n', ACTIVITY]);
   await sleep(3000);
   const carChip = await waitFor(`(() => { const c = document.querySelector('#carChip'); return !!c && !c.classList.contains('hidden'); })()`, 30000);
