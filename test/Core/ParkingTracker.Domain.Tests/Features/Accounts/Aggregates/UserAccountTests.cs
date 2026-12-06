@@ -76,7 +76,7 @@ public sealed class UserAccountTests
 		var account = UserAccount.Create(Subject(), Start);
 		var later = Start.AddDays(3);
 
-		var session = account.StartSession(Token('1'), later);
+		var session = account.StartSession(Token('1'), later, adminSession: false);
 
 		session.AbsoluteExpiryUtc.Should().Be(later.AddDays(UserAccount.AbsoluteLifetimeDays));
 		session.LastUsedOn.Should().Be(new DateOnly(2026, 11, 22));
@@ -94,15 +94,49 @@ public sealed class UserAccountTests
 	{
 		var account = UserAccount.Create(Subject(), Start);
 
-		var first = account.StartSession(Token('1'), Start);
-		var second = account.StartSession(Token('2'), Start);
+		var first = account.StartSession(Token('1'), Start, adminSession: false);
+		var second = account.StartSession(Token('2'), Start, adminSession: false);
 
 		first.FamilyId.Should().NotBe(second.FamilyId);
 		account.ActiveSessionCount(Start).Should().Be(2);
 	}
+
+	/// <summary>
+	/// Verifies that the admin flag of a sign-in is stored as given.
+	/// </summary>
+	[Fact]
+	public void StartSession_AdminFlag_ShouldBeStored()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+
+		var ordinary = account.StartSession(Token('1'), Start, adminSession: false);
+		var admin = account.StartSession(Token('2'), Start, adminSession: true);
+
+		ordinary.AdminSession.Should().BeFalse();
+		admin.AdminSession.Should().BeTrue();
+	}
 	#endregion
 
 	#region Rotate Tests
+	/// <summary>
+	/// Verifies that a rotation keeps the admin flag of the family, whichever value it has, so a refresh never gains or loses the role.
+	/// </summary>
+	/// <param name="adminSession">The flag of the first session.</param>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void Rotate_Chain_ShouldKeepTheAdminFlag(bool adminSession)
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		_ = account.StartSession(Token('1'), Start, adminSession);
+
+		var second = account.Rotate(Token('1'), Token('2'), Start.AddDays(1)).Value;
+		var third = account.Rotate(Token('2'), Token('3'), Start.AddDays(2)).Value;
+
+		second.AdminSession.Should().Be(adminSession);
+		third.AdminSession.Should().Be(adminSession);
+	}
+
 	/// <summary>
 	/// Verifies that a rotation chain keeps the family and the absolute expiry and marks each old token as used.
 	/// </summary>
@@ -110,7 +144,7 @@ public sealed class UserAccountTests
 	public void Rotate_Chain_ShouldKeepFamilyAndAbsoluteExpiry()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		var first = account.StartSession(Token('1'), Start);
+		var first = account.StartSession(Token('1'), Start, adminSession: false);
 
 		var secondResult = account.Rotate(Token('1'), Token('2'), Start.AddDays(10));
 		var thirdResult = account.Rotate(Token('2'), Token('3'), Start.AddDays(20));
@@ -134,7 +168,7 @@ public sealed class UserAccountTests
 	public void Rotate_UnknownToken_ShouldFailNotFound()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 
 		var result = account.Rotate(Token('9'), Token('2'), Start);
 
@@ -150,8 +184,8 @@ public sealed class UserAccountTests
 	public void Rotate_ReusedToken_ShouldRevokeItsFamilyOnly()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		var first = account.StartSession(Token('1'), Start);
-		var other = account.StartSession(Token('7'), Start);
+		var first = account.StartSession(Token('1'), Start, adminSession: false);
+		var other = account.StartSession(Token('7'), Start, adminSession: false);
 		var second = account.Rotate(Token('1'), Token('2'), Start.AddDays(1)).Value;
 
 		var result = account.Rotate(Token('1'), Token('3'), Start.AddDays(2));
@@ -172,7 +206,7 @@ public sealed class UserAccountTests
 	public void Rotate_NewestTokenAfterReuse_ShouldFailRevoked()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
 		account.Rotate(Token('1'), Token('3'), Start.AddDays(2));
 
@@ -189,7 +223,7 @@ public sealed class UserAccountTests
 	public void Rotate_RevokedToken_ShouldFailRevoked()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.EndFamilyOf(Token('1'));
 
 		var result = account.Rotate(Token('1'), Token('2'), Start);
@@ -205,8 +239,8 @@ public sealed class UserAccountTests
 	public void Rotate_SlidingExpiry_ShouldAllow30DaysAndRefuse31()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
-		account.StartSession(Token('2'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.StartSession(Token('2'), Start, adminSession: false);
 
 		var onDay30 = account.Rotate(Token('1'), Token('3'), Start.AddDays(30));
 		var onDay31 = account.Rotate(Token('2'), Token('4'), Start.AddDays(31));
@@ -224,7 +258,7 @@ public sealed class UserAccountTests
 	public void Rotate_AbsoluteExpiry_ShouldEndFamilyAt90DaysDespiteRefreshes()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(25)).IsSuccess.Should().BeTrue();
 		account.Rotate(Token('2'), Token('3'), Start.AddDays(50)).IsSuccess.Should().BeTrue();
 		account.Rotate(Token('3'), Token('4'), Start.AddDays(75)).IsSuccess.Should().BeTrue();
@@ -242,7 +276,7 @@ public sealed class UserAccountTests
 	public void Rotate_JustBeforeAbsoluteExpiry_ShouldSucceed()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(25));
 		account.Rotate(Token('2'), Token('3'), Start.AddDays(50));
 		account.Rotate(Token('3'), Token('4'), Start.AddDays(75));
@@ -261,9 +295,9 @@ public sealed class UserAccountTests
 	public void EndFamilyOf_Token_ShouldRevokeTheFamily()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start);
-		var other = account.StartSession(Token('7'), Start);
+		var other = account.StartSession(Token('7'), Start, adminSession: false);
 
 		var result = account.EndFamilyOf(Token('2'));
 
@@ -280,7 +314,7 @@ public sealed class UserAccountTests
 	public void EndFamilyOf_SessionId_ShouldRevokeTheFamily()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		var session = account.StartSession(Token('1'), Start);
+		var session = account.StartSession(Token('1'), Start, adminSession: false);
 
 		var result = account.EndFamilyOf(session.Id);
 
@@ -308,9 +342,9 @@ public sealed class UserAccountTests
 	public void EndFamily_FamilyId_ShouldRevokeOnlyThatFamily()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		var first = account.StartSession(Token('1'), Start);
+		var first = account.StartSession(Token('1'), Start, adminSession: false);
 		var next = account.Rotate(Token('1'), Token('2'), Start).Value;
-		var other = account.StartSession(Token('7'), Start);
+		var other = account.StartSession(Token('7'), Start, adminSession: false);
 
 		var result = account.EndFamily(first.FamilyId);
 		var unknown = account.EndFamily(Guid.NewGuid());
@@ -332,10 +366,10 @@ public sealed class UserAccountTests
 	public void ActiveSessionCount_MixedSessions_ShouldCountLiveFamilies()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
-		account.StartSession(Token('3'), Start);
-		account.StartSession(Token('4'), Start);
+		account.StartSession(Token('3'), Start, adminSession: false);
+		account.StartSession(Token('4'), Start, adminSession: false);
 		account.EndFamilyOf(Token('4'));
 
 		account.ActiveSessionCount(Start.AddDays(1)).Should().Be(2);
@@ -353,7 +387,7 @@ public sealed class UserAccountTests
 		var account = UserAccount.Create(Subject(), Start);
 		account.Version.Should().Be(0);
 
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Version.Should().Be(1);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
 		account.Version.Should().Be(2);
@@ -378,7 +412,7 @@ public sealed class UserAccountTests
 		var local = new DateTimeOffset(2026, 11, 20, 0, 30, 0, TimeSpan.FromHours(2));
 		var account = UserAccount.Create(Subject(), local);
 
-		var session = account.StartSession(Token('1'), local);
+		var session = account.StartSession(Token('1'), local, adminSession: false);
 		var next = account.Rotate(Token('1'), Token('2'), local.AddDays(1)).Value;
 
 		account.CreatedOn.Should().Be(new DateOnly(2026, 11, 19));
@@ -399,10 +433,10 @@ public sealed class UserAccountTests
 	{
 		var account = UserAccount.Create(Subject(), Start);
 		var sessions = Enumerable.Range(0, UserAccount.MaximumActiveFamilies)
-			.Select(index => account.StartSession(Token((char)('1' + index)), Start.AddHours(index)))
+			.Select(index => account.StartSession(Token((char)('1' + index)), Start.AddHours(index), adminSession: false))
 			.ToList();
 
-		var sixth = account.StartSession(Token('9'), Start.AddHours(10));
+		var sixth = account.StartSession(Token('9'), Start.AddHours(10), adminSession: false);
 
 		sessions[0].Revoked.Should().BeTrue();
 		sessions.Skip(1).Should().OnlyContain(session => !session.Revoked);
@@ -417,14 +451,14 @@ public sealed class UserAccountTests
 	public void StartSession_InactiveFamilies_ShouldNotCountTowardsTheCap()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		var signedOut = account.StartSession(Token('1'), Start);
+		var signedOut = account.StartSession(Token('1'), Start, adminSession: false);
 		account.EndFamilyOf(Token('1'));
-		var expired = account.StartSession(Token('2'), Start);
+		var expired = account.StartSession(Token('2'), Start, adminSession: false);
 		var live = Enumerable.Range(0, UserAccount.MaximumActiveFamilies - 1)
-			.Select(index => account.StartSession(Token((char)('3' + index)), Start.AddDays(40)))
+			.Select(index => account.StartSession(Token((char)('3' + index)), Start.AddDays(40), adminSession: false))
 			.ToList();
 
-		var next = account.StartSession(Token('9'), Start.AddDays(40));
+		var next = account.StartSession(Token('9'), Start.AddDays(40), adminSession: false);
 
 		signedOut.Revoked.Should().BeTrue();
 		expired.Revoked.Should().BeFalse();
@@ -445,7 +479,7 @@ public sealed class UserAccountTests
 	public void Rotate_WithinSlidingLifetime_ShouldSucceed(int days)
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(days)).IsSuccess.Should().BeTrue();
 	}
@@ -458,8 +492,8 @@ public sealed class UserAccountTests
 	{
 		var lateEvening = new DateTimeOffset(2026, 11, 1, 23, 59, 0, TimeSpan.Zero);
 		var account = UserAccount.Create(Subject(), lateEvening);
-		account.StartSession(Token('1'), lateEvening);
-		account.StartSession(Token('2'), lateEvening);
+		account.StartSession(Token('1'), lateEvening, adminSession: false);
+		account.StartSession(Token('2'), lateEvening, adminSession: false);
 		var thirtyDaysByCalendar = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 		var thirtyOneDaysByCalendar = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
 
@@ -477,7 +511,7 @@ public sealed class UserAccountTests
 	public void Rotate_RevokedFamily_ShouldFailRevokedAndChangeNothing()
 	{
 		var account = UserAccount.Create(Subject(), Start);
-		var session = account.StartSession(Token('1'), Start);
+		var session = account.StartSession(Token('1'), Start, adminSession: false);
 		account.EndFamilyOf(Token('1'));
 		var version = account.Version;
 

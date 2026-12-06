@@ -62,7 +62,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	public RefreshSessionCommandHandlerTests()
 	{
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success()));
-		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<SubjectHash>(), Arg.Any<Guid>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
+		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
 	}
 	#endregion
 
@@ -87,8 +87,24 @@ public sealed class RefreshSessionCommandHandlerTests
 		next.FamilyId.Should().Be(first.FamilyId);
 		next.TokenHash.Value.Should().Be(RandomToken.Hash(result.Value.RefreshToken));
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-		issuer.Received(1).Issue(account.Id, account.SubjectHash, first.FamilyId, clock.GetUtcNow());
+		issuer.Received(1).Issue(account.Id, first.FamilyId, false, clock.GetUtcNow());
 		logger.Lines.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a refresh of an admin session tells the issuer to write the admin role, using the stored flag.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_AdminSession_ShouldIssueTheTokenWithTheAdminRole()
+	{
+		var account = AccountHolding(Presented, out var first, adminSession: true);
+
+		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		account.Sessions.Single(session => session != first).AdminSession.Should().BeTrue();
+		issuer.Received(1).Issue(account.Id, first.FamilyId, true, clock.GetUtcNow());
 	}
 	#endregion
 
@@ -108,7 +124,7 @@ public sealed class RefreshSessionCommandHandlerTests
 		AssertRefused(result, RefreshFailureReason.TokenReused);
 		account.Sessions.Should().OnlyContain(session => session.Revoked, "the whole family is revoked");
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-		issuer.DidNotReceiveWithAnyArgs().Issue(default!, default!, Guid.Empty, default);
+		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
 	}
 
 	/// <summary>
@@ -278,7 +294,7 @@ public sealed class RefreshSessionCommandHandlerTests
 		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
 
 		AssertRefused(result, RefreshFailureReason.SaveFailed);
-		issuer.DidNotReceiveWithAnyArgs().Issue(default!, default!, Guid.Empty, default);
+		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
 	}
 	#endregion
 
@@ -294,12 +310,13 @@ public sealed class RefreshSessionCommandHandlerTests
 	/// </summary>
 	/// <param name="token">The clear refresh token of the session.</param>
 	/// <param name="session">The session.</param>
+	/// <param name="adminSession">Whether the session is an admin session.</param>
 	/// <returns>The account.</returns>
-	private UserAccount AccountHolding(string token, out DeviceSession session)
+	private UserAccount AccountHolding(string token, out DeviceSession session, bool adminSession = false)
 	{
 		var account = UserAccount.Create(SubjectHash.Create(new string('a', 64)).Value, clock.GetUtcNow());
 		var hash = RefreshTokenHash.Create(RandomToken.Hash(token)).Value;
-		session = account.StartSession(hash, clock.GetUtcNow());
+		session = account.StartSession(hash, clock.GetUtcNow(), adminSession);
 		_ = accounts.FindByRefreshTokenHashAsync(hash, Arg.Any<CancellationToken>()).Returns(account);
 		return account;
 	}

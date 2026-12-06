@@ -54,7 +54,7 @@ public sealed class UserAccountRepositoryTests
 	{
 		var database = await CreateMigratedDatabaseAsync();
 		var account = UserAccount.Create(Subject('a'), Start);
-		account.StartSession(Token('1'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(2));
 		await using (var write = CreateContext(database.OwnerConnectionString))
 		{
@@ -158,7 +158,7 @@ public sealed class UserAccountRepositoryTests
 		await SaveNewAccountAsync(database, 'a', '1');
 		await using var context = CreateContext(database.OwnerConnectionString);
 		var other = UserAccount.Create(Subject('b'), Start);
-		other.StartSession(Token('1'), Start);
+		other.StartSession(Token('1'), Start, adminSession: false);
 		await new UserAccountRepository(context).AddAsync(other);
 
 		var act = async () => await context.SaveChangesAsync().ConfigureAwait(false);
@@ -178,8 +178,8 @@ public sealed class UserAccountRepositoryTests
 	{
 		var database = await CreateMigratedDatabaseAsync();
 		var account = UserAccount.Create(Subject('a'), Start);
-		account.StartSession(Token('1'), Start);
-		account.StartSession(Token('7'), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.StartSession(Token('7'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
 		await using (var write = CreateContext(database.OwnerConnectionString))
 		{
@@ -316,7 +316,7 @@ public sealed class UserAccountRepositoryTests
 	private static async Task<UserAccountId> SaveNewAccountAsync(TestDatabase database, char subject, char token)
 	{
 		var account = UserAccount.Create(Subject(subject), Start);
-		account.StartSession(Token(token), Start);
+		account.StartSession(Token(token), Start, adminSession: false);
 		using var context = CreateContext(database.OwnerConnectionString);
 		await new UserAccountRepository(context).AddAsync(account).ConfigureAwait(false);
 		await context.SaveChangesAsync().ConfigureAwait(false);

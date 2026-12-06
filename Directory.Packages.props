@@ -33,6 +33,11 @@
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.19.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Admin web app (S8): OpenID Connect against Google on the JwtBearer line, and the read-only Hangfire dashboard">
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.13" />
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+  </ItemGroup>
+
   <ItemGroup Label="Refresh jobs (ADR-0013, ADR-0035; checked by the S6 spike on 2026-12-01 on .NET 10 and Npgsql 10.0.3)">
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
     <PackageVersion Include="Hangfire.NetCore" Version="1.8.25" />

@@ -38,6 +38,11 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	private const string Nonce = "the-nonce-of-the-token";
 
 	/// <summary>
+	/// The client the ID token was issued to.
+	/// </summary>
+	private const string Audience = "phone-client";
+
+	/// <summary>
 	/// The subject hash the hasher answers.
 	/// </summary>
 	private static readonly string SubjectHashText = new('a', 64);
@@ -75,6 +80,11 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	private readonly IAccessTokenIssuer issuer = Substitute.For<IAccessTokenIssuer>();
 
 	/// <summary>
+	/// The policy that decides whether a sign-in is an admin session.
+	/// </summary>
+	private readonly IAdminSessionPolicy adminPolicy = Substitute.For<IAdminSessionPolicy>();
+
+	/// <summary>
 	/// The clock.
 	/// </summary>
 	private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero));
@@ -91,11 +101,11 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	/// </summary>
 	public ExchangeGoogleIdTokenCommandHandlerTests()
 	{
-		_ = validator.ValidateAsync(IdToken, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success(new GoogleIdentity(Subject, Nonce))));
+		_ = validator.ValidateAsync(IdToken, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success(new GoogleIdentity(Subject, Nonce, Audience))));
 		_ = challenges.ConsumeAsync(Nonce, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(true);
 		_ = hasher.Hash(Subject).Returns(SubjectHashText);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success()));
-		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<SubjectHash>(), Arg.Any<Guid>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
+		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
 	}
 	#endregion
 
@@ -138,7 +148,26 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		existing.Sessions.Should().ContainSingle();
 		await accounts.DidNotReceive().AddAsync(Arg.Any<UserAccount>(), Arg.Any<CancellationToken>());
-		issuer.Received(1).Issue(existing.Id, existing.SubjectHash, existing.Sessions.Single().FamilyId, Arg.Any<DateTimeOffset>());
+		issuer.Received(1).Issue(existing.Id, existing.Sessions.Single().FamilyId, false, Arg.Any<DateTimeOffset>());
+	}
+
+	/// <summary>
+	/// Verifies that the policy decides the flag: the session stores it, the policy is asked with the audience of the ID token, and
+	/// the issuer is told.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_PolicySaysAdminSession_ShouldStoreTheFlagAndTellTheIssuer()
+	{
+		_ = adminPolicy.IsAdminSession(Arg.Is<SubjectHash>(hash => hash.Value == SubjectHashText), Audience).Returns(true);
+		UserAccount? added = null;
+		await accounts.AddAsync(Arg.Do<UserAccount>(account => added = account), Arg.Any<CancellationToken>());
+
+		var result = await Handler().Handle(new ExchangeGoogleIdTokenCommand(IdToken), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		added!.Sessions.Should().ContainSingle().Which.AdminSession.Should().BeTrue();
+		issuer.Received(1).Issue(added.Id, added.Sessions.Single().FamilyId, true, Arg.Any<DateTimeOffset>());
 	}
 
 	/// <summary>
@@ -161,7 +190,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 		winner.Sessions.Should().ContainSingle();
 		await accounts.Received(1).DeleteAsync(Arg.Any<UserAccount>(), Arg.Any<CancellationToken>());
 		await unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
-		issuer.Received(1).Issue(winner.Id, winner.SubjectHash, winner.Sessions.Single().FamilyId, Arg.Any<DateTimeOffset>());
+		issuer.Received(1).Issue(winner.Id, winner.Sessions.Single().FamilyId, false, Arg.Any<DateTimeOffset>());
 	}
 
 	/// <summary>
@@ -236,7 +265,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 		AssertGenericFailure(result, SignInFailureReason.NonceRejected);
 		await accounts.DidNotReceiveWithAnyArgs().FindBySubjectHashAsync(default!, default);
 		await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
-		issuer.DidNotReceiveWithAnyArgs().Issue(default!, default!, Guid.Empty, default);
+		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
 	}
 
 	/// <summary>
@@ -253,7 +282,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 		AssertGenericFailure(result, SignInFailureReason.SaveFailed);
 		await accounts.Received(1).DeleteAsync(Arg.Any<UserAccount>(), Arg.Any<CancellationToken>());
 		await challenges.Received(1).ConsumeAsync(Nonce, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
-		issuer.DidNotReceiveWithAnyArgs().Issue(default!, default!, Guid.Empty, default);
+		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
 	}
 
 	/// <summary>
@@ -309,7 +338,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	[Fact]
 	public void Constructor_NullDependency_ShouldThrow()
 	{
-		var act = () => new ExchangeGoogleIdTokenCommandHandler(validator, challenges, hasher, accounts, unitOfWork, issuer, clock, null!); // null on purpose: proves the guard clause rejects it
+		var act = () => new ExchangeGoogleIdTokenCommandHandler(validator, challenges, hasher, accounts, unitOfWork, issuer, adminPolicy, clock, null!); // null on purpose: proves the guard clause rejects it
 
 		act.Should().Throw<ArgumentNullException>();
 	}
@@ -322,7 +351,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	/// <returns>The handler.</returns>
 	private ExchangeGoogleIdTokenCommandHandler Handler()
 	{
-		return new ExchangeGoogleIdTokenCommandHandler(validator, challenges, hasher, accounts, unitOfWork, issuer, clock, logger);
+		return new ExchangeGoogleIdTokenCommandHandler(validator, challenges, hasher, accounts, unitOfWork, issuer, adminPolicy, clock, logger);
 	}
 
 	/// <summary>

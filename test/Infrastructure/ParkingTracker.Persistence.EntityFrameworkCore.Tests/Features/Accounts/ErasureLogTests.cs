@@ -63,7 +63,7 @@ public sealed class ErasureLogTests
 		await using (var write = CreateContext(database.OwnerConnectionString))
 		{
 			var account = UserAccount.Create(subject, Start);
-			_ = account.StartSession(Token('1'), Start);
+			_ = account.StartSession(Token('1'), Start, adminSession: false);
 			await new UserAccountRepository(write).AddAsync(account);
 			await new ErasureLog(write).RecordAsync(subject, new DateOnly(2026, 11, 19));
 			(await CountLogAsync(database.OwnerConnectionString)).Should().Be(0, "nothing is written before the save");
@@ -179,7 +179,7 @@ public sealed class ErasureLogTests
 		foreach (var (subject, token) in new[] { ('a', '1'), ('b', '2') })
 		{
 			var account = UserAccount.Create(Subject(subject), Start);
-			_ = account.StartSession(Token(token), Start);
+			_ = account.StartSession(Token(token), Start, adminSession: false);
 			await new UserAccountRepository(context).AddAsync(account).ConfigureAwait(false);
 			await new AccountProfileRepository(context).AddAsync(AccountProfile.Create(account.Id, 1, EncryptedProfile.Create("0a1b2c3d", [1, 2, 3]).Value, DateOnly.FromDateTime(Start.UtcDateTime)).Value).ConfigureAwait(false);
 		}

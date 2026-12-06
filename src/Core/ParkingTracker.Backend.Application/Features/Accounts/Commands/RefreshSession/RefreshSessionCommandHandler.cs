@@ -14,7 +14,8 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.RefreshS
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="RefreshSessionCommand"/> (ADR-0014, ADR-0015): hashes the token, finds the account that holds it
-///              and lets the account rotate it. A rotation is saved and answered with a new access token and the next refresh token.
+///              and lets the account rotate it. A rotation is saved and answered with a new access token and the next refresh token; the token keeps the admin role of the session it renews (the
+///              flag is stored with the family, ADR-0038).
 ///              The reuse of a rotated token revokes its whole family in the domain; that revocation is saved before the refusal, so
 ///              it stays. Two requests that present the same token race on the concurrency tokens of the session and the account:
 ///              the loser fails to save and is refused, so a token never has two successors. Every refusal is the same
@@ -123,7 +124,7 @@ public sealed partial class RefreshSessionCommandHandler : ICommandHandler<Refre
 			return Refuse(RefreshFailureReason.SaveFailed);
 		}
 
-		var accessToken = tokenIssuer.Issue(account.Id, account.SubjectHash, rotation.Value.FamilyId, now);
+		var accessToken = tokenIssuer.Issue(account.Id, rotation.Value.FamilyId, rotation.Value.AdminSession, now);
 		return new RefreshSessionResponse(accessToken.Token, accessToken.ExpiresAt, next);
 	}
 	#endregion

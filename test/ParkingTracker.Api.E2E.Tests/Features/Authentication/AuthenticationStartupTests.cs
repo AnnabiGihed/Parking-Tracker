@@ -172,6 +172,31 @@ public sealed class AuthenticationStartupTests
 	}
 
 	/// <summary>
+	/// Verifies that Production refuses a client identifier that is both a phone audience and an admin audience, because the phone
+	/// could then start an admin session.
+	/// </summary>
+	[Fact]
+	public void Start_ProductionWithAnAdminAudienceThatIsAlsoAPhoneAudience_ShouldFail()
+	{
+		var settings = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Authentication:Google:AdminAudiences:0"] = TestGoogleIssuer.Audience };
+		var act = () => FailedStart.Start(() => new ApiFactory("Production", UnreachableConnection, settings: settings));
+
+		act.Should().Throw<OptionsValidationException>().WithMessage("*Authentication:Google:AdminAudiences*");
+	}
+
+	/// <summary>
+	/// Verifies that Production refuses a blank admin audience.
+	/// </summary>
+	[Fact]
+	public void Start_ProductionWithABlankAdminAudience_ShouldFail()
+	{
+		var settings = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Authentication:Google:AdminAudiences:0"] = " " };
+		var act = () => FailedStart.Start(() => new ApiFactory("Production", UnreachableConnection, settings: settings));
+
+		act.Should().Throw<OptionsValidationException>().WithMessage("*Authentication:Google:AdminAudiences*");
+	}
+
+	/// <summary>
 	/// Verifies that Production refuses an issuer of the access tokens that is not an https address.
 	/// </summary>
 	/// <param name="issuer">The issuer.</param>

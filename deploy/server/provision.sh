@@ -13,13 +13,14 @@
 #   3. installs pt-deploy, pt-deploy-root, pt-backup, pt-erasure-reapply, pt-egress-firewall and pt_compose_check.py,
 #      and the single sudoers line;
 #   4. creates /opt/apps/parking-tracker and the secret files: database passwords generated here (they never leave
-#      the server), including the pt_jobs and pt_shadow passwords and the connection string of each host, the empty
+#      the server), including the pt_jobs, pt_shadow and pt_admin_hangfire passwords and the connection string of each host, the empty
 #      dead-man files deadman_refresh_region_url, deadman_refresh_roadworks_url, deadman_refresh_bruxelles_url,
 #      deadman_refresh_municipalities_url, deadman_check_city_documents_url and deadman_shadow_url
 #      that the owner fills (an empty, no longer used deadman_refresh_url is deleted), the proxy key, the token
 #      signing keys and the subject hash key (each generated once, never rotated by a rerun), the empty admin_subjects
-#      file that the owner fills with the Google subject IDs of the admins (never overwritten) and the GHCR read
-#      token, typed at a prompt;
+#      file that the owner fills with the Google subject IDs of the admins (never overwritten), the empty
+#      admin_oidc_client_id and admin_oidc_client_secret files that the owner fills with the Google Web client of the
+#      admin app (never overwritten) and the GHCR read token, typed at a prompt;
 #   5. writes the Parking Tracker block into the shared Caddyfile between its marker lines, with the proxy key and the
 #      privacy notice (deploy/site/privacy-notice.html) in place of their placeholders (pt_caddy_block.py), validates
 #      and reloads Caddy, and restores the previous file when Caddy rejects it;
@@ -214,7 +215,7 @@ rotate_signing_key() {
 # string of each host again, so a changed password reaches them on the next deployment.
 create_database_secrets() {
 	local password name
-	for name in postgres_password pt_owner_password pt_api_password pt_jobs_password pt_shadow_password; do
+	for name in postgres_password pt_owner_password pt_api_password pt_jobs_password pt_shadow_password pt_admin_hangfire_password; do
 		if [[ ! -s $SECRETS_DIR/postgres/$name ]]; then
 			password=$(openssl rand -hex 32)
 			write_secret "$SECRETS_DIR/postgres/$name" "$POSTGRES_UID" "$password"
@@ -225,6 +226,7 @@ create_database_secrets() {
 	write_connection api_connection pt_api pt_api_password 10
 	write_connection jobs_connection pt_jobs pt_jobs_password 4
 	write_connection shadow_connection pt_shadow pt_shadow_password 2
+	write_connection admin_hangfire_connection pt_admin_hangfire pt_admin_hangfire_password 3
 }
 
 # Writes secrets/app/<file>: the connection string of one role, with its pool size.
@@ -259,6 +261,19 @@ create_admin_subjects_file() {
 	fi
 }
 
+# Creates the admin app's Google Web client files when they are missing, empty: the client ID and the client secret, read by the
+# admin app as Authentication:Google:ClientId and :ClientSecret. The owner writes them after creating the client in the Google
+# Cloud console (owner uid 1654, mode 0400); a rerun never overwrites them. The admin app refuses to start while they are empty.
+create_admin_oidc_files() {
+	local name
+	for name in admin_oidc_client_id admin_oidc_client_secret; do
+		if [[ ! -e $SECRETS_DIR/app/$name ]]; then
+			write_secret "$SECRETS_DIR/app/$name" "$DOTNET_APP_UID" ""
+			echo "Created the empty $name; write the Google Web client value into it (see the runbook)"
+		fi
+	done
+}
+
 # deadman_refresh_url was replaced by one file per refresh job. An empty regular file holds nothing and nothing reads
 # it, so it is deleted; a file with content is kept for the owner to move its URL, and is never read.
 retire_old_dead_man_file() {
@@ -285,6 +300,7 @@ create_folders_and_secrets() {
 	create_token_secrets
 	create_dead_man_files
 	create_admin_subjects_file
+	create_admin_oidc_files
 	if [[ ! -s $SECRETS_DIR/ghcr_token ]]; then
 		local token
 		read -r -s -p "GitHub token with read:packages only (input hidden): " token

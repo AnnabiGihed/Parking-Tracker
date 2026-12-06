@@ -42,6 +42,12 @@ public sealed class DeviceSession : Entity<DeviceSessionId>
 	/// Gets a value indicating whether the session was revoked, by a sign-out or by the reuse of a token of its family.
 	/// </summary>
 	public bool Revoked { get; private set; }
+
+	/// <summary>
+	/// Gets a value indicating whether the family was started from an admin client by an account on the admin allow-list; only such a
+	/// session gets access tokens with the admin role, and every token of the family keeps the value.
+	/// </summary>
+	public bool AdminSession { get; private set; }
 	#endregion
 
 	#region Constructors
@@ -59,13 +65,15 @@ public sealed class DeviceSession : Entity<DeviceSessionId>
 	/// <param name="tokenHash">The hash of the refresh token.</param>
 	/// <param name="lastUsedOn">The day the token was issued.</param>
 	/// <param name="absoluteExpiryUtc">The instant after which the family can no longer rotate.</param>
-	private DeviceSession(Guid familyId, RefreshTokenHash tokenHash, DateOnly lastUsedOn, DateTimeOffset absoluteExpiryUtc)
+	/// <param name="adminSession">Whether the family is an admin session.</param>
+	private DeviceSession(Guid familyId, RefreshTokenHash tokenHash, DateOnly lastUsedOn, DateTimeOffset absoluteExpiryUtc, bool adminSession)
 		: base(DeviceSessionId.New())
 	{
 		FamilyId = familyId;
 		TokenHash = tokenHash;
 		LastUsedOn = lastUsedOn;
 		AbsoluteExpiryUtc = absoluteExpiryUtc;
+		AdminSession = adminSession;
 	}
 	#endregion
 
@@ -77,10 +85,11 @@ public sealed class DeviceSession : Entity<DeviceSessionId>
 	/// <param name="tokenHash">The hash of the refresh token.</param>
 	/// <param name="lastUsedOn">The day the token was issued.</param>
 	/// <param name="absoluteExpiryUtc">The instant after which the family can no longer rotate.</param>
+	/// <param name="adminSession">Whether the family is an admin session.</param>
 	/// <returns>The new, unused session.</returns>
-	internal static DeviceSession Issue(Guid familyId, RefreshTokenHash tokenHash, DateOnly lastUsedOn, DateTimeOffset absoluteExpiryUtc)
+	internal static DeviceSession Issue(Guid familyId, RefreshTokenHash tokenHash, DateOnly lastUsedOn, DateTimeOffset absoluteExpiryUtc, bool adminSession)
 	{
-		return new DeviceSession(familyId, tokenHash, lastUsedOn, absoluteExpiryUtc);
+		return new DeviceSession(familyId, tokenHash, lastUsedOn, absoluteExpiryUtc, adminSession);
 	}
 
 	/// <summary>

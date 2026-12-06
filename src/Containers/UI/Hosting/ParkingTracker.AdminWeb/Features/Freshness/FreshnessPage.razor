@@ -1,0 +1,35 @@
+@page "/"
+@inherits AdminPageBase
+@using ParkingTracker.Contracts.Features.ParkingData
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Data freshness</RadzenText>
+<ErrorNotice Message="@ErrorMessage" />
+@if (areas is null)
+{
+    @if (IsLoading)
+    {
+        <p>Loading the areas...</p>
+    }
+}
+else
+{
+    <div class="board" id="freshnessBoard">
+        @foreach (var area in areas.Areas)
+        {
+            <RadzenCard class="area-card" data-area="@area.AreaCode">
+                <RadzenText TextStyle="TextStyle.H6" TagName="TagName.H2">@area.AreaCode <small>(@area.Kind)</small></RadzenText>
+                <RadzenDataGrid Data="area.Sources" TItem="FreshnessEntryResponse" AllowPaging="false" AllowSorting="false">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="Source" Property="Source" />
+                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="Status">
+                            <Template Context="source"><StatusBadge Status="@source.Status" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="Verified">
+                            <Template Context="source"><span title="@AgeText.Stamp(source.VerifiedAt)">@AgeText.Of(source.VerifiedAt, Clock.GetUtcNow())</span></Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        }
+    </div>
+}
+<RadzenButton Text="Reload" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Click="ReloadAsync" Disabled="IsLoading" />

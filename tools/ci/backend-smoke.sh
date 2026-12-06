@@ -7,8 +7,9 @@
 #                                            subject hash key and the profile keys as provision.sh makes them, and the
 #                                            `web` and `parking-tracker-egress` networks
 #   backend-smoke.sh start                   PostgreSQL, deploy/sql/roles.sql, the migrator, deploy/sql/grants.sql, then the
-#                                            API and the jobs host; needs PT_SECRETS, API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, MIGRATOR_IMAGE
-#                                            and RELEASE in the environment
+#                                            API, the jobs host, the shadow host and the admin web app; needs PT_SECRETS,
+#                                            API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, ADMIN_IMAGE, MIGRATOR_IMAGE and RELEASE in the
+#                                            environment
 #   backend-smoke.sh check <curl image>      from a container on `web`, as the shared Caddy reaches the API:
 #                                            /health/live and /health/ready 200, /scalar and /swagger 404, and
 #                                            /health/live 200 with a forged X-Forwarded-For and no proxy key, GET /api/v1/me 401
@@ -16,7 +17,11 @@
 #                                            as the less-privileged database role, so a missing grant fails here); then the
 #                                            jobs host: running, a Hangfire server with a heartbeat, the
 #                                            24 recurring jobs registered, the 20 areas seeded, no open port, and the
-#                                            database roles and their rights as designed
+#                                            database roles and their rights as designed; then the admin web app (S8):
+#                                            /health/ready 200, an anonymous GET / is a 302 to accounts.google.com, an
+#                                            anonymous /jobs is not 200, the security headers are on /, and pt_admin_hangfire
+#                                            reads the hangfire schema, cannot write it and has no right on the application
+#                                            tables (dummy Google client values are written by `prepare`)
 # Exit code 0 on success; 1 with an ::error:: line otherwise. Uses sudo for chown, as GitHub's runners allow.
 set -euo pipefail
 
@@ -36,23 +41,31 @@ write_secret() {
 }
 
 prepare() {
-	local dir=$1 owner_password api_password jobs_password shadow_password
+	local dir=$1 owner_password api_password jobs_password shadow_password admin_hangfire_password
 	install -d -m 755 "$dir/postgres" "$dir/app"
 	owner_password=$(openssl rand -hex 16)
 	api_password=$(openssl rand -hex 16)
 	jobs_password=$(openssl rand -hex 16)
 	shadow_password=$(openssl rand -hex 16)
+	admin_hangfire_password=$(openssl rand -hex 16)
 	write_secret "$dir/postgres/postgres_password" "$POSTGRES_UID" "$(openssl rand -hex 16)"
 	write_secret "$dir/postgres/pt_owner_password" "$POSTGRES_UID" "$owner_password"
 	write_secret "$dir/postgres/pt_api_password" "$POSTGRES_UID" "$api_password"
 	write_secret "$dir/postgres/pt_jobs_password" "$POSTGRES_UID" "$jobs_password"
 	write_secret "$dir/postgres/pt_shadow_password" "$POSTGRES_UID" "$shadow_password"
+	write_secret "$dir/postgres/pt_admin_hangfire_password" "$POSTGRES_UID" "$admin_hangfire_password"
 	write_secret "$dir/app/migrator_connection" "$DOTNET_APP_UID" \
 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_owner;Password=$owner_password;Maximum Pool Size=2"
 	write_secret "$dir/app/api_connection" "$DOTNET_APP_UID" \
 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_api;Password=$api_password;Maximum Pool Size=10"
 	write_secret "$dir/app/jobs_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_jobs;Password=$jobs_password;Maximum Pool Size=4"
 	write_secret "$dir/app/shadow_connection" "$DOTNET_APP_UID" 		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_shadow;Password=$shadow_password;Maximum Pool Size=2"
+	write_secret "$dir/app/admin_hangfire_connection" "$DOTNET_APP_UID" \
+		"Host=postgres;Port=5432;Database=parkingdata;Username=pt_admin_hangfire;Password=$admin_hangfire_password;Maximum Pool Size=3"
+	# Dummy Google Web client values: the admin app refuses to start without them. They are never sent to Google: the first challenge only
+	# fetches Google's public discovery document, and the redirect to accounts.google.com is answered by the app itself.
+	write_secret "$dir/app/admin_oidc_client_id" "$DOTNET_APP_UID" "smoke-client.apps.googleusercontent.com"
+	write_secret "$dir/app/admin_oidc_client_secret" "$DOTNET_APP_UID" "$(openssl rand -hex 16)"
 	write_secret "$dir/app/deadman_refresh_region_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_roadworks_url" "$DOTNET_APP_UID" ""
 	write_secret "$dir/app/deadman_refresh_bruxelles_url" "$DOTNET_APP_UID" ""
@@ -84,7 +97,7 @@ run_sql() {
 }
 
 start() {
-	: "${PT_SECRETS:?}" "${API_IMAGE:?}" "${JOBS_IMAGE:?}" "${SHADOW_IMAGE:?}" "${MIGRATOR_IMAGE:?}" "${RELEASE:?}"
+	: "${PT_SECRETS:?}" "${API_IMAGE:?}" "${JOBS_IMAGE:?}" "${SHADOW_IMAGE:?}" "${ADMIN_IMAGE:?}" "${MIGRATOR_IMAGE:?}" "${RELEASE:?}"
 	compose up -d --wait postgres || error "PostgreSQL did not become healthy"
 	run_sql deploy/sql/roles.sql postgres ""
 	compose --profile migrate run --rm migrator || error "the migrator failed"
@@ -92,7 +105,7 @@ start() {
 	# Both steps run again, as on the second deployment, to prove they stay idempotent.
 	run_sql deploy/sql/roles.sql postgres " on its second run"
 	run_sql deploy/sql/grants.sql parkingdata " on its second run"
-	compose up -d --no-deps api jobs shadow || error "the API, the jobs host or the shadow host did not start"
+	compose up -d --no-deps api jobs shadow admin || error "the API, the jobs host, the shadow host or the admin web app did not start"
 }
 
 # Runs one query on the parking database as the superuser and prints the single value.
@@ -139,18 +152,75 @@ check_shadow() {
 }
 
 expect_status() {
-	local curl_image=$1 path=$2 expected=$3 status="" tries=0
+	local curl_image=$1 path=$2 expected=$3 status="" tries=0 target=${SMOKE_TARGET:-parking-api:8080}
 	shift 3
-	# The API answers inside the Docker network without TLS, as the shared Caddy reaches it in production (TLS ends at
+	# The API (and the admin app, with SMOKE_TARGET) answers inside the Docker network without TLS, as the shared Caddy reaches it in production (TLS ends at
 	# Caddy, ADR-0028); curl uses that protocol for an address without a scheme.
 	while ((tries < 30)); do
 		status=$(docker run --rm --network web "$curl_image" -s -o /dev/null -w '%{response_code}' --max-time 5 \
-			"$@" "parking-api:8080$path" || true)
+			"$@" "$target$path" || true)
 		[[ $status == "$expected" ]] && { echo "$path -> $status"; return 0; }
 		tries=$((tries + 1))
 		sleep 2
 	done
 	error "$path answered $status, expected $expected"
+}
+
+# Runs psql as pt_admin_hangfire inside the postgres container, over TCP so that the password is checked, and prints its
+# standard output and error together.
+as_admin_hangfire() {
+	# The command runs in the container's shell, so its variables must stay unexpanded here.
+	# shellcheck disable=SC2016
+	compose exec -T postgres sh -c \
+		'PGPASSWORD=$(cat /run/secrets/pt_admin_hangfire_password) psql -h postgres -U pt_admin_hangfire -d parkingdata -tA -c "$1" 2>&1' _ "$1"
+}
+
+check_admin() {
+	local curl_image=$1 container headers
+	container=$(compose ps -q admin)
+	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the admin web app is not running"
+	[[ -z $(docker port "$container") ]] || error "the admin web app publishes a port"
+	export SMOKE_TARGET=parking-admin:8080
+	expect_status "$curl_image" /health/live 200
+	expect_status "$curl_image" /health/ready 200
+	# Anonymous visitors are sent to Google; nothing of the app is served to them. The headers are on the redirect too.
+	expect_status "$curl_image" / 302
+	headers=$(docker run --rm --network web "$curl_image" -s -D - -o /dev/null --max-time 5 "$SMOKE_TARGET/") || error "GET / on the admin web app failed"
+	grep -iq '^location: https://accounts\.google\.com/' <<<"$headers" || error "an anonymous GET / is not redirected to accounts.google.com: $headers"
+	grep -iq '^strict-transport-security:' <<<"$headers" || error "the admin web app sends no Strict-Transport-Security"
+	grep -iq "^content-security-policy:.*frame-ancestors 'none'" <<<"$headers" || error "the admin web app sends no CSP with frame-ancestors 'none'"
+	grep -iq '^x-content-type-options: *nosniff' <<<"$headers" || error "the admin web app sends no X-Content-Type-Options: nosniff"
+	grep -iq '^referrer-policy: *no-referrer' <<<"$headers" || error "the admin web app sends no Referrer-Policy: no-referrer"
+	grep -iq '^permissions-policy:' <<<"$headers" || error "the admin web app sends no Permissions-Policy"
+	local jobs_status
+	jobs_status=$(docker run --rm --network web "$curl_image" -s -o /dev/null -w '%{response_code}' --max-time 5 "$SMOKE_TARGET/jobs" || true)
+	[[ $jobs_status != 200 && $jobs_status =~ ^(302|401|403)$ ]] || error "an anonymous /jobs answered $jobs_status, expected 302, 401 or 403"
+	echo "/jobs (anonymous) -> $jobs_status"
+	local path
+	for path in /jobs/stats /jobs/jobs/enqueued; do
+		jobs_status=$(docker run --rm --network web "$curl_image" -s -o /dev/null -w '%{response_code}' --max-time 5 "$SMOKE_TARGET$path" || true)
+		[[ $jobs_status =~ ^(302|401|403)$ ]] || error "an anonymous $path answered $jobs_status, expected 302, 401 or 403"
+		echo "$path (anonymous) -> $jobs_status"
+	done
+	unset SMOKE_TARGET
+	check_admin_role
+}
+
+# The admin app's database role reads the Hangfire schema (the pages of the dashboard) and nothing else.
+check_admin_role() {
+	local output
+	output=$(as_admin_hangfire "SELECT (SELECT count(*) FROM hangfire.server) + (SELECT count(*) FROM hangfire.job) + (SELECT count(*) FROM hangfire.state) + (SELECT count(*) FROM hangfire.hash) + (SELECT count(*) FROM hangfire.set) + (SELECT count(*) FROM hangfire.counter) >= 0") \
+		|| error "pt_admin_hangfire cannot read the hangfire schema: $output"
+	[[ $output == t ]] || error "pt_admin_hangfire cannot read the hangfire schema: $output"
+	if output=$(as_admin_hangfire "INSERT INTO hangfire.job DEFAULT VALUES"); then
+		error "pt_admin_hangfire could insert into hangfire.job"
+	fi
+	grep -q 'permission denied' <<<"$output" || error "the insert into hangfire.job failed for another reason than the missing right: $output"
+	echo "pt_admin_hangfire cannot write hangfire.job -> permission denied"
+	expect_query "pt_admin_hangfire cannot update the hangfire schema" "SELECT has_table_privilege('pt_admin_hangfire', 'hangfire.job', 'UPDATE') OR has_table_privilege('pt_admin_hangfire', 'hangfire.job', 'DELETE')" f
+	expect_query "pt_admin_hangfire has no right on a table of the application" "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'shadow') AND tableowner = 'pt_owner' AND has_table_privilege('pt_admin_hangfire', format('%I.%I', schemaname, tablename), 'SELECT,INSERT,UPDATE,DELETE')" 0
+	expect_query "pt_admin_hangfire cannot create in public or read the shadow schema" "SELECT has_schema_privilege('pt_admin_hangfire', 'public', 'CREATE') OR has_schema_privilege('pt_admin_hangfire', 'shadow', 'USAGE')" f
+	expect_query "pt_admin_hangfire has no right on the representative application tables" "SELECT bool_or(has_table_privilege('pt_admin_hangfire', format('public.%I', t), 'SELECT,INSERT')) FROM unnest(ARRAY['coverage_areas', 'refresh_runs', 'device_sessions']) AS t" f
 }
 
 check() {
@@ -169,6 +239,7 @@ check() {
 	expect_status "$curl_image" /health/data 503
 	check_jobs
 	check_shadow
+	check_admin "$curl_image"
 }
 
 case "${1:-}" in

@@ -1,0 +1,53 @@
+@page "/runs"
+@inherits AdminPageBase
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Refresh runs</RadzenText>
+<RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.End" Wrap="FlexWrap.Wrap" class="filter-bar">
+    <label>Area
+        <RadzenTextBox id="runsArea" @bind-Value="area" Placeholder="all areas" aria-label="Area" />
+    </label>
+    <label>Status
+        <RadzenDropDown id="runsStatus" TValue="string" @bind-Value="status" Data="Statuses" AllowClear="true" Placeholder="any status" aria-label="Status" />
+    </label>
+    <label>From
+        <RadzenDatePicker id="runsFrom" TValue="DateTime?" @bind-Value="from" DateFormat="yyyy-MM-dd" aria-label="From" />
+    </label>
+    <label>To
+        <RadzenDatePicker id="runsTo" TValue="DateTime?" @bind-Value="to" DateFormat="yyyy-MM-dd" aria-label="To" />
+    </label>
+    <RadzenButton id="runsSearch" Text="Search" Icon="search" ButtonStyle="ButtonStyle.Primary" Click="SearchAsync" Disabled="IsLoading" />
+</RadzenStack>
+<ErrorNotice Message="@ErrorMessage" />
+@if (runs is not null)
+{
+    <RadzenDataGrid id="runsTable" Data="runs.Runs" TItem="RefreshRunResponse" AllowPaging="false" AllowSorting="false">
+        <Columns>
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Area" Property="AreaCode" />
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Job" Property="Job" />
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Trigger" Property="Trigger" />
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Status">
+                <Template Context="run"><StatusBadge Status="@run.Status" /></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Started">
+                <Template Context="run">@AgeText.Stamp(run.StartedAt)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Finished">
+                <Template Context="run">@AgeText.Stamp(run.FinishedAt)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Failure">
+                <Template Context="run">@(run.FailureCode ?? "-")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RefreshRunResponse" Title="Details">
+                <Template Context="run"><a href="runs/@run.Id">Open</a></Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.Center" class="pager">
+        <RadzenButton id="runsPrevious" Text="Previous" Icon="chevron_left" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Click="PreviousAsync" Disabled="@(IsLoading || runs.Page <= 1)" />
+        <span id="runsPage">Page @runs.Page of @PageCount (@runs.Total runs)</span>
+        <RadzenButton id="runsNext" Text="Next" Icon="chevron_right" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Click="NextAsync" Disabled="@(IsLoading || runs.Page >= PageCount)" />
+    </RadzenStack>
+}
+else if (IsLoading)
+{
+    <p>Loading the runs...</p>
+}

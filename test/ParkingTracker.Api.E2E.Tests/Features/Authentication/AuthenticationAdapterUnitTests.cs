@@ -54,14 +54,24 @@ public sealed class AuthenticationAdapterUnitTests
 	}
 
 	/// <summary>
-	/// Creates the issuer of a test with the given allow-list.
+	/// Creates the issuer of a test.
 	/// </summary>
 	/// <param name="ring">The signing keys.</param>
-	/// <param name="admins">The allow-list.</param>
 	/// <returns>The issuer.</returns>
-	private static AccessTokenIssuer NewIssuer(SigningKeyRing ring, AdminAllowList admins)
+	private static AccessTokenIssuer NewIssuer(SigningKeyRing ring)
 	{
-		return new AccessTokenIssuer(ring, Options.Create(new TokenOptions { Issuer = "https://api.test.example" }), admins);
+		return new AccessTokenIssuer(ring, Options.Create(new TokenOptions { Issuer = "https://api.test.example" }));
+	}
+
+	/// <summary>
+	/// Creates the policy of a test over an allow-list and the admin audiences.
+	/// </summary>
+	/// <param name="subjects">The subjects of the allow-list, one per line.</param>
+	/// <param name="adminAudiences">The admin audiences.</param>
+	/// <returns>The policy.</returns>
+	private static AdminSessionPolicy NewPolicy(string? subjects, params string[] adminAudiences)
+	{
+		return new AdminSessionPolicy(NewAdmins(subjects), Options.Create(new GoogleAuthenticationOptions { AdminAudiences = adminAudiences }));
 	}
 	#endregion
 
@@ -109,13 +119,13 @@ public sealed class AuthenticationAdapterUnitTests
 	{
 		var pem = ApiSecrets.NewSigningKeyPem();
 		using var ring = new SigningKeyRing(new SigningKeyOptions { Current = pem });
-		var issuer = NewIssuer(ring, NewAdmins(null));
+		var issuer = NewIssuer(ring);
 		var accountId = UserAccountId.New();
 		var familyId = Guid.NewGuid();
 		var now = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
 		using var key = AccessTokenForger.ReadKey(pem);
 
-		var issued = issuer.Issue(accountId, SubjectHash.Create(NewHasher().Hash("google-driver-1")).Value, familyId, now);
+		var issued = issuer.Issue(accountId, familyId, false, now);
 
 		var token = new JsonWebTokenHandler().ReadJsonWebToken(issued.Token);
 		token.Alg.Should().Be("ES256");
@@ -131,21 +141,39 @@ public sealed class AuthenticationAdapterUnitTests
 	}
 
 	/// <summary>
-	/// Verifies that the role claim is written for a listed subject only.
+	/// Verifies that the role claim is written for an admin session only.
 	/// </summary>
 	[Fact]
-	public void AccessTokenIssuer_Issue_ShouldWriteTheAdminRoleOnlyForAListedSubject()
+	public void AccessTokenIssuer_Issue_ShouldWriteTheAdminRoleOnlyForAnAdminSession()
 	{
 		using var ring = new SigningKeyRing(new SigningKeyOptions { Current = ApiSecrets.NewSigningKeyPem() });
-		var issuer = NewIssuer(ring, NewAdmins($"other\n{AdminSubject}\n"));
-		var listed = SubjectHash.Create(NewHasher().Hash(AdminSubject)).Value;
-		var unlisted = SubjectHash.Create(NewHasher().Hash("google-driver-1")).Value;
+		var issuer = NewIssuer(ring);
 
-		var admin = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(UserAccountId.New(), listed, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
-		var driver = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(UserAccountId.New(), unlisted, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
+		var admin = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(UserAccountId.New(), Guid.NewGuid(), true, DateTimeOffset.UtcNow).Token);
+		var driver = new JsonWebTokenHandler().ReadJsonWebToken(issuer.Issue(UserAccountId.New(), Guid.NewGuid(), false, DateTimeOffset.UtcNow).Token);
 
 		admin.GetClaim(AccessTokenIssuer.RoleClaim).Value.Should().Be(AccessTokenIssuer.AdminRole);
 		driver.TryGetClaim(AccessTokenIssuer.RoleClaim, out _).Should().BeFalse();
+	}
+	#endregion
+
+	#region Admin Session Policy Tests
+	/// <summary>
+	/// Verifies that a session is an admin session only for a listed subject and an admin audience together: a listed subject on
+	/// the phone's audience, an unlisted subject on the admin audience and an empty audience list all give none.
+	/// </summary>
+	[Fact]
+	public void AdminSessionPolicy_ListedSubjectAndAdminAudience_ShouldBeTheOnlyAdminSession()
+	{
+		var policy = NewPolicy($"other\n{AdminSubject}\n", TestGoogleIssuer.AdminAudience);
+		var withoutAudiences = NewPolicy(AdminSubject);
+		var listed = SubjectHash.Create(NewHasher().Hash(AdminSubject)).Value;
+		var unlisted = SubjectHash.Create(NewHasher().Hash("google-driver-1")).Value;
+
+		policy.IsAdminSession(listed, TestGoogleIssuer.AdminAudience).Should().BeTrue();
+		policy.IsAdminSession(listed, TestGoogleIssuer.Audience).Should().BeFalse("the phone client never starts an admin session");
+		policy.IsAdminSession(unlisted, TestGoogleIssuer.AdminAudience).Should().BeFalse("the subject is not on the allow-list");
+		withoutAudiences.IsAdminSession(listed, TestGoogleIssuer.AdminAudience).Should().BeFalse("no admin audience is configured");
 	}
 	#endregion
 
@@ -245,8 +273,8 @@ public sealed class AuthenticationAdapterUnitTests
 		using var both = new SigningKeyRing(new SigningKeyOptions { Current = currentPem, Previous = previousPem });
 		using var onlyPrevious = new SigningKeyRing(new SigningKeyOptions { Previous = previousPem });
 
-		var signedByBoth = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(both, options, NewAdmins(null)).Issue(UserAccountId.New(), SubjectHash.Create(NewHasher().Hash("s")).Value, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
-		var signedByOnlyPrevious = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(onlyPrevious, options, NewAdmins(null)).Issue(UserAccountId.New(), SubjectHash.Create(NewHasher().Hash("s")).Value, Guid.NewGuid(), DateTimeOffset.UtcNow).Token);
+		var signedByBoth = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(both, options).Issue(UserAccountId.New(), Guid.NewGuid(), false, DateTimeOffset.UtcNow).Token);
+		var signedByOnlyPrevious = new JsonWebTokenHandler().ReadJsonWebToken(new AccessTokenIssuer(onlyPrevious, options).Issue(UserAccountId.New(), Guid.NewGuid(), false, DateTimeOffset.UtcNow).Token);
 		var oldToken = AccessTokenForger.Create(previousKey, "someone");
 		var validation = await new JsonWebTokenHandler().ValidateTokenAsync(oldToken, new Microsoft.IdentityModel.Tokens.TokenValidationParameters
 		{
@@ -280,8 +308,33 @@ public sealed class AuthenticationAdapterUnitTests
 		fresh.IsSuccess.Should().BeTrue();
 		fresh.Value.Subject.Should().Be("sub-1");
 		fresh.Value.Nonce.Should().Be("nonce-1");
+		fresh.Value.Audience.Should().Be(TestGoogleIssuer.Audience);
 		justExpired.IsSuccess.Should().BeTrue("one minute of skew is allowed");
 		longExpired.Error.Code.Should().Be(SignInFailureReason.TokenLifetime);
+	}
+
+	/// <summary>
+	/// Verifies that a token issued to an admin audience is accepted and reports it, that a list in <c>aud</c> reports the
+	/// <c>azp</c> client, and that an admin audience that is not configured is refused.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GoogleValidator_AdminAudienceAndAudienceList_ShouldReportTheClientOfTheToken()
+	{
+		using var issuer = new TestGoogleIssuer();
+		var withAdmin = NewValidator(issuer.CreateConfigurationManager(), TestGoogleIssuer.AdminAudience);
+		var withoutAdmin = NewValidator(issuer.CreateConfigurationManager());
+		var asList = new[] { TestGoogleIssuer.AdminAudience, "another-client" };
+
+		var admin = await withAdmin.ValidateAsync(issuer.CreateIdToken("s", "n", audience: TestGoogleIssuer.AdminAudience));
+		var phone = await withAdmin.ValidateAsync(issuer.CreateIdToken("s", "n"));
+		var list = await withAdmin.ValidateAsync(issuer.CreateIdToken("s", "n", audience: TestGoogleIssuer.AdminAudience, audienceList: asList));
+		var refused = await withoutAdmin.ValidateAsync(issuer.CreateIdToken("s", "n", audience: TestGoogleIssuer.AdminAudience));
+
+		admin.Value.Audience.Should().Be(TestGoogleIssuer.AdminAudience);
+		phone.Value.Audience.Should().Be(TestGoogleIssuer.Audience);
+		list.Value.Audience.Should().Be(TestGoogleIssuer.AdminAudience, "a list does not say which client asked, so azp does");
+		refused.Error.Code.Should().Be(SignInFailureReason.TokenAudience);
 	}
 
 	/// <summary>
@@ -369,10 +422,11 @@ public sealed class AuthenticationAdapterUnitTests
 	/// Builds a validator over a configuration manager, with the audience of the tests and the issuers of Google.
 	/// </summary>
 	/// <param name="manager">The source of the keys.</param>
+	/// <param name="adminAudiences">The admin audiences to accept.</param>
 	/// <returns>The validator.</returns>
-	private static GoogleIdTokenValidator NewValidator(IConfigurationManager<OpenIdConnectConfiguration> manager)
+	private static GoogleIdTokenValidator NewValidator(IConfigurationManager<OpenIdConnectConfiguration> manager, params string[] adminAudiences)
 	{
-		return new GoogleIdTokenValidator(manager, Options.Create(new GoogleAuthenticationOptions { Audiences = [TestGoogleIssuer.Audience] }));
+		return new GoogleIdTokenValidator(manager, Options.Create(new GoogleAuthenticationOptions { Audiences = [TestGoogleIssuer.Audience], AdminAudiences = adminAudiences }));
 	}
 	#endregion
 

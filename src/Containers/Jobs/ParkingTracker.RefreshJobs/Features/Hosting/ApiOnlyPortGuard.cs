@@ -8,7 +8,7 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Stands in for the ports of the account handlers that only the API host implements (the token issuer, the profile
+/// Purpose     : Stands in for the ports of the account handlers that only the API host implements (the token issuer, the admin session policy, the profile
 ///              cipher, the subject hasher and the Google validator). The use-case assembly registers those handlers for every host, so the container
 ///              check at build time needs a registration for each port; the jobs host never calls them, and a call fails loudly.
 /// </summary>
@@ -30,6 +30,7 @@ internal static class ApiOnlyPortGuard
 	internal static IServiceCollection AddApiOnlyPortGuards(this IServiceCollection services)
 	{
 		_ = services.AddSingleton<IAccessTokenIssuer, UnavailableAccessTokenIssuer>();
+		_ = services.AddSingleton<IAdminSessionPolicy, UnavailableAdminSessionPolicy>();
 		_ = services.AddSingleton<IProfileCipher, UnavailableProfileCipher>();
 		_ = services.AddSingleton<IGoogleIdTokenValidator, UnavailableGoogleIdTokenValidator>();
 		_ = services.AddSingleton<ISubjectHasher, UnavailableSubjectHasher>();
@@ -47,7 +48,23 @@ internal static class ApiOnlyPortGuard
 	{
 		#region IAccessTokenIssuer Implementation
 		/// <inheritdoc />
-		public IssuedAccessToken Issue(UserAccountId accountId, SubjectHash subjectHash, Guid familyId, DateTimeOffset now)
+		public IssuedAccessToken Issue(UserAccountId accountId, Guid familyId, bool adminSession, DateTimeOffset now)
+		{
+			throw new InvalidOperationException(Message);
+		}
+		#endregion
+	}
+
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : Stand-in for <see cref="IAdminSessionPolicy"/>.
+	/// </summary>
+	private sealed class UnavailableAdminSessionPolicy : IAdminSessionPolicy
+	{
+		#region IAdminSessionPolicy Implementation
+		/// <inheritdoc />
+		public bool IsAdminSession(SubjectHash subjectHash, string audience)
 		{
 			throw new InvalidOperationException(Message);
 		}

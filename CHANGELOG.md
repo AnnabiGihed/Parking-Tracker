@@ -12,6 +12,25 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The admin web app (stage S8), `ParkingTracker.AdminWeb`, a Blazor Server site with Radzen at
+  `admin.parking.pivotsoftwares.com`. The owner signs in with Google; only an account on the allow-list gets in, and the
+  session lives on the server for at most 8 hours. It shows the data freshness of every area, the open alerts (also as a
+  banner on every page), the refresh runs with their source fetches, the schedules of the refresh jobs (cron and enabled
+  flag, with Run now), the rejected datasets to approve or delete, and the health of the upstream sources. The read-only
+  Hangfire dashboard is at `/jobs` behind the same sign-in. Sign-in is rate-limited, the pages carry security headers
+  and a content security policy, and every call to the API sends the visitor's address along.
+- The deployment of the admin web app (stage S8): a fifth image, `parking-tracker-admin`, built, smoke-tested and
+  published by `backend.yml`; the Compose service `admin` (160 MB, read-only, networks `web` and `data`, the volume
+  `admin-keys` for its Data Protection keys); the Caddy site `admin.parking.pivotsoftwares.com` now forwards to it
+  instead of answering 503; and the database role `pt_admin_hangfire`, which can only read the `hangfire` schema, for
+  the read-only dashboard at `/jobs`. The Compose check lets only `postgres` and `admin` mount a volume. The smoke test
+  checks that the app sends anonymous visitors to Google, never serves `/jobs` to them, sends its security headers and
+  that the role cannot write. Before the merge, the owner creates the Google Web client, runs `provision.sh` from the
+  branch (new secrets: `pt_admin_hangfire_password`, `admin_hangfire_connection`, and the empty `admin_oidc_client_id`
+  and `admin_oidc_client_secret` to fill), puts the client ID into `Authentication:Google:AdminAudiences` and fills
+  `admin_subjects`; the runbook section "Admin web app" has the steps. Adding an admin now needs a restart of `api` and
+  `admin`, and a restart of `admin` signs the admins out.
+
 - The server's jobs host now refreshes the other 18 Brussels municipalities (stage S7). Each gets a daily refresh of
   its zones, spaces and address points, one after the other every 5 minutes from 02:50 to 04:15 (Brussels time); the
   start-up adds the missing areas, so the next start of the jobs host registers them without a migration. The 18 share
@@ -171,6 +190,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - The back button closes the menu or the open dialog instead of leaving the app.
 
 ### Security
+
+- A phone sign-in no longer carries the admin role, even for an account on the admin allow-list. Only a sign-in with an
+  ID token issued to the admin web client (the new setting `Authentication:Google:AdminAudiences`, empty until the
+  admin app exists) starts an admin session, and every refresh of that session keeps it (ADR-0038). Until the setting
+  is filled nobody can use the admin endpoints; the allow-list is still checked on every request. The setting may not
+  repeat an identifier of `Audiences`; the API refuses to start outside Development when it does. A new column,
+  `device_sessions.AdminSession`, is added by the migration `AddAdminSessions`; existing sessions stay non-admin.
 
 - The server's jobs host now reaches only HTTPS services on the internet. Firewall rules on its own outbound network
   keep it away from the server itself, the other applications on it and private addresses (ADR-0036). Each refresh job

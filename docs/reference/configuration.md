@@ -15,6 +15,7 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `Authentication:Google:MetadataAddress` | Google's OpenID Connect metadata address | no | Where the signing keys of Google are read; outside Development it must be Google's |
 | `Authentication:Google:ValidIssuers` | `accounts.google.com`, `https://accounts.google.com` | no | The issuers of a Google ID token; outside Development they must be Google's |
 | `Authentication:Google:Audiences` | none in `appsettings.json`; the production and the development Web clients in `appsettings.Production.json` | no | The Google client identifiers an ID token may be meant for; outside Development at least one is required |
+| `Authentication:Google:AdminAudiences` | empty in `appsettings.json`; `appsettings.Production.json` lists the admin Web client | no | The Google client identifiers of the admin web app. A token issued to one is accepted like one for `Audiences`, and only such a token can start an admin session (the `role` claim `admin`, with the allow-list). An identifier may not be in both lists; the start-up check refuses it outside Development. Empty means nobody can start an admin session (ADR-0038) |
 | `Tokens:Issuer` | `https://localhost`; `https://api.parking.pivotsoftwares.com` in Production | no | The issuer of the API access tokens; outside Development an https address |
 | `Tokens:SigningKeys:Current` | none | yes | The P-256 private key (PEM) that signs the access tokens; outside Development it is required |
 | `Tokens:SigningKeys:Previous` | empty | yes | The key of the rotation before, accepted for validation only; empty when there is none |
@@ -80,6 +81,26 @@ runs the comparison of the phone's engine on the live upstream and on the publis
 | `Shadow:LastHour` | `22` | no | The last hour, in the zone below, with a run |
 | `Shadow:TimeZone` | `Europe/Brussels` | no | The zone of the hours |
 | `Shadow:RunOnStart` | `false` | no | Runs once at start, before the schedule; for a check by hand, never in production |
+
+## Admin host (`ParkingTracker.AdminWeb`)
+
+The admin web app (S8, ADR-0017, ADR-0038) reads `appsettings.json` and the secret files like the API. Outside
+Development it refuses to start while the Google client or the Hangfire connection is missing, and names the key. It
+calls the API's admin endpoints; the API's own settings are in "Sections" above.
+
+| Key | Default | Secret | Meaning |
+| --- | --- | --- | --- |
+| `Authentication:Google:ClientId` | none | yes | The identifier of the Google Web client of the admin app (the server's `admin_oidc_client_id`). The same value goes into `Authentication:Google:AdminAudiences` of the API |
+| `Authentication:Google:ClientSecret` | none | yes | The secret of that client (the server's `admin_oidc_client_secret`) |
+| `Admin:Subjects` | empty | yes | The Google `sub` of each admin, one per line (the server's `admin_subjects` file, the same one the API reads); compared raw, never hashed. A change needs a restart of `api` and `admin`. Empty means nobody gets in |
+| `ReverseProxy:Key` | none | yes | The key the shared Caddy adds to every request (ADR-0029); forwarded headers are trusted only with it, and the app sends it to the API |
+| `ConnectionStrings:Hangfire` | none | yes | The PostgreSQL connection string of the role `pt_admin_hangfire` (the server's `admin_hangfire_connection`, pool 3, `CONNECTION LIMIT 3`), which can only read the `hangfire` schema; used by the read-only dashboard at `/jobs` and by `/health/ready` |
+| `AdminApi:BaseAddress` | `http://parking-api:8080/` in Compose | no | The internal address of the API; Caddy does not route `/api/v1/admin/*` from the internet |
+| `DataProtection:KeysPath` | `/keys` in Compose | no | The folder of the Data Protection keys, the volume `parking-tracker-admin-keys`; losing it signs the admins out |
+
+The server's secret files are mounted under `/run/secrets` with the names above (`Authentication__Google__ClientId`
+and so on); the admin service never receives the subject hash key, the signing keys, the profile keys or the API's
+connection string. The sessions and tokens of the admins are held in memory, so a restart signs them out.
 
 ## Development
 

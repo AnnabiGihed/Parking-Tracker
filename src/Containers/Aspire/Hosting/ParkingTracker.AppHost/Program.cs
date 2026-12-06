@@ -10,8 +10,11 @@ namespace ParkingTracker.AppHost;
 ///              the server runs), the database "parkingdata", a one-shot migration through <c>dotnet ef database update</c> that the
 ///              API and the jobs host wait for (hosts never migrate), the API with a link to its Scalar reference, and the jobs host
 ///              (Hangfire, the outbox drain). Locally the connection is the superuser of the container, so the jobs host creates the
-///              hangfire schema itself; on the server roles.sql creates it for the role pt_jobs (ADR-0035). The database password is
-///              a generated parameter kept in the user secrets of this project, so the data volume keeps working across restarts.
+///              hangfire schema itself; on the server roles.sql creates it for the role pt_jobs (ADR-0035). The admin web app (S8) is
+///              wired to the API (it finds it as "api" through service discovery) and to the database as its Hangfire connection, which
+///              reads the dashboard schema the jobs host writes, so it waits for the jobs host. Its Google client ID and secret, and the
+///              allow-list, are user secrets of its own project; the API needs the admin client ID in its AdminAudiences. The database
+///              password is a generated parameter kept in the user secrets of this project, so the data volume keeps working across restarts.
 /// </summary>
 public static class Program
 {
@@ -20,6 +23,11 @@ public static class Program
 	/// The connection name the API and the migration read: <c>ConnectionStrings:ParkingData</c>.
 	/// </summary>
 	private const string ConnectionName = "ParkingData";
+
+	/// <summary>
+	/// The connection name the admin web app reads for the Hangfire dashboard: <c>ConnectionStrings:Hangfire</c>.
+	/// </summary>
+	private const string HangfireConnectionName = "Hangfire";
 
 	/// <summary>
 	/// The project that owns the migrations, relative to the repository root.
@@ -62,14 +70,20 @@ public static class Program
 			.WithReference(parkingData, connectionName: ConnectionName)
 			.WaitFor(parkingData);
 
-		_ = builder.AddProject<Projects.ParkingTracker_ApiService>("api")
+		var api = builder.AddProject<Projects.ParkingTracker_ApiService>("api")
 			.WithReference(parkingData, connectionName: ConnectionName)
 			.WaitForCompletion(migrate)
 			.WithUrlForEndpoint("https", endpoint => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
 
-		_ = builder.AddProject<Projects.ParkingTracker_RefreshJobs>("jobs")
+		var jobs = builder.AddProject<Projects.ParkingTracker_RefreshJobs>("jobs")
 			.WithReference(parkingData, connectionName: ConnectionName)
 			.WaitForCompletion(migrate);
+
+		_ = builder.AddProject<Projects.ParkingTracker_AdminWeb>("admin")
+			.WithReference(api)
+			.WithReference(parkingData, connectionName: HangfireConnectionName)
+			.WaitFor(api)
+			.WaitFor(jobs);
 
 		_ = builder.AddProject<Projects.ParkingTracker_ShadowCompare>("shadow")
 			.WithReference(parkingData, connectionName: ConnectionName)

@@ -385,9 +385,9 @@ image_variables_of() {
 }
 
 repository_image_variables() {
-	[[ $(image_variables_of "$SERVER_DIR/../compose.yaml") == "API_IMAGE JOBS_IMAGE SHADOW_IMAGE MIGRATOR_IMAGE " ]]
+	[[ $(image_variables_of "$SERVER_DIR/../compose.yaml") == "API_IMAGE JOBS_IMAGE SHADOW_IMAGE ADMIN_IMAGE MIGRATOR_IMAGE " ]]
 }
-check "release_image_variables finds the API, jobs and migrator images of the repository compose.yaml" accept repository_image_variables
+check "release_image_variables finds the API, jobs, shadow, admin and migrator images of the repository compose.yaml" accept repository_image_variables
 
 pre_s6_image_variables() {
 	cat >"$fixture_dir/pre-s6.yaml" <<'YAML'
@@ -571,11 +571,12 @@ provision_database_secrets_scenario() {
 		app=$SECRETS_DIR/app
 		grep -q "Username=pt_jobs;Password=$(cat "$SECRETS_DIR/postgres/pt_jobs_password");Maximum Pool Size=4$" "$app/jobs_connection"
 		grep -q "Username=pt_shadow;" "$app/shadow_connection"
+		grep -q "Username=pt_admin_hangfire;Password=$(cat "$SECRETS_DIR/postgres/pt_admin_hangfire_password");Maximum Pool Size=3$" "$app/admin_hangfire_connection"
 		grep -q "Username=pt_api;.*Maximum Pool Size=10$" "$app/api_connection"
-		for name in pt_jobs_password pt_shadow_password; do
+		for name in pt_jobs_password pt_shadow_password pt_admin_hangfire_password; do
 			grep -q "^999:999 $SECRETS_DIR/postgres/$name\." "$work/chown.log"
 		done
-		for name in jobs_connection shadow_connection; do
+		for name in jobs_connection shadow_connection admin_hangfire_connection; do
 			grep -q "^1654:1654 $app/$name\." "$work/chown.log"
 		done
 		before=$(cat "$SECRETS_DIR"/postgres/* | sha256sum)
@@ -585,7 +586,7 @@ provision_database_secrets_scenario() {
 	rm -rf "$work"
 	return "$status"
 }
-check "provision.sh writes the jobs and shadow connection strings with owner 1654, keeps the passwords on a rerun" accept provision_database_secrets_scenario
+check "provision.sh writes the jobs, shadow and admin Hangfire connection strings with owner 1654, keeps the passwords on a rerun" accept provision_database_secrets_scenario
 
 provision_dead_man_files_scenario() {
 	local work status=0
@@ -648,6 +649,31 @@ provision_admin_subjects_scenario() {
 	return "$status"
 }
 check "provision.sh creates an empty admin_subjects once and never overwrites it" accept provision_admin_subjects_scenario
+
+provision_admin_oidc_scenario() {
+	local work status=0
+	work=$(mktemp -d)
+	provision_copy "$work"
+	bash -c '
+		set -euo pipefail
+		source "$1/provision.sh"
+		chown() { :; }
+		app=$SECRETS_DIR/app
+		mkdir -p "$app"
+		create_admin_oidc_files >/dev/null
+		for name in admin_oidc_client_id admin_oidc_client_secret; do
+			[[ -e $app/$name && ! -s $app/$name ]]
+		done
+		write_secret "$app/admin_oidc_client_id" 1654 "client-1.apps.googleusercontent.com"
+		write_secret "$app/admin_oidc_client_secret" 1654 "secret-1"
+		create_admin_oidc_files >/dev/null
+		[[ $(cat "$app/admin_oidc_client_id") == "client-1.apps.googleusercontent.com" ]]
+		[[ $(cat "$app/admin_oidc_client_secret") == "secret-1" ]]
+	' _ "$work" || status=$?
+	rm -rf "$work"
+	return "$status"
+}
+check "provision.sh creates the empty admin OIDC client files once and never overwrites them" accept provision_admin_oidc_scenario
 
 # --- S6 PR 7a: the egress firewall and the dead-man files ---
 

@@ -26,13 +26,12 @@ ACCEPTED_SERVICE = {
     "cap_drop": ["ALL"],
     "security_opt": ["no-new-privileges:true"],
     "networks": {"data": None, "web": {"aliases": ["parking-api"]}},
-    "volumes": [{"type": "volume", "source": "pgdata", "target": "/var/lib/postgresql/data", "volume": {}}],
     "tmpfs": ["/tmp"],
 }
 ACCEPTED_CONFIG = {
     "name": "parking-tracker",
     "services": {"api": ACCEPTED_SERVICE},
-    "volumes": {"pgdata": {"name": "parking-tracker-pgdata"}},
+    "volumes": {"pgdata": {"name": "parking-tracker-pgdata"}, "admin-keys": {"name": "parking-tracker-admin-keys"}},
     "networks": {
         "data": {"name": "parking-tracker_data", "ipam": {}, "internal": True},
         "web": {"name": "web", "ipam": {}, "external": True},
@@ -41,6 +40,12 @@ ACCEPTED_CONFIG = {
     "x-hardened": {"read_only": True},
 }
 JOBS_SERVICE = {**ACCEPTED_SERVICE, "networks": {"data": None, "egress": None}}
+ADMIN_SERVICE = {
+    **ACCEPTED_SERVICE,
+    "image": "ghcr.io/annabigihed/parking-tracker-admin@sha256:" + "0" * 64,
+    "networks": {"data": None, "web": {"aliases": ["parking-admin"]}},
+    "volumes": [{"type": "volume", "source": "admin-keys", "target": "/keys", "volume": {}}],
+}
 EGRESS_CONFIG = {
     **ACCEPTED_CONFIG,
     "services": {"api": ACCEPTED_SERVICE, "jobs": JOBS_SERVICE},
@@ -106,6 +111,19 @@ class ServiceTests(unittest.TestCase):
             with self.subTest(source=source):
                 volumes = [{"type": "bind", "source": source, "target": "/mnt"}]
                 self.assertTrue(refused(config_with(volumes=volumes)))
+
+    def test_the_admin_service_with_its_keys_volume_is_accepted(self) -> None:
+        config = copy.deepcopy(ACCEPTED_CONFIG)
+        config["services"]["admin"] = copy.deepcopy(ADMIN_SERVICE)
+        self.assertEqual(pt_compose_check.config_findings(config), [])
+
+    def test_a_service_may_mount_only_its_own_volume(self) -> None:
+        for service, source in (("api", "pgdata"), ("api", "admin-keys"), ("admin", "pgdata"), ("jobs", "admin-keys")):
+            with self.subTest(service=service, source=source):
+                config = copy.deepcopy(ACCEPTED_CONFIG)
+                config["services"][service] = {**copy.deepcopy(ADMIN_SERVICE), "networks": {"data": None},
+                    "volumes": [{"type": "volume", "source": source, "target": "/mnt", "volume": {}}]}
+                self.assertTrue(refused(config))
 
     def test_a_volume_that_is_not_declared_by_the_project_is_refused(self) -> None:
         volumes = [{"type": "volume", "source": "raidmanager-prod_postgres-data", "target": "/mnt"}]
@@ -260,6 +278,7 @@ class RepositoryComposeFileTests(unittest.TestCase):
             self.skipTest("docker is not installed")
         env = dict(os.environ, PT_SECRETS=SECRETS, API_IMAGE="api@sha256:" + "0" * 64,
                    MIGRATOR_IMAGE="migrator@sha256:" + "0" * 64, JOBS_IMAGE="jobs@sha256:" + "0" * 64,
+                   SHADOW_IMAGE="shadow@sha256:" + "0" * 64, ADMIN_IMAGE="admin@sha256:" + "0" * 64,
                    RELEASE="sha-0123456789ab")
         result = subprocess.run(
             ["docker", "compose", "-f", str(DEPLOY_DIR / "compose.yaml"), "--profile", "migrate", "config",

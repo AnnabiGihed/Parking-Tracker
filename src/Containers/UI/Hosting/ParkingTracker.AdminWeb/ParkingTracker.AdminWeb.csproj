@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- Sign-in settings (Google client ID and secret) and the allow-list of a developer run live in the user secrets of this project, never in a file of the repository. -->
+    <UserSecretsId>6b1c9a34-52d7-4e0f-8a63-1f0e7d2c9b58</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ParkingTracker.AdminWeb.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Aspire\Defaults\ParkingTracker.ServiceDefaults\ParkingTracker.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\..\Core\ParkingTracker.Contracts\ParkingTracker.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Result and Error of every call to the admin API (Pivot.Framework only). -->
+    <PackageReference Include="Pivot.Framework.Domain" />
+    <!-- Sign-in with Google (code flow with PKCE); the version follows JwtBearer, which the API already pins. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <!-- Screens (ADR-0020 chose Radzen for the phone; the admin app uses the same library). -->
+    <PackageReference Include="Radzen.Blazor" />
+    <!-- The read-only dashboard at /jobs, on the storage the jobs host writes (ADR-0013, ADR-0035). -->
+    <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="Hangfire.PostgreSql" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+
+</Project>

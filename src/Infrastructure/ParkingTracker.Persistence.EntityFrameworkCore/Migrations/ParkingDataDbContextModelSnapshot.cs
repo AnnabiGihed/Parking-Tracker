@@ -64,6 +64,11 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AdminSession")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uuid");
 

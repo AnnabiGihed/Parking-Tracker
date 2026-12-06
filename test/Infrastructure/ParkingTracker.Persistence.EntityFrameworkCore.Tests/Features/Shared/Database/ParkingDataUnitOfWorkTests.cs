@@ -99,7 +99,7 @@ public sealed class ParkingDataUnitOfWorkTests
 		await using (var seed = CreateContext(database.ApiConnectionString))
 		{
 			var account = UserAccount.Create(Subject('a'), Start);
-			_ = account.StartSession(Token('1'), Start);
+			_ = account.StartSession(Token('1'), Start, adminSession: false);
 			id = account.Id;
 			await new UserAccountRepository(seed).AddAsync(account);
 			_ = await ParkingDataTestSupport.CreateUnitOfWork(seed).SaveChangesAsync();

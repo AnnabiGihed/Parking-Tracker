@@ -1,0 +1,34 @@
+@page "/alerts"
+@inherits AdminPageBase
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Alerts</RadzenText>
+<ErrorNotice Message="@ErrorMessage" />
+@if (alerts is null)
+{
+    @if (IsLoading)
+    {
+        <p>Loading the alerts...</p>
+    }
+}
+else if (alerts.Alerts.Count == 0)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Success" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="check_circle" role="status">No open alerts.</RadzenAlert>
+}
+else
+{
+    <RadzenDataGrid id="alertsTable" Data="alerts.Alerts" TItem="AdminAlertResponse" AllowPaging="false" AllowSorting="false">
+        <Columns>
+            <RadzenDataGridColumn TItem="AdminAlertResponse" Title="Kind">
+                <Template Context="alert"><span class="status-badge status-bad"><RadzenIcon Icon="warning" aria-hidden="true" /><span class="status-label">@alert.Kind</span></span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="AdminAlertResponse" Title="Area" Property="AreaCode" />
+            <RadzenDataGridColumn TItem="AdminAlertResponse" Title="Source or job">
+                <Template Context="alert">@(alert.Source ?? alert.Job ?? "-")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="AdminAlertResponse" Title="Detail" Property="Detail" />
+            <RadzenDataGridColumn TItem="AdminAlertResponse" Title="Since">
+                <Template Context="alert">@AgeText.Of(alert.Since, Clock.GetUtcNow())</Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+<RadzenButton Text="Reload" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Click="ReloadAsync" Disabled="IsLoading" />

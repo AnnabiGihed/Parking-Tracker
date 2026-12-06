@@ -44,22 +44,6 @@ public sealed class SignInHarness : IAsyncDisposable
 	public const string CurrentSessionRoute = "/api/v1/sessions/current";
 	#endregion
 
-	#region Constructors
-	/// <summary>
-	/// Initializes a new instance of the <see cref="SignInHarness"/> class.
-	/// </summary>
-	/// <param name="database">The migrated database.</param>
-	/// <param name="issuer">The test issuer.</param>
-	/// <param name="factory">The API under test.</param>
-	private SignInHarness(TestDatabase database, TestGoogleIssuer issuer, ApiFactory factory)
-	{
-		Database = database;
-		Issuer = issuer;
-		Factory = factory;
-		Client = factory.CreateClient();
-	}
-	#endregion
-
 	#region Properties
 	/// <summary>
 	/// Gets the migrated database.
@@ -80,6 +64,22 @@ public sealed class SignInHarness : IAsyncDisposable
 	/// Gets the client of the API.
 	/// </summary>
 	public HttpClient Client { get; }
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="SignInHarness"/> class.
+	/// </summary>
+	/// <param name="database">The migrated database.</param>
+	/// <param name="issuer">The test issuer.</param>
+	/// <param name="factory">The API under test.</param>
+	private SignInHarness(TestDatabase database, TestGoogleIssuer issuer, ApiFactory factory)
+	{
+		Database = database;
+		Issuer = issuer;
+		Factory = factory;
+		Client = factory.CreateClient();
+	}
 	#endregion
 
 	#region Factory Methods
@@ -148,11 +148,12 @@ public sealed class SignInHarness : IAsyncDisposable
 	/// Signs a subject in with a fresh nonce and a good ID token, and expects success.
 	/// </summary>
 	/// <param name="subject">The Google subject.</param>
+	/// <param name="audience">The client the ID token is issued to; the phone's client when omitted.</param>
 	/// <returns>The tokens.</returns>
-	public async Task<SessionResponse> SignInAsync(string subject)
+	public async Task<SessionResponse> SignInAsync(string subject, string audience = TestGoogleIssuer.Audience)
 	{
 		var nonce = await NewNonceAsync().ConfigureAwait(false);
-		var response = await ExchangeAsync(Issuer.CreateIdToken(subject, nonce)).ConfigureAwait(false);
+		var response = await ExchangeAsync(Issuer.CreateIdToken(subject, nonce, audience)).ConfigureAwait(false);
 		response.EnsureSuccessStatusCode();
 		return (await response.Content.ReadFromJsonAsync<SessionResponse>().ConfigureAwait(false))!;
 	}

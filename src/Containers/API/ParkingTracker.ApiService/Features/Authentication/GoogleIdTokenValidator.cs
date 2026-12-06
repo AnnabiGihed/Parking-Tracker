@@ -14,8 +14,9 @@ namespace ParkingTracker.ApiService.Features.Authentication;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Validates a Google ID token with the token handlers of Microsoft.IdentityModel (ADR-0014): signature against the
-///              keys of the metadata document, RS256 only, the configured issuers and audiences, expiry with one minute of skew,
-///              and the presence of the expiry, the subject and the nonce. The source of the keys is the injected configuration
+///              keys of the metadata document, RS256 only, the configured issuers and audiences (the phone's and the admin ones), expiry with one minute of skew,
+///              and the presence of the expiry, the subject and the nonce. The identity carries the audience of the token, which decides later
+///              whether the sign-in can start an admin session. The source of the keys is the injected configuration
 ///              manager, so a test replaces it with a static one holding a test key. A failure carries a reason code only, never the
 ///              token, a claim or the exception text.
 /// </summary>
@@ -31,6 +32,11 @@ public sealed class GoogleIdTokenValidator : IGoogleIdTokenValidator
 	/// The claim that carries the nonce.
 	/// </summary>
 	private const string NonceClaim = "nonce";
+
+	/// <summary>
+	/// The claim that carries the client the token was issued to when the audience is a list.
+	/// </summary>
+	private const string AuthorizedPartyClaim = "azp";
 	#endregion
 
 	#region Static Instances
@@ -99,7 +105,8 @@ public sealed class GoogleIdTokenValidator : IGoogleIdTokenValidator
 
 		return result.Claims.TryGetValue(JwtRegisteredClaimNames.Sub, out var subject) && subject is string { Length: > 0 } subjectText
 			&& result.Claims.TryGetValue(NonceClaim, out var nonce) && nonce is string { Length: > 0 } nonceText
-			? new GoogleIdentity(subjectText, nonceText)
+			&& AudienceOf(result.Claims) is { Length: > 0 } audience
+			? new GoogleIdentity(subjectText, nonceText, audience)
 			: Fail(SignInFailureReason.TokenClaims);
 	}
 	#endregion
@@ -134,7 +141,7 @@ public sealed class GoogleIdTokenValidator : IGoogleIdTokenValidator
 			ValidateIssuer = true,
 			ValidIssuers = [.. options.ValidIssuers],
 			ValidateAudience = true,
-			ValidAudiences = [.. options.Audiences.Where(audience => !string.IsNullOrWhiteSpace(audience))],
+			ValidAudiences = [.. options.Audiences.Concat(options.AdminAudiences).Where(audience => !string.IsNullOrWhiteSpace(audience))],
 			ValidateLifetime = true,
 			RequireExpirationTime = true,
 			ClockSkew = ClockSkew,
@@ -143,6 +150,18 @@ public sealed class GoogleIdTokenValidator : IGoogleIdTokenValidator
 			IssuerSigningKeys = configuration.SigningKeys,
 			ValidAlgorithms = [Algorithm],
 		};
+	}
+
+	/// <summary>
+	/// Reads the client the token was issued to: <c>aud</c> when it is one string, otherwise <c>azp</c>, because a list does not say
+	/// which of its clients asked for the token.
+	/// </summary>
+	/// <param name="claims">The claims of the validated token.</param>
+	/// <returns>The client identifier, or <see langword="null"/> when the token names none.</returns>
+	private static string? AudienceOf(IDictionary<string, object> claims)
+	{
+		var key = claims.TryGetValue(JwtRegisteredClaimNames.Aud, out var audience) && audience is string ? JwtRegisteredClaimNames.Aud : AuthorizedPartyClaim;
+		return claims.TryGetValue(key, out var value) ? value as string : null;
 	}
 
 	/// <summary>

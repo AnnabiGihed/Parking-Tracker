@@ -25,6 +25,11 @@ public sealed class TestGoogleIssuer : IDisposable
 	public const string Audience = "test-web-client.apps.googleusercontent.com";
 
 	/// <summary>
+	/// The client identifier of the admin web app, which the API is configured to accept as an admin audience in tests.
+	/// </summary>
+	public const string AdminAudience = "test-admin-client.apps.googleusercontent.com";
+
+	/// <summary>
 	/// The issuer Google signs with; the API checks it by name, whatever source the keys come from.
 	/// </summary>
 	public const string Issuer = "https://accounts.google.com";
@@ -88,6 +93,7 @@ public sealed class TestGoogleIssuer : IDisposable
 	/// <param name="issuer">The issuer; Google when omitted.</param>
 	/// <param name="expires">The expiry; one hour from now when omitted.</param>
 	/// <param name="signedByStranger">Whether to sign with a key the API does not know, under the key id of the test key.</param>
+	/// <param name="audienceList">Makes <c>aud</c> a list of these clients instead of the single <paramref name="audience"/>; the audience then goes in <c>azp</c>, as Google does.</param>
 	/// <returns>The signed token.</returns>
 	public string CreateIdToken(
 		string subject,
@@ -95,7 +101,8 @@ public sealed class TestGoogleIssuer : IDisposable
 		string audience = Audience,
 		string issuer = Issuer,
 		DateTimeOffset? expires = null,
-		bool signedByStranger = false)
+		bool signedByStranger = false,
+		IReadOnlyList<string>? audienceList = null)
 	{
 		var expiry = expires ?? DateTimeOffset.UtcNow.AddHours(1);
 		var claims = new Dictionary<string, object>(StringComparer.Ordinal) { ["sub"] = subject, ["email"] = "driver@example.test" };
@@ -104,10 +111,16 @@ public sealed class TestGoogleIssuer : IDisposable
 			claims["nonce"] = nonce;
 		}
 
+		if (audienceList is not null)
+		{
+			claims["aud"] = audienceList.ToArray();
+			claims["azp"] = audience;
+		}
+
 		var descriptor = new SecurityTokenDescriptor
 		{
 			Issuer = issuer,
-			Audience = audience,
+			Audience = audienceList is null ? audience : null,
 			IssuedAt = expiry.AddHours(-1).UtcDateTime,
 			NotBefore = expiry.AddHours(-1).UtcDateTime,
 			Expires = expiry.UtcDateTime,

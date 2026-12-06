@@ -46,6 +46,16 @@ class RenderBlockTests(unittest.TestCase):
         self.assertIn("header_up X-PT-Proxy-Key secret-key", rendered)
         self.assertIn("<title>Parking Tracker: privacy notice</title>", rendered)
 
+    def test_the_api_and_the_admin_app_both_get_the_proxy_key(self) -> None:
+        rendered = pt_caddy_block.render_block(
+            BLOCK_FILE.read_text(encoding="utf-8"), PAGE_FILE.read_text(encoding="utf-8"), "secret-key"
+        )
+        self.assertEqual(2, rendered.count("header_up X-PT-Proxy-Key secret-key"))
+        admin_block = rendered.split("admin.parking.pivotsoftwares.com {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("reverse_proxy parking-admin:8080", admin_block)
+        self.assertIn("header_up X-PT-Proxy-Key secret-key", admin_block)
+        self.assertNotIn("not available yet", rendered)
+
     def test_braces_are_escaped_so_caddy_does_not_expand_them(self) -> None:
         self.assertEqual("a \\{b\\} c", pt_caddy_block.escape_page("a {b} c\n"))
 
@@ -66,11 +76,12 @@ class RenderBlockTests(unittest.TestCase):
         merged = pt_caddy_block.merge_block(current, f"{BEGIN}\nnew\n{END}\n", BEGIN, END)
         self.assertEqual(f"first {{\n}}\n\n{BEGIN}\nnew\n{END}\nlast {{\n}}\n", merged)
 
-    def test_key_occurs_exactly_once_in_the_rendered_block(self) -> None:
+    def test_key_occurs_once_per_proxied_site_in_the_rendered_block(self) -> None:
         rendered = pt_caddy_block.render_block(
             BLOCK_FILE.read_text(encoding="utf-8"), PAGE_FILE.read_text(encoding="utf-8"), "secret-key"
         )
-        self.assertEqual(1, rendered.count("secret-key"))
+        # The API block and the admin block each carry it on their header_up line, and nowhere else.
+        self.assertEqual(2, rendered.count("secret-key"))
 
     def test_rendering_twice_gives_the_same_caddyfile(self) -> None:
         page = PAGE_FILE.read_text(encoding="utf-8")
