@@ -18,8 +18,9 @@
 #                                            jobs host: running, a Hangfire server with a heartbeat, the
 #                                            24 recurring jobs registered, the 20 areas seeded, no open port, and the
 #                                            database roles and their rights as designed; then the admin web app (S8):
-#                                            /health/ready 200, an anonymous GET / is a 302 to accounts.google.com, an
-#                                            anonymous /jobs is not 200, the security headers are on /, and pt_admin_hangfire
+#                                            /health/ready 200, the Blazor script 200, an anonymous GET / is a 302 to
+#                                            accounts.google.com, an anonymous /jobs is not 200, the security headers are on /, and
+#                                            pt_admin_hangfire
 #                                            reads the hangfire schema, cannot write it and has no right on the application
 #                                            tables (dummy Google client values are written by `prepare`)
 # Exit code 0 on success; 1 with an ::error:: line otherwise. Uses sudo for chown, as GitHub's runners allow.
@@ -183,6 +184,8 @@ check_admin() {
 	export SMOKE_TARGET=parking-admin:8080
 	expect_status "$curl_image" /health/live 200
 	expect_status "$curl_image" /health/ready 200
+	# The Blazor script is a static file served to anyone; without it every page stays blank after the sign-in.
+	expect_status "$curl_image" /_framework/blazor.web.js 200
 	# Anonymous visitors are sent to Google; nothing of the app is served to them. The headers are on the redirect too.
 	expect_status "$curl_image" / 302
 	headers=$(docker run --rm --network web "$curl_image" -s -D - -o /dev/null --max-time 5 "$SMOKE_TARGET/") || error "GET / on the admin web app failed"
