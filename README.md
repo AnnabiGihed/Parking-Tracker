@@ -19,7 +19,8 @@ The token must be able to read packages, because the `Pivot.Framework.*` package
 Android app builds only in CI (it needs the `maui-android` workload); the solution on a PC holds everything else,
 with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md) (design, build and CI),
 [docs/architecture-v2.md](docs/architecture-v2.md) (proposed back end, sign-in and admin app),
-[docs/reference/configuration.md](docs/reference/configuration.md) (the settings and secrets of the API) and
+[docs/reference/configuration.md](docs/reference/configuration.md) (the settings and secrets of the API),
+[docs/reference/ui-design.md](docs/reference/ui-design.md) (the design of the phone screens) and
 [CONTRIBUTING.md](CONTRIBUTING.md) (rules for contributions).
 
 ## Features

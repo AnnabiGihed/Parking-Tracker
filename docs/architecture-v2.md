@@ -443,6 +443,10 @@ hybrid and are cleared when the fuel changes; the first rule the domain refuses 
 ADR: [0020](adr/0020-use-radzen-for-the-phone-screens-and-keep-leaflet-for-the-map.md),
 [0030](adr/0030-keep-one-map-page-with-a-side-menu-and-dialogs-through-dialogservice.md).
 
+**Redesign (proposed).** The screens are being redone answer first, with a bottom tab bar instead of the side menu,
+as decided in [ADR-0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) and specified in
+[the UI design specification](reference/ui-design.md). This section describes the app as it is until each part ships.
+
 ### 3.13 Bounded contexts and project layout
 
 **Decision:** two bounded contexts in one repository. *Parking data* (server): coverage areas, snapshots, refresh runs,
@@ -2007,6 +2011,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) (Accepted, 2026-12-04) | The jobs host installs and upgrades the `hangfire` schema at start-up as `pt_jobs`, its owner; `roles.sql` creates the empty schema | Hangfire keeps its own upgrade path and `pt_jobs` needs no right on the database; the cost is a host that changes a schema at start-up, the one exception to ADR-0023 |
 | [0036](adr/0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) (Accepted, 2026-12-04) | Host firewall rules on the `pt-egress` bridge only: HTTPS to public addresses and DNS; the host, other apps and private ranges dropped | Lateral movement from the jobs host on a shared server |
 | [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Accepted, 2026-12-04) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check (its shared audience is superseded by ADR-0038: an admin session starts only from the admin client) | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
+| [0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) (Proposed, 2026-12-06) | Answer-first screens: a verdict banner, a bottom tab bar (Here, Car, Places, Account) over the one kept map, sheets instead of dialogs, one set of design tokens; supersedes ADR-0030's side menu | The owner's request for a more professional and easier UI; the answer read at a glance from a car |
 
 ## 9. Staged plan
 
