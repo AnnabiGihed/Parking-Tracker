@@ -41,3 +41,4 @@
 | 37 | [Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role](0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) | Accepted; the shared-audience part is superseded by [ADR-0038](0038-start-admin-sessions-only-from-the-admin-client.md) |
 | 38 | [Start admin sessions only from the admin client](0038-start-admin-sessions-only-from-the-admin-client.md) | Accepted |
 | 39 | [Give the owner data source mode to the admin allow-list](0039-give-the-owner-data-source-mode-to-the-admin-allow-list.md) | Proposed |
+| 40 | [Answer-first screens with a bottom tab bar over one kept map](0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) | Proposed |
