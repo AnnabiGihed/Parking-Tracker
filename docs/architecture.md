@@ -198,6 +198,7 @@ flowchart LR
     bxl[bruxelles.be<br/>official sector PDFs]
     osm[OpenStreetMap<br/>map tiles]
     nom[Nominatim<br/>OpenStreetMap address search<br/>typed text only]
+    photon[Photon<br/>komoot address suggestions<br/>typed text only]
     nav[Waze / Google Maps / pay apps]
 
     driver -->|uses| app
@@ -207,6 +208,7 @@ flowchart LR
     app -->|unchanged check<br/>HTTPS HEAD / GET| bxl
     app -->|tiles<br/>HTTPS| osm
     app -->|address search<br/>HTTPS JSON| nom
+    app -->|address suggestions while typing<br/>HTTPS GeoJSON| photon
     app -->|opens links<br/>Android intents| nav
 
     classDef person   fill:#fce5cd,stroke:#b45f06,stroke-width:1px,color:#000
@@ -214,7 +216,7 @@ flowchart LR
     classDef external fill:#e8e8e8,stroke:#666,stroke-width:1px,color:#000
     class driver person
     class app system
-    class pb,bm,urbis,bxl,osm,nom,nav external
+    class pb,bm,urbis,bxl,osm,nom,photon,nav external
 ```
 
 Inside the app, dependencies point inward: the thin MAUI host composes everything, Infrastructure and the Android code
@@ -502,6 +504,7 @@ of range, caught by `ValidationPipelineBehavior`).
 | `IParkingRulesClient` | `api.mobility.brussels` `regulations_rules`, per zone code or all, at a moment | 12 s |
 | `IMobilityLayersClient` | `data.mobility.brussels` roadworks and events (`GetWorksAsync`), car parks (`bm_parking:parkingpublic`, `GetCarParksAsync`) and EV charging (`bm_equipment:evse`, `GetChargersAsync`) | 12 s |
 | `IAddressSearch` | `nominatim.openstreetmap.org` search, `countrycodes=be`, bounded to the Brussels box, `Accept-Language: fr`, up to 8 matches with `addressdetails=1` (label and locality), at most one request per second and repeated questions answered from memory; only the typed text is sent | 12 s |
+| `IAddressSuggestions` | `photon.komoot.io/api/` (`PhotonClient`, ADR-0041), `lang=fr`, bounded to the Brussels box, up to 5 suggestions (label and locality), asked while the user types (3 characters or more, after 300 ms); a failure is silent; only the typed text is sent | 12 s |
 | `ICityDocumentsClient` | `www.bruxelles.be` PDFs: `GetHeadersAsync` (HEAD), then `DownloadAsync`, which returns whether the content is a PDF and its SHA-256, not the bytes, when headers differ | 12 s / 30 s |
 
 Two small ports complete the decision: `INetworkStatus` (online or not) and `ISettingsStore` (section 4.2). Request
@@ -509,7 +512,8 @@ addresses, response
 parsers and the HTTP-status failure live in Infrastructure as pure code (`SourceRequests` and `SourceResponse` under
 `Features/Shared/Http`, the parsers under `Features/Shared/Parsing` and the feature folders), and the typed
 `HttpClient` clients that use them (`ParkingBrusselsClient`, `AddressPointsClient`, `ParkingRulesClient`,
-`MobilityLayersClient`, `CityDocumentsClient`, `NominatimClient`, internal to Infrastructure) are registered by
+`MobilityLayersClient`, `CityDocumentsClient`, `NominatimClient`, `PhotonClient`, internal to Infrastructure) are
+registered by
 `InfrastructureServiceInstaller` with `IHttpClientFactory`. The limit of time is applied per call (`SourceTimeouts`:
 12 s, 30 s for the PDF download), so a timeout (`<Source>.Timeout`, `<name> timed out`) is told apart from the caller's
 cancellation, which is always rethrown; a lost connection gives `<Source>.Unavailable` (`<name> unreachable`). Requests

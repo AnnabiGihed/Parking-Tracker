@@ -195,6 +195,39 @@ public sealed class DeviceSettingsStoreTests
 
 	#region Car And Timer Tests
 	/// <summary>
+	/// Verifies that a car whose address was migrated from the first version as <c>&lt;b&gt;...&lt;/b&gt;</c> is read as plain text.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetCarAsync_StoredAddressWithMarkup_ShouldReadPlainText()
+	{
+		await using var db = await DeviceTestDatabase.CreateAsync();
+		var (store, plain) = Arrange(db);
+		await store.SaveCarAsync(Car with { Where = "<b>Avenue louise 218</b>" });
+
+		var again = await NewStore(db, plain).GetCarAsync();
+
+		again!.Where.Should().Be("Avenue louise 218");
+		again.Status.Should().Be("Paid parking");
+	}
+
+	/// <summary>
+	/// Verifies that the headline of a car that was migrated with markup is read as plain text too.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetCarAsync_StoredStatusWithMarkup_ShouldReadPlainText()
+	{
+		await using var db = await DeviceTestDatabase.CreateAsync();
+		var (store, plain) = Arrange(db);
+		await store.SaveCarAsync(Car with { Status = "<b>Paid  parking</b>&nbsp;here" });
+
+		var again = await NewStore(db, plain).GetCarAsync();
+
+		again!.Status.Should().Be("Paid parking here");
+	}
+
+	/// <summary>
 	/// Verifies that a saved car is read back unchanged by a new store, and forgotten by clearing.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

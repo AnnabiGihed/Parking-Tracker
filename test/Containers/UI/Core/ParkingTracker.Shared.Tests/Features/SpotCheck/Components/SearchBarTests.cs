@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.JSInterop;
 using NSubstitute;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
+using ParkingTracker.Application.Features.AddressSearch.Queries.SuggestAddresses;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
@@ -135,6 +136,24 @@ public sealed class SearchBarTests : UiTestContext
 		await cut.Find("#searchInput").InputAsync("road 2");
 
 		cut.FindAll("#addressResults").Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that typing three characters opens the list of suggestions after the pause, without a submit.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Input_ThreeCharacters_ShouldOpenTheSuggestionsAfterThePause()
+	{
+		var matches = new[] { new AddressMatch(new GeoPoint(50.85, 4.35), "A", "A road", "1000 Bruxelles"), new AddressMatch(new GeoPoint(50.84, 4.38), "B", "B road", "1040 Etterbeek") };
+		Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SuggestAddressesResponse(matches)));
+		var cut = Render<SearchBar>();
+
+		await cut.Find("#searchInput").InputAsync("roa");
+		await cut.InvokeAsync(() => Clock.Advance(TimeSpan.FromMilliseconds(300)));
+
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#addressResults .address-result").Should().HaveCount(2));
+		await Sender.DidNotReceive().Send(Arg.Any<SearchAddressQuery>(), Arg.Any<CancellationToken>());
 	}
 	#endregion
 }

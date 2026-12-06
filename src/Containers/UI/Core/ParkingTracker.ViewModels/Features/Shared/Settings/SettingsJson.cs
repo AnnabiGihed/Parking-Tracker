@@ -169,8 +169,8 @@ public static class SettingsJson
 		return new ParkedCar(
 			new GeoPoint(latitude, longitude),
 			FromUnixMilliseconds(ReadNumber(root, "t") ?? 0),
-			ReadString(root, "status") ?? string.Empty,
-			ReadString(root, "where") ?? string.Empty);
+			LegacyHtmlText.ToPlainText(ReadString(root, "status")),
+			LegacyHtmlText.ToPlainText(ReadString(root, "where")));
 	}
 
 	/// <summary>

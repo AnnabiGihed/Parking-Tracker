@@ -36,4 +36,9 @@ public enum UpstreamService
 	/// The OpenStreetMap Nominatim address search.
 	/// </summary>
 	Nominatim,
+
+	/// <summary>
+	/// The komoot Photon address suggestions, asked while the user types.
+	/// </summary>
+	Photon,
 }

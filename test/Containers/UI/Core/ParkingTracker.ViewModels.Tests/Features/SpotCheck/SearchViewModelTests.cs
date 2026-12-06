@@ -1,5 +1,6 @@
 using NSubstitute;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
+using ParkingTracker.Application.Features.AddressSearch.Queries.SuggestAddresses;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
@@ -175,7 +176,128 @@ public sealed class SearchViewModelTests
 	}
 	#endregion
 
+	#region Suggestion Tests
+	/// <summary>
+	/// Verifies that two quick changes of the text make one request, for the last text, after 300 ms, and that the list opens with the matches.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Text_TwoQuickChanges_ShouldAskOnceForTheLastText()
+	{
+		using var ui = new UiFixture();
+		var first = new AddressMatch(new GeoPoint(50.85, 4.35), "Rue Neuve 1", "Rue Neuve 1", "1000 Bruxelles");
+		AnswerSuggestions(ui, first);
+
+		ui.Search.Text = "Rue";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(100));
+		ui.Search.Text = "Rue N";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(299));
+		await ui.Sender.DidNotReceive().Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>());
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(1));
+
+		await ui.Sender.Received(1).Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>());
+		await ui.Sender.Received(1).Send(Arg.Is<SuggestAddressesQuery>(q => q.Text == "Rue N"), Arg.Any<CancellationToken>());
+		ui.Search.IsListOpen.Should().BeTrue();
+		ui.Search.Matches.Should().Equal(first);
+	}
+
+	/// <summary>
+	/// Verifies that a text under three trimmed characters sends no request, also when it shortens a text that was waiting.
+	/// </summary>
+	/// <param name="typed">The texts typed one after the other.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("Ru")]
+	[InlineData("  Ru  ")]
+	[InlineData("Rue|Ru")]
+	public async Task Text_UnderThreeCharacters_ShouldSendNoRequest(string typed)
+	{
+		using var ui = new UiFixture();
+		AnswerSuggestions(ui, new AddressMatch(new GeoPoint(1, 1), "A"));
+
+		foreach (var text in typed.Split('|'))
+		{
+			ui.Search.Text = text;
+		}
+
+		ui.Clock.Advance(TimeSpan.FromSeconds(2));
+
+		await ui.Sender.DidNotReceive().Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>());
+		ui.Search.IsListOpen.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that an answer that arrives after a submit is ignored.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Text_AnswerAfterSubmit_ShouldBeIgnored()
+	{
+		using var ui = new UiFixture();
+		var late = new TaskCompletionSource<Result<SuggestAddressesResponse>>();
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(late.Task);
+		var found = new AddressMatch(new GeoPoint(50.8503, 4.3517), "Grand-Place");
+		AnswerMatches(ui, found);
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.Search.Text = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		await ui.Search.SubmitAsync();
+		late.SetResult(Result.Success(new SuggestAddressesResponse([new AddressMatch(new GeoPoint(1, 1), "Late")])));
+
+		ui.Search.IsListOpen.Should().BeFalse();
+		ui.Search.Matches.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a failed suggestion request says nothing and opens no list.
+	/// </summary>
+	[Fact]
+	public void Text_SuggestionFails_ShouldStaySilent()
+	{
+		using var ui = new UiFixture();
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>())
+			.Returns(Result.Failure<SuggestAddressesResponse>(new Error("Photon.Timeout", "address suggestions timed out")));
+
+		ui.Search.Text = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		ui.Toast.Message.Should().BeEmpty();
+		ui.Search.IsListOpen.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that picking a suggestion shows it on the map like a pick from a search.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task PickAsync_Suggestion_ShouldDropThePinAndCloseTheList()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		var picked = new AddressMatch(new GeoPoint(50.85, 4.35), "Rue Neuve 1");
+		AnswerSuggestions(ui, picked, new AddressMatch(new GeoPoint(1, 1), "Other"));
+		ui.Search.Text = "Rue Neuve";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		await ui.Search.PickAsync(picked);
+
+		ui.Spot.Pin.Should().Be(picked.Point);
+		ui.Search.IsListOpen.Should().BeFalse();
+	}
+	#endregion
+
 	#region Private Helpers
+	/// <summary>
+	/// Makes the address suggestions answer with matches.
+	/// </summary>
+	/// <param name="ui">The fixture that holds the sender.</param>
+	/// <param name="matches">The matches to answer with.</param>
+	private static void AnswerSuggestions(UiFixture ui, params AddressMatch[] matches)
+	{
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SuggestAddressesResponse(matches)));
+	}
+
 	/// <summary>
 	/// Makes the address search answer with matches.
 	/// </summary>

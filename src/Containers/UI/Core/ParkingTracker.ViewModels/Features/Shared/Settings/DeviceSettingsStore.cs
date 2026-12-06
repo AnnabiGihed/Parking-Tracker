@@ -298,7 +298,13 @@ public sealed partial class DeviceSettingsStore : ISettingsStore, IDisposable
 	}
 
 	/// <inheritdoc />
-	public async Task<ParkedCar?> GetCarAsync() => (await LoadSessionAsync().ConfigureAwait(false))?.ToParkedCar();
+	public async Task<ParkedCar?> GetCarAsync()
+	{
+		var car = (await LoadSessionAsync().ConfigureAwait(false))?.ToParkedCar();
+
+		// Phones migrated before the markup was stripped hold "<b>address</b>" in the row; cleaning on read repairs them without a data migration.
+		return car is null ? null : car with { Status = LegacyHtmlText.ToPlainText(car.Status), Where = LegacyHtmlText.ToPlainText(car.Where) };
+	}
 
 	/// <inheritdoc />
 	public async Task SaveCarAsync(ParkedCar car)

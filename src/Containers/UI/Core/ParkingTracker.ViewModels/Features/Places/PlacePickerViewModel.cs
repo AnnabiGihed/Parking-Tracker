@@ -16,17 +16,19 @@ namespace ParkingTracker.ViewModels.Features.Places;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The map mode that sets Home, Work or a favourite place, like the place pickers of Waze and Google Maps (ADR-0030). The user searches an
-///              address (one match goes straight to the map, several are listed), uses the position, or taps the map; the chosen place
-///              gets a pin that can be dragged, and only a tap on Save writes it, so nothing is ever saved before the user confirms.
-///              While it is open the map is not moved to the position of the user, whether the position is followed or not; the
-///              following state is kept and works again when the picker closes.
-///              A place outside the Brussels box cannot be saved; the domain still validates, and its refusal is told in the toast.
-///              A favourite also has a name, which the user can change, and which is required; a new favourite is offered the name of the
-///              match. A saved place, or a favourite chosen from the list, is opened with its pin, so that it can be moved, renamed or removed. Every failure is told in the toast and never
-///              thrown to the screen.
+/// Purpose     : The map mode that sets Home, Work or a favourite place, like the place pickers of Waze and Google Maps
+///              (ADR-0030). The user searches an address (one match goes straight to the map, several are listed), uses the
+///              position, or taps the map; the chosen place gets a pin that can be dragged, and only a tap on Save writes it,
+///              so nothing is ever saved before the user confirms. While it is open the map is not moved to the position of
+///              the user, whether the position is followed or not; the following state is kept and works again when the
+///              picker closes. A place outside the Brussels box cannot be saved; the domain still validates, and its refusal
+///              is told in the toast. A favourite also has a name, which the user can change, and which is required; a new
+///              favourite is offered the name of the match. From three typed characters it also suggests addresses after a
+///              pause of 300 ms and lists them like the matches of a search (ADR-0041); a failed suggestion says nothing. A
+///              saved place, or a favourite chosen from the list, is opened with its pin, so that it can be moved, renamed or
+///              removed. Every failure is told in the toast and never thrown to the screen.
 /// </summary>
-public sealed class PlacePickerViewModel : ViewModelBase
+public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 {
 	#region Constants
 	/// <summary>
@@ -87,6 +89,11 @@ public sealed class PlacePickerViewModel : ViewModelBase
 	private readonly ToastViewModel toast;
 
 	/// <summary>
+	/// Suggests addresses while the user types.
+	/// </summary>
+	private readonly AddressSuggester suggester;
+
+	/// <summary>
 	/// The address in words that is saved with the chosen place; <see langword="null"/> when the place was chosen on the map.
 	/// </summary>
 	private string? candidateAddress;
@@ -121,19 +128,22 @@ public sealed class PlacePickerViewModel : ViewModelBase
 	/// <param name="spot">The screen that knows the position on screen.</param>
 	/// <param name="places">The saved places, which are read again after a change.</param>
 	/// <param name="toast">Shows the messages of the picker.</param>
+	/// <param name="clock">Times the pause before the suggestions are asked.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public PlacePickerViewModel(IPlacesStore store, ISender sender, SpotCheckViewModel spot, PlacesViewModel places, ToastViewModel toast)
+	public PlacePickerViewModel(IPlacesStore store, ISender sender, SpotCheckViewModel spot, PlacesViewModel places, ToastViewModel toast, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(store);
 		ArgumentNullException.ThrowIfNull(sender);
 		ArgumentNullException.ThrowIfNull(spot);
 		ArgumentNullException.ThrowIfNull(places);
 		ArgumentNullException.ThrowIfNull(toast);
+		ArgumentNullException.ThrowIfNull(clock);
 		this.store = store;
 		this.sender = sender;
 		this.spot = spot;
 		this.places = places;
 		this.toast = toast;
+		suggester = new AddressSuggester(sender, clock, ShowSuggestions);
 	}
 	#endregion
 
@@ -211,6 +221,9 @@ public sealed class PlacePickerViewModel : ViewModelBase
 			}
 
 			searchText = value;
+
+			// The suggester first: an answer of the old text delivered before this point is closed again just below.
+			suggester.TextChanged(value);
 			CloseResults();
 		}
 	}
@@ -316,6 +329,7 @@ public sealed class PlacePickerViewModel : ViewModelBase
 			return;
 		}
 
+		suggester.Cancel();
 		CloseResults();
 		SetBusy(true);
 		try
@@ -336,6 +350,7 @@ public sealed class PlacePickerViewModel : ViewModelBase
 	public void Pick(AddressMatch match)
 	{
 		ArgumentNullException.ThrowIfNull(match);
+		suggester.Cancel();
 		Matches = [];
 		ChooseMatch(match, SearchText.Trim());
 	}
@@ -472,7 +487,31 @@ public sealed class PlacePickerViewModel : ViewModelBase
 	}
 	#endregion
 
+	#region IDisposable Implementation
+	/// <inheritdoc />
+	public void Dispose()
+	{
+		suggester.Dispose();
+	}
+	#endregion
+
 	#region Private Helpers
+	/// <summary>
+	/// Lists the suggestions of the typed text like the matches of a search, unless the picker is closed or writing.
+	/// </summary>
+	/// <param name="suggestions">The suggestions, at least one.</param>
+	private void ShowSuggestions(IReadOnlyList<AddressMatch> suggestions)
+	{
+		if (!IsActive || State == PlacePickerState.Saving)
+		{
+			return;
+		}
+
+		Matches = suggestions;
+		State = PlacePickerState.Results;
+		NotifyChanged();
+	}
+
 	/// <summary>
 	/// Starts the picker over: nothing is chosen yet.
 	/// </summary>
@@ -480,6 +519,7 @@ public sealed class PlacePickerViewModel : ViewModelBase
 	/// <param name="favourite">The favourite being changed, or <see langword="null"/> for a new place.</param>
 	private void Begin(PlaceKind kind, SavedPlaceId? favourite)
 	{
+		suggester.Cancel();
 		Kind = kind;
 		editedFavourite = favourite;
 		favouriteName = string.Empty;
@@ -689,6 +729,7 @@ public sealed class PlacePickerViewModel : ViewModelBase
 	/// </summary>
 	private void Leave()
 	{
+		suggester.Cancel();
 		spot.ResumeFollowing();
 		State = PlacePickerState.Idle;
 		Candidate = null;
