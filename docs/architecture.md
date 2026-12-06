@@ -85,7 +85,8 @@ services.AddPivotMediator(options => options
 
 Options: (a) port everything except map drawing; (b) keep `live.js` and call it from C#; (c) port the engine but let
 JavaScript fetch the map layers. Option (a) wins: (b) keeps the untested engine and CORS problems; (c) fails because
-parking.brussels does not allow calls from a page origin (the reason for the dev-server proxy of the earlier version, deleted at cut-over, see tag `v1.0.11`).
+parking.brussels does not allow calls from a page origin (the reason for the dev-server proxy of the earlier version,
+deleted at cut-over, see tag `v1.0.11`).
 
 | Concern | Today | After |
 | --- | --- | --- |
@@ -131,16 +132,20 @@ Payloads are compact: polygons as arrays of `[lat, lon]` rounded to 6 decimals, 
 `mixed`, `pay`, …) and popup text already escaped by C#. Map-drawing code holds no rules: colours per style key stay in
 `map.js` as today's `KIND_STYLE`. Navigation links (Waze, Google Maps, pay apps, e-mail) open through MAUI `Launcher`.
 
-Texts from services never become markup in the script: a marker label is set with `textContent` (and escaped by C#), and the popup
-buttons are handled by one delegated click listener on the map container, registered in `init` and removed in `dispose()`.
+Texts from services never become markup in the script: a marker label is set with `textContent` (and escaped by C#), and
+the popup
+buttons are handled by one delegated click listener on the map container, registered in `init` and removed in
+`dispose()`.
 Speed on a phone: while following, `followTo` pans (without animation) only when the user leaves the inner 60 % of the
 view, so a fix every second neither moves nor redraws the map. After the map stops, `MapLayersViewModel` reloads the
-layers only when `LayerRules.IsReloadNeeded` says so: the view left the padded area of the last load, the active layers or
+layers only when `LayerRules.IsReloadNeeded` says so: the view left the padded area of the last load, the active layers
+or
 the house-number need changed, or the load is two minutes old (the periodic timer and explicit refreshes always reload).
 `drawSurfaces` and `drawPoints` skip a layer whose items equal the last ones drawn, polygons and dots share one canvas
 renderer, and the tile layers redraw only when the map stops (`updateWhenZooming: false`, `keepBuffer: 4`).
 
-The position source (`ILocationTracker`) may raise its events on any thread and must keep delivering fixes while the device
+The position source (`ILocationTracker`) may raise its events on any thread and must keep delivering fixes while the
+device
 stands still, because the main screen reports a lost signal after 15 seconds without a fix.
 
 ### 3.4 Reference data
@@ -358,29 +363,39 @@ asynchronous, because `SecureStorage` is; the store keeps the card in memory aft
 not decrypt it again.
 
 The host implements the ports in `Features/<Feature>/` with thin MAUI classes: `FusedLocationTracker` (fused
-location of Google Play services in the foreground, high accuracy, one fix per second, no minimum distance), `MauiLocationPermissions`,
-`MauiLinkLauncher`, `ConnectivityNetworkStatus` and `SecureValueStorage` / `PreferencesValueStorage`. Everything that can
+location of Google Play services in the foreground, high accuracy, one fix per second, no minimum distance),
+`MauiLocationPermissions`,
+`MauiLinkLauncher`, `ConnectivityNetworkStatus` and `SecureValueStorage` / `PreferencesValueStorage`. Everything that
+can
 be tested without a phone sits in `ParkingTracker.ViewModels`: `SettingsStore` and `SettingsJson` (the JSON of
 `pt.card`, `pt.car`, `pt.layers`, `pt.permSnooze` exactly as `app.js` wrote it; a card without a municipality reads as
 `bruxelles`), the vibration pattern and the test hooks. `PlatformRelay`, a component without markup in the second root
 of the web view, joins phone events to the view models, which live in the scope of the web view: a change of connection
-goes to `SpotCheckViewModel.HandleConnectivityChangeAsync`, a return to the app to `LocationPermissionViewModel.RefreshAsync`,
+goes to `SpotCheckViewModel.HandleConnectivityChangeAsync`, a return to the app to
+`LocationPermissionViewModel.RefreshAsync`,
 a change between covered and not covered to a vibration. Preferences use their own file (`parkingtracker`), so that the
 backup rules can exclude the encrypted card file alone.
 
 The screens are split in two projects. `ParkingTracker.ViewModels` holds everything that is not markup and needs no
-browser: the tracking rules (a fix older than 15 s is ignored; a new check after 8 m, 30 s or the first accurate fix; the
-nearest-spot search again after 60 m or 60 s, always for a pin), the status block per verdict, the card summary (shown in the
-menu) with the 30-day expiry warning, the layer zoom levels (zone image zoomed out, street colours from 15, house-number detail from 16,
+browser: the tracking rules (a fix older than 15 s is ignored; a new check after 8 m, 30 s or the first accurate fix;
+the
+nearest-spot search again after 60 m or 60 s, always for a pin), the status block per verdict, the card summary (shown
+in the
+menu) with the 30-day expiry warning, the layer zoom levels (zone image zoomed out, street colours from 15, house-number
+detail from 16,
 spaces from 17), the 700 ms layer debounce and the official-list recheck. View models send queries through `ISender` and
-use the ports; they have no MAUI type. `ParkingTracker.Shared` holds the Razor page, the components, `style.css`, the icon
+use the ports; they have no MAUI type. `ParkingTracker.Shared` holds the Razor page, the components, `style.css`, the
+icon
 component and `wwwroot/js/map.js`; every component sits in its own folder with a code-behind. The map module and its
-Leaflet 1.9.4 files ship inside the class library (`_content/ParkingTracker.Shared/`), and `MapScript` is the typed face of
+Leaflet 1.9.4 files ship inside the class library (`_content/ParkingTracker.Shared/`), and `MapScript` is the typed face
+of
 the module's functions.
 
 `Directory.Packages.props` pins five AndroidX packages that MAUI brings (`Collection.Ktx`, `Fragment.Ktx`,
-`Lifecycle.LiveData`, `Lifecycle.LiveData.Core.Ktx`, `Lifecycle.Process`) to the versions that Google Play services Location
-lifts their base libraries to; otherwise restore fails with NU1608. Check these pins again whenever MAUI or Play services
+`Lifecycle.LiveData`, `Lifecycle.LiveData.Core.Ktx`, `Lifecycle.Process`) to the versions that Google Play services
+Location
+lifts their base libraries to; otherwise restore fails with NU1608. Check these pins again whenever MAUI or Play
+services
 Location is upgraded, and remove the ones the new versions no longer need.
 
 The card scan (ADR-0003) works in three steps. `ReadCardQuery` (Application, `Cards/Queries/ReadCard`) asks
@@ -489,7 +504,8 @@ of range, caught by `ValidationPipelineBehavior`).
 | `IAddressSearch` | `nominatim.openstreetmap.org` search, `countrycodes=be`, bounded to the Brussels box, `Accept-Language: fr`, up to 8 matches with `addressdetails=1` (label and locality), at most one request per second and repeated questions answered from memory; only the typed text is sent | 12 s |
 | `ICityDocumentsClient` | `www.bruxelles.be` PDFs: `GetHeadersAsync` (HEAD), then `DownloadAsync`, which returns whether the content is a PDF and its SHA-256, not the bytes, when headers differ | 12 s / 30 s |
 
-Two small ports complete the decision: `INetworkStatus` (online or not) and `ISettingsStore` (section 4.2). Request addresses, response
+Two small ports complete the decision: `INetworkStatus` (online or not) and `ISettingsStore` (section 4.2). Request
+addresses, response
 parsers and the HTTP-status failure live in Infrastructure as pure code (`SourceRequests` and `SourceResponse` under
 `Features/Shared/Http`, the parsers under `Features/Shared/Parsing` and the feature folders), and the typed
 `HttpClient` clients that use them (`ParkingBrusselsClient`, `AddressPointsClient`, `ParkingRulesClient`,
@@ -645,14 +661,16 @@ UI count as test failures. Resilience is honesty, not retries: any failed source
 Stack: xUnit, FluentAssertions, NSubstitute (owner's choice; FluentAssertions 8 has a commercial licence for commercial
 use), `Microsoft.Extensions.TimeProvider.Testing` for the clock. Test names `Method_Scenario_ShouldExpectation`.
 
-The parity fixtures were recorded once by `tools/parity/record.mjs` (at tag `v1.0.11`; network needed): it ran `live.js` in Node 22 or later with `window`, `navigator` and
+The parity fixtures were recorded once by `tools/parity/record.mjs` (at tag `v1.0.11`; network needed): it ran `live.js`
+in Node 22 or later with `window`, `navigator` and
 `fetch` stubbed and a fixed clock per scenario, and wrote into `test/fixtures/parity/<scenario>/` a `scenario.json`
 (the inputs, the answer `live.js` gave as status, title, plain-text detail, notes and tariff, and the result of the
 official-document check) and one `<hash>.json` per HTTP request, keyed by method and address. City PDFs are stored as
 their SHA-256 and a PDF flag, not as bytes. Two scenarios use simulated answers, marked `simulated`: parking.brussels
 answering HTTP 500, and the City answering with a different document. The parity tests replay the files through fake
 ports that build each address with the production `SourceRequests`, so a request that `live.js` did not make fails the
-test, and so does one it made that the C# code did not. The recorder and `live.js` were deleted at cut-over (they are at tag `v1.0.11`); the
+test, and so does one it made that the C# code did not. The recorder and `live.js` were deleted at cut-over (they are at
+tag `v1.0.11`); the
 fixtures stay as regression data.
 
 Emulator test changes (the `emulator-test` and `upgrade-test` jobs named below were removed from `android.yml` by
@@ -661,17 +679,23 @@ ADR-0027; both tests now run on a developer PC):
 - The test APK is the Release configuration published with `-p:EnableTestHooks=true`. That constant enables WebView
   debugging and registers `window.ptTest`, which calls `[JSInvokable]` C# hooks. The release APK is built without it.
   Trimming and AOT are the same as in the published build.
-- Steps kept: install with `-g`, grant permissions, launch, find the `webview_devtools_remote_<pid>` socket, CDP. The test
+- Steps kept: install with `-g`, grant permissions, launch, find the `webview_devtools_remote_<pid>` socket, CDP. The
+  test
   lives in `test/ParkingTracker.E2E.Tests` (Node 22 built-ins only, see its README).
-- The hook logic is plain C# in `ParkingTracker.ViewModels` (`TestHookService`, `TestHookScript`) with unit tests; only the
-  `[JSInvokable]` bridge and the registration in `PlatformRelay` are conditional on the `TEST_HOOKS` constant, and the host
+- The hook logic is plain C# in `ParkingTracker.ViewModels` (`TestHookService`, `TestHookScript`) with unit tests; only
+  the
+  `[JSInvokable]` bridge and the registration in `PlatformRelay` are conditional on the `TEST_HOOKS` constant, and the
+  host
   project leaves those files out of a build without `EnableTestHooks`.
 - `localStorage` seeding becomes `ptTest.setCard(json)`; `window.PT.decide` becomes `ptTest.decide(lat, lon, acc)`;
   `liveFreeSpots` becomes `ptTest.freeSpots(...)`; the plugin check becomes `ptTest.platformStatus()` (service,
   notification permission, foreground and background location).
-- `ptTest.screenState()` returns `{ tracking, me: { lat, lon, acc, ageSeconds } | null, title, sub, busy }`; the test prints it
-  after `setCard` and in the detail of a failed GPS or screen check, and re-sends the emulator fix every 2 seconds while it
-  waits for the position. `FusedLocationTracker` logs the start, a failure (at warning level) and the first fix (with its age).
+- `ptTest.screenState()` returns `{ tracking, me: { lat, lon, acc, ageSeconds } | null, title, sub, busy }`; the test
+  prints it
+  after `setCard` and in the detail of a failed GPS or screen check, and re-sends the emulator fix every 2 seconds while
+  it
+  waits for the position. `FusedLocationTracker` logs the start, a failure (at warning level) and the first fix (with
+  its age).
   It depends on Android and Play services, so it has no unit test; this emulator test is its coverage.
 - The on-screen check reads `.hero-title` and `.hero-sub`, which the Razor markup keeps.
 - New checks (done in stage 5b): no .NET unhandled exception in logcat and the Blazor error UI hidden.
@@ -680,15 +704,19 @@ ADR-0027; both tests now run on a developer PC):
   returns `service`, `notifications` and `exactAlarms`; `ptTest.startTimer(minutes)` starts a timer below the 5-minute
   minimum of the form. The test checks: the foreground service is running (`dumpsys activity services
   be.parkingtracker.app` lists `ParkingTrackerLocationService` with `isForeground=true`) and its notice is shown; a
-  background parking alert (drive the emulator GPS with `adb emu geo fix <lon> <lat> 0 10 <knots>` steps 2 s and about
-  24 m apart, above 20 km/h, along Avenue Louise to number 216, press Home, wait up to 4 minutes, read `dumpsys
-  notification --noredact` for the title "Free for you here"), then that the saved car shows as the car chip; and the
+  background parking alert (stand the phone about 490 m up Avenue Louise, so that the trip is not anchored at its end;
+  inject entering a vehicle with `ptTest.injectTransition`, because an emulator produces no activity transitions
+  (ADR-0033); drive the emulator GPS with `adb emu geo fix <lon> <lat> 0 10 <knots>` steps 2 s and about 24 m apart,
+  above 20 km/h, to number 216; inject leaving the vehicle and walking; press Home, wait up to 4 minutes, read
+  `dumpsys notification --noredact` for the title "Free for you here"), then that the saved car shows as the car chip;
+  and the
   timer (a 1-minute timer, Home, wait up to 2.5 minutes for the text "Your parking time is over."). The `emulator-test`
   job allowed 40 minutes, which these checks (about 8 minutes) did not exceed.
 - Upgrade job (stage 6c, proven by CI; until ADR-0027 the job `upgrade-test` of `android.yml`, parallel to the
   emulator test): the job creates a throwaway PKCS12 key with `keytool`, builds the Capacitor debug APK from the
   checkout of the tag `v1.0.11` in the subfolder `capacitor/` (`npm ci`, `npm run build`, `npx cap sync android`,
-  `./gradlew assembleDebug` with `VERSION_CODE=1`; a debug build has web view debugging on, because Capacitor's `webContentsDebuggingEnabled` defaults
+  `./gradlew assembleDebug` with `VERSION_CODE=1`; a debug build has web view debugging on, because Capacitor's
+  `webContentsDebuggingEnabled` defaults
   to the debuggable flag), and re-signs it and the test-hooks APK of the build job with that key (`resign-apk.sh`:
   `zipalign`, `apksigner`). It fails when the MAUI versionCode (the run number) is not above 1 (`version-code.sh`,
   `aapt2`). `upgrade-test.mjs` installs the Capacitor APK, launches it, writes `pt.card`, `pt.car`, `pt.layers`,
@@ -776,7 +804,8 @@ separate pull requests into `chore/maui-migration` (or separate reviewed commits
 5. **App shell and UI.** Stage 5a (done): the device ports, the missing sources, `ParkingTracker.ViewModels`,
    `ParkingTracker.Shared` with `map.js` and the Leaflet files, and their tests. Stage 5b (done, proven by
    CI): MAUI project, `MainActivity` name, the Android implementations of the device ports and of the
-   settings store, the composition root, the test hooks, the E2E project and `maui-android.yml` (merged into `android.yml` at stage 7). CI builds the APKs on
+   settings store, the composition root, the test hooks, the E2E project and `maui-android.yml` (merged into
+   `android.yml` at stage 7). CI builds the APKs on
    the branch. Done when the emulator test's answer and screen checks pass on the new app.
 6. **Platform services, OCR, migration.** ADR-0002, ADR-0003, ADR-0004, ADR-0008. Stage 6a (parking alerts,
    notifications and timer; done, proven by CI): the foreground service, `INotifier`,
@@ -794,8 +823,8 @@ separate pull requests into `chore/maui-migration` (or separate reviewed commits
    `tools/emulator-test.mjs`, `tools/parity/record.mjs` and `tools/make_icons.py`; the two Python data tools now work
    on the JSON only; `README.md` rewritten for the .NET app (install, build, test, data tools; no web version) and
    the changelog entry written. The upgrade job builds the Capacitor app from the tag `v1.0.11`. Done when the branch
-   run is green and the owner installs the APK over v1.0.11 on the real phone and sees the card. Then the pull request to `main`; its
-   first run publishes `v1.0.<run_number>` above 11.
+   run is green and the owner installs the APK over v1.0.11 on the real phone and sees the card. Then the pull request
+   to `main`; its first run publishes `v1.0.<run_number>` above 11.
 
 Rollback: the previous APK cannot be installed over a higher versionCode without uninstalling. If the MAUI release is
 broken, publish a fixed build; as a last resort rebuild the Capacitor code from the tag with a higher versionCode.
