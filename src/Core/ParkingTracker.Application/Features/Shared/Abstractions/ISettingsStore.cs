@@ -1,6 +1,8 @@
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 
 namespace ParkingTracker.Application.Features.Shared.Abstractions;
 
@@ -126,5 +128,31 @@ public interface ISettingsStore
 	/// <param name="until">The moment the banner may show again.</param>
 	/// <returns>A task that completes when the moment is saved.</returns>
 	Task SavePermissionSnoozeUntilAsync(DateTimeOffset until);
+
+	/// <summary>
+	/// Gets the colour scheme the user chose.
+	/// </summary>
+	/// <returns>A task with the saved choice; <see cref="AppearanceMode.FollowPhone"/> when none is saved.</returns>
+	Task<AppearanceMode> GetAppearanceAsync();
+
+	/// <summary>
+	/// Saves the colour scheme the user chose.
+	/// </summary>
+	/// <param name="mode">The choice to keep.</param>
+	/// <returns>A task that completes when the choice is saved.</returns>
+	Task SaveAppearanceAsync(AppearanceMode mode);
+
+	/// <summary>
+	/// Gets the application the user chose to navigate to a free spot with.
+	/// </summary>
+	/// <returns>A task with the saved choice; <see cref="NavigationApp.Waze"/> when none is saved.</returns>
+	Task<NavigationApp> GetNavigationAppAsync();
+
+	/// <summary>
+	/// Saves the application the user chose to navigate to a free spot with.
+	/// </summary>
+	/// <param name="app">The choice to keep.</param>
+	/// <returns>A task that completes when the choice is saved.</returns>
+	Task SaveNavigationAppAsync(NavigationApp app);
 	#endregion
 }

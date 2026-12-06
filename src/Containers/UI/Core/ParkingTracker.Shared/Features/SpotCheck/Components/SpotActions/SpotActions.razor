@@ -1,0 +1,8 @@
+@namespace ParkingTracker.Shared.Features.SpotCheck.Components
+@inherits ViewModelComponent<SpotCheckViewModel>
+@if (ViewModel.Status.ShowParkedHere)
+{
+    <RadzenStack Orientation="Orientation.Vertical" Gap="8px" class="actions">
+        <RadzenButton id="parkedHere" ButtonStyle="ButtonStyle.Primary" class="btn-primary btn-block" Click="OnParkedHereAsync"><Icon Name="car" />I parked here</RadzenButton>
+    </RadzenStack>
+}

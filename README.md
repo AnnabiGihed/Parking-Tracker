@@ -26,8 +26,7 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 ## Features
 
 - **Account (S5, S9)**: signing in with Google is required to use the app (the app opens on the sign-in screen), and it
-  works offline once signed in; view your account, sign out or delete your account from the menu; the menu reads as one
-  Account section. See the
+  works offline once signed in; view your account, sign out or delete your account in the Account tab. See the
   [mobile sign-in settings](docs/reference/configuration.md#mobile-sign-in-build-settings) for build overrides.
 - **My card** (🪪): type your card details or **scan a photo** of the card (text recognition on the phone fills in the
   number, plate, sector and validity dates). The card stays on your phone, in encrypted storage. It warns you 30 days
@@ -94,7 +93,7 @@ for your card; from 16 with house-number detail; from 17 the individual parking 
 The City of Brussels has agreements with neighbouring municipalities. For the Louise sector, the
 [Ixelles – Louise agreement](https://www.bruxelles.be/sites/default/files/bxl/accord%20limitrophe%20Louise%20-%20Ixelles.pdf)
 opens about 40 extra Ixelles streets, but **only if your card carries the code `BXL_LIM_IXL_LOUISE`**.
-Tick it in the card dialog if your card has it. Ask the City if you are not sure.
+Tick it in the card form if your card has it. Ask the City if you are not sure.
 
 ## Where the information comes from
 

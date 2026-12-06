@@ -87,7 +87,7 @@ public sealed class HandleParkedCommandHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Should().Be(new ParkedOutcome("Free for you here", ParkedDelivery.Notified));
 		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Free for you here", string.Empty));
-		await setup.Notifier.Received(1).NotifyAsync("✅ Free for you here", "Detail.", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Free with your card", "Detail.", Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 
@@ -105,7 +105,7 @@ public sealed class HandleParkedCommandHandlerTests
 		await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
 
 		await setup.Notifier.Received(1).NotifyAsync(
-			"⚠️ Paid parking",
+			"Pay: you parked in a pay zone",
 			"Detail. · 1 euro per hour · Nearest free spot for you: Rue X 12-20, 150 m.",
 			Arg.Any<CancellationToken>());
 		await setup.Sender.Received(1).Send(Arg.Is<FindFreeSpotsQuery>(query => query.Count == 1), Arg.Any<CancellationToken>());
@@ -125,7 +125,7 @@ public sealed class HandleParkedCommandHandlerTests
 		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
-		await setup.Notifier.Received(1).NotifyAsync("⚠️ Paid parking", "Detail.", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Pay: you parked in a pay zone", "Detail.", Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -139,7 +139,7 @@ public sealed class HandleParkedCommandHandlerTests
 
 		await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, null), CancellationToken.None);
 
-		await setup.Notifier.Received(1).NotifyAsync("ℹ️ Can't verify right now", "No internet connection.", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", "No internet connection.", Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 
@@ -179,7 +179,7 @@ public sealed class HandleParkedCommandHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Headline.Should().Be("Can't verify right now");
 		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Can't verify right now", string.Empty));
-		await setup.Notifier.Received(1).NotifyAsync("ℹ️ Can't verify right now", $"Unexpected error: {AreaQueryStubs.Down.Message}", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", $"Unexpected error: {AreaQueryStubs.Down.Message}", Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 

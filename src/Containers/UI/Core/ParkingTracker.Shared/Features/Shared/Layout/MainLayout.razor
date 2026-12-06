@@ -8,7 +8,14 @@
     }
     else if (isSignedIn)
     {
-        @Body
+        @if (isFirstRun)
+        {
+            <FirstRunScreen />
+        }
+        else
+        {
+            @Body
+        }
     }
     else
     {

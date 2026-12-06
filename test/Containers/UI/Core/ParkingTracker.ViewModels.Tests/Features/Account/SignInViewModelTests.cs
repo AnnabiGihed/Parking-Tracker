@@ -98,7 +98,7 @@ public sealed class SignInViewModelTests
 
 		rig.ViewModel.Failure.Should().Be(SignInFailure.None);
 		rig.ViewModel.Message.Should().BeEmpty();
-		rig.ViewModel.ButtonText.Should().Be("Sign in with Google");
+		rig.ViewModel.ButtonText.Should().Be("Continue with Google");
 		rig.ViewModel.IsBusy.Should().BeFalse();
 	}
 

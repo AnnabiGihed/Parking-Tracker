@@ -8,7 +8,7 @@ using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.ViewModels.Features.Account;
-using ParkingTracker.ViewModels.Features.Menu;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -104,7 +104,7 @@ public sealed class UiServiceInstallerTests
 		sync.Should().BeSameAs(scope.ServiceProvider.GetRequiredService<ProfileSyncService>());
 		scope.ServiceProvider.GetRequiredService<OwnerVerification>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<OwnerVerification>());
 		scope.ServiceProvider.GetRequiredService<IScreenReloader>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<LocalDataEraser>());
-		scope.ServiceProvider.GetRequiredService<MenuViewModel>().Should().NotBeNull();
+		scope.ServiceProvider.GetRequiredService<ShellViewModel>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<ShellViewModel>());
 	}
 
 	/// <summary>

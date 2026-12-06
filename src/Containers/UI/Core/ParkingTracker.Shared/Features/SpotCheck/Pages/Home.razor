@@ -2,36 +2,32 @@
 @namespace ParkingTracker.Shared.Features.SpotCheck.Pages
 <MapView OnReady="OnMapReadyAsync" OnMapClick="OnMapClickAsync" OnPinMoved="OnPinMovedAsync" OnCandidateMoved="OnCandidateMovedAsync" OnViewChanged="OnViewChanged" OnPopupAction="OnPopupActionAsync" @ref="map" />
 
-<div id="homeRoot" class="home @(Picker.IsActive ? "picking" : string.Empty)">
-    <header class="top">
-        @if (Picker.IsActive)
-        {
-            <PlacePickerHeader />
-        }
-        else
-        {
-            <SearchBar />
-            <CarChip />
-            <PlaceChips />
-        }
-    </header>
+<div id="homeRoot" class="home @(Picker.IsActive ? "picking" : string.Empty) @(Tabs.Current == AppTab.Here ? string.Empty : "away")">
+    <div class="top-stack">
+        <StatusBlock />
+        <PermissionBanner />
+        <header class="top">
+            @if (Picker.IsActive)
+            {
+                <PlacePickerHeader />
+            }
+            else
+            {
+                <SearchBar />
+            }
+        </header>
+    </div>
 
     <div class="controls">
-        <button id="layersBtn" class="ctrl" title="Map layers" aria-label="Map layers" @onclick="OnToggleLayers"><Icon Name="layers" /></button>
-        <button id="carBtn" class="ctrl @(Car.Car is not null ? "has-car" : string.Empty)" title="My car" aria-label="My car" @onclick="OnOpenCar"><Icon Name="car" /></button>
+        <button id="layersBtn" class="ctrl" title="Map layers" aria-label="Map layers" @onclick="OnOpenLayers"><Icon Name="layers" /></button>
         <button id="trackBtn" class="ctrl ctrl-locate @(Spot.IsTracking ? "active" : string.Empty)" title="Follow my position" aria-label="Follow my position" @onclick="OnToggleTrackingAsync"><Icon Name="@(Spot.IsTracking ? "navigation" : "locate")" /></button>
     </div>
 
     <button id="findBtn" class="cta" type="button" @onclick="OnFindAsync"><Icon Name="parking" /><span>Find free parking</span></button>
 
-    <LayersPopover IsOpen="layersOpen" OnClose="OnCloseLayers" />
-
-    <section id="sheet" class="sheet @(sheetCompact ? "compact" : string.Empty)" aria-live="polite" @ref="sheet">
+    <section id="sheet" class="sheet @(sheetCompact ? "compact" : string.Empty) @(SheetHasContent ? string.Empty : "hidden")" @ref="sheet">
         <button id="sheetHandle" class="handle" type="button" aria-label="Expand or collapse" @onclick="OnToggleSheet"></button>
-        <PermissionBanner />
-        <TimerLine />
-        <StatusBlock />
-        <LiveChips />
+        <SpotActions />
         <NearestSpot />
     </section>
     @if (Picker.IsActive)
@@ -40,9 +36,12 @@
     }
 </div>
 
-<WelcomeDialog />
-<CardDialog />
-<FavouritesDialog />
-<VehicleDialog />
+<TabViews />
+<TabBar Hidden="Picker.IsActive" />
+
+<LayersSheet />
+<SpotDetailsSheet />
 <AccountSheet />
-<CarDialog />
+<TimerSheet />
+<AppearanceSheet />
+<NavigationAppSheet />

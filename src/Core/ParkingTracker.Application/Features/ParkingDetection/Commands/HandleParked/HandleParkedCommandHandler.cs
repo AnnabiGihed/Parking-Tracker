@@ -17,7 +17,7 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="HandleParkedCommand"/> as the first version of the app did when it noticed parking: decides the
-///              spot, saves the car with the headline of the answer, and notifies "icon + headline" with the explanation, the tariff
+///              spot, saves the car with the headline of the answer, and notifies the verdict first, in the words of the banner (<see cref="VerdictWords.AlertTitleOf"/>), with the explanation, the tariff
 ///              and, when parking is not free in a known zone, the nearest free spot. With the app on screen it sends no
 ///              notification and reports <see cref="ParkedDelivery.OnScreen"/>, so that the screen shows a message and checks the
 ///              place. A failed search for a free spot only leaves the suggestion out; a failed decision (broken reference data)
@@ -97,7 +97,7 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		}
 
 		var body = await BuildBodyAsync(decision, place, cancellationToken).ConfigureAwait(false);
-		await notifier.NotifyAsync($"{IconOf(decision.Status)} {decision.Headline}", body, cancellationToken).ConfigureAwait(false);
+		await notifier.NotifyAsync(VerdictWords.AlertTitleOf(decision), body, cancellationToken).ConfigureAwait(false);
 		return Result.Success(new ParkedOutcome(decision.Headline, ParkedDelivery.Notified));
 	}
 	#endregion
@@ -116,18 +116,6 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		var decided = await sender.Send(new DecideSpotQuery(place.Latitude, place.Longitude, accuracy), cancellationToken).ConfigureAwait(false);
 		return decided.IsSuccess ? decided.Value : SpotDecision.CantVerify($"Unexpected error: {decided.Error.Message}");
 	}
-
-	/// <summary>
-	/// Gets the icon in front of the title of the alert.
-	/// </summary>
-	/// <param name="status">The colour of the answer.</param>
-	/// <returns>A check mark for free, a warning sign for paid, an information sign otherwise.</returns>
-	private static string IconOf(SpotStatus status) => status switch
-	{
-		SpotStatus.Free => "✅",
-		SpotStatus.Pay => "⚠️",
-		_ => "ℹ️",
-	};
 
 	/// <summary>
 	/// Builds the text of the alert: the explanation, then the tariff and the nearest free spot when parking is not free.

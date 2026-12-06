@@ -118,25 +118,27 @@ The banner replaces `StatusBlock`'s hero. It keeps the ids `#status` (root) and 
 emulator test reads. It has `role="status"` and `aria-live="polite"`, so TalkBack reads a new answer.
 
 Content, top to bottom: icon and title; a "why" line (street, number, sector); an "until" line (when the rule changes)
-and the freshness ("live 10 s ago", or the time of the check). A tap on the banner, or the chevron button, opens the
-details sheet (screen 9).
+and the freshness: "Live · 14:05" when the answer comes from a zone read just now, otherwise "Checked · 14:05" (the time
+of the check, not a counter that would need a timer to stay true; the line is left out when the time is not known). A
+tap on the banner, or the chevron button, opens the details sheet (screen 9).
 
 | `Verdict` | Fill | Icon | Title | Until line |
 | --- | --- | --- | --- | --- |
 | `Free` | `--verdict-free` | `check` | Free with your card | The paid hours of the zone, for others |
-| `FreeNow` | `--verdict-free` | `check` | Free right now | "Pay from 9:00 tomorrow" |
-| `TimeLimited` | `--verdict-free` | `timer` | Free for 2 h | The time limit and when it ends |
-| `Pay` | `--verdict-pay` | `euro` | Pay here | The tariff and the end of paid hours |
-| `Reserved` | `--verdict-pay` | `block` | Don't park here | The kind of space (delivery, disabled, taxi) |
+| `FreeNow` | `--verdict-free` | `check` | Free right now | The paid hours of the zone (the "why" line says when they start again) |
+| `TimeLimited` | `--verdict-free` | `timer` | Free for 2 h | The time limit ("Limit 2 h") |
+| `Pay` | `--verdict-pay` | `euro` | Pay here | The paid hours (the tariff is in the sheet under the banner) |
+| `Reserved` | `--verdict-pay` | `block` | Don't park here | None for now: the "why" line names the space |
 | `ParkingDisc` | `--verdict-check` | `timer` | Use your parking disc | The disc limit |
 | `CheckNumber` | `--verdict-check` | `warning` | Check the house number | The numbers the card covers |
 | `CheckCard` | `--verdict-check` | `warning` | Check your card | What the card says to check |
 | `CheckSigns` | `--verdict-check` | `warning` | Follow the signs | The condition, in words |
-| `CantVerify` | `--verdict-unknown` | `cloud-off` | Can't check right now | "Read the street signs to be sure" |
+| `CantVerify` | `--verdict-unknown` | `cloud-off` | Can't check right now | "Read the street signs to be sure"; without a network the "why" line is "No connection. The app never guesses free." and "Try again" shows |
 
-While the check runs, the banner shows the unknown fill, a spinner and "Checking this spot". Before any position, it
-shows "Find a spot" and how to start (tap the map, search, or my location). The titles come from the view model; this
-table is their source. A bUnit test renders every `Verdict` and fails on one without a style.
+While the check runs, the banner shows the unknown fill, a spinner and "Checking this spot" (the previous answer is
+never kept on screen while a new one is read). Before any position, it shows "Find a spot" and how to start (tap the
+map, search, or my location). The titles come from the view model; this table is their source. A bUnit test renders
+every `Verdict` and fails on one without a style.
 
 ### 4.2 Tab bar
 
@@ -216,21 +218,24 @@ from Account.
   Google Maps as set in Account), and "Pay with app" (secondary). Loading, none found and failure keep their current
   sentences.
 - **8. Check the house number.** Check banner with the numbers the card covers. When the decision carries the ranges,
-  two buttons, "Even" and "Odd", give the final answer; otherwise the banner text is the answer.
+  the banner text is the answer; there are no "Even" and "Odd" buttons (see section 10, question 2).
 - **9. Spot details** (sheet). Why (the rule in one sentence and the tariff for others), Watch out (chips for delivery
   bays, disabled spaces, works and events nearby), the sources and the time of the check, and "I parked here".
-- **10. Search** (sheet, `#searchForm` and `#searchInput`). The search field at the top, the results as rows with a
-  verdict chip each, then the recent searches. Picking a result moves the map and checks that spot.
+- **10. Search** (sheet, `#searchForm` and `#searchInput`). The search field at the top, the results as rows (no
+  verdict chip: a verdict per result would need one check per row, so the spot is checked once it is picked), then the
+  recent searches. Picking a result moves the map and checks that spot.
 - **11. Map layers** (sheet, `#layersPanel`). The five switches of today (`data-layer` kept) and the legend as chips.
 - **12. Dark scheme.** Every screen in the dark tokens. The banner keeps its meaning through the darker fills.
 
-The location-off and "allow all the time" prompts (`#permBanner`) appear as a row under the banner, with one button.
+The location-off and "allow all the time" prompts (`#permBanner`) appear as a row under the banner, with one primary
+button and "Later" as a text button.
 
 ### 5.3 Car
 
 - **13. Car parked.** The address, when it was parked, and the zone chip. The timer as a ring with the time left, in
-  `--warn` under 15 minutes and `--pay` once over. A small map of the car. "Walk to my car" (primary), "+30 min" and
-  "I left" (secondary), "Show on map" (text). Parking alerts as a switch row (`#alertsToggle`).
+  `--warn` under 15 minutes and `--pay` once over. There is no second map: "Show on map" returns to Here and shows the
+  car on the one kept map (ADR-0030). The zone chip shows what the app said when the car was parked. "Walk to my car"
+  (primary), "+30 min" and "I left" (secondary), "Show on map" (text). Parking alerts as a switch row (`#alertsToggle`).
 - **14. No car saved** (empty state). "Save where you park", one line on the automatic save, "My car is here"
   (`#carHere`, primary), and the parking alerts row.
 
@@ -238,26 +243,37 @@ Setting the timer opens a sheet with the presets (`#timerPresets`) and the minut
 
 ### 5.4 Places
 
-- **15. Your places** (`#favouritesDialog` content, now a view). Home, Work, then the favourites, each a row with a
-  verdict chip for that place, checked when the tab opens and kept for 2 minutes. A place that is not set shows
-  "Set home" instead. "Add a place" (secondary). A tap shows the place on the map in Here.
+- **15. Your places** (`#placesView`). Home, Work, then the favourites, each a row with the address, a verdict chip and
+  an edit button. The chip is Free, Pay, Check or "Can't check", in the tone of the verdict banner (it uses the same
+  verdict-to-tone mapping, and a pay answer without a zone is still Pay), or a small spinner while the answer is read.
+  Each saved place is decided when the tab opens, through the same query as Here with the card of the user (at most 10
+  places, 3 at a time, an answer kept for 2 minutes). A failure shows "Can't check", never free (ADR-0024), and is not
+  kept, so the next opening tries again. A place that is not set shows "Set home" or "Set work" and starts the picker on
+  Here. "Add a place" (secondary). A tap shows the place on the map in Here.
 - **16. Add or edit a place** (map picker). The header "Move the map to the place", a fixed pin in the middle of the
   map, the address under it, the kind as chips (Home, Work, Favourite), the name, "Save place" (primary), and "Remove"
   (destructive text) when editing. The rules of today's picker stay (Brussels only, nothing written before Save).
 
 ### 5.5 Account
 
-- **17. Account.** Initials and name, the sync line, then rows: Residents' card, Vehicle, Notifications, Navigation app
-  (Waze or Google Maps), Appearance (follow phone, light, dark), Privacy and data, then "Sign out" (`#menuSignOut`)
-  and "Delete account" (`#menuDeleteAccount`) as destructive text rows.
-- **18. Residents' card** (pushed view). The renewal warning (`#cardWarning`) when the card expires within 30 days,
-  "Scan again", the municipality, the sector, the end date, and "Save".
-- **19. Vehicle** (pushed view, `#vehicleForm`). Today's fields, laid out on the field grid, and "Save".
+- **17. Account.** A person icon and the short account id (the app holds no name or email, so no initials), the sync
+  line, then rows: Residents' card, Vehicle, Notifications (`#menuNotifications`, opens the notification settings of the
+  phone), Navigation app (`#menuNavigation`, a small sheet: Waze or Google Maps, kept like the appearance and used by
+  "Go there" on the nearest free spot, which shows the chosen app as the primary button and the other as a text button),
+  Appearance (a sheet: follow phone, light, dark), Privacy and data, then "Sign out" (`#signOut`) and "Delete
+  account" (`#deleteAccount`) as destructive text rows. The confirmation of the deletion and of a sign-out with
+  changes that are not saved stay in the account sheet.
+- **18. Residents' card** (pushed inside the Account tab, `#accountCardView`, back arrow `#pushedBack`; back pops to
+  Account, and a save pops too). The content is the `CardForm` component, which the first-run flow can reuse. The
+  renewal warning (`#cardWarning`) when the card expires within 30 days, "Scan again", the municipality, the sector, the
+  end date, and "Save".
+- **19. Vehicle** (pushed inside the Account tab, `#accountVehicleView`, `#vehicleForm` in the `VehicleForm`
+  component). Today's fields, laid out on the field grid, and "Save".
 
 ### 5.6 System screens
 
 - **20. Notifications.** The parking alert has a verdict word first ("Pay: you parked in a pay zone"), the address and
-  tariff, and up to two actions: "Start timer" and, when there is one, "Go to free spot". The timer reminder says
+  tariff, and one action, "Start timer" (question 3). The timer reminder says
   the time left and the street. Channels keep their names.
 - **21. Can't check, offline.** Unknown banner with "Can't check right now", "No connection. The app never guesses
   free.", "Try again" (primary), and "Read the street signs to be sure".
@@ -302,6 +318,8 @@ Every pull request of the redesign:
 - checks the contrast of new colour pairs, and the layout at 200 % font size;
 - updates this document, architecture section 3.12 and the changelog.
 
+All six parts are delivered together in one pull request; the table stays as the breakdown of the work.
+
 ## 9. Out of scope
 
 - The low emission zone check on the vehicle view, drawn in the mockups: a separate feature with its own data source.
@@ -310,9 +328,11 @@ Every pull request of the redesign:
 
 ## 10. Open questions
 
-1. **Live verdicts on Places.** One decision per place each time the tab opens may cost a few upstream calls. Proposed:
-   check on open, keep for 2 minutes, at most 10 places. To confirm in UI3.
-2. **Even or odd.** Whether `CheckNumber` carries the number ranges in a form the buttons can use. To confirm in UI1;
-   if not, the banner text stays the answer.
-3. **Notification actions.** "Go to free spot" needs the nearest spot computed in the background. To confirm in UI6;
-   without it, the alert has only "Start timer".
+1. **Live verdicts on Places.** Decided (UI3): one decision per saved place each time the tab opens, through the same
+   query as Here, kept for 2 minutes per place, at most 10 places, 3 at a time. A failed decision shows "Can't check"
+   and is read again at the next opening.
+2. **Even or odd.** Decided (UI4): the "Check the number" decision carries no number ranges, only the banner text, so
+   the banner text stays the answer and there are no Even and Odd buttons.
+3. **Notification actions.** Decided (UI4): "Go to free spot" needs the nearest spot computed in the background, which
+   the alert does not do, so the alert has only "Start timer". The action opens the app on the Car tab with the timer
+   sheet.

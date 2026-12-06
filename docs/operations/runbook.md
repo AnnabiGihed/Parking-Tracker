@@ -697,7 +697,7 @@ release (Google Play services and a Google account needed):
    screen is the only screen. Tap "Sign in with Google", choose the account and see the main screen.
 2. Install the release over a phone that has the previous version with data: the app opens on the sign-in screen, and
    after signing in the places, vehicle and card are still there (local data is kept; the account's profile is merged).
-3. Open the account sheet from the menu and sign out. The app returns to the sign-in screen, and signing in again works.
+3. Open the Account tab and tap "Sign out". The app returns to the sign-in screen, and signing in again works.
 4. Switch the phone to airplane mode while signed in and restart the app: it opens on the main screen, with no
    sign-in screen.
 5. Set `ClientConfig:OwnerDataSourceMode` to `ApiWithUpstreamFallback` (see "Switch the data source mode"), restart

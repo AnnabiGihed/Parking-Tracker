@@ -30,7 +30,7 @@ using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.Vehicles;
-using ParkingTracker.ViewModels.Features.Welcome;
+using ParkingTracker.ViewModels.Features.FirstRun;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -72,8 +72,8 @@ internal sealed class UiFixture : IDisposable
 		ReferenceData.GetReferenceData().Returns(Result.Success(Data()));
 		Toast = new ToastViewModel(Clock);
 		Permission = new LocationPermissionViewModel(Permissions, Settings, Clock, Toast);
-		Welcome = new WelcomeViewModel(Settings, Permission);
 		Card = new CardViewModel(Sender, Settings, ReferenceData, Launcher, Clock);
+		FirstRun = new FirstRunViewModel(Settings, Permission, Card, BackNavigation);
 		Nearest = new NearestSpotViewModel(Sender, Launcher, Clock);
 		Spot = new SpotCheckViewModel(Sender, Tracker, Clock, Toast, Nearest, Card);
 		Search = new SearchViewModel(Sender, Spot, Toast);
@@ -153,9 +153,14 @@ internal sealed class UiFixture : IDisposable
 	public LocationPermissionViewModel Permission { get; }
 
 	/// <summary>
-	/// Gets the real view model of the first-launch welcome dialog.
+	/// Gets the real view model of the first-run flow, over the back stack of <see cref="BackNavigation"/>.
 	/// </summary>
-	public WelcomeViewModel Welcome { get; }
+	public FirstRunViewModel FirstRun { get; }
+
+	/// <summary>
+	/// Gets the real stack of things the back button closes.
+	/// </summary>
+	public BackNavigation BackNavigation { get; } = new();
 
 	/// <summary>
 	/// Gets the real view model of the parking card dialog and the card line.

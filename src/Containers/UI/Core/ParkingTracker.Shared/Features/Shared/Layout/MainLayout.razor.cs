@@ -1,8 +1,14 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
+using ParkingTracker.Shared.Features.Appearance.Services;
+using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.FirstRun;
+using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
+using ParkingTracker.ViewModels.Features.Shell;
 
 namespace ParkingTracker.Shared.Features.Shared.Layout;
 
@@ -20,8 +26,10 @@ namespace ParkingTracker.Shared.Features.Shared.Layout;
 ///              keystore only: no call to the server and no refresh, so that an offline start with an expired access token still
 ///              shows the map. It listens to the session-changed event of the token store (a sign-in, a sign-out, an account deleted or
 ///              a refresh token the server rejected) and to the configuration, and draws again on the UI thread. Swapping the page out
-///              disposes its components, which cancels their work in flight. After a sign-in and at start-up it refreshes the
-///              configuration in the background.
+///              disposes its components, which cancels their work in flight. After a sign-in and before the tabs it shows the first-run flow
+///              until the user went through it once (ui-design.md section 5.1). After a sign-in and at start-up it refreshes the
+///              configuration in the background. It puts the chosen colour scheme on the page and on the status bar of the phone, and returns the
+///              tab shell to the Here tab when the session changes.
 /// </summary>
 public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 {
@@ -49,6 +57,42 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public IClientConfigProvider Config { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the colour scheme choice of the user.
+	/// </summary>
+	[Inject]
+	public AppearanceViewModel Appearance { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the script that puts the colour scheme on the page.
+	/// </summary>
+	[Inject]
+	public AppearanceScript Theme { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the navigation application choice of the user, which "Go there" uses from the first screen on.
+	/// </summary>
+	[Inject]
+	public NavigationAppViewModel Navigation { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the port that gives the status bar of the phone the colours of the scheme.
+	/// </summary>
+	[Inject]
+	public IStatusBarStyle StatusBar { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the tab shell, which starts on the Here tab after every sign-in and sign-out.
+	/// </summary>
+	[Inject]
+	public ShellViewModel Tabs { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the first-run flow, which is shown after the sign-in until it was completed once.
+	/// </summary>
+	[Inject]
+	public FirstRunViewModel FirstRun { get; set; } = null!;
 	#endregion
 
 	#region Fields
@@ -73,6 +117,11 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 	private bool isUpdateRequired;
 
 	/// <summary>
+	/// Whether the first-run flow is shown instead of the page.
+	/// </summary>
+	private bool isFirstRun;
+
+	/// <summary>
 	/// Whether the events are subscribed, so that they are unsubscribed once.
 	/// </summary>
 	private bool subscribed;
@@ -91,9 +140,18 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 		await Config.InitializeAsync(lifetime.Token);
 		Tokens.SessionChanged += OnSessionChanged;
 		Config.Changed += OnConfigChanged;
+		Appearance.Changed += OnAppearanceChanged;
+		FirstRun.Changed += OnFirstRunChanged;
 		subscribed = true;
 		isSignedIn = await ReadSessionAsync();
 		isUpdateRequired = Config.IsUpdateRequired;
+		await Appearance.LoadAsync();
+		await Navigation.LoadAsync();
+		if (isSignedIn)
+		{
+			await StartFirstRunAsync();
+		}
+
 		ready = true;
 		if (isSignedIn)
 		{
@@ -111,6 +169,8 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 		{
 			Tokens.SessionChanged -= OnSessionChanged;
 			Config.Changed -= OnConfigChanged;
+			Appearance.Changed -= OnAppearanceChanged;
+			FirstRun.Changed -= OnFirstRunChanged;
 		}
 
 		lifetime.Cancel();
@@ -119,6 +179,32 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 	#endregion
 
 	#region Event Handlers
+	/// <summary>
+	/// Puts the chosen colour scheme on the page when the choice is read or changed. The event can come from any thread, so the work moves to the UI thread.
+	/// </summary>
+	/// <param name="sender">The appearance view model.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnAppearanceChanged(object? sender, EventArgs e)
+	{
+		if (!disposed)
+		{
+			_ = InvokeAsync(ApplyAppearanceAsync);
+		}
+	}
+
+	/// <summary>
+	/// Swaps the first-run flow and the page when the flow starts or ends. The event can come from any thread, so the work moves to the UI thread.
+	/// </summary>
+	/// <param name="sender">The first-run view model.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnFirstRunChanged(object? sender, EventArgs e)
+	{
+		if (!disposed)
+		{
+			_ = InvokeAsync(ApplyFirstRun);
+		}
+	}
+
 	/// <summary>
 	/// Reads the session again after the tokens were saved or deleted. The event comes from whatever thread saved them, so the work moves
 	/// to the UI thread.
@@ -149,6 +235,27 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 
 	#region Private Helpers
 	/// <summary>
+	/// Sets the theme of the page and the colours of the status bar. A page that cannot be reached leaves the phone's scheme in place.
+	/// </summary>
+	/// <returns>A task that completes when the theme was applied.</returns>
+	private async Task ApplyAppearanceAsync()
+	{
+		StatusBar.Apply(Appearance.Mode);
+		try
+		{
+			await Theme.ApplyAsync(Appearance.ThemeName);
+		}
+		catch (JSException)
+		{
+			// The colour scheme is cosmetic: the page keeps the scheme of the phone.
+		}
+		catch (InvalidOperationException)
+		{
+			// The page is not connected yet or any more.
+		}
+	}
+
+	/// <summary>
 	/// Shows the sign-in screen or the page to match the session, and draws only when that changed: a refresh that saves new tokens for the
 	/// same session must not draw the page again.
 	/// </summary>
@@ -162,11 +269,41 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 		}
 
 		isSignedIn = signedIn;
+		Tabs.Select(AppTab.Here);
+		if (signedIn)
+		{
+			await StartFirstRunAsync();
+		}
+
 		StateHasChanged();
 		if (signedIn)
 		{
 			StartConfigRefresh();
 		}
+	}
+
+	/// <summary>
+	/// Decides whether the first-run flow is shown for the user who is signed in.
+	/// </summary>
+	/// <returns>A task that completes when the decision was made.</returns>
+	private async Task StartFirstRunAsync()
+	{
+		await FirstRun.StartAsync(lifetime.Token);
+		isFirstRun = FirstRun.IsActive;
+	}
+
+	/// <summary>
+	/// Draws the page again when the first-run flow started or ended.
+	/// </summary>
+	private void ApplyFirstRun()
+	{
+		if (disposed || isFirstRun == FirstRun.IsActive)
+		{
+			return;
+		}
+
+		isFirstRun = FirstRun.IsActive;
+		StateHasChanged();
 	}
 
 	/// <summary>

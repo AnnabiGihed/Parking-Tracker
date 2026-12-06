@@ -36,7 +36,7 @@ public sealed partial class UpdateRequiredScreen : ComponentBase
 
 	#region Event Handlers
 	/// <summary>
-	/// Handles "Get the latest version".
+	/// Handles "Get the update".
 	/// </summary>
 	/// <returns>A task that completes when the browser was asked to open the page.</returns>
 	private async Task OnUpdateAsync()

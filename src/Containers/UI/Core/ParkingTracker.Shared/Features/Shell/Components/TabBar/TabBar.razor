@@ -1,0 +1,31 @@
+@namespace ParkingTracker.Shared.Features.Shell.Components
+@inherits ViewModelComponent<ShellViewModel>
+<nav id="tabBar" class="tabbar @(Hidden ? "hidden" : string.Empty)" aria-label="Sections">
+    <div class="tabbar-list" role="tablist">
+        <button id="tabHere" type="button" class="tab" role="tab" aria-selected="@Selected(AppTab.Here)" aria-controls="tabLayer" @onclick="() => OnSelect(AppTab.Here)">
+            <Icon Name="pin" />
+            <span class="tab-label">Here</span>
+        </button>
+        <button id="tabCar" type="button" class="tab" role="tab" aria-selected="@Selected(AppTab.Car)" aria-controls="tabLayer" aria-label="@Car.TabName" @onclick="() => OnSelect(AppTab.Car)">
+            <span class="tab-icon">
+                <Icon Name="car" />
+                <span id="carChip" class="tab-badge @BadgeClass()">
+                    @if (!string.IsNullOrEmpty(Car.BadgeText))
+                    {
+                        <span class="tab-badge-time">@Car.BadgeText</span>
+                    }
+                    <span class="sr-only">@Car.BadgeHint</span>
+                </span>
+            </span>
+            <span class="tab-label">Car</span>
+        </button>
+        <button id="tabPlaces" type="button" class="tab" role="tab" aria-selected="@Selected(AppTab.Places)" aria-controls="tabLayer" @onclick="() => OnSelect(AppTab.Places)">
+            <Icon Name="star" />
+            <span class="tab-label">Places</span>
+        </button>
+        <button id="tabAccount" type="button" class="tab" role="tab" aria-selected="@Selected(AppTab.Account)" aria-controls="tabLayer" @onclick="() => OnSelect(AppTab.Account)">
+            <Icon Name="person" />
+            <span class="tab-label">Account</span>
+        </button>
+    </div>
+</nav>

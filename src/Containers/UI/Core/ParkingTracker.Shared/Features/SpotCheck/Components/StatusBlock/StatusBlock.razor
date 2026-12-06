@@ -3,51 +3,37 @@
 @{
     var status = ViewModel.Status;
 }
-<RadzenCard Variant="Variant.Flat" id="status" class="@BlockClass(status)">
-    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Start" Gap="14px" class="hero">
-        <div class="hero-icon"><Icon Name="@status.IconName" /></div>
-        <div class="hero-text">
-            <RadzenText TextStyle="TextStyle.H6" TagName="TagName.Div" class="hero-title">@status.Title</RadzenText>
-            @if (status.IsIdle)
+<div id="status" class="@BannerClass(status)" role="status" aria-live="polite">
+    <div class="banner-row" @onclick="OnOpenDetails">
+        <div class="hero-icon">
+            @if (status.IsBusy)
             {
-                <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="hero-sub">Tap the map, search a street, or press <b>my location</b>. I'll tell you if your residents' card covers it.</RadzenText>
+                <span class="spinner" aria-hidden="true"></span>
             }
             else
             {
-                <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="hero-sub">@status.Detail</RadzenText>
+                <Icon Name="@status.IconName" />
             }
         </div>
-    </RadzenStack>
-    @if (status.Tariff is not null)
-    {
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Start" Gap="8px" class="tariff"><Icon Name="euro" /><span>@status.Tariff</span></RadzenStack>
-    }
-    @if (status.Notes.Count > 0)
-    {
-        <ul class="notes">
-            @foreach (var note in status.Notes)
+        <div class="hero-text">
+            <div class="hero-title">@status.Title</div>
+            <div class="hero-sub">@status.Detail</div>
+            @if (status.Until is not null)
             {
-                <li><span>@note</span></li>
+                <div class="hero-until">@status.Until</div>
             }
-        </ul>
-    }
-    @if (status.ShowParkedHere || status.ShowPayApps)
+            @if (status.Freshness is not null)
+            {
+                <div class="hero-fresh">@status.Freshness</div>
+            }
+        </div>
+        @if (Details.CanOpen)
+        {
+            <button id="detailsBtn" type="button" class="banner-details" aria-label="Spot details" @onclick="OnOpenDetails" @onclick:stopPropagation="true"><Icon Name="chevron" /></button>
+        }
+    </div>
+    @if (status.CanRetry)
     {
-        <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="8px" class="actions">
-            @if (status.ShowParkedHere)
-            {
-                <RadzenButton ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="btn-primary" Click="OnParkedHereAsync"><Icon Name="car" />I parked here</RadzenButton>
-            }
-            @if (status.ShowPayApps)
-            {
-                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" AlignItems="AlignItems.Center" Gap="6px" class="paylinks">
-                    Pay with
-                    @foreach (var app in NavigationLinks.PayApps)
-                    {
-                        <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="() => OnPayAppAsync(app)">@app.Name</RadzenButton>
-                    }
-                </RadzenStack>
-            }
-        </RadzenStack>
+        <RadzenButton id="retryCheck" ButtonStyle="ButtonStyle.Primary" class="banner-retry" Click="OnRetryAsync">Try again</RadzenButton>
     }
-</RadzenCard>
+</div>

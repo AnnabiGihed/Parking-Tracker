@@ -1,0 +1,19 @@
+@namespace ParkingTracker.Shared.Features.Shell.Components
+@inherits ViewModelComponent<ShellViewModel>
+@if (ViewModel.Current != AppTab.Here)
+{
+    <div id="tabLayer" class="tab-layer" role="tabpanel" aria-labelledby="@LabelledBy">
+        @switch (ViewModel.Current)
+        {
+            case AppTab.Car:
+                <CarView />
+                break;
+            case AppTab.Places:
+                <PlacesView />
+                break;
+            case AppTab.Account:
+                <AccountView />
+                break;
+        }
+    </div>
+}

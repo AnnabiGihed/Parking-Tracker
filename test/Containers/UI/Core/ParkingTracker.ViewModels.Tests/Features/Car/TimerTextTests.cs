@@ -6,7 +6,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.Car;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Unit tests for <see cref="TimerText"/>: the time left, the line, the chip and the length, as the first version wrote them.
+/// Purpose     : Unit tests for <see cref="TimerText"/>: the compact and spoken time left, the line under the ring and the length.
 /// </summary>
 public sealed class TimerTextTests
 {
@@ -17,46 +17,60 @@ public sealed class TimerTextTests
 	private static readonly DateTimeOffset Now = new(2026, 11, 17, 10, 0, 0, TimeSpan.Zero);
 	#endregion
 
-	#region Left Tests
+	#region Compact Tests
 	/// <summary>
-	/// Verifies the hours-and-minutes text, with two digits for the minutes and zero for a time that is up.
+	/// Verifies the compact text of the badge and the ring, with two digits for the minutes and zero for a time that is up.
 	/// </summary>
 	/// <param name="minutes">The minutes left.</param>
 	/// <param name="expected">The expected text.</param>
 	[Theory]
-	[InlineData(65, "1h05")]
-	[InlineData(9, "0h09")]
-	[InlineData(600, "10h00")]
-	[InlineData(-3, "0h00")]
-	public void Left_Minutes_ShouldWriteHoursAndMinutes(int minutes, string expected)
+	[InlineData(65, "1:05")]
+	[InlineData(28, "0:28")]
+	[InlineData(600, "10:00")]
+	[InlineData(-3, "0:00")]
+	public void Compact_Minutes_ShouldWriteHoursAndMinutes(int minutes, string expected)
 	{
-		TimerText.Left(TimeSpan.FromMinutes(minutes)).Should().Be(expected);
+		TimerText.Compact(TimeSpan.FromMinutes(minutes)).Should().Be(expected);
 	}
 	#endregion
 
-	#region Line and Chip Tests
+	#region Spoken Tests
 	/// <summary>
-	/// Verifies the line and the chip while time is left.
+	/// Verifies the words of the accessible name of the Car tab, with the singular and the plural.
+	/// </summary>
+	/// <param name="minutes">The minutes left.</param>
+	/// <param name="expected">The expected text.</param>
+	[Theory]
+	[InlineData(28, "28 minutes")]
+	[InlineData(1, "1 minute")]
+	[InlineData(60, "1 hour")]
+	[InlineData(65, "1 hour 5 minutes")]
+	[InlineData(120, "2 hours")]
+	[InlineData(0, "less than a minute")]
+	[InlineData(-5, "less than a minute")]
+	public void Spoken_Minutes_ShouldWriteWords(int minutes, string expected)
+	{
+		TimerText.Spoken(TimeSpan.FromMinutes(minutes)).Should().Be(expected);
+	}
+	#endregion
+
+	#region Until Tests
+	/// <summary>
+	/// Verifies the line under the ring while time is left.
 	/// </summary>
 	[Fact]
-	public void LineAndChip_TimeLeft_ShouldShowTimeLeftAndEnd()
+	public void Until_TimeLeft_ShouldSayUntilWhen()
 	{
-		var timer = new ParkingTimer(Now.AddMinutes(90), 90);
-
-		TimerText.Line(timer, Now).Should().Be("Parking time left 1h30 · until 11:30");
-		TimerText.Chip(timer, Now).Should().Be("1h30 left");
+		TimerText.Until(new ParkingTimer(Now.AddMinutes(90), 90), Now).Should().Be("Until 11:30");
 	}
 
 	/// <summary>
-	/// Verifies the line and the chip once the end passed.
+	/// Verifies the line under the ring once the end passed.
 	/// </summary>
 	[Fact]
-	public void LineAndChip_EndPassed_ShouldSayTheTimeIsOver()
+	public void Until_EndPassed_ShouldSayTheTimeIsOver()
 	{
-		var timer = new ParkingTimer(Now.AddMinutes(-1), 90);
-
-		TimerText.Line(timer, Now).Should().Be("Your parking time is over.");
-		TimerText.Chip(timer, Now).Should().Be("Time is over");
+		TimerText.Until(new ParkingTimer(Now.AddMinutes(-1), 90), Now).Should().Be("Your parking time is over.");
 	}
 	#endregion
 
@@ -82,13 +96,11 @@ public sealed class TimerTextTests
 	/// Verifies that a missing timer is rejected.
 	/// </summary>
 	[Fact]
-	public void LineAndChip_NullTimer_ShouldThrowArgumentNullException()
+	public void Until_NullTimer_ShouldThrowArgumentNullException()
 	{
-		var line = () => TimerText.Line(null!, Now); // null on purpose: proves the guard clause rejects it
-		var chip = () => TimerText.Chip(null!, Now); // null on purpose: proves the guard clause rejects it
+		var until = () => TimerText.Until(null!, Now); // null on purpose: proves the guard clause rejects it
 
-		line.Should().Throw<ArgumentNullException>();
-		chip.Should().Throw<ArgumentNullException>();
+		until.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

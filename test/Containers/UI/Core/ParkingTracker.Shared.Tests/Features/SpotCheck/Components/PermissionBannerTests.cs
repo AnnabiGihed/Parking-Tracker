@@ -10,7 +10,7 @@ namespace ParkingTracker.Shared.Tests.Features.SpotCheck.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Component tests for <see cref="PermissionBanner"/>: it stays hidden until the permission state is read, offers
+/// Purpose     : Component tests for <see cref="PermissionBanner"/>, the row under the verdict banner: it stays hidden until the permission state is read, offers
 ///              "Turn on" when location is off, and offers "Allow" and "Later" when location is allowed only while the app is open.
 /// </summary>
 public sealed class PermissionBannerTests : UiTestContext
@@ -47,6 +47,7 @@ public sealed class PermissionBannerTests : UiTestContext
 		await cut.InvokeAsync(() => Resolve<LocationPermissionViewModel>().RefreshAsync());
 
 		cut.FindAll("#permBanner .rz-button").Select(button => button.TextContent).Should().Equal("Allow", "Later");
+		cut.FindAll("#permBanner .btn-primary").Should().ContainSingle("the row has one primary button");
 		await cut.Find("#permBanner .btn-ghost").ClickAsync();
 
 		await cut.WaitForAssertionAsync(() => cut.Find("#permBanner").ClassList.Should().Contain("hidden"));

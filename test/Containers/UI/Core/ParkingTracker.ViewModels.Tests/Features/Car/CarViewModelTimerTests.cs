@@ -234,9 +234,46 @@ public sealed class CarViewModelTimerTests
 		await ui.Car.StopTimerAsync();
 
 		ui.Car.Timer.Should().BeNull();
-		ui.Car.TimerLine.Should().BeNull();
+		ui.Car.UntilText.Should().BeNull();
+		ui.Car.TimeLeftText.Should().BeEmpty();
 		await ui.Settings.Received(1).ClearTimerAsync();
 		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that "+30 min" moves the end of a running timer by 30 minutes and keeps the reminders in line.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddTime_RunningTimer_ShouldMoveTheEndByThirtyMinutes()
+	{
+		using var ui = new UiFixture();
+		ui.Car.SetMinutes(60);
+		await ui.Car.StartTimerAsync();
+
+		var added = await ui.Car.AddTimeAsync();
+
+		added.Should().BeTrue();
+		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(90), 90));
+		await ui.Alarms.Received(2).CancelAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that "+30 min" starts a new 30 minute timer when none runs or the time is over.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddTime_NoTimerOrOverTimer_ShouldStartThirtyMinutesFromNow()
+	{
+		using var ui = new UiFixture();
+
+		await ui.Car.AddTimeAsync();
+		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(30), 30));
+
+		ui.Clock.Advance(TimeSpan.FromMinutes(45));
+		await ui.Car.AddTimeAsync();
+
+		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(75), 30));
 	}
 
 	/// <summary>
@@ -258,40 +295,58 @@ public sealed class CarViewModelTimerTests
 
 	#region Text Tests
 	/// <summary>
-	/// Verifies that the line and chip follow the clock and the chip turns late 10 minutes before the end.
+	/// Verifies that the texts of the ring and the badge follow the clock, warn under 15 minutes and say the time is over.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Texts_ClockAdvances_ShouldFollowTheTimeLeftAndTurnLate()
+	public async Task Texts_ClockAdvances_ShouldFollowTheTimeLeftAndTheTone()
 	{
 		using var ui = new UiFixture();
 		ui.Car.SetMinutes(60);
 		await ui.Car.StartTimerAsync();
 
-		ui.Car.TimerLine.Should().Be("Parking time left 1h00 · until 11:00");
-		ui.Car.ChipText.Should().Be("1h00 left");
-		ui.Car.ChipIsLate.Should().BeFalse();
+		ui.Car.UntilText.Should().Be("Until 11:00");
+		ui.Car.TimeLeftText.Should().Be("1:00");
+		ui.Car.BadgeText.Should().Be("1:00");
+		ui.Car.BadgeHint.Should().Be("left");
+		ui.Car.TabName.Should().Be("Car, 1 hour left");
+		ui.Car.Tone.Should().Be(TimerTone.Calm);
+		ui.Car.RingPercent.Should().Be(100);
 
-		ui.Clock.Advance(TimeSpan.FromMinutes(51));
-		ui.Car.ChipText.Should().Be("0h09 left");
-		ui.Car.ChipIsLate.Should().BeTrue();
+		ui.Clock.Advance(TimeSpan.FromMinutes(46));
+		ui.Car.TimeLeftText.Should().Be("0:14");
+		ui.Car.TabName.Should().Be("Car, 14 minutes left");
+		ui.Car.Tone.Should().Be(TimerTone.Warn);
+		ui.Car.RingPercent.Should().Be(23);
 
-		ui.Clock.Advance(TimeSpan.FromMinutes(10));
-		ui.Car.TimerLine.Should().Be("Your parking time is over.");
-		ui.Car.ChipText.Should().Be("Time is over");
+		ui.Clock.Advance(TimeSpan.FromMinutes(15));
+		ui.Car.UntilText.Should().Be("Your parking time is over.");
+		ui.Car.BadgeText.Should().Be("0:00");
+		ui.Car.BadgeHint.Should().Be("over");
+		ui.Car.TabName.Should().Be("Car, time is over");
+		ui.Car.Tone.Should().Be(TimerTone.Over);
+		ui.Car.RingPercent.Should().Be(0);
 	}
 
 	/// <summary>
-	/// Verifies that without a timer the chip says "My car", is shown only with a car, and is never late.
+	/// Verifies that the badge is hidden without a car and a timer, and is a dot with "car saved" for a car without a timer.
 	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public void Chip_NoTimerNoCar_ShouldBeHiddenAndPlain()
+	public async Task Badge_CarWithoutTimer_ShouldBeADot()
 	{
-		using var ui = new UiFixture();
-
-		ui.Car.ChipText.Should().Be("My car");
+		using var ui = new UiFixture(settings => settings.GetCarAsync().Returns(new ParkedCar(UiFixture.Here, UiFixture.Start, string.Empty, string.Empty)));
 		ui.Car.ChipVisible.Should().BeFalse();
-		ui.Car.ChipIsLate.Should().BeFalse();
+		ui.Car.TabName.Should().Be("Car");
+
+		await ui.Car.LoadAsync();
+
+		ui.Car.ChipVisible.Should().BeTrue();
+		ui.Car.BadgeText.Should().BeEmpty();
+		ui.Car.BadgeHint.Should().Be("car saved");
+		ui.Car.TabName.Should().Be("Car, saved");
+		ui.Car.Tone.Should().Be(TimerTone.Calm);
+		ui.Car.RingPercent.Should().Be(0);
 	}
 
 	/// <summary>
@@ -312,7 +367,7 @@ public sealed class CarViewModelTimerTests
 
 	#region Default Length Tests
 	/// <summary>
-	/// Verifies that opening the dialog sets the form to the maximum stay of the zone of the last answer, as the first version did.
+	/// Verifies that opening the timer sheet sets the form to the maximum stay of the zone of the last answer, as the first version did.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -322,7 +377,7 @@ public sealed class CarViewModelTimerTests
 		ui.AnswerChecks(InZoneWithMaximumStay(90));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
-		ui.Car.Open();
+		ui.Car.OpenTimerSheet();
 
 		ui.Car.Minutes.Should().Be(90);
 	}
@@ -338,7 +393,7 @@ public sealed class CarViewModelTimerTests
 		ui.AnswerChecks(InZoneWithMaximumStay(null));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
-		ui.Car.Open();
+		ui.Car.OpenTimerSheet();
 
 		ui.Car.Minutes.Should().Be(CarViewModel.DefaultMinutes);
 	}
@@ -356,7 +411,7 @@ public sealed class CarViewModelTimerTests
 		await ui.Car.LoadAsync();
 		ui.Car.SetMinutes(45);
 
-		ui.Car.Open();
+		ui.Car.OpenTimerSheet();
 
 		ui.Car.Minutes.Should().Be(45);
 	}

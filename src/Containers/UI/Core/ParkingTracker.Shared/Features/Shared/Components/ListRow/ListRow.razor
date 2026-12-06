@@ -1,0 +1,18 @@
+@namespace ParkingTracker.Shared.Features.Shared.Components
+<li class="row @(IsDestructive ? "row-danger" : string.Empty)">
+    <button id="@Id" type="button" class="row-main" disabled="@Disabled" @onclick="OnClick">
+        <Icon Name="@IconName" />
+        <span class="row-text">
+            <span class="row-title">@Title</span>
+            @if (!string.IsNullOrEmpty(Subtitle))
+            {
+                <span class="row-sub @(IsWarning ? "warn" : string.Empty)">@Subtitle</span>
+            }
+        </span>
+        @if (ShowChevron)
+        {
+            <Icon Name="chevron" Class="row-chevron" />
+        }
+    </button>
+    @Trailing
+</li>

@@ -73,6 +73,36 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// The number of characters of the account id that are shown.
 	/// </summary>
 	public const int ShortIdLength = 8;
+
+	/// <summary>
+	/// The title of the account in the Account tab while signed in.
+	/// </summary>
+	public const string AccountTitleText = "Account";
+
+	/// <summary>
+	/// The text under the title while signed in and the account id is not known yet.
+	/// </summary>
+	public const string SignedInText = "Signed in";
+
+	/// <summary>
+	/// The sync line when the profile is saved to the account.
+	/// </summary>
+	public const string SyncedText = "Saved to your account";
+
+	/// <summary>
+	/// The sync line while a change is waiting to be saved or is being saved.
+	/// </summary>
+	public const string SavingText = "Saving…";
+
+	/// <summary>
+	/// The sync line while the server cannot be reached.
+	/// </summary>
+	public const string WaitingForNetworkText = "Waiting for network";
+
+	/// <summary>
+	/// The sync line after the sync stopped on a failure.
+	/// </summary>
+	public const string NotSavedText = "Not saved, try later";
 	#endregion
 
 	#region Static Instances
@@ -191,6 +221,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		this.localProfile = localProfile;
 		this.clock = clock;
 		this.tokens = tokens;
+
+		// The sync is scoped like this view model and lives as long as it does.
+		sync.Changed += OnSyncChanged;
 	}
 	#endregion
 
@@ -212,6 +245,33 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// Gets a value indicating whether the phone holds a session.
 	/// </summary>
 	public bool IsSignedIn { get; private set; }
+
+	/// <summary>
+	/// Gets the text under the title of the account: "Signed in" with the short account id once it is known.
+	/// </summary>
+	public string AccountText => Account is null ? SignedInText : $"{SignedInText} · {AccountIdText}";
+
+	/// <summary>
+	/// Gets a value indicating whether the sync line is shown: the phone is signed in and its data is known to belong to the account.
+	/// </summary>
+	public bool IsSyncVisible => IsAvailable && IsSignedIn && IsOwnerVerified;
+
+	/// <summary>
+	/// Gets the sync line: whether the places, vehicle and card are saved to the account.
+	/// </summary>
+	public string SyncText
+	{
+		get
+		{
+			return sync.State switch
+			{
+				ProfileSyncState.Synced => SyncedText,
+				ProfileSyncState.Offline => WaitingForNetworkText,
+				ProfileSyncState.Error => NotSavedText,
+				_ => SavingText,
+			};
+		}
+	}
 
 	/// <summary>
 	/// Gets a value indicating whether the sheet waits for the user to confirm the deletion of the account.
@@ -692,11 +752,19 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		sync.Changed -= OnSyncChanged;
 		gate.Dispose();
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Passes on a change of the sync state, which the sync line shows.
+	/// </summary>
+	/// <param name="sender">The profile sync.</param>
+	/// <param name="e">Not used.</param>
+	private void OnSyncChanged(object? sender, EventArgs e) => NotifyChanged();
+
 	/// <summary>
 	/// Runs an action while the sheet is busy and draws the result, whatever the outcome.
 	/// </summary>

@@ -51,25 +51,9 @@ public sealed class CarViewModelTests
 		_ = ui.Settings.Received(1).SaveCarAsync(new ParkedCar(UiFixture.Here, UiFixture.Start, "Paid parking", string.Empty));
 		ui.Car.Car.Should().NotBeNull();
 		ui.Toast.Message.Should().Be("Car position saved");
-		ui.Car.Info.Should().Be("Parked 17/11/2026 10:00");
+		ui.Car.ParkedText.Should().Be("Parked 17/11/2026 10:00");
+		ui.Car.AddressText.Should().Be(CarViewModel.PositionText);
 		ui.Car.AppSaid.Should().Be("Paid parking");
-	}
-
-	/// <summary>
-	/// Verifies that "I parked here" saves the car and opens the dialog.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task ParkHere_WithPin_ShouldSaveAndOpenTheDialog()
-	{
-		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
-		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
-
-		await ui.Car.ParkHereAsync();
-
-		ui.Car.IsOpen.Should().BeTrue();
-		ui.Car.Car.Should().NotBeNull();
 	}
 	#endregion
 
@@ -83,7 +67,6 @@ public sealed class CarViewModelTests
 	{
 		using var ui = SavedCarFixture();
 		var car = await BuildCarViewModelAsync(ui);
-		car.Open();
 
 		await car.WalkToCarAsync();
 
@@ -91,7 +74,7 @@ public sealed class CarViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that "show on map" closes the dialog and asks the map to centre on the car at zoom level 18.
+	/// Verifies that "show on map" asks the map to centre on the car at zoom level 18.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -101,12 +84,10 @@ public sealed class CarViewModelTests
 		var car = await BuildCarViewModelAsync(ui);
 		MapViewRequest? shown = null;
 		car.ShowRequested += (_, e) => shown = e.Value;
-		car.Open();
 
 		car.ShowOnMap();
 
 		shown.Should().Be(new MapViewRequest(UiFixture.Here, 18));
-		car.IsOpen.Should().BeFalse();
 	}
 
 	/// <summary>
@@ -118,7 +99,6 @@ public sealed class CarViewModelTests
 	{
 		using var ui = SavedCarFixture();
 		var car = await BuildCarViewModelAsync(ui);
-		car.Open();
 
 		await car.ForgetAsync();
 

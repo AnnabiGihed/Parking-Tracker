@@ -26,7 +26,11 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Shared.Features.Appearance.Services;
+using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.ProfileSync;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
@@ -93,6 +97,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Notifier);
 		Services.AddSingleton(AlertCoordinator);
 		Services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
+		Services.AddSingleton(StatusBar);
 
 		// The migration of the previous version's data has finished before a screen is shown, unless a test says otherwise.
 		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
@@ -118,9 +123,29 @@ public abstract class UiTestContext : BunitContext
 	protected IProfileLocalStore LocalProfile { get; } = Substitute.For<IProfileLocalStore>();
 
 	/// <summary>
+	/// Gets the substitute for the status bar of the phone, whose <c>Apply</c> calls a test can read.
+	/// </summary>
+	protected IStatusBarStyle StatusBar { get; } = Substitute.For<IStatusBarStyle>();
+
+	/// <summary>
+	/// Gets the substitute for the notification settings of the phone, whose <c>Open</c> calls a test can read.
+	/// </summary>
+	protected INotificationSettings NotificationSettings { get; } = Substitute.For<INotificationSettings>();
+
+	/// <summary>
+	/// Gets the substitute for what the phone asked at launch; it has no request pending.
+	/// </summary>
+	protected ILaunchRequests LaunchRequests { get; } = Substitute.For<ILaunchRequests>();
+
+	/// <summary>
 	/// Gets the fake clock.
 	/// </summary>
 	protected FakeTimeProvider Clock { get; } = new(Start);
+
+	/// <summary>
+	/// Gets the module of <c>appearance.js</c>, whose <c>apply</c> calls a test can read.
+	/// </summary>
+	protected BunitJSModuleInterop Appearance { get; private set; } = null!;
 
 	/// <summary>
 	/// Gets the setup of the call that takes the focus off the text box; a test can make it fail with <c>SetException</c>.
@@ -312,7 +337,12 @@ public abstract class UiTestContext : BunitContext
 		Owner.GetErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(false));
 		Owner.MarkErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+		// The user went through the first-run flow, so the page is shown; a test of the flow says otherwise.
+		Settings.GetWelcomeSeenAsync().Returns(true);
 		Config.Current.Returns(ClientConfigSnapshot.Default);
+		Services.AddSingleton(NotificationSettings);
+		Services.AddSingleton(LaunchRequests);
 		Services.AddSingleton(Tokens);
 		Services.AddSingleton(Config);
 		Services.AddSingleton(Owner);
@@ -354,6 +384,10 @@ public abstract class UiTestContext : BunitContext
 		// The search bar takes the focus off the text box after a submit, to close the keyboard.
 		Blur = JSInterop.SetupVoid("document.activeElement.blur");
 		Blur.SetVoidResult();
+
+		// The shell puts the colour scheme on the page through appearance.js; the theme names it was called with are kept for the tests.
+		Appearance = JSInterop.SetupModule(AppearanceScript.ModulePath);
+		Appearance.SetupVoid("apply", _ => true).SetVoidResult();
 	}
 
 	/// <summary>

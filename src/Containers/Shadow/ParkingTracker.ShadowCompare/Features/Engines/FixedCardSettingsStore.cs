@@ -1,7 +1,9 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 
 namespace ParkingTracker.ShadowCompare.Features.Engines;
 
@@ -76,6 +78,18 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 
 	/// <inheritdoc />
 	public Task SaveWelcomeSeenAsync() => throw ReadOnly();
+
+	/// <inheritdoc />
+	public Task<AppearanceMode> GetAppearanceAsync() => Task.FromResult(AppearanceMode.FollowPhone);
+
+	/// <inheritdoc />
+	public Task SaveAppearanceAsync(AppearanceMode mode) => throw ReadOnly();
+
+	/// <inheritdoc />
+	public Task<NavigationApp> GetNavigationAppAsync() => Task.FromResult(NavigationApp.Waze);
+
+	/// <inheritdoc />
+	public Task SaveNavigationAppAsync(NavigationApp app) => throw ReadOnly();
 
 	/// <inheritdoc />
 	public Task<DateTimeOffset?> GetPermissionSnoozeUntilAsync() => Task.FromResult<DateTimeOffset?>(null);

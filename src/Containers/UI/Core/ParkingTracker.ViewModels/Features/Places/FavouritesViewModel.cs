@@ -8,13 +8,11 @@ namespace ParkingTracker.ViewModels.Features.Places;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The list of favourite places that the side menu opens as a dialog (ADR-0030): each favourite is shown with its name and
-///              address, a tap shows it on the map, the edit action opens the map picker on it, and "Add a favourite" starts the picker
-///              for a new one. The dialog closes before the map or the picker opens, so that nothing covers them. There can be at most
+/// Purpose     : The favourite places of the Places tab: each favourite is shown with its name and address, the edit action opens the map
+///              picker on it, and "Add a place" starts the picker for a new one. There can be at most
 ///              <see cref="SavedPlaces.MaximumFavourites"/> favourites, and adding is refused with a reason once they exist.
-///              The dialog is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so this class never references Radzen.
 /// </summary>
-public sealed class FavouritesViewModel : ViewModelBase, IDialogViewModel
+public sealed class FavouritesViewModel : ViewModelBase
 {
 	#region Constants
 	/// <summary>
@@ -62,9 +60,6 @@ public sealed class FavouritesViewModel : ViewModelBase, IDialogViewModel
 	#endregion
 
 	#region Properties
-	/// <inheritdoc />
-	public bool IsOpen { get; private set; }
-
 	/// <summary>
 	/// Gets the saved favourites in the order they were saved.
 	/// </summary>
@@ -88,32 +83,6 @@ public sealed class FavouritesViewModel : ViewModelBase, IDialogViewModel
 
 	#region Public Methods
 	/// <summary>
-	/// Opens the list.
-	/// </summary>
-	public void Open()
-	{
-		if (IsOpen)
-		{
-			return;
-		}
-
-		IsOpen = true;
-		NotifyChanged();
-	}
-
-	/// <inheritdoc />
-	public void Close()
-	{
-		if (!IsOpen)
-		{
-			return;
-		}
-
-		IsOpen = false;
-		NotifyChanged();
-	}
-
-	/// <summary>
 	/// Gives the address line of a favourite.
 	/// </summary>
 	/// <param name="favourite">The favourite.</param>
@@ -126,7 +95,7 @@ public sealed class FavouritesViewModel : ViewModelBase, IDialogViewModel
 	}
 
 	/// <summary>
-	/// Closes the list and shows a favourite on the map, as a tap on the Home chip does.
+	/// Shows a favourite on the map, as a tap on the Home row does.
 	/// </summary>
 	/// <param name="favourite">The favourite.</param>
 	/// <returns>A task that completes when the place was shown.</returns>
@@ -134,24 +103,22 @@ public sealed class FavouritesViewModel : ViewModelBase, IDialogViewModel
 	public Task ShowAsync(PlaceShortcut favourite)
 	{
 		ArgumentNullException.ThrowIfNull(favourite);
-		Close();
 		return places.ShowAsync(favourite);
 	}
 
 	/// <summary>
-	/// Closes the list and opens the map picker on a favourite, to rename, move or remove it.
+	/// Opens the map picker on a favourite, to rename, move or remove it.
 	/// </summary>
 	/// <param name="favourite">The favourite.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="favourite"/> is <see langword="null"/>.</exception>
 	public void Edit(PlaceShortcut favourite)
 	{
 		ArgumentNullException.ThrowIfNull(favourite);
-		Close();
 		picker.Edit(favourite);
 	}
 
 	/// <summary>
-	/// Closes the list and starts the map picker for a new favourite; nothing happens while the limit is reached.
+	/// Starts the map picker for a new favourite; nothing happens while the limit is reached.
 	/// </summary>
 	public void Add()
 	{
@@ -160,7 +127,6 @@ public sealed class FavouritesViewModel : ViewModelBase, IDialogViewModel
 			return;
 		}
 
-		Close();
 		picker.Start(PlaceKind.Favourite);
 	}
 	#endregion

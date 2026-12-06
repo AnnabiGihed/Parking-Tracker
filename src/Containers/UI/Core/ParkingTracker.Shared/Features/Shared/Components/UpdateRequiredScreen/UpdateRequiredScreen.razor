@@ -1,9 +1,10 @@
 @namespace ParkingTracker.Shared.Features.Shared.Components
 <div id="updateRequiredScreen" class="sign-in">
-    <RadzenStack class="sign-in-body" Gap="1rem" AlignItems="AlignItems.Stretch">
-        <div class="welcome-logo"><Icon Name="parking" /></div>
-        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" class="welcome-title">Update Parking Tracker</RadzenText>
-        <RadzenText id="updateRequiredText" TextStyle="TextStyle.Body1" TagName="TagName.P" class="muted">@MessageText</RadzenText>
-        <RadzenButton id="updateRequiredButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="welcome-button" Text="Get the latest version" Click="OnUpdateAsync" />
+    <RadzenStack class="sign-in-body" Gap="0.75rem" AlignItems="AlignItems.Stretch">
+        <div class="hero-logo"><Icon Name="parking" /></div>
+        <h1 class="view-title">Update to keep parking right</h1>
+        <p id="updateRequiredText" class="muted">@MessageText</p>
+        <p class="muted small">Your card and places stay as they are when you update.</p>
+        <RadzenButton id="updateRequiredButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Text="Get the update" Click="OnUpdateAsync" />
     </RadzenStack>
 </div>

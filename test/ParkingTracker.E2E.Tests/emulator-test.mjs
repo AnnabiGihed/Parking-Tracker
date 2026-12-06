@@ -174,8 +174,15 @@ async function main() {
   // background refresh of the configuration does not ask the server with the dummy token (which would end the session).
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
   await evaluate('ptTest.seedSession().then(() => true)');
-  const shown = await waitFor('!!window.ptTest && !!document.querySelector(\'.hero-title\')', 120000);
-  check('With a session the app opens on its main screen', !!shown && await evaluate(`!document.querySelector('#signInScreen')`));
+  // A fresh install with no card runs the first-run flow before the tabs: Skip leads to the card step, "I don't have a card" ends it.
+  const firstRun = await waitFor("!!document.querySelector('#firstRunScreen #firstRunSkip')", 120000);
+  check('With a session and no card the first-run flow is shown before the main screen', !!firstRun && await evaluate(`!document.querySelector('.hero-title')`));
+  await evaluate(`document.querySelector('#firstRunSkip').click()`);
+  const noCard = await waitFor("!!document.querySelector('#firstRunNoCard')", 30000);
+  check('Skip leads to the card step', !!noCard);
+  await evaluate(`document.querySelector('#firstRunNoCard').click()`);
+  const shown = await waitFor("!!window.ptTest && !!document.querySelector('.hero-title')", 120000);
+  check('With a session the app opens on its main screen', !!shown && await evaluate(`!document.querySelector('#signInScreen') && !document.querySelector('#firstRunScreen')`));
 
   stepTo('add test card');
   await evaluate(`ptTest.setCard(${JSON.stringify(JSON.stringify(TEST_CARD))}).then(() => true)`);
@@ -224,12 +231,13 @@ async function main() {
   // The emulator only delivers a fix when it is sent, so fixes are also re-sent during the wait for the position.
   // Real GPS path: the emulator's GPS is set to Avenue Louise 216; the screen must show the answer.
   for (let i = 0; i < 12; i++) { geo(HOME); await sleep(1500); }
-  const gps = await waitFor('/My position/.test(document.body.innerText) && document.body.innerText.match(/My position[^\\n]*/)[0]', 60000, () => geo(HOME), 2000);
+  // The chips that name the position live in the spot details sheet now, so the position is read from the screen state of the app.
+  const gps = await waitFor('(async () => { const state = await ptTest.screenState(); return state?.me ? `My position ${state.me.lat},${state.me.lon}` : null; })()', 60000, () => geo(HOME), 2000);
   report.gps = gps || null;
   const gpsState = await screenState();
   report.gpsScreenState = gpsState;
   check('GPS position received in the app', !!gps, gps || `no position; screen state: ${gpsState}`);
-  const screenAnswer = `(() => { const t = document.querySelector('.hero-title')?.innerText; return t && !/where do you want|checking/i.test(t) ? t + ' | ' + (document.querySelector('.hero-sub')?.innerText || '') : null; })()`;
+  const screenAnswer = `(() => { const t = document.querySelector('.hero-title')?.innerText; return t && !/find a spot|checking/i.test(t) ? t + ' | ' + (document.querySelector('.hero-sub')?.innerText || '') : null; })()`;
   let screen = await waitFor(screenAnswer, 60000, () => geo(HOME), 2000);
   if (isSourceTimeout(screen)) {
     // The app checks the position again after 30 s; keep sending fixes until a new answer replaces the timeout.
@@ -237,7 +245,7 @@ async function main() {
     screen = await waitFor(`(() => { const a = ${screenAnswer}; return a && !/timed out/i.test(a) ? a : null; })()`, 90000, () => geo(HOME), 2000) || screen;
   }
   report.screen = screen;
-  const screenOk = !!screen && /^Free for you here/.test(screen);
+  const screenOk = !!screen && /^Free with your card/.test(screen);
   check('Screen shows an answer for my position', screenOk, screenOk ? screen : `${screen || 'nothing shown'}; screen state: ${await screenState()}`);
   screenshot('avenue-louise-216');
 
@@ -276,7 +284,7 @@ async function main() {
   await evaluate(`ptTest.injectTransition('InVehicle', false)`);
   report.parkingStateAtStop = await evaluate(`ptTest.injectTransition('Walking', true)`);
   pressHome();
-  const alert = await waitForNotification(/android\.title=.*Free for you here/, 240000, () => geoMoving(HOME, 0));
+  const alert = await waitForNotification(/android\.title=.*Free with your card/, 240000, () => geoMoving(HOME, 0));
   report.parkingAlert = alert;
   const notifications = () => dumpsys(['notification', '--noredact']).split(/\r?\n/).filter((l) => /android\.(title|text)=/.test(l)).slice(0, 6).join(' | ');
   check('Parking alert shown while the app is in the background', !!alert,

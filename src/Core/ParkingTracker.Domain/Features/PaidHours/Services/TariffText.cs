@@ -136,11 +136,11 @@ public static class TariffText
 	}
 
 	/// <summary>
-	/// Formats minutes since midnight as a time of day.
+	/// Writes a length of time given in minutes, for example <c>2 h</c>, <c>1 h 30</c> or <c>45 min</c>.
 	/// </summary>
 	/// <param name="minutes">Minutes, or null when no limit applies.</param>
-	/// <returns>The time of day, or <see langword="null"/> when there are no minutes.</returns>
-	private static string? Minutes(int? minutes)
+	/// <returns>The length as text, or <see langword="null"/> when there are no minutes.</returns>
+	public static string? Minutes(int? minutes)
 	{
 		return minutes switch
 		{

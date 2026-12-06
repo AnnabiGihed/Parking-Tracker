@@ -9,7 +9,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The <see cref="INotifier"/> of the phone over <c>NotificationCompat</c> (ADR-0002). Alerts go to their own channel, share one notification id so that a new alert replaces the previous one, and a
-///              tap opens the app. Before Android 13 notifications need no question, so asking only reads whether the user switched
+///              tap opens the app; they carry the one action "Start timer", which opens the Car tab with the timer sheet. Before Android 13 notifications need no question, so asking only reads whether the user switched
 ///              them off in the settings; from Android 13 the runtime permission is asked in the system dialog, on the main thread.
 /// </summary>
 /// <remarks>
@@ -46,7 +46,7 @@ public sealed class AndroidNotifier : INotifier
 	public Task NotifyAsync(string title, string body, CancellationToken cancellationToken = default)
 	{
 		// One fixed id: a new alert replaces the previous one, so a wrong alert cannot pile up with the next.
-		ParkingNotifications.Show(Platform.AppContext, ParkingNotifications.AlertId, ParkingNotifications.AlertsChannelId, title, body);
+		ParkingNotifications.Show(Platform.AppContext, ParkingNotifications.AlertId, ParkingNotifications.AlertsChannelId, title, body, withStartTimer: true);
 		return Task.CompletedTask;
 	}
 	#endregion

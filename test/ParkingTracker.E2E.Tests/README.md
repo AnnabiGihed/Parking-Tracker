@@ -52,7 +52,7 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
   check ([runbook](../../docs/operations/runbook.md), "Check the phone release by hand").
 - The screen (`.hero-title`, `.hero-sub`) shows the answer for the emulator GPS position.
 - Parking alerts (ADR-0002): the foreground service of type location is running with its notice; after a short drive
-  above 20 km/h and a stop at Avenue Louise 216 with the app in the background, the notification "Free for you here"
+  above 20 km/h and a stop at Avenue Louise 216 with the app in the background, the notification "Free with your card"
   appears (`dumpsys notification --noredact`, up to 4 minutes) and the car chip shows the saved car; a 1-minute timer
   gives the notification "Your parking time is over.". The setup grants `POST_NOTIFICATIONS` and allows exact alarms
   with `appops`.
@@ -110,7 +110,7 @@ What it checks:
 - Through `ptTest.getCard()`, `ptTest.getCar()`, `ptTest.migration()` and `ptTest.dbMigration()`: the card and the car are
   the stored ones (read from the device database, ADR-0026), the marker `pt.migration` says `migrated`, names the reader
   that was used (`leveldb` or `webview`) and lists the keys, the marker `pt.dbMigration` says `migrated` and lists the card
-  and the car, and the welcome dialog (`#welcomeDialog`) is not shown.
+  and the car, and the first-run flow (`#firstRunScreen`) is not shown.
 - No JavaScript error, no unhandled .NET exception in logcat.
 
 The report goes to `upgrade-report/` (`summary.md` with the file list and the reader, `report.json`, `logcat.txt`,

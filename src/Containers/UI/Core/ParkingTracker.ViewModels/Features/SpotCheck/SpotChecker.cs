@@ -278,6 +278,7 @@ public sealed class SpotChecker : IDisposable
 			}
 
 			chips = [SpotStatusPresenter.Busy(text)];
+			status = SpotStatusView.Checking(text);
 		}
 
 		changed();
@@ -299,6 +300,9 @@ public sealed class SpotChecker : IDisposable
 			lastCheck = new CheckRecord(point, clock.GetUtcNow(), source, accuracyMetres);
 			isChecking = true;
 			chips = [SpotStatusPresenter.Busy("Checking live…")];
+
+			// The banner never keeps the answer of another place or moment while a new one is read.
+			status = SpotStatusView.Checking("Reading the live parking data.");
 		}
 
 		changed();
@@ -419,7 +423,7 @@ public sealed class SpotChecker : IDisposable
 	/// <param name="accuracyMetres">The accuracy of the position in metres, or <see langword="null"/>.</param>
 	private void Apply(SpotDecision decision, CheckSource source, double? accuracyMetres)
 	{
-		status = SpotStatusPresenter.Present(decision);
+		status = SpotStatusPresenter.Present(decision, clock.GetLocalNow());
 		lastHeadline = SpotStatusPresenter.HeadlineOf(decision);
 		lastMaxStayMinutes = decision.Zone?.Rule?.MaxTime is > 0 and var maximum ? maximum : null;
 		chips = SpotStatusPresenter.Chips(decision, source, accuracyMetres, clock.GetLocalNow());

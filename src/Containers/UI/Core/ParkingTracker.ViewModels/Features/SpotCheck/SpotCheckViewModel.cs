@@ -1,5 +1,6 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -181,7 +182,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
-	/// Gets the answer the status block shows.
+	/// Gets the answer the verdict banner shows.
 	/// </summary>
 	public SpotStatusView Status => checker.Status;
 
@@ -479,6 +480,21 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
+	/// Handles "Try again" of the banner: checks the place again; without a place it starts following the user, as the first tap on "my location" does.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the check ended.</returns>
+	public Task RetryAsync(CancellationToken cancellationToken = default)
+	{
+		if (CurrentPosition is not null)
+		{
+			return RecheckAsync();
+		}
+
+		return IsTracking ? Task.CompletedTask : StartTrackingAsync(cancellationToken);
+	}
+
+	/// <summary>
 	/// Handles a change of the connection: without internet the screen says "can't verify", with it the place is checked again.
 	/// </summary>
 	/// <param name="isOnline">Whether the device is online now.</param>
@@ -491,7 +507,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 			return RecheckAsync();
 		}
 
-		checker.ShowCantVerify("Internet connection lost. The app only answers with live data.", IsTracking ? CheckSource.Me : CheckSource.Pin);
+		checker.ShowCantVerify(SpotDecision.ConnectionLostDetail, IsTracking ? CheckSource.Me : CheckSource.Pin);
 		Nearest.Hide();
 		return Task.CompletedTask;
 	}

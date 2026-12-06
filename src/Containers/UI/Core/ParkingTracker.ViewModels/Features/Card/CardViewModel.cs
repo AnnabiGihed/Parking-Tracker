@@ -40,6 +40,11 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	public const string DefaultSectorId = "louise";
 
 	/// <summary>
+	/// What the card row of the Account tab shows while there is no card.
+	/// </summary>
+	public const string NoCardText = "No card yet: add it";
+
+	/// <summary>
 	/// The format of the value of a date input.
 	/// </summary>
 	private const string DateInputFormat = "yyyy-MM-dd";
@@ -122,6 +127,28 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// Gets what the card line shows.
 	/// </summary>
 	public CardLineView Line { get; private set; }
+
+	/// <summary>
+	/// Gets the text under the card row of the Account tab: the card summary (followed by the warning, for instance that the card
+	/// expires soon), or <see cref="NoCardText"/> when there is no card.
+	/// </summary>
+	public string SummaryText
+	{
+		get
+		{
+			if (Line.Dot == CardDot.None)
+			{
+				return NoCardText;
+			}
+
+			return Line.DetailIsWarning ? $"{Line.Pill} · {Line.Detail}" : Line.Pill;
+		}
+	}
+
+	/// <summary>
+	/// Gets a value indicating whether <see cref="SummaryText"/> is a warning: the card is expiring, expired or unreadable.
+	/// </summary>
+	public bool IsSummaryWarning => Line.DetailIsWarning;
 
 	/// <summary>
 	/// Gets a value indicating whether the card dialog is open.

@@ -131,6 +131,101 @@ public sealed class MainLayoutGateTests : UiTestContext
 	}
 	#endregion
 
+	#region Appearance Tests
+	/// <summary>
+	/// Verifies that the saved colour scheme is put on the page when the shell starts, and that a later change is applied too.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_WithSavedDarkChoice_ShouldApplyItToThePage_AndFollowLaterChanges()
+	{
+		Settings.GetAppearanceAsync().Returns(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.Dark);
+
+		var cut = RenderLayout();
+
+		await cut.WaitForAssertionAsync(() => Appearance.Invocations["apply"].Should().ContainSingle().Which.Arguments.Should().Equal("dark"));
+		await cut.InvokeAsync(() => Resolve<ParkingTracker.ViewModels.Features.Appearance.AppearanceViewModel>().SetModeAsync(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.FollowPhone));
+		await cut.WaitForAssertionAsync(() => Appearance.Invocations["apply"].Select(call => call.Arguments[0]).Should().Equal(new object?[] { "dark", null }));
+		Received.InOrder(() =>
+		{
+			StatusBar.Apply(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.Dark);
+			StatusBar.Apply(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.FollowPhone);
+		});
+	}
+	#endregion
+
+	#region Tab Tests
+	/// <summary>
+	/// Verifies that the tab shell returns to Here when the session changes, so that a new sign-in does not start on the tab left open.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SessionChanged_ShouldReturnTheShellToHere()
+	{
+		var cut = RenderLayout();
+		await cut.WaitForAssertionAsync(() => cut.Find("main").TextContent.Should().Be("page"));
+		var shell = Resolve<ParkingTracker.ViewModels.Features.Shell.ShellViewModel>();
+		shell.Select(ParkingTracker.ViewModels.Features.Shell.AppTab.Account);
+
+		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(false);
+		Tokens.SessionChanged += Raise.Event();
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#signInScreen").Should().HaveCount(1));
+
+		shell.Current.Should().Be(ParkingTracker.ViewModels.Features.Shell.AppTab.Here);
+	}
+	#endregion
+
+	#region First-Run Gate Tests
+	/// <summary>
+	/// Verifies that a signed-in user without a card who has not been through the flow sees it instead of the page, and the page after "I don't have a card".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_FirstRun_ShouldShowTheFlowBeforeThePageUntilItEnds()
+	{
+		Settings.GetWelcomeSeenAsync().Returns(false);
+		var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, builder => builder.AddMarkupContent(0, "<main>page</main>")));
+
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#firstRunScreen").Should().HaveCount(1));
+		cut.FindAll("main").Should().BeEmpty();
+		await cut.Find("#firstRunSkip").ClickAsync();
+		await cut.Find("#firstRunNoCard").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => cut.Find("main").TextContent.Should().Be("page"));
+		cut.FindAll("#firstRunScreen").Should().BeEmpty();
+		_ = Settings.Received(1).SaveWelcomeSeenAsync();
+	}
+
+	/// <summary>
+	/// Verifies that the flow is not shown to a user who saw the earlier welcome dialog.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_WelcomeAlreadySeen_ShouldGoStraightToThePage()
+	{
+		Settings.GetWelcomeSeenAsync().Returns(true);
+		var cut = RenderLayout();
+
+		await cut.WaitForAssertionAsync(() => cut.Find("main").TextContent.Should().Be("page"));
+		cut.FindAll("#firstRunScreen").Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the sign-in screen comes before the first-run flow.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_SignedOutFirstRun_ShouldShowTheSignInScreenFirst()
+	{
+		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(false);
+
+		var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, builder => builder.AddMarkupContent(0, "<main>page</main>")));
+
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#signInScreen").Should().HaveCount(1));
+		cut.FindAll("#firstRunScreen").Should().BeEmpty();
+	}
+	#endregion
+
 	#region Update Gate Tests
 	/// <summary>
 	/// Verifies that a minimum version above the app shows the update screen instead of the page, even with a session.

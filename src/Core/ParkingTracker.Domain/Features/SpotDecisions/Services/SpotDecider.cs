@@ -92,7 +92,7 @@ public static class SpotDecider
 
 		if (!question.IsOnline)
 		{
-			return SpotDecision.CantVerify("No internet connection. The app only answers with live data.");
+			return SpotDecision.CantVerify(SpotDecision.OfflineDetail);
 		}
 
 		return question.AccuracyMetres is { } accuracy && accuracy > MaxGpsAccuracyMetres
