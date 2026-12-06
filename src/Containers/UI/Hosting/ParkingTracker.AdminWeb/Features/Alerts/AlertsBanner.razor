@@ -1,0 +1,12 @@
+@if (failure is not null)
+{
+    <RadzenAlert class="alerts-banner" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="cloud_off" role="status">
+        The alerts could not be read: @failure
+    </RadzenAlert>
+}
+else if (count > 0)
+{
+    <RadzenAlert class="alerts-banner" AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="warning" role="status">
+        <strong>@count open @(count == 1 ? "alert" : "alerts")</strong>: <a href="alerts">see the list</a>
+    </RadzenAlert>
+}

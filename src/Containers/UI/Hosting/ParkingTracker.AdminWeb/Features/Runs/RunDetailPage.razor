@@ -1,0 +1,39 @@
+@page "/runs/{Id:guid}"
+@inherits AdminPageBase
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Refresh run</RadzenText>
+<p><a href="runs">Back to the runs</a></p>
+<ErrorNotice Message="@ErrorMessage" />
+@if (detail is not null)
+{
+    var run = detail.Run;
+    <dl class="run-summary" id="runSummary">
+        <dt>Area</dt><dd>@run.AreaCode</dd>
+        <dt>Job</dt><dd>@run.Job</dd>
+        <dt>Trigger</dt><dd>@run.Trigger (attempt @run.Attempt)</dd>
+        <dt>Scheduled for</dt><dd>@run.ScheduledForDate.ToString("yyyy-MM-dd")</dd>
+        <dt>Status</dt><dd><StatusBadge Status="@run.Status" /></dd>
+        <dt>Started</dt><dd>@AgeText.Stamp(run.StartedAt)</dd>
+        <dt>Finished</dt><dd>@AgeText.Stamp(run.FinishedAt)</dd>
+        <dt>Failure</dt><dd>@(run.FailureCode ?? "-")</dd>
+    </dl>
+    <RadzenText TextStyle="TextStyle.H6" TagName="TagName.H2">Source fetches</RadzenText>
+    <RadzenDataGrid id="fetchesTable" Data="detail.Fetches" TItem="SourceFetchResponse" AllowPaging="false" AllowSorting="false">
+        <Columns>
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Source" Property="Source" />
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Outcome">
+                <Template Context="fetch"><StatusBadge Status="@fetch.Outcome" /></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Requests" Property="Requests" />
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Rows" Property="Rows" />
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Bytes" Property="Bytes" />
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Duration (ms)" Property="DurationMs" />
+            <RadzenDataGridColumn TItem="SourceFetchResponse" Title="Failure">
+                <Template Context="fetch">@(fetch.FailureCode is null ? "-" : $"{fetch.FailureCode}: {fetch.FailureMessage}")</Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+else if (IsLoading)
+{
+    <p>Loading the run...</p>
+}

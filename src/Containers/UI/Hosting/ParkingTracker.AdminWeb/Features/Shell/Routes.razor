@@ -1,0 +1,20 @@
+<CascadingValue Value="signOutForm">
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+                <NotAuthorized>
+                    <main class="notice-page">
+                        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="lock" role="alert">
+                            Your session has ended, or this account may not use the app. <a href="/">Sign in again</a>.
+                        </RadzenAlert>
+                    </main>
+                </NotAuthorized>
+            </AuthorizeRouteView>
+        </Found>
+        <NotFound>
+            <LayoutView Layout="typeof(MainLayout)">
+                <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="info" role="alert">This page does not exist.</RadzenAlert>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingValue>

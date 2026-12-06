@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="bunit" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\src\Containers\UI\Hosting\ParkingTracker.AdminWeb\ParkingTracker.AdminWeb.csproj" />
+    <!-- The read-only dashboard is proven against a real PostgreSQL storage (the shared container of the host tests). -->
+    <ProjectReference Include="..\..\..\..\Infrastructure\ParkingTracker.Testing.PostgreSql\ParkingTracker.Testing.PostgreSql.csproj" />
+    <!-- The migrations that create the tables grants.sql names. -->
+    <ProjectReference Include="..\..\..\..\..\src\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The server's roles and grants; the read-only dashboard is proven under the rights it has in production. -->
+    <None Include="..\..\..\..\..\deploy\sql\roles.sql" Link="roles.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\..\deploy\sql\grants.sql" Link="grants.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

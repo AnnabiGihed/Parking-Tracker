@@ -1,0 +1,25 @@
+/* The admin app's own styles. Colours come from the Radzen theme variables, so the theme owns them; a status is always a label and an icon as well. */
+.admin-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.admin-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--rz-base-300); background: var(--rz-base-100); }
+.admin-title { font-weight: 700; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 0.75rem; flex: 1; }
+.admin-nav a { text-decoration: none; padding: 0.25rem 0.5rem; border-radius: 4px; }
+.admin-nav a:hover, .admin-nav a:focus-visible { text-decoration: underline; outline: 2px solid var(--rz-primary); }
+.admin-nav a.active { font-weight: 700; border-bottom: 2px solid var(--rz-primary); }
+.admin-main { padding: 1rem; flex: 1; }
+.alerts-banner { margin: 0.5rem 1rem 0; }
+.filter-bar { margin-bottom: 1rem; }
+.filter-bar label { display: flex; flex-direction: column; gap: 0.25rem; }
+.pager { margin-top: 1rem; }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.status-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 1rem; border: 1px solid currentcolor; font-weight: 600; white-space: nowrap; }
+.status-good { color: var(--rz-success-dark); }
+.status-weak { color: var(--rz-warning-darker); }
+.status-bad { color: var(--rz-danger-dark); }
+.status-neutral { color: var(--rz-text-secondary-color); }
+.cron-input { min-width: 12rem; }
+.run-summary { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin-bottom: 1rem; }
+.run-summary dt { font-weight: 600; }
+.run-summary dd { margin: 0; }
+.row-error, .row-notice { margin-top: 0.5rem; }
+.notice-page { padding: 1rem; }

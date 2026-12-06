@@ -1,0 +1,32 @@
+@page "/source-health"
+@inherits AdminPageBase
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Source health</RadzenText>
+<RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.End" class="filter-bar">
+    <label>Period
+        <RadzenDropDown id="healthDays" TValue="int" Value="days" ValueChanged="OnDaysChangedAsync" Data="Periods" aria-label="Period in days" />
+    </label>
+    <span>days</span>
+</RadzenStack>
+<ErrorNotice Message="@ErrorMessage" />
+@if (report is not null)
+{
+    <RadzenDataGrid id="healthTable" Data="report.Sources" TItem="SourceHealthResponse" AllowPaging="false" AllowSorting="false">
+        <Columns>
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Source" Property="Source" />
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Health">
+                <Template Context="source"><StatusBadge Status="@HealthOf(source)" /></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Fetches" Property="Fetches" />
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Success rate">
+                <Template Context="source">@RateOf(source)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Median duration">
+                <Template Context="source">@source.MedianDurationMs ms</Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+else if (IsLoading)
+{
+    <p>Loading the report...</p>
+}

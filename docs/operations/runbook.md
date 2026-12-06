@@ -10,9 +10,9 @@ server's administrator account (`ubuntu`).
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| API, jobs host, migrator, PostgreSQL with PostGIS | Docker Compose project `parking-tracker` in `/opt/apps/parking-tracker` | Memory limits 224, 288, 128 (deployments only) and 256 MB; the jobs host has no HTTP port and joins the `data` and `egress` networks (`egress` is the network `parking-tracker-egress` on the bridge `pt-egress`; the egress firewall lets it reach HTTPS on public addresses only, see "Egress firewall") |
-| Public names | `api.parking.pivotsoftwares.com`, `admin.parking.pivotsoftwares.com`, `parking.pivotsoftwares.com` | The shared Caddy; admin answers 503 until stage S8, the apex serves the privacy notice |
-| Images | `ghcr.io/annabigihed/parking-tracker-api`, `-jobs` and `-migrator`, private | Built and pushed by `.github/workflows/backend.yml` |
+| API, jobs host, shadow host, admin web app, migrator, PostgreSQL with PostGIS | Docker Compose project `parking-tracker` in `/opt/apps/parking-tracker` | Memory limits 224, 288, 128 (shadow), 160 (admin), 128 (migrator, deployments only) and 256 MB; the jobs host has no HTTP port and joins the `data` and `egress` networks (`egress` is the network `parking-tracker-egress` on the bridge `pt-egress`; the egress firewall lets it reach HTTPS on public addresses only, see "Egress firewall") |
+| Public names | `api.parking.pivotsoftwares.com`, `admin.parking.pivotsoftwares.com`, `parking.pivotsoftwares.com` | The shared Caddy; admin forwards to the admin web app (503 while it does not run), the apex serves the privacy notice |
+| Images | `ghcr.io/annabigihed/parking-tracker-api`, `-jobs`, `-shadow`, `-admin` and `-migrator`, private | Built and pushed by `.github/workflows/backend.yml` |
 | Deploy account | `parking-deploy`, key restricted to `/usr/local/bin/pt-deploy` | Not in the `docker` group; one `sudoers` line for `pt-deploy-root` |
 | Secrets | `/opt/apps/parking-tracker/secrets` | Database passwords are generated on the server and never leave it |
 | Backups | `/opt/apps/parking-tracker/backups` and OVH's daily server backup | No off-site copy |
@@ -112,6 +112,10 @@ without
 the current key. **Copy `profile_key_current` on paper now and keep it offline:** losing it makes every stored profile unreadable.
 The same rule holds as for the other secrets: run `provision.sh` from the branch on the server before the pull request
 is merged.
+
+For the admin web app (S8) it also creates, each once, `secrets/postgres/pt_admin_hangfire_password` (owner uid 999),
+the connection string `secrets/app/admin_hangfire_connection` (role `pt_admin_hangfire`, pool 3) and the empty
+`secrets/app/admin_oidc_client_id` and `admin_oidc_client_secret` that the owner fills (see "Admin web app").
 
 It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords `secrets/postgres/pt_jobs_password`
 and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
@@ -274,7 +278,7 @@ The outlines come from the same UrbIS host as the address points, so the egress 
 `bruxelles`. Each layer is read page by page with a filter on the server (`cql_filter`: the zone name `BRUXELLES` for
 the zones, the national code `21004` for the spaces, the UrbIS id `7400` for the address points) and no box; about
 6,700, 42,800 and 36,200 features. The first run after the release is the scheduled one at 02:45 (the host has no
-run-now button before the admin app, stage S8; ask for a run through the admin API, see "Run now"), after the region run
+run-now button before the admin app, stage S8; use the admin app or the admin API, see "Run now"), after the region run
 of 02:30. Until then the zones, spaces and address points
 answer `503` stale and the mailles `503` until the region run has published them. After the first run, check the three
 sources of `bruxelles` in the `published_datasets` query above and read `memory.peak` of the run line (`docker compose
@@ -342,9 +346,13 @@ needs a new GUID. The answer `202` carries `Location`, the run list of the area
 (`GET /api/v1/admin/refresh-runs?area=<code>`); the run appears there within seconds with the trigger `Manual`, because
 the jobs host starts it when it drains the outbox. Caveat (ADR-0037): the idempotency check is not atomic, so two requests
 with the same `requestId` sent at the same moment can start two runs; a retry after the first answer is always safe.
-The call needs an access token of an allow-listed admin; the endpoints are limited to 60 requests per minute per account
-(burst 20) and Caddy does not route `/api/v1/admin` from the internet, so call it from the server on the internal
-network until the admin app of S8 exists.
+The admin web app ("Admin web app" below) makes this call with its Run now button. The call needs an access token of
+an admin session, which only a sign-in with the admin Web client starts (ADR-0038: a token from the phone's sign-in has
+no admin role and answers `403`); the endpoints are limited to 60 requests per minute per account (burst 20) and Caddy
+does not route `/api/v1/admin` from the internet. Fallback when the admin app is down: get an admin access token by
+signing in with the admin Web client (any OpenID Connect client that holds its identifier and secret can do it) and call
+the API from the server on the internal network (`http://parking-api:8080`, from a container on the `web` network, with
+the `X-PT-Proxy-Key` header).
 
 ### The admin allow-list
 
@@ -352,16 +360,18 @@ The secret file `/opt/apps/parking-tracker/secrets/app/admin_subjects` (mounted 
 service) lists the Google `sub` of each admin, one per line, nothing else on the line. `provision.sh` creates it empty,
 so nobody is an admin until the owner fills it. The `sub` is the number Google gives the account (the `sub` claim of
 its ID token), not the e-mail address. The API hashes the list with the subject hash key at start, so a change needs a
-restart of the API:
+restart of the API. The admin web app reads the same file (compared raw, never hashed), so a change needs a restart of
+`api` and of `admin`:
 
 ```bash
 cd /opt/apps/parking-tracker/releases/current
 # add or remove a line (keeps the file the container mounted)
 printf '%s\n' '112233445566778899001' > /opt/apps/parking-tracker/secrets/app/admin_subjects
-docker compose restart api
+docker compose restart api admin
 ```
 
-The file is rewritten as a whole by that command: write every admin's `sub`, one per line. After the restart, a token
+The file is rewritten as a whole by that command: write every admin's `sub`, one per line. The restart of `admin` signs
+every admin out (the sessions are in memory); they sign in again. After the restart, a token
 issued to a removed admin stops working at its next request (the allow-list is checked again on every request), and a
 new sign-in no longer gets the admin role. Confirm with `docker compose logs api` that the API started and with
 `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` that it is ready. Keep the
@@ -654,6 +664,62 @@ drivers sign in again; the owner re-enters the admin allow-list, and the run his
   `refresh.malformed` and `save.failed` (a second request won the race for the same token). The answer is always the
   same `401`.
 
+## Admin web app
+
+The admin web app (S8, `ParkingTracker.AdminWeb`) is the Compose service `admin`, public at
+`https://admin.parking.pivotsoftwares.com` through the shared Caddy. Only a Google account whose `sub` is in
+`admin_subjects` gets in; the pages, the Blazor hub and the read-only Hangfire dashboard at `/jobs` need that account.
+
+### One-time setup
+
+1. **Create the Google OAuth Web client** (Google Cloud console, the production project, APIs and services, Credentials,
+   Create credentials, OAuth client ID, type Web application). Add as authorized redirect URIs
+   `https://admin.parking.pivotsoftwares.com/signin-oidc` and, as the post-logout address,
+   `https://admin.parking.pivotsoftwares.com/signout-callback-oidc`. Keep the client ID and the client secret.
+2. **Tell the API about the client.** Put the client ID into `Authentication:Google:AdminAudiences` of the API in
+   `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json` (a client ID is not secret) and merge it.
+   It may not also be in `Audiences`; the API refuses to start when it is. Without this, no sign-in from the admin app
+   gets the admin role.
+3. **Provision.** From the branch's `deploy/` folder on the server run `sudo bash deploy/server/provision.sh`. It
+   generates the `pt_admin_hangfire` password (`secrets/postgres/pt_admin_hangfire_password`) and its connection string
+   `secrets/app/admin_hangfire_connection`, creates the empty `admin_oidc_client_id` and `admin_oidc_client_secret` in
+   `secrets/app/` (never overwritten) and writes the admin site into the shared Caddyfile.
+4. **Fill the two files** (owner 1654, mode 0400; an in-place write keeps the file the container mounted):
+
+   ```bash
+   printf '%s' '<client id>' > /opt/apps/parking-tracker/secrets/app/admin_oidc_client_id
+   printf '%s' '<client secret>' > /opt/apps/parking-tracker/secrets/app/admin_oidc_client_secret
+   ```
+
+   Never paste the secret into a ticket or a log. The admin app refuses to start while a file is empty and names the
+   missing key; the deployment does not wait for it, so fill the files before the first deployment of the release or
+   run `docker compose restart admin` after.
+5. **Fill `admin_subjects`** as described in "The admin allow-list".
+6. Deploy as usual. The release then has five images (`api`, `jobs`, `shadow`, `admin`, `migrator`); `sql/roles.sql`
+   sets the password of `pt_admin_hangfire` and `sql/grants.sql` gives it `SELECT` on the `hangfire` schema and no
+   right on the application tables (it keeps only the `USAGE` on `public` that PostgreSQL gives every role).
+
+### Check it
+
+From any PC: `curl -sS -D - -o /dev/null https://admin.parking.pivotsoftwares.com/` answers `302` with a `location` that
+starts with `https://accounts.google.com/` and carries the security headers. `/jobs` without a session is never `200`.
+Sign in with an allow-listed account: the freshness board lists the 20 areas. A Google account that is not on the list
+gets `403`. On the server, `docker stats --no-stream` shows `admin` within its 160 MB.
+
+### Operating it
+
+- **Restarts.** A restart of `admin` (a deployment, `docker compose restart admin`, a crash) signs every admin out,
+  because the sessions and the tokens are held in memory; sign in again. Adding or removing an admin needs a restart of
+  `api` and `admin` (see "The admin allow-list"). Changing the client ID or the secret needs a restart of `admin`;
+  changing the client ID also needs the new `AdminAudiences` value deployed to the API.
+- **Data Protection keys.** They are on the volume `parking-tracker-admin-keys` (`/keys`); losing it only signs the
+  admins out. Back-ups do not include it.
+- **The Hangfire dashboard** at `/jobs` is read-only and uses the role `pt_admin_hangfire`. A job is never started or
+  deleted from it; use Run now in the app.
+- **Logs.** `docker compose logs admin`; no token or secret is written to them.
+- **Rotate the Google client secret.** Create a new secret in the Google console, write it into
+  `admin_oidc_client_secret`, `docker compose restart admin`, then delete the old secret in the console.
+
 ## Memory
 
 The budget is about 1 GB on a 4 GB server shared with other applications (ADR-0028). Check it on the server:
@@ -663,16 +729,17 @@ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' | grep parkin
 free -h
 ```
 
-The jobs host has 288 MB (workstation GC, `DOTNET_GCConserveMemory=7`); the sum of the limits is 928 MB. The smoke job
-of each `backend.yml` run writes the same figures to its summary; stage S6 compares them with a full refresh, and
-measures the jobs host after its first deployment. A container that reaches its limit is restarted by Docker; raising a
-limit is an owner decision, not a fix.
+The jobs host has 288 MB (workstation GC, `DOTNET_GCConserveMemory=7`) and the admin web app 160 MB; the sum of the
+limits is 1056 MB. The smoke job of each `backend.yml` run writes the same figures to its summary; stage S6 compares
+them with a full refresh, and measures the jobs host after its first deployment. A container that reaches its limit
+is restarted by Docker; raising a limit is an owner decision, not a fix.
 
 ## Rotate a secret
 
 - **Database passwords:** replace the file under `secrets/postgres/` (keep the owner and mode 0400), run
   `provision.sh` again to rewrite the connection strings, then deploy: `sql/roles.sql` sets the new password. This holds
-  for `pt_jobs_password` too: the jobs host reads its connection string at start-up, so the deployment restarts it.
+  for `pt_jobs_password` and `pt_admin_hangfire_password` too: the jobs host and the admin app read their connection
+  strings at start-up, so the deployment restarts them.
 - **Proxy key:** delete `secrets/app/proxy_key`, run `provision.sh` again (it creates a new key and reloads Caddy with
   it), then redeploy the current tag right after, so that the API reads the new key. Until that deployment finishes
   the API holds the old key, forwarded client addresses are ignored and callers share one rate-limit bucket.

@@ -64,6 +64,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 	private readonly Action<IServiceCollection>? configureServices;
 	#endregion
 
+	#region Properties
+	/// <summary>
+	/// Gets the secrets the host runs with.
+	/// </summary>
+	public ApiSecrets Secrets { get; }
+
+	/// <summary>
+	/// Gets the log of the host.
+	/// </summary>
+	public CapturingLoggerProvider Log { get; } = new();
+	#endregion
+
 	#region Constructors
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ApiFactory"/> class.
@@ -100,18 +112,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 	}
 	#endregion
 
-	#region Properties
-	/// <summary>
-	/// Gets the secrets the host runs with.
-	/// </summary>
-	public ApiSecrets Secrets { get; }
-
-	/// <summary>
-	/// Gets the log of the host.
-	/// </summary>
-	public CapturingLoggerProvider Log { get; } = new();
-	#endregion
-
 	#region Protected Methods
 	/// <inheritdoc />
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -127,6 +127,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 		_ = builder.UseSetting("Profiles:Keys:Current", Secrets.ProfileKeyCurrent);
 		_ = builder.UseSetting("Profiles:Keys:Previous", Secrets.ProfileKeyPrevious);
 		_ = builder.UseSetting("Authentication:Google:Audiences:0", TestGoogleIssuer.Audience);
+		_ = builder.UseSetting("Authentication:Google:AdminAudiences:0", TestGoogleIssuer.AdminAudience);
 		foreach (var (key, value) in settings)
 		{
 			_ = builder.UseSetting(key, value);

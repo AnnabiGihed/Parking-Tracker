@@ -13,7 +13,7 @@ BEGIN;
 ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON TABLES FROM pt_api;
 ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON SEQUENCES FROM pt_api;
 
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow, pt_admin_hangfire;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
 
 -- API: the accounts, sessions, sign-in challenges, erasure log and encrypted profiles it keeps (ADR-0014, ADR-0032).
@@ -52,6 +52,17 @@ GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_out
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;
 GRANT SELECT, INSERT ON TABLE "OutboxMessageConsumers" TO pt_jobs;
+
+-- Admin web app, read-only Hangfire dashboard (S8): reads the hangfire schema and nothing else. It has no right on the
+-- tables of public and none on the shadow schema (it keeps the USAGE that PostgreSQL gives PUBLIC on public, which
+-- shows no data), so a flaw in the dashboard cannot reach the application data. The default privilege covers the
+-- tables that the jobs host creates or adds when it upgrades its schema at start-up.
+REVOKE ALL ON SCHEMA hangfire FROM pt_admin_hangfire;
+REVOKE ALL ON ALL TABLES IN SCHEMA hangfire FROM pt_admin_hangfire;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA hangfire FROM pt_admin_hangfire;
+GRANT USAGE ON SCHEMA hangfire TO pt_admin_hangfire;
+GRANT SELECT ON ALL TABLES IN SCHEMA hangfire TO pt_admin_hangfire;
+ALTER DEFAULT PRIVILEGES FOR ROLE pt_jobs IN SCHEMA hangfire GRANT SELECT ON TABLES TO pt_admin_hangfire;
 
 -- Shadow comparison host (S6 PR 9, removed in S7): reads the published data through the query handlers of the API and nothing
 -- else of the application; writes only its own table. It has no right on the outbox, the runs, the accounts or any published

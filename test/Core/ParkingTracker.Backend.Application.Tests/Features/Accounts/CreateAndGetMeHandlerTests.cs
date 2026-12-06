@@ -70,8 +70,8 @@ public sealed class CreateAndGetMeHandlerTests
 	public async Task GetMe_KnownAccount_ShouldReturnItsDatesAndActiveSessions()
 	{
 		var account = UserAccount.Create(SubjectHash.Create(new string('b', 64)).Value, clock.GetUtcNow());
-		_ = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow());
-		_ = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow());
+		_ = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
+		_ = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow(), adminSession: false);
 		var accounts = Substitute.For<IUserAccountRepository>();
 		_ = accounts.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(account);
 		var handler = new GetMeQueryHandler(accounts, clock);
@@ -90,8 +90,8 @@ public sealed class CreateAndGetMeHandlerTests
 	public async Task GetMe_RevokedAndRotatedSessions_ShouldNotBeCounted()
 	{
 		var account = UserAccount.Create(SubjectHash.Create(new string('b', 64)).Value, clock.GetUtcNow());
-		var revoked = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow());
-		_ = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow());
+		var revoked = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
+		_ = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow(), adminSession: false);
 		_ = account.Rotate(RefreshTokenHash.Create(new string('2', 64)).Value, RefreshTokenHash.Create(new string('3', 64)).Value, clock.GetUtcNow());
 		_ = account.EndFamily(revoked.FamilyId);
 		var accounts = Substitute.For<IUserAccountRepository>();

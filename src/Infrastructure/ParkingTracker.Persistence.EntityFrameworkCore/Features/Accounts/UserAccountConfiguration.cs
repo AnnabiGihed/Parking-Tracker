@@ -60,6 +60,7 @@ internal sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAc
 		builder.Property(session => session.AbsoluteExpiryUtc).HasColumnType("timestamp with time zone");
 		builder.Property(session => session.RotatedOn).HasColumnType("timestamp with time zone").IsConcurrencyToken();
 		builder.Property(session => session.Revoked).IsConcurrencyToken();
+		builder.Property(session => session.AdminSession).HasDefaultValue(false);
 	}
 	#endregion
 }

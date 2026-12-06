@@ -15,7 +15,8 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.Exchange
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="ExchangeGoogleIdTokenCommand"/> (ADR-0014): validates the Google ID token, consumes the nonce in
 ///              it with one atomic statement, hashes the subject, finds or creates the account, starts a session with a new refresh
-///              token (kept as its SHA-256 hash only), saves, and issues the access token. The nonce is consumed before anything
+///              token (kept as its SHA-256 hash only), saves, and issues the access token. The session is an admin session when
+///              <see cref="IAdminSessionPolicy"/> says so (allow-listed subject, admin client); the flag is stored with the session. The nonce is consumed before anything
 ///              else is written and outside the unit of work, so it stays consumed when a later step fails. Every failure is
 ///              the same <see cref="SessionErrors.SignInFailed"/>, answered as an authentication failure; the cause is logged as a
 ///              reason code and never with the token, the subject or the nonce.
@@ -61,6 +62,11 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	private readonly IAccessTokenIssuer tokenIssuer;
 
 	/// <summary>
+	/// Decides whether a sign-in is an admin session.
+	/// </summary>
+	private readonly IAdminSessionPolicy adminPolicy;
+
+	/// <summary>
 	/// The clock.
 	/// </summary>
 	private readonly TimeProvider clock;
@@ -81,6 +87,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// <param name="accounts">The accounts.</param>
 	/// <param name="unitOfWork">Saves the account and its session.</param>
 	/// <param name="tokenIssuer">Issues the access token.</param>
+	/// <param name="adminPolicy">Decides whether a sign-in is an admin session.</param>
 	/// <param name="clock">The clock.</param>
 	/// <param name="logger">The log.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -91,6 +98,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 		IUserAccountRepository accounts,
 		IUnitOfWork unitOfWork,
 		IAccessTokenIssuer tokenIssuer,
+		IAdminSessionPolicy adminPolicy,
 		TimeProvider clock,
 		ILogger<ExchangeGoogleIdTokenCommandHandler> logger)
 	{
@@ -100,6 +108,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 		ArgumentNullException.ThrowIfNull(accounts);
 		ArgumentNullException.ThrowIfNull(unitOfWork);
 		ArgumentNullException.ThrowIfNull(tokenIssuer);
+		ArgumentNullException.ThrowIfNull(adminPolicy);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(logger);
 		this.validator = validator;
@@ -108,6 +117,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 		this.accounts = accounts;
 		this.unitOfWork = unitOfWork;
 		this.tokenIssuer = tokenIssuer;
+		this.adminPolicy = adminPolicy;
 		this.clock = clock;
 		this.logger = logger;
 	}
@@ -134,7 +144,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 			return Refuse(SignInFailureReason.NonceRejected);
 		}
 
-		return await SignInAsync(identity.Value.Subject, now, cancellationToken).ConfigureAwait(false);
+		return await SignInAsync(identity.Value, now, cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 
@@ -142,13 +152,13 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// <summary>
 	/// Finds or creates the account of the subject, starts the session, saves and issues the tokens.
 	/// </summary>
-	/// <param name="subject">The Google subject.</param>
+	/// <param name="identity">What the validated ID token says: the Google subject and the client it was issued to.</param>
 	/// <param name="now">The current moment.</param>
 	/// <param name="cancellationToken">Cancels the work.</param>
 	/// <returns>The tokens, or the generic failure.</returns>
-	private async Task<Result<ExchangeGoogleIdTokenResponse>> SignInAsync(string subject, DateTimeOffset now, CancellationToken cancellationToken)
+	private async Task<Result<ExchangeGoogleIdTokenResponse>> SignInAsync(GoogleIdentity identity, DateTimeOffset now, CancellationToken cancellationToken)
 	{
-		var subjectHash = SubjectHash.Create(subjectHasher.Hash(subject));
+		var subjectHash = SubjectHash.Create(subjectHasher.Hash(identity.Subject));
 		var refreshToken = RandomToken.New();
 		var tokenHash = RefreshTokenHash.Create(RandomToken.Hash(refreshToken));
 		if (subjectHash.IsFailure || tokenHash.IsFailure)
@@ -156,13 +166,14 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 			return Refuse(SignInFailureReason.HashInvalid);
 		}
 
-		var started = await StartSessionAsync(subjectHash.Value, tokenHash.Value, now, cancellationToken).ConfigureAwait(false);
+		var adminSession = adminPolicy.IsAdminSession(subjectHash.Value, identity.Audience);
+		var started = await StartSessionAsync(subjectHash.Value, tokenHash.Value, adminSession, now, cancellationToken).ConfigureAwait(false);
 		if (started is null)
 		{
 			return Refuse(SignInFailureReason.SaveFailed);
 		}
 
-		var accessToken = tokenIssuer.Issue(started.Value.Account.Id, subjectHash.Value, started.Value.Session.FamilyId, now);
+		var accessToken = tokenIssuer.Issue(started.Value.Account.Id, started.Value.Session.FamilyId, started.Value.Session.AdminSession, now);
 		return new ExchangeGoogleIdTokenResponse(accessToken.Token, accessToken.ExpiresAt, refreshToken);
 	}
 
@@ -173,20 +184,21 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// </summary>
 	/// <param name="subjectHash">The hash of the Google subject.</param>
 	/// <param name="tokenHash">The hash of the new refresh token.</param>
+	/// <param name="adminSession">Whether the session is an admin session.</param>
 	/// <param name="now">The current moment.</param>
 	/// <param name="cancellationToken">Cancels the work.</param>
 	/// <returns>The account that holds the new session and the session, or <see langword="null"/> when it could not be saved.</returns>
-	private async Task<(UserAccount Account, DeviceSession Session)?> StartSessionAsync(SubjectHash subjectHash, RefreshTokenHash tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+	private async Task<(UserAccount Account, DeviceSession Session)?> StartSessionAsync(SubjectHash subjectHash, RefreshTokenHash tokenHash, bool adminSession, DateTimeOffset now, CancellationToken cancellationToken)
 	{
 		var existing = await accounts.FindBySubjectHashAsync(subjectHash, cancellationToken).ConfigureAwait(false);
 		if (existing is not null)
 		{
-			return await SaveSessionAsync(existing, tokenHash, now, cancellationToken).ConfigureAwait(false);
+			return await SaveSessionAsync(existing, tokenHash, adminSession, now, cancellationToken).ConfigureAwait(false);
 		}
 
 		var created = UserAccount.Create(subjectHash, now);
 		await accounts.AddAsync(created, cancellationToken).ConfigureAwait(false);
-		var saved = await SaveSessionAsync(created, tokenHash, now, cancellationToken).ConfigureAwait(false);
+		var saved = await SaveSessionAsync(created, tokenHash, adminSession, now, cancellationToken).ConfigureAwait(false);
 		if (saved is not null)
 		{
 			return saved;
@@ -194,7 +206,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 
 		await accounts.DeleteAsync(created, cancellationToken).ConfigureAwait(false);
 		var winner = await accounts.FindBySubjectHashAsync(subjectHash, cancellationToken).ConfigureAwait(false);
-		return winner is null ? null : await SaveSessionAsync(winner, tokenHash, now, cancellationToken).ConfigureAwait(false);
+		return winner is null ? null : await SaveSessionAsync(winner, tokenHash, adminSession, now, cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -202,12 +214,13 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// </summary>
 	/// <param name="account">The account.</param>
 	/// <param name="tokenHash">The hash of the new refresh token.</param>
+	/// <param name="adminSession">Whether the session is an admin session.</param>
 	/// <param name="now">The current moment.</param>
 	/// <param name="cancellationToken">Cancels the save.</param>
 	/// <returns>The account and the new session, or <see langword="null"/> when the save failed.</returns>
-	private async Task<(UserAccount Account, DeviceSession Session)?> SaveSessionAsync(UserAccount account, RefreshTokenHash tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+	private async Task<(UserAccount Account, DeviceSession Session)?> SaveSessionAsync(UserAccount account, RefreshTokenHash tokenHash, bool adminSession, DateTimeOffset now, CancellationToken cancellationToken)
 	{
-		var session = account.StartSession(tokenHash, now);
+		var session = account.StartSession(tokenHash, now, adminSession);
 		var save = await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		return save.IsSuccess ? (account, session) : null;
 	}

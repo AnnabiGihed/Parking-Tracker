@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(8);
+		applied.Should().HaveCount(9);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddShadowComparisons");
+		applied.Last().Should().EndWith("_AddAdminSessions");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddShadowComparisons");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAdminSessions");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -173,6 +173,29 @@ public sealed class ParkingDataDbContextMigrationTests
 	}
 
 	/// <summary>
+	/// Verifies that the admin session migration adds one column that is false for the sessions that exist, so phone sessions stay
+	/// non-admin.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddAdminSessions_FromTheShadowComparisonsMigration_ShouldAddTheColumnAsFalseForExistingSessions()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddShadowComparisons", StringComparison.Ordinal)));
+		var accountId = Guid.NewGuid();
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({accountId}, {new string('d', 64)}, '2026-12-01', '2026-12-01', 1)");
+		await context.Database.ExecuteSqlAsync($"INSERT INTO device_sessions (\"Id\", \"AccountId\", \"FamilyId\", \"TokenHash\", \"LastUsedOn\", \"AbsoluteExpiryUtc\", \"Revoked\") VALUES ({Guid.NewGuid()}, {accountId}, {Guid.NewGuid()}, {new string('e', 64)}, '2026-12-01', '2027-03-01T00:00:00Z', false)");
+
+		await migrator.MigrateAsync();
+
+		var flags = await context.Database.SqlQueryRaw<bool>("SELECT \"AdminSession\" AS \"Value\" FROM device_sessions").ToListAsync();
+		flags.Should().Equal(false);
+	}
+
+	/// <summary>
 	/// Verifies that the model has no change that is missing from the migrations, the equivalent of
 	/// <c>dotnet ef migrations has-pending-model-changes</c>.
 	/// </summary>
@@ -196,7 +219,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(8);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(9);
 	}
 
 	/// <summary>
@@ -213,7 +236,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(8L);
+		(await read.ExecuteScalarAsync()).Should().Be(9L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

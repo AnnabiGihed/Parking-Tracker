@@ -106,14 +106,16 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 	/// </summary>
 	/// <param name="tokenHash">The hash of the refresh token handed out.</param>
 	/// <param name="now">The current moment.</param>
+	/// <param name="adminSession">Whether the sign-in is an admin session: the subject is on the admin allow-list and the ID token was
+	/// issued to an admin client. Every refresh of the family keeps it.</param>
 	/// <returns>The new session.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="tokenHash"/> is <see langword="null"/>.</exception>
-	public DeviceSession StartSession(RefreshTokenHash tokenHash, DateTimeOffset now)
+	public DeviceSession StartSession(RefreshTokenHash tokenHash, DateTimeOffset now, bool adminSession)
 	{
 		ArgumentNullException.ThrowIfNull(tokenHash);
 		var moment = now.ToUniversalTime();
 		RevokeOldestFamilyBeyondTheCap(moment);
-		var session = DeviceSession.Issue(Guid.NewGuid(), tokenHash, TodayOf(moment), moment.AddDays(AbsoluteLifetimeDays));
+		var session = DeviceSession.Issue(Guid.NewGuid(), tokenHash, TodayOf(moment), moment.AddDays(AbsoluteLifetimeDays), adminSession);
 		sessions.Add(session);
 		LastSeenOn = TodayOf(moment);
 		Version++;
@@ -158,7 +160,7 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 		}
 
 		presented.MarkRotated(moment);
-		var next = DeviceSession.Issue(presented.FamilyId, newHash, TodayOf(moment), presented.AbsoluteExpiryUtc);
+		var next = DeviceSession.Issue(presented.FamilyId, newHash, TodayOf(moment), presented.AbsoluteExpiryUtc, presented.AdminSession);
 		sessions.Add(next);
 		LastSeenOn = TodayOf(moment);
 		Version++;

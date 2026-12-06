@@ -65,8 +65,8 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	public async Task EndSession_KnownFamily_ShouldRevokeOnlyThatFamilyAndSave()
 	{
 		var account = NewAccount();
-		var mine = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow());
-		var other = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow());
+		var mine = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
+		var other = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow(), adminSession: false);
 
 		var result = await new EndSessionCommandHandler(accounts, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, mine.FamilyId), CancellationToken.None);
 
@@ -87,7 +87,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	public async Task EndSession_UnknownFamilyOrAccount_ShouldSucceedWithoutSaving(bool accountExists)
 	{
 		var account = NewAccount();
-		_ = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow());
+		_ = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
 		if (!accountExists)
 		{
 			_ = accounts.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns((UserAccount?)null);
@@ -107,7 +107,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	public async Task EndSession_SaveFails_ShouldReportTheFailure()
 	{
 		var account = NewAccount();
-		var mine = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow());
+		var mine = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Database", "refused"), ResultExceptionType.Conflict)));
 
 		var result = await new EndSessionCommandHandler(accounts, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, mine.FamilyId), CancellationToken.None);

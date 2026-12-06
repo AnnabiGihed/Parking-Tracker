@@ -46,6 +46,7 @@ public static class AuthenticationExtensions
 		_ = services.AddSingleton(provider => new SigningKeyRing(provider.GetRequiredService<IOptions<TokenOptions>>().Value.SigningKeys));
 		_ = services.AddSingleton<ISubjectHasher, SubjectHasher>();
 		_ = services.AddSingleton<AdminAllowList>();
+		_ = services.AddSingleton<IAdminSessionPolicy, AdminSessionPolicy>();
 		_ = services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 		_ = services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(CreateGoogleConfigurationManager);
 		_ = services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();

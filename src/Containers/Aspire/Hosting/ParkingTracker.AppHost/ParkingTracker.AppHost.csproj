@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\API\ParkingTracker.ApiService\ParkingTracker.ApiService.csproj" />
     <ProjectReference Include="..\..\..\Jobs\ParkingTracker.RefreshJobs\ParkingTracker.RefreshJobs.csproj" />
+    <ProjectReference Include="..\..\..\UI\Hosting\ParkingTracker.AdminWeb\ParkingTracker.AdminWeb.csproj" />
     <ProjectReference Include="..\..\..\Shadow\ParkingTracker.ShadowCompare\ParkingTracker.ShadowCompare.csproj" />
   </ItemGroup>
 

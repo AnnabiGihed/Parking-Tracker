@@ -7,11 +7,11 @@
 # here needs the check changed first.
 #
 # Variables, written by pt-deploy-root into the release's .env:
-#   API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, MIGRATOR_IMAGE  images by digest
+#   API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, ADMIN_IMAGE, MIGRATOR_IMAGE  images by digest
 #   RELEASE                    the release tag (sha-<12>); the jobs host names its Hangfire server after it
 #   PT_SECRETS                 folder of the secret files (/opt/apps/parking-tracker/secrets on the server)
 #
-# Memory: 256 + 224 + 288 + 128 MB (896) while running, the migrator's 128 MB only during a deployment (ADR-0028 budget).
+# Memory: 256 + 224 + 288 + 128 + 160 MB (1056) while running, the migrator's 128 MB only during a deployment (ADR-0028 budget).
 name: parking-tracker
 
 x-hardened: &hardened
@@ -43,6 +43,7 @@ services:
       - pt_api_password
       - pt_jobs_password
       - pt_shadow_password
+      - pt_admin_hangfire_password
     volumes:
       - pgdata:/var/lib/postgresql/data
     tmpfs:
@@ -174,6 +175,47 @@ services:
       postgres:
         condition: service_healthy
 
+  # The admin web app (S8): Blazor Server behind Caddy at admin.parking.pivotsoftwares.com, Google sign-in for the allow-listed
+  # admins only. It calls the API's admin endpoints inside the `web` network and reads the Hangfire schema, read-only, as
+  # pt_admin_hangfire for the /jobs dashboard. It never receives the subject hash key, the signing keys, the profile keys or
+  # api_connection. Its Data Protection keys live on the admin-keys volume; a restart signs the admins out (the sessions are in memory).
+  admin:
+    <<: *hardened
+    image: ${ADMIN_IMAGE:?ADMIN_IMAGE is not set}
+    user: "1654:1654"
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_gcServer: "0"
+      DOTNET_GCConserveMemory: "7"
+      AdminApi__BaseAddress: http://parking-api:8080/
+      DataProtection__KeysPath: /keys
+    secrets:
+      - source: admin_subjects
+        target: Admin__Subjects
+      - source: proxy_key
+        target: ReverseProxy__Key
+      - source: admin_oidc_client_id
+        target: Authentication__Google__ClientId
+      - source: admin_oidc_client_secret
+        target: Authentication__Google__ClientSecret
+      - source: admin_hangfire_connection
+        target: ConnectionStrings__Hangfire
+    volumes:
+      - admin-keys:/keys
+    tmpfs:
+      - /tmp
+    networks:
+      web:
+        aliases: [parking-admin]
+      data: {}
+    mem_limit: 160m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+
 # Compose secrets are plain bind mounts outside Swarm: each file is owned by the user of the container that reads it
 # (999 for postgres, 1654 for the .NET images) with mode 0400, as provision.sh creates them.
 secrets:
@@ -187,6 +229,8 @@ secrets:
     file: ${PT_SECRETS}/postgres/pt_jobs_password
   pt_shadow_password:
     file: ${PT_SECRETS}/postgres/pt_shadow_password
+  pt_admin_hangfire_password:
+    file: ${PT_SECRETS}/postgres/pt_admin_hangfire_password
   migrator_connection:
     file: ${PT_SECRETS}/app/migrator_connection
   api_connection:
@@ -205,6 +249,13 @@ secrets:
     file: ${PT_SECRETS}/app/deadman_refresh_municipalities_url
   deadman_check_city_documents_url:
     file: ${PT_SECRETS}/app/deadman_check_city_documents_url
+  # Read by the admin web app: its Hangfire (read-only) connection and the Google Web client of its sign-in.
+  admin_hangfire_connection:
+    file: ${PT_SECRETS}/app/admin_hangfire_connection
+  admin_oidc_client_id:
+    file: ${PT_SECRETS}/app/admin_oidc_client_id
+  admin_oidc_client_secret:
+    file: ${PT_SECRETS}/app/admin_oidc_client_secret
   # Read by the shadow comparison host.
   deadman_shadow_url:
     file: ${PT_SECRETS}/app/deadman_shadow_url
@@ -226,6 +277,9 @@ secrets:
 volumes:
   pgdata:
     name: parking-tracker-pgdata
+  # The admin app's Data Protection keys (cookie and antiforgery protection), so they survive a release.
+  admin-keys:
+    name: parking-tracker-admin-keys
 
 networks:
   # The shared Caddy's network; it exists on the server (RaidManager ADR-0027).

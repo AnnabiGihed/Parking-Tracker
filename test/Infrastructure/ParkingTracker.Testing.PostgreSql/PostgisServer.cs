@@ -10,7 +10,7 @@ namespace ParkingTracker.Testing.PostgreSql;
 /// Date        : 11-2026
 /// Purpose     : A throw-away PostgreSQL server with PostGIS for the tests that need the real database (ADR-0025). It creates the two
 ///              roles the server has: an owner that migrates and a less-privileged role that the API serves with, so a test that
-///              forgets a grant fails here and not in production. The jobs role and the shadow role (which cannot sign in) exist
+///              forgets a grant fails here and not in production. The jobs role, the read-only role of the Hangfire dashboard and the shadow role (which cannot sign in) exist
 ///              too, and the server policy of <c>roles.sql</c> and <c>grants.sql</c> can be applied to a database. Each test takes its own database, so tests do not share state.
 ///              The role passwords are generated for the run; nothing secret is stored.
 /// </summary>
@@ -41,6 +41,11 @@ public sealed class PostgisServer : IAsyncLifetime
 	/// The name of the role of the shadow comparison, which cannot sign in yet.
 	/// </summary>
 	public const string ShadowRole = "pt_shadow";
+
+	/// <summary>
+	/// The name of the read-only role of the Hangfire dashboard in the admin app.
+	/// </summary>
+	public const string AdminHangfireRole = "pt_admin_hangfire";
 
 	/// <summary>
 	/// The line of <c>roles.sql</c> after which the statements apply to the application database.
@@ -80,27 +85,14 @@ public sealed class PostgisServer : IAsyncLifetime
 	private readonly string jobsPassword = Guid.NewGuid().ToString("N");
 
 	/// <summary>
+	/// The generated password of the read-only role of the Hangfire dashboard.
+	/// </summary>
+	private readonly string adminHangfirePassword = Guid.NewGuid().ToString("N");
+
+	/// <summary>
 	/// The number of databases made so far, used to give each a unique name.
 	/// </summary>
 	private int databaseCounter;
-	#endregion
-
-	#region IAsyncLifetime Implementation
-	/// <inheritdoc />
-	public async Task InitializeAsync()
-	{
-		await container.StartAsync().ConfigureAwait(false);
-		await RunSqlAsync(
-			"postgres",
-			$"CREATE ROLE {OwnerRole} LOGIN NOSUPERUSER PASSWORD '{ownerPassword}'; CREATE ROLE {ApiRole} LOGIN NOSUPERUSER PASSWORD '{apiPassword}';"
-			+ $" CREATE ROLE {JobsRole} LOGIN NOSUPERUSER PASSWORD '{jobsPassword}'; CREATE ROLE {ShadowRole} NOLOGIN NOSUPERUSER;").ConfigureAwait(false);
-	}
-
-	/// <inheritdoc />
-	public async Task DisposeAsync()
-	{
-		await container.DisposeAsync().ConfigureAwait(false);
-	}
 	#endregion
 
 	#region Public Methods
@@ -128,7 +120,7 @@ public sealed class PostgisServer : IAsyncLifetime
 		await RunSqlAsync(name, "CREATE EXTENSION postgis;").ConfigureAwait(false);
 		await RunSqlAsync(
 			name,
-			$"REVOKE ALL ON DATABASE {name} FROM PUBLIC; GRANT CONNECT ON DATABASE {name} TO {ApiRole}, {JobsRole}, {ShadowRole}; GRANT USAGE ON SCHEMA public TO {ApiRole};"
+			$"REVOKE ALL ON DATABASE {name} FROM PUBLIC; GRANT CONNECT ON DATABASE {name} TO {ApiRole}, {JobsRole}, {ShadowRole}, {AdminHangfireRole}; GRANT USAGE ON SCHEMA public TO {ApiRole};"
 			+ $" ALTER DEFAULT PRIVILEGES FOR ROLE {OwnerRole} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {ApiRole};"
 			+ $" ALTER DEFAULT PRIVILEGES FOR ROLE {OwnerRole} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {ApiRole};").ConfigureAwait(false);
 		return new TestDatabase(
@@ -137,6 +129,17 @@ public sealed class PostgisServer : IAsyncLifetime
 			Connect(name, OwnerRole, ownerPassword),
 			Connect(name, ApiRole, apiPassword),
 			Connect(name, JobsRole, jobsPassword));
+	}
+
+	/// <summary>
+	/// Builds the connection string of the read-only role of the Hangfire dashboard to a database of the container.
+	/// </summary>
+	/// <param name="database">The database made with roles.</param>
+	/// <returns>The connection string.</returns>
+	public string ConnectAsAdminHangfire(TestDatabase database)
+	{
+		ArgumentNullException.ThrowIfNull(database);
+		return Connect(database.Name, AdminHangfireRole, adminHangfirePassword);
 	}
 
 	/// <summary>
@@ -197,6 +200,24 @@ public sealed class PostgisServer : IAsyncLifetime
 		command.Add(path);
 		var result = await container.ExecAsync(command).ConfigureAwait(false);
 		return (result.ExitCode, result.Stderr);
+	}
+	#endregion
+
+	#region IAsyncLifetime Implementation
+	/// <inheritdoc />
+	public async Task InitializeAsync()
+	{
+		await container.StartAsync().ConfigureAwait(false);
+		await RunSqlAsync(
+			"postgres",
+			$"CREATE ROLE {OwnerRole} LOGIN NOSUPERUSER PASSWORD '{ownerPassword}'; CREATE ROLE {ApiRole} LOGIN NOSUPERUSER PASSWORD '{apiPassword}';"
+			+ $" CREATE ROLE {JobsRole} LOGIN NOSUPERUSER PASSWORD '{jobsPassword}'; CREATE ROLE {ShadowRole} NOLOGIN NOSUPERUSER; CREATE ROLE {AdminHangfireRole} LOGIN NOSUPERUSER PASSWORD '{adminHangfirePassword}';").ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
+	public async Task DisposeAsync()
+	{
+		await container.DisposeAsync().ConfigureAwait(false);
 	}
 	#endregion
 

@@ -12,7 +12,8 @@
 #   2. pulls the migrator image by tag with the read-only GHCR token and records its digest;
 #   3. copies /deploy (compose.yaml, sql/) out of the migrator image into a staging folder, refuses anything but
 #      regular files (a symlink could make root write elsewhere), reads the image variables the compose.yaml uses
-#      (API_IMAGE, JOBS_IMAGE, MIGRATOR_IMAGE: JOBS_IMAGE exists only in releases from S6 PR 6 on), pulls each other
+#      (API_IMAGE, JOBS_IMAGE, SHADOW_IMAGE, ADMIN_IMAGE, MIGRATOR_IMAGE: JOBS_IMAGE exists only in releases from S6
+#      PR 6 on, ADMIN_IMAGE only in releases from S8 on), pulls each other
 #      image by tag and records its digest, writes the .env, and refuses the release when pt_compose_check.py finds
 #      anything outside its allow-list, before and after Compose renders the file; only then the folder becomes
 #      releases/<sha>;
@@ -49,8 +50,8 @@ readonly PROJECT=parking-tracker
 readonly HEALTH_URL=https://api.parking.pivotsoftwares.com/health/ready
 readonly DRILL_URL=https://api.parking.pivotsoftwares.com/health/drill-is-never-healthy
 readonly HEALTH_TIMEOUT_SECONDS=90
-# The images a release may name, as <NAME>_IMAGE variables of its compose.yaml; ADMIN joins in S8.
-readonly KNOWN_IMAGES="API JOBS SHADOW MIGRATOR"
+# The images a release may name, as <NAME>_IMAGE variables of its compose.yaml; ADMIN exists only in releases from S8 on.
+readonly KNOWN_IMAGES="API JOBS SHADOW ADMIN MIGRATOR"
 readonly JOBS_TIMEOUT_SECONDS=90
 readonly KEEP_PRE_DEPLOY_DUMPS=5
 readonly KEEP_RELEASE_DIRS=5

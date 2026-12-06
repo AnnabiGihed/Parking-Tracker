@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+<RadzenComponents />
+<div class="admin-shell">
+    <header class="admin-header">
+        <span class="admin-title">Parking Tracker admin</span>
+        <nav class="admin-nav" aria-label="Main">
+            <NavLink href="" Match="NavLinkMatch.All">Freshness</NavLink>
+            <NavLink href="alerts">Alerts</NavLink>
+            <NavLink href="runs">Runs</NavLink>
+            <NavLink href="schedules">Schedules</NavLink>
+            <NavLink href="datasets">Datasets</NavLink>
+            <NavLink href="source-health">Source health</NavLink>
+            <a href="/jobs" target="_blank" rel="noopener noreferrer">Jobs (read-only)</a>
+        </nav>
+        <form class="admin-signout" method="post" action="/signout">
+            <input type="hidden" name="@SignOut.FieldName" value="@SignOut.Token" />
+            <RadzenButton ButtonType="ButtonType.Submit" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Size="ButtonSize.Small" Icon="logout" Text="Sign out" />
+        </form>
+    </header>
+    <AlertsBanner />
+    <main class="admin-main">
+        @Body
+    </main>
+</div>

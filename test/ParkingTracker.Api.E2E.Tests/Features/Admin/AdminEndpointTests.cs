@@ -18,7 +18,7 @@ namespace ParkingTracker.Api.E2E.Tests.Features.Admin;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : End-to-end tests of the admin endpoints (architecture 5.5 and 6.2) on a real database, as the role <c>pt_api</c>:
-///              the policy (401 without a token, 403 for a driver, 200 for an allow-listed account, 403 at once after the account
+///              the policy for admins who signed in with the admin client (401 without a token, 403 for a driver, 200 for an allow-listed account, 403 at once after the account
 ///              leaves the list), the schedule change, the idempotent run-now (one event per request identifier), the run and
 ///              dataset reads, the approval and the discard of a rejected snapshot, the health of the sources and the alerts.
 /// </summary>
@@ -92,7 +92,7 @@ public sealed class AdminEndpointTests
 	{
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var response = await SendAsync(harness, HttpMethod.Get, AreasRoute, admin.AccessToken);
 
@@ -111,7 +111,7 @@ public sealed class AdminEndpointTests
 	public async Task AdminRoute_AccountRemovedFromTheList_ShouldAnswer403AtOnceWithTheSameToken()
 	{
 		await using var harness = await StartAsync();
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 		(await SendAsync(harness, HttpMethod.Get, AreasRoute, admin.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
 		var emptyList = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Admin:Subjects"] = string.Empty };
 		await using var restarted = new ApiFactory("Production", harness.Database.ApiConnectionString, secrets: harness.Factory.Secrets, googleIssuer: harness.Issuer, settings: emptyList);
@@ -135,7 +135,7 @@ public sealed class AdminEndpointTests
 	{
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 		var body = new ChangeScheduleRequest("0 6 * * *", false);
 
 		var first = await SendAsync(harness, HttpMethod.Put, "/api/v1/admin/areas/region/schedules/Daily", admin.AccessToken, body);
@@ -158,7 +158,7 @@ public sealed class AdminEndpointTests
 	{
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var badCron = await SendAsync(harness, HttpMethod.Put, "/api/v1/admin/areas/region/schedules/Daily", admin.AccessToken, new ChangeScheduleRequest("every day", true));
 		var badJob = await SendAsync(harness, HttpMethod.Put, "/api/v1/admin/areas/region/schedules/CityDocuments", admin.AccessToken, new ChangeScheduleRequest("0 6 * * *", true));
@@ -182,7 +182,7 @@ public sealed class AdminEndpointTests
 	{
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 		var requestId = Guid.NewGuid();
 
 		var first = await SendAsync(harness, HttpMethod.Post, "/api/v1/admin/areas/region/refresh-requests", admin.AccessToken, new RequestRefreshRequest(requestId, "Daily"));
@@ -208,7 +208,7 @@ public sealed class AdminEndpointTests
 	{
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var unknownJob = await SendAsync(harness, HttpMethod.Post, "/api/v1/admin/areas/region/refresh-requests", admin.AccessToken, new RequestRefreshRequest(Guid.NewGuid(), "Nope"));
 		var wrongJob = await SendAsync(harness, HttpMethod.Post, "/api/v1/admin/areas/region/refresh-requests", admin.AccessToken, new RequestRefreshRequest(Guid.NewGuid(), "CityDocuments"));
@@ -234,7 +234,7 @@ public sealed class AdminEndpointTests
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
 		var runId = await SeedFailedRunAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var list = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/refresh-runs?area=region&status=Failed", admin.AccessToken);
 		var none = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/refresh-runs?area=region&status=Succeeded", admin.AccessToken);
@@ -265,7 +265,7 @@ public sealed class AdminEndpointTests
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
 		var rejectedId = await SeedRejectedSnapshotAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var rejected = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/datasets?status=Rejected", admin.AccessToken);
 		var all = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/datasets?area=region&source=Rules", admin.AccessToken);
@@ -287,7 +287,7 @@ public sealed class AdminEndpointTests
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
 		var rejectedId = await SeedRejectedSnapshotAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var approved = await SendAsync(harness, HttpMethod.Post, $"/api/v1/admin/datasets/{rejectedId}/approval", admin.AccessToken);
 		var again = await SendAsync(harness, HttpMethod.Post, $"/api/v1/admin/datasets/{rejectedId}/approval", admin.AccessToken);
@@ -311,7 +311,7 @@ public sealed class AdminEndpointTests
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
 		var rejectedId = await SeedRejectedSnapshotAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 		var publishedId = await FindOtherSnapshotIdAsync(harness, admin.AccessToken, rejectedId);
 
 		var onPublished = await SendAsync(harness, HttpMethod.Delete, $"/api/v1/admin/datasets/{publishedId}", admin.AccessToken);
@@ -334,7 +334,7 @@ public sealed class AdminEndpointTests
 	{
 		await using var harness = await StartAsync();
 		await SeedRegionAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var report = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/sources/health?days=7", admin.AccessToken);
 		var tooMany = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/sources/health?days=500", admin.AccessToken);
@@ -358,7 +358,7 @@ public sealed class AdminEndpointTests
 		await SeedRegionAsync(harness);
 		var runId = await SeedFailedRunAsync(harness);
 		var rejectedId = await SeedRejectedSnapshotAsync(harness);
-		var admin = await harness.SignInAsync(AdminSubject);
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
 
 		var before = (await (await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/alerts", admin.AccessToken)).Content.ReadFromJsonAsync<AdminAlertsResponse>())!;
 		_ = await SendAsync(harness, HttpMethod.Delete, $"/api/v1/admin/datasets/{rejectedId}", admin.AccessToken);

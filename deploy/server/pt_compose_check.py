@@ -4,7 +4,8 @@ pt-deploy-root runs this check on every release before starting it (ADR-0028). T
 repository inside the migrator image, so anyone who can merge to main writes it, and root runs it. The check is an
 allow-list: only the keys and values Parking Tracker uses pass; anything else is refused. The networks are `data`
 (internal), `web` (the shared Caddy's) and `egress` (the external network `parking-tracker-egress` that provision.sh creates on the bridge
-the egress firewall filters, for the jobs and shadow services alone).
+the egress firewall filters, for the jobs and shadow services alone). A service mounts only its own volume: postgres the database files, admin the keys
+of its Data Protection.
 
 Usage (the input always comes on standard input; the script opens no file):
   python3 pt_compose_check.py --raw < compose.yaml   before rendering: refuse keys that make Compose read other files
@@ -34,6 +35,9 @@ EGRESS_NETWORK = "egress"
 EGRESS_NETWORK_NAME = "parking-tracker-egress"
 EGRESS_SERVICES = {"jobs", "shadow"}
 SERVICE_NETWORKS = {DATA_NETWORK, SHARED_NETWORK, EGRESS_NETWORK}
+# The only writable state of the project: the database files and the admin app's Data Protection keys. A service mounts
+# no other volume than its own (the admin app has nothing else to persist, and no other service has anything to keep).
+SERVICE_VOLUMES = {"postgres": {"pgdata"}, "admin": {"admin-keys"}}
 ALLOWED_TOP_KEYS = {"name", "services", "secrets", "volumes", "networks"}
 ALLOWED_SERVICE_KEYS = {
     "cap_drop", "command", "depends_on", "entrypoint", "environment", "healthcheck", "image", "mem_limit",
@@ -71,6 +75,8 @@ def service_findings(name: str, service: dict[str, Any], volume_names: set[str])
     for volume in service.get("volumes") or []:
         if volume.get("type") != "volume" or volume.get("source") not in volume_names:
             findings.append(f"{name}: only the project's named volumes may be mounted ({volume.get('source')})")
+        elif volume.get("source") not in SERVICE_VOLUMES.get(name, set()):
+            findings.append(f"{name}: the volume {volume.get('source')} is not one this service may mount")
     return findings
 
 

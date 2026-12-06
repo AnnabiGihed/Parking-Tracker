@@ -1,6 +1,6 @@
 # ADR-0037: Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role
 
-- Status: Accepted
+- Status: Accepted; the shared-audience part ("There is no separate admin audience in S6") is superseded by ADR-0038
 - Date: 2026-12-04
 - Deciders: Gihed Annabi
 

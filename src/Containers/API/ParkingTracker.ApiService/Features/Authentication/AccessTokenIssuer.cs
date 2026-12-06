@@ -4,7 +4,6 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
-using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 
 namespace ParkingTracker.ApiService.Features.Authentication;
 
@@ -14,8 +13,9 @@ namespace ParkingTracker.ApiService.Features.Authentication;
 /// Purpose     : Issues the access tokens of the API (ADR-0014): a JWT signed with ES256 under the current key, whose header carries
 ///              the key id, with the configured issuer, the audience <see cref="TokenOptions.Audience"/>, the account identifier
 ///              as <c>sub</c>, the family of the device session as <c>sid</c> (so a sign-out knows which device the caller holds) and a lifetime
-///              of 15 minutes. The token of an account on the admin allow-list also carries <c>role</c> = <c>admin</c>; the claim is written
-///              at sign-in and at every refresh only while the account is listed, and the admin policy checks the list again on each request.
+///              of 15 minutes. The token carries <c>role</c> = <c>admin</c> only when the device session is an admin session (ADR-0038): the
+///              subject was on the allow-list and the ID token was issued to an admin client at sign-in. The flag is stored with the family
+///              and kept by every refresh, so a phone session never gets the role; the admin policy still checks the allow-list on each request.
 /// </summary>
 public sealed class AccessTokenIssuer : IAccessTokenIssuer
 {
@@ -53,11 +53,6 @@ public sealed class AccessTokenIssuer : IAccessTokenIssuer
 	private readonly TokenOptions options;
 
 	/// <summary>
-	/// The accounts that are admins.
-	/// </summary>
-	private readonly AdminAllowList admins;
-
-	/// <summary>
 	/// Writes and signs the tokens.
 	/// </summary>
 	private readonly JsonWebTokenHandler handler = new();
@@ -69,25 +64,21 @@ public sealed class AccessTokenIssuer : IAccessTokenIssuer
 	/// </summary>
 	/// <param name="keys">The signing keys.</param>
 	/// <param name="options">The settings of the tokens.</param>
-	/// <param name="admins">The accounts that are admins.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public AccessTokenIssuer(SigningKeyRing keys, IOptions<TokenOptions> options, AdminAllowList admins)
+	public AccessTokenIssuer(SigningKeyRing keys, IOptions<TokenOptions> options)
 	{
 		ArgumentNullException.ThrowIfNull(keys);
 		ArgumentNullException.ThrowIfNull(options);
-		ArgumentNullException.ThrowIfNull(admins);
 		this.keys = keys;
 		this.options = options.Value;
-		this.admins = admins;
 	}
 	#endregion
 
 	#region IAccessTokenIssuer Implementation
 	/// <inheritdoc />
-	public IssuedAccessToken Issue(UserAccountId accountId, SubjectHash subjectHash, Guid familyId, DateTimeOffset now)
+	public IssuedAccessToken Issue(UserAccountId accountId, Guid familyId, bool adminSession, DateTimeOffset now)
 	{
 		ArgumentNullException.ThrowIfNull(accountId);
-		ArgumentNullException.ThrowIfNull(subjectHash);
 		var issuedAt = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
 		var expiresAt = issuedAt.AddMinutes(LifetimeMinutes);
 		var claims = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -95,7 +86,7 @@ public sealed class AccessTokenIssuer : IAccessTokenIssuer
 			[JwtRegisteredClaimNames.Sub] = accountId.Value.ToString("D", CultureInfo.InvariantCulture),
 			[SessionClaim] = familyId.ToString("D", CultureInfo.InvariantCulture),
 		};
-		if (admins.Contains(subjectHash))
+		if (adminSession)
 		{
 			claims[RoleClaim] = AdminRole;
 		}

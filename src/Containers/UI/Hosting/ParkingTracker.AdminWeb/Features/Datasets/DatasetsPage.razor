@@ -1,0 +1,57 @@
+@page "/datasets"
+@inherits AdminPageBase
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Datasets</RadzenText>
+<p>The snapshots the publication guard refused wait here: approve one to publish it, or delete it.</p>
+<RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.End" Wrap="FlexWrap.Wrap" class="filter-bar">
+    <label>Area
+        <RadzenTextBox id="datasetsArea" @bind-Value="area" Placeholder="all areas" aria-label="Area" />
+    </label>
+    <label>Status
+        <RadzenDropDown id="datasetsStatus" TValue="string" @bind-Value="status" Data="Statuses" AllowClear="true" Placeholder="any status" aria-label="Status" />
+    </label>
+    <RadzenButton id="datasetsSearch" Text="Search" Icon="search" ButtonStyle="ButtonStyle.Primary" Click="ReloadAsync" Disabled="IsLoading" />
+</RadzenStack>
+<ErrorNotice Message="@ErrorMessage" />
+@if (notice is not null)
+{
+    <RadzenAlert id="datasetsNotice" AlertStyle="AlertStyle.Success" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="check_circle" role="status">@notice</RadzenAlert>
+}
+@if (snapshots is not null)
+{
+    @if (snapshots.Snapshots.Count == 0)
+    {
+        <p id="datasetsEmpty">No datasets match.</p>
+    }
+    else
+    {
+        <RadzenDataGrid id="datasetsTable" Data="snapshots.Snapshots" TItem="DatasetSnapshotResponse" AllowPaging="false" AllowSorting="false" RowRender="OnRowRender">
+            <Columns>
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Area" Property="AreaCode" />
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Source" Property="Source" />
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Status">
+                    <Template Context="snapshot"><StatusBadge Status="@snapshot.Status" /></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Rows" Property="RowCount" />
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Fetched">
+                    <Template Context="snapshot">@AgeText.Stamp(snapshot.FetchedAt)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Reason">
+                    <Template Context="snapshot">@(snapshot.RejectionCode ?? "-")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="DatasetSnapshotResponse" Title="Actions">
+                    <Template Context="snapshot">
+                        @if (IsRejected(snapshot))
+                        {
+                            <RadzenButton class="approve-dataset" Text="Approve" Icon="done" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(() => ApproveAsync(snapshot))" Disabled="IsLoading" />
+                            <RadzenButton class="discard-dataset" Text="Delete" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => DiscardAsync(snapshot))" Disabled="IsLoading" />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    }
+}
+else if (IsLoading)
+{
+    <p>Loading the datasets...</p>
+}
