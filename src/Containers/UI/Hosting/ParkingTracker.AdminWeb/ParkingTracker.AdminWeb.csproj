@@ -3,6 +3,9 @@
   <PropertyGroup>
     <!-- Sign-in settings (Google client ID and secret) and the allow-list of a developer run live in the user secrets of this project, never in a file of the repository. -->
     <UserSecretsId>6b1c9a34-52d7-4e0f-8a63-1f0e7d2c9b58</UserSecretsId>
+    <!-- The SDK restores the package that carries _framework/blazor.web.js only when it sees .razor files at restore time. The
+         Dockerfile restores from the project files alone, so without this the image ships no Blazor script and every page stays blank. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>

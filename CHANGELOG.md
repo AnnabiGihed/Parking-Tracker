@@ -219,6 +219,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The admin web app shows its pages after the sign-in again. Its container image shipped without
+  `_framework/blazor.web.js`, because the image restores the project before its `.razor` files are copied and the SDK
+  then skips the package that carries the script; every page stayed blank. The project now sets
+  `RequiresAspNetWebAssets`, and the CI smoke test checks that the script is served.
 - The shadow comparison counts a question both engines cannot verify for the same reason in the question itself (no
   residents' card) as `Same`; only a side whose source failed or is not fresh makes a pair `NotComparable`. Before,
   every no-card question was `NotComparable`, so the two-week check could never reach 90 % comparable. Rows stored on
