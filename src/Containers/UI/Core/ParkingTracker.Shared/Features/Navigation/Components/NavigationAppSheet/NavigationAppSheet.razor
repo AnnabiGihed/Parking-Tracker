@@ -1,0 +1,18 @@
+@namespace ParkingTracker.Shared.Features.Navigation.Components
+@inherits ViewModelComponent<NavigationAppViewModel>
+@using ParkingTracker.Shared.Features.Shared.Dialogs
+<DialogBridge ViewModel="ViewModel" Title="Navigation app">
+    <div id="navigationChoices" class="choices" role="radiogroup" aria-label="Navigation app">
+        @foreach (var app in NavigationAppViewModel.Choices)
+        {
+            var choice = app;
+            <button type="button" class="choice" role="radio" aria-checked="@(ViewModel.Choice == choice ? "true" : "false")" data-app="@choice" @onclick="() => OnChooseAsync(choice)">
+                <span class="choice-text">@NavigationAppViewModel.TextOf(choice)</span>
+                @if (ViewModel.Choice == choice)
+                {
+                    <Icon Name="check" Class="choice-check" />
+                }
+            </button>
+        }
+    </div>
+</DialogBridge>

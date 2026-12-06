@@ -1,4 +1,6 @@
 using System.Globalization;
+using ParkingTracker.Domain.Features.PaidHours.Services;
+using ParkingTracker.Domain.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -8,12 +10,18 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Turns a spot decision into what the status block and the chips show, with the headlines, icons, colours and
-///              rules of the first version of the screen. Pure code: the decision logic stays in the Domain.
+/// Purpose     : Turns a spot decision into what the verdict banner and the chips show: the tone, icon and sentence-case title of each
+///              verdict (ui-design.md section 4.1), the "until" line where the decision carries the information, and the freshness.
+///              Pure code: the decision logic stays in the Domain.
 /// </summary>
 public static class SpotStatusPresenter
 {
 	#region Constants
+	/// <summary>
+	/// The "why" line of the banner when the check failed for lack of a network.
+	/// </summary>
+	private const string OfflineWhy = "No connection. The app never guesses free.";
+
 	/// <summary>
 	/// The colour of a zone chip when the zone colour is not known.
 	/// </summary>
@@ -21,21 +29,6 @@ public static class SpotStatusPresenter
 	#endregion
 
 	#region Static Instances
-	/// <summary>
-	/// The icon of each answer title; the headline itself is <see cref="SpotDecision.Headline"/>. A title that is not listed gets the help icon.
-	/// </summary>
-	private static readonly Dictionary<string, string> Icons = new(StringComparer.Ordinal)
-	{
-		["FREE ✓"] = "check",
-		["FREE NOW"] = "check",
-		["PAY"] = "euro",
-		["RESERVED"] = "block",
-		["CHECK THE NUMBER"] = "warning",
-		["TIME LIMITED"] = "timer",
-		["PARKING DISC"] = "timer",
-		["CAN'T VERIFY"] = "help",
-	};
-
 	/// <summary>
 	/// The colour of the dot of each zone colour code.
 	/// </summary>
@@ -54,26 +47,31 @@ public static class SpotStatusPresenter
 
 	#region Public Methods
 	/// <summary>
-	/// Builds the status block for a decision.
+	/// Builds the banner for a decision.
 	/// </summary>
 	/// <param name="decision">The decision from the Domain.</param>
-	/// <returns>The view of the status block.</returns>
-	public static SpotStatusView Present(SpotDecision decision)
+	/// <param name="now">The moment on the clock of the device the answer was read, or <see langword="null"/> when it is not known; then no freshness is shown.</param>
+	/// <returns>The view of the banner.</returns>
+	public static SpotStatusView Present(SpotDecision decision, DateTimeOffset? now = null)
 	{
 		ArgumentNullException.ThrowIfNull(decision);
-		var icon = Icons.TryGetValue(decision.Title, out var known) ? known : "help";
+		var look = LookOf(decision);
 		var isFree = decision.Status == SpotStatus.Free;
 		var showTariff = decision.Tariff is not null && (!isFree || decision.Verdict == Verdict.FreeNow);
+		var detail = decision.IsOffline ? OfflineWhy : decision.Detail;
 		return new SpotStatusView(
-			decision.Headline,
-			icon,
-			decision.Detail,
-			ColourKey(decision.Status),
+			look.Title,
+			look.Icon,
+			detail,
+			look.Tone,
 			decision.Notes,
 			showTariff ? decision.Tariff : null,
 			isFree,
 			decision.Status == SpotStatus.Pay && decision.Zone is not null && decision.ReservedSpace is null,
-			false);
+			false,
+			UntilOf(decision),
+			now is { } moment ? FreshnessText(decision, moment) : null,
+			CanRetry: decision.IsOffline);
 	}
 
 	/// <summary>
@@ -110,6 +108,17 @@ public static class SpotStatusPresenter
 	}
 
 	/// <summary>
+	/// Gets the tone of a decision, which is also the CSS class of the banner and of the verdict chips of the Places tab.
+	/// </summary>
+	/// <param name="decision">The decision from the Domain.</param>
+	/// <returns>One of <see cref="SpotStatusView.FreeTone"/>, <see cref="SpotStatusView.PayTone"/>, <see cref="SpotStatusView.CheckTone"/> and <see cref="SpotStatusView.UnknownTone"/>.</returns>
+	public static string ToneOf(SpotDecision decision)
+	{
+		ArgumentNullException.ThrowIfNull(decision);
+		return LookOf(decision).Tone;
+	}
+
+	/// <summary>
 	/// Builds the chip shown while a check is running.
 	/// </summary>
 	/// <param name="text">What the app is waiting for.</param>
@@ -136,16 +145,57 @@ public static class SpotStatusPresenter
 	}
 
 	/// <summary>
-	/// Gets the CSS class that colours the status block.
+	/// Gets the tone, icon and title of the verdict of a decision, following the table of ui-design.md section 4.1.
 	/// </summary>
-	/// <param name="status">The status of the decision.</param>
-	/// <returns>The class name.</returns>
-	private static string ColourKey(SpotStatus status) => status switch
+	/// <param name="decision">The decision from the Domain.</param>
+	/// <returns>How the verdict looks on the banner.</returns>
+	private static VerdictLook LookOf(SpotDecision decision) => decision.Verdict switch
 	{
-		SpotStatus.Free => "free",
-		SpotStatus.Pay => "pay",
-		_ => "unknown",
+		Verdict.Free or Verdict.FreeNow => new VerdictLook(SpotStatusView.FreeTone, "check", VerdictWords.TitleOf(decision)),
+		Verdict.TimeLimited => new VerdictLook(SpotStatusView.FreeTone, "timer", VerdictWords.TitleOf(decision)),
+		Verdict.Pay => new VerdictLook(SpotStatusView.PayTone, "euro", VerdictWords.TitleOf(decision)),
+		Verdict.Reserved => new VerdictLook(SpotStatusView.PayTone, "block", VerdictWords.TitleOf(decision)),
+		Verdict.ParkingDisc => new VerdictLook(SpotStatusView.CheckTone, "timer", VerdictWords.TitleOf(decision)),
+		Verdict.CheckNumber or Verdict.CheckCard or Verdict.CheckSigns => new VerdictLook(SpotStatusView.CheckTone, "warning", VerdictWords.TitleOf(decision)),
+		_ => new VerdictLook(SpotStatusView.UnknownTone, "cloud-off", VerdictWords.TitleOf(decision)),
 	};
+
+	/// <summary>
+	/// Gets the "until" line where the decision carries the information: the paid hours, or the time limit.
+	/// </summary>
+	/// <param name="decision">The decision from the Domain.</param>
+	/// <returns>The line, or <see langword="null"/> when the decision does not carry it.</returns>
+	private static string? UntilOf(SpotDecision decision)
+	{
+		var rule = decision.Zone?.Rule;
+		var paidHours = rule is { PaidDays.Count: > 0 } ? $"Paid hours: {TariffText.Schedule(rule)}" : null;
+		return decision.Verdict switch
+		{
+			Verdict.Free or Verdict.FreeNow or Verdict.Pay => paidHours,
+			Verdict.TimeLimited => TariffText.Minutes(MaxStayOf(decision)) is { } limit ? $"Limit {limit}" : null,
+			Verdict.ParkingDisc => TariffText.Minutes(MaxStayOf(decision)) is { } limit ? $"Disc limit {limit}" : null,
+			Verdict.CantVerify => "Read the street signs to be sure",
+			_ => null,
+		};
+	}
+
+	/// <summary>
+	/// Gets the maximum stay of the zone of a decision.
+	/// </summary>
+	/// <param name="decision">The decision from the Domain.</param>
+	/// <returns>The maximum stay in minutes, or <see langword="null"/> when none is known.</returns>
+	private static int? MaxStayOf(SpotDecision decision) => decision.Zone?.Rule?.MaxTime;
+
+	/// <summary>
+	/// Writes when the answer was read: live when it comes from a zone found just now, the time of the check otherwise.
+	/// </summary>
+	/// <param name="decision">The decision from the Domain.</param>
+	/// <param name="now">The moment the answer was read.</param>
+	/// <returns>For example <c>Live · 14:05</c> or <c>Checked · 14:05</c>.</returns>
+	private static string FreshnessText(SpotDecision decision, DateTimeOffset now)
+	{
+		return $"{(decision.Zone is not null ? "Live" : "Checked")} · {ClockText.ShortTime(now)}";
+	}
 
 	/// <summary>
 	/// Builds the chip of the zone: its colour name and the municipality in lower case with a capital first letter.
@@ -159,5 +209,17 @@ public static class SpotStatusPresenter
 		var colour = zone.Surface.ColourCode is { } code && ZoneColours.TryGetValue(code, out var known) ? known : UnknownZoneColour;
 		return new StatusChip($"{ZoneNames.Of(zone.Surface.ColourCode) ?? "unknown"} zone · {capitalised}", string.Empty, ChipKind.Zone, colour);
 	}
+	#endregion
+
+	#region Nested Types
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : How a verdict looks on the banner.
+	/// </summary>
+	/// <param name="Tone">The tone and CSS class of the banner.</param>
+	/// <param name="Icon">The name of the icon.</param>
+	/// <param name="Title">The title in sentence case.</param>
+	private sealed record VerdictLook(string Tone, string Icon, string Title);
 	#endregion
 }

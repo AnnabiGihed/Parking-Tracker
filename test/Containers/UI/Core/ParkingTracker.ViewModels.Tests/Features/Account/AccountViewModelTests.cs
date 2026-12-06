@@ -64,6 +64,62 @@ public sealed class AccountViewModelTests : IDisposable
 	public void Dispose() => ui.Dispose();
 	#endregion
 
+	#region Summary Tests
+	/// <summary>
+	/// Verifies that the account text says "Signed in" with the short id once the account is known, and "Signed in" alone before.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AccountText_SignedIn_ShouldNameTheShortIdOnceKnown()
+	{
+		var account = Create(signedIn: true);
+		account.AccountText.Should().Be(AccountViewModel.SignedInText);
+
+		await account.RefreshStateAsync();
+
+		account.AccountText.Should().Be("Signed in · 0f3c2a1b");
+	}
+
+	/// <summary>
+	/// Verifies that the sync line follows the state of the profile sync and that a change of that state is passed on.
+	/// </summary>
+	/// <param name="state">The state of the sync.</param>
+	/// <param name="expected">The expected line.</param>
+	[Theory]
+	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Synced, AccountViewModel.SyncedText)]
+	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Offline, AccountViewModel.WaitingForNetworkText)]
+	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Error, AccountViewModel.NotSavedText)]
+	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Pending, AccountViewModel.SavingText)]
+	public void SyncText_State_ShouldWriteTheLineAndPassTheChangeOn(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState state, string expected)
+	{
+		var account = Create(signedIn: true);
+		var raised = 0;
+		account.Changed += (_, _) => raised++;
+		ui.Sync.State.Returns(state);
+
+		ui.Sync.Changed += Raise.Event();
+
+		account.SyncText.Should().Be(expected);
+		raised.Should().Be(1);
+	}
+
+	/// <summary>
+	/// Verifies that the sync line is shown only for a signed-in phone whose data is known to belong to the account.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task IsSyncVisible_SignedInAndVerified_ShouldBeShown()
+	{
+		var account = Create(signedIn: true);
+		account.IsSyncVisible.Should().BeFalse();
+
+		await account.RefreshStateAsync();
+
+		account.IsSyncVisible.Should().Be(account.IsOwnerVerified);
+		account.IsOwnerVerified.Should().BeTrue();
+	}
+	#endregion
+
 	#region Refresh Tests
 	/// <summary>
 	/// Verifies that refreshing while signed in reads the account without opening the sheet.

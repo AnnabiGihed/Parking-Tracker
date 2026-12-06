@@ -23,7 +23,24 @@ public sealed record SpotDecision(
 	ZoneReading? Zone,
 	ReservedSpace? ReservedSpace)
 {
+	#region Constants
+	/// <summary>
+	/// The explanation of the answer "can't verify" when the device is offline.
+	/// </summary>
+	public const string OfflineDetail = "No internet connection. The app only answers with live data.";
+
+	/// <summary>
+	/// The explanation of the answer "can't verify" when the connection was lost while the app was open.
+	/// </summary>
+	public const string ConnectionLostDetail = "Internet connection lost. The app only answers with live data.";
+	#endregion
+
 	#region Properties
+	/// <summary>
+	/// Gets a value indicating whether the answer is "can't verify" because there is no network, so that a new try can help.
+	/// </summary>
+	public bool IsOffline => Verdict == Verdict.CantVerify && Detail is OfflineDetail or ConnectionLostDetail;
+
 	/// <summary>
 	/// Gets the headline shown to the user, for example <c>FREE ✓</c> or <c>PAY</c>.
 	/// </summary>

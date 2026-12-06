@@ -1,10 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Bunit;
-using ParkingTracker.Shared.Features.Card.Components;
-using ParkingTracker.Shared.Features.Places.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
-using ParkingTracker.ViewModels.Features.Card;
 
 namespace ParkingTracker.Shared.Tests.Features.Shared.Styles;
 
@@ -12,8 +8,8 @@ namespace ParkingTracker.Shared.Tests.Features.Shared.Styles;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Tests that tie the rendered components to the shipped stylesheets, for the faults a component test cannot see on its
-///              own: a date picker of the card dialog whose calendar opens behind the dialog, and Radzen "Light" buttons (the Home
-///              and Work chips) whose fill ignores the colours of the app. Each test renders the component, checks that it carries
+///              own: a date picker of the card dialog whose calendar opens behind the dialog, Radzen "Light" buttons whose fill ignores
+///              the colours of the app, and the layers of the tab shell. Each test renders the component, checks that it carries
 ///              the class the rule is written for, and then reads the rule in the CSS copied next to the test assembly.
 /// </summary>
 public sealed partial class StylesheetTests : UiTestContext
@@ -86,17 +82,12 @@ public sealed partial class StylesheetTests : UiTestContext
 
 	#region Layer Tests
 	/// <summary>
-	/// Verifies that the date pickers of the card dialog sit in the Radzen dialog and that the dialog stays under the layer of
-	/// the Radzen popups, so that the calendar opens in front of the dialog and a date can be picked.
+	/// Verifies that the Radzen dialogs stay under the layer of the Radzen popups, so that the calendar of a date picker opens in front
+	/// of a dialog (the card form is a pushed view now, but the sheets keep the order).
 	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task DialogLayer_CardDialogOpen_ShouldStayUnderTheRadzenPopupLayer()
+	public void DialogLayer_Declared_ShouldStayUnderTheRadzenPopupLayer()
 	{
-		var cut = RenderInDialogHost<CardDialog>();
-		await cut.InvokeAsync(() => Resolve<CardViewModel>().OpenAsync());
-		await cut.WaitForAssertionAsync(() => cut.FindAll(".rz-dialog .rz-datepicker").Should().HaveCount(2));
-
 		var theme = RuleOf(ReadStylesheet("radzen-theme.css"), ":root");
 
 		var zIndex = int.Parse(DialogLayerDeclaration().Match(theme).Groups["value"].Value, CultureInfo.InvariantCulture);
@@ -151,8 +142,8 @@ public sealed partial class StylesheetTests : UiTestContext
 		var theme = RuleOf(ReadStylesheet("radzen-theme.css"), ":root");
 		var css = ReadStylesheet("style.css");
 
-		theme.Should().MatchRegex(@"--rz-input-size-md:\s*46px;").And.MatchRegex(@"--rz-input-border-radius:\s*12px;")
-			.And.MatchRegex(@"--rz-input-padding-block-md:\s*11px;").And.MatchRegex(@"--rz-input-padding-inline-md:\s*12px;")
+		theme.Should().MatchRegex(@"--rz-input-size-md:\s*48px;").And.MatchRegex(@"--rz-input-border-radius:\s*var\(--radius-control\);")
+			.And.MatchRegex(@"--rz-input-padding-block-md:\s*12px;").And.MatchRegex(@"--rz-input-padding-inline-md:\s*12px;")
 			.And.MatchRegex(@"--rz-input-background-color:\s*var\(--surface-2\);").And.MatchRegex(@"--rz-input-border:\s*1px solid var\(--line\);")
 			.And.MatchRegex(@"--rz-input-focus-border:\s*1px solid var\(--brand\);").And.MatchRegex(@"--rz-input-value-color:\s*var\(--fg\);")
 			.And.MatchRegex(@"--rz-input-placeholder-color:\s*var\(--muted\);");
@@ -162,6 +153,38 @@ public sealed partial class StylesheetTests : UiTestContext
 	#endregion
 
 	#region Theme Tests
+	/// <summary>
+	/// Verifies the design tokens (ui-design.md section 3): every colour, type, spacing and radius token exists with a light value, the
+	/// dark values apply under <c>data-theme="dark"</c> and under the phone's dark scheme unless <c>data-theme="light"</c> is set, and
+	/// the primary button takes the primary tokens.
+	/// </summary>
+	[Fact]
+	public void DesignTokens_ShouldHaveLightAndDarkValuesAndTheAppearanceSelectors()
+	{
+		var css = ReadStylesheet("style.css");
+		var light = RuleOf(css, ":root");
+		var dark = RuleOf(css, ":root[data-theme=\"dark\"]");
+		string[] tokens =
+		[
+			"--verdict-free", "--verdict-pay", "--verdict-check", "--verdict-unknown", "--verdict-ink", "--verdict-unknown-ink", "--primary", "--primary-ink",
+			"--type-verdict", "--type-title", "--type-heading", "--type-body", "--type-secondary", "--type-caption",
+			"--space-1", "--space-2", "--space-3", "--space-4", "--space-5", "--space-6", "--radius-control", "--radius-card",
+		];
+
+		foreach (var token in tokens)
+		{
+			light.Should().Contain(token + ":", $"{token} needs a light value");
+		}
+
+		foreach (var token in tokens.Where(token => token.StartsWith("--verdict", StringComparison.Ordinal) || token.StartsWith("--primary", StringComparison.Ordinal)))
+		{
+			dark.Should().Contain(token + ":", $"{token} needs a dark value");
+		}
+
+		css.Should().MatchRegex(@"@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme=""light""\]\)", "the phone's dark scheme must not win over an explicit light choice");
+		ReadStylesheet("radzen-theme.css").Should().MatchRegex(@"\.rz-button\.rz-primary[^{]*\{\s*background-color:\s*var\(--primary\);\s*color:\s*var\(--primary-ink\);");
+	}
+
 	/// <summary>
 	/// Verifies that the fill of the Radzen "Light" buttons comes from a colour of the app, which changes with the dark scheme,
 	/// instead of the fixed near-white grey of the Radzen theme.
@@ -175,22 +198,39 @@ public sealed partial class StylesheetTests : UiTestContext
 	}
 
 	/// <summary>
-	/// Verifies that the Home and Work chips carry the classes the stylesheet styles, and that the rule gives them the surface
-	/// and text colours of the app with a small shadow that the scrolling row has room for (a large one was cut off by the row
-	/// into a dark rectangle on the map), and lets them be tapped inside the top bar.
+	/// Verifies the layout of the tab shell (ui-design.md sections 2 and 4.2): the bar is as high as the tab height plus the safe area and
+	/// stands above the layer of the other tabs, the layer covers the screen down to the bar, and the sheet, the map controls and
+	/// the toast stand on the bar.
 	/// </summary>
 	[Fact]
-	public void PlaceChips_Style_ShouldUseTheColoursOfTheApp()
+	public void TabShell_Layout_ShouldStandEverythingOnTheTabBar()
 	{
-		var chips = Render<PlaceChips>();
-		chips.FindAll(".place-chips .rz-chip.place-go").Should().HaveCount(2);
+		var css = ReadStylesheet("style.css");
+		var root = RuleOf(css, ":root");
+
+		root.Should().MatchRegex(@"--tabbar-h:\s*calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\);");
+		LayerOf(css, ".tabbar").Should().BeGreaterThan(LayerOf(css, ".tab-layer"));
+		LayerOf(css, ".tab-layer").Should().BeLessThan(RadzenMaskLayer).And.BeGreaterThan(LayerOf(css, ".top"));
+		RuleOf(css, ".tab-layer").Should().Contain("bottom: var(--tabbar-h);").And.Contain("background: var(--surface);");
+		RuleOf(css, ".controls").Should().Contain("var(--tabbar-h)");
+		RuleOf(css, ".cta").Should().Contain("var(--tabbar-h)");
+		RuleOf(css, ".toast").Should().Contain("bottom: calc(var(--tabbar-h)");
+		Regex.IsMatch(css, @"(?m)^\.sheet\s*\{[^}]*bottom: var\(--tabbar-h\);", RegexOptions.None, MatchTimeout).Should().BeTrue("the sheet stands on the tab bar");
+	}
+
+	/// <summary>
+	/// Verifies that the tabs and rows of the shell take their colours from the tokens.
+	/// </summary>
+	[Fact]
+	public void TabShell_TabsAndRows_ShouldFollowTheTokens()
+	{
 		var css = ReadStylesheet("style.css");
 
-		var chip = RuleOf(css, ".place-chips .rz-chip.place-go, .place-chips .rz-chip.place-go:not(.rz-state-disabled):hover, .place-chips .rz-chip.place-go:not(.rz-state-disabled):active");
-		var group = RuleOf(css, ".place-chips");
-
-		chip.Should().Contain("background-color: var(--surface);").And.Contain("color: var(--fg);").And.Contain("box-shadow: 0 1px 4px rgba(0, 0, 0, .3);");
-		group.Should().Contain("pointer-events: auto;").And.Contain("padding: 6px 10px 10px;").And.Contain("margin: -6px -10px -4px;");
+		RuleOf(css, ".tab[aria-selected=\"true\"]").Should().Contain("color: var(--brand);");
+		RuleOf(css, ".tab").Should().Contain("color: var(--muted);");
+		RuleOf(css, ".row").Should().Contain("border-bottom: 1px solid var(--line);");
+		Regex.IsMatch(css, @"(?m)^\.timer-ring\.over\s*\{\s*--ring:\s*var\(--pay\);", RegexOptions.None, MatchTimeout).Should().BeTrue();
+		Regex.IsMatch(css, @"(?m)^\.timer-ring\.warn\s*\{\s*--ring:\s*var\(--warn\);", RegexOptions.None, MatchTimeout).Should().BeTrue();
 	}
 	#endregion
 }

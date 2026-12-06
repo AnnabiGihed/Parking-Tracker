@@ -2,16 +2,18 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
+using ParkingTracker.ViewModels.Features.FirstRun;
 using ParkingTracker.ViewModels.Features.MapLayers;
-using ParkingTracker.ViewModels.Features.Menu;
+using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.Vehicles;
-using ParkingTracker.ViewModels.Features.Welcome;
 using Pivot.Framework.Tools.DependencyInjection.Abstractions;
 
 namespace ParkingTracker.ViewModels;
@@ -37,8 +39,10 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		// A singleton, unlike the view models: the host asks it when the back button is pressed, outside the Blazor scope.
 		services.TryAddSingleton<IBackNavigation, BackNavigation>();
 		services.AddScoped<ToastViewModel>();
+		services.AddScoped<ShellViewModel>();
+		services.AddScoped<LaunchRequestRouter>();
 		services.AddScoped<LocationPermissionViewModel>();
-		services.AddScoped<WelcomeViewModel>();
+		services.AddScoped<FirstRunViewModel>();
 		services.AddScoped<CardViewModel>();
 		services.AddScoped<NearestSpotViewModel>();
 		services.AddScoped<SpotCheckViewModel>();
@@ -58,9 +62,13 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<ProfileSyncTrigger>();
 		services.AddScoped<AccountViewModel>();
 		services.AddScoped<SignInViewModel>();
-		services.AddScoped<MenuViewModel>();
 		services.AddScoped<ParkedOnScreenResponder>();
 		services.AddScoped<MapLayersViewModel>();
+		services.AddScoped<LayersSheetViewModel>();
+		services.AddScoped<SpotDetailsViewModel>();
+		services.AddScoped<AppearanceViewModel>();
+		services.AddScoped<NavigationAppViewModel>();
+		services.AddScoped<PlaceVerdictsViewModel>();
 	}
 	#endregion
 }

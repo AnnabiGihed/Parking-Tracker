@@ -188,7 +188,7 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	public int MaximumYear => clock.GetLocalNow().Year + 1;
 
 	/// <summary>
-	/// Gets the text under "My vehicle" in the side menu: make, model and year, or <see cref="NotSetText"/>.
+	/// Gets the text under the vehicle row of the Account tab: make, model and year, or <see cref="NotSetText"/>.
 	/// </summary>
 	public string SummaryText => saved is null ? NotSetText : SummaryOf(saved);
 	#endregion

@@ -20,8 +20,7 @@ namespace ParkingTracker.Shared.Tests.Features.Places.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Component tests for the Home, Work and favourite chips, the picker header and the confirm bar: the chips render, a tap on a
-///              place that is not set starts the picker, a saved place is shown on the map; the header shows the title, searches,
+/// Purpose     : Component tests for the picker header and the confirm bar: the header shows the title, searches,
 ///              lists several matches and uses the position; the confirm bar shows the label and the hint, saves only on Save,
 ///              disables Save outside Brussels and removes a saved place; the back button closes the list first and then cancels.
 /// </summary>
@@ -66,101 +65,6 @@ public sealed class PlaceComponentsTests : UiTestContext
 		await header.Find("#pickerSearch").InputAsync("loi").ConfigureAwait(false);
 		await header.Find("#pickerForm").SubmitAsync().ConfigureAwait(false);
 		return header;
-	}
-	#endregion
-
-	#region Chip Tests
-	/// <summary>
-	/// Verifies that both chips render without edit buttons while no place is saved, and that a tap starts the picker of that kind.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task PlaceChips_NothingSaved_ShouldRenderTwoChipsAndStartThePickerOnTap()
-	{
-		var chips = Render<PlaceChips>();
-
-		chips.Find("#placeHome").TextContent.Should().Contain("Set home");
-		chips.Find("#placeWork").TextContent.Should().Contain("Set work");
-		chips.FindAll("#placeHomeEdit").Should().BeEmpty();
-
-		await chips.Find("#placeWork").ClickAsync();
-
-		var picker = Resolve<PlacePickerViewModel>();
-		picker.IsActive.Should().BeTrue();
-		picker.Kind.Should().Be(PlaceKind.Work);
-	}
-
-	/// <summary>
-	/// Verifies that the chips are Radzen chips with the ids the end-to-end tests use.
-	/// </summary>
-	[Fact]
-	public void PlaceChips_NothingSaved_ShouldRenderRadzenChipsWithTheirIds()
-	{
-		var chips = Render<PlaceChips>();
-
-		chips.Find("#placeHome").ClassList.Should().Contain("rz-chip");
-		chips.Find("#placeWork").ClassList.Should().Contain("rz-chip");
-	}
-
-	/// <summary>
-	/// Verifies that a saved place reads "Home" and that a tap on it shows the place instead of starting the picker.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task PlaceChips_HomeSaved_ShouldShowThePlaceOnTap()
-	{
-		Places.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([SavedHome]);
-		var chips = Render<PlaceChips>();
-		await chips.WaitForAssertionAsync(() => chips.Find("#placeHome").TextContent.Should().NotContain("Set"));
-		AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
-		MapViewRequest? view = null;
-		Resolve<SpotCheckViewModel>().ViewRequested += (_, e) => view = e.Value;
-
-		await chips.Find("#placeHome").ClickAsync();
-
-		view.Should().NotBeNull();
-		Resolve<PlacePickerViewModel>().IsActive.Should().BeFalse();
-	}
-
-	/// <summary>
-	/// Verifies that a saved place gets no edit button: it is changed from the side menu.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task PlaceChips_HomeSaved_ShouldHaveNoEditButtons()
-	{
-		Places.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([SavedHome]);
-		var chips = Render<PlaceChips>();
-
-		await chips.WaitForAssertionAsync(() => chips.Find("#placeHome").TextContent.Should().NotContain("Set"));
-
-		chips.FindAll("#placeHomeEdit").Should().BeEmpty();
-		chips.FindAll("#placeWorkEdit").Should().BeEmpty();
-		chips.FindAll(".place-edit").Should().BeEmpty();
-		chips.FindAll("button").Should().BeEmpty();
-	}
-	#endregion
-
-	#region Favourite Chip Tests
-	/// <summary>
-	/// Verifies that each favourite gets a chip after Home and Work, and that a tap shows the place on the map.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task PlaceChips_FavouritesSaved_ShouldShowThemAfterWorkAndShowThePlaceOnTap()
-	{
-		Places.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([SavedHome, new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Favourite, "Bakery", Here, "Rue 1"), new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Favourite, "Park", Here, string.Empty)]);
-		var chips = Render<PlaceChips>();
-		await chips.WaitForAssertionAsync(() => chips.FindAll(".place-favourite").Should().HaveCount(2));
-		AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
-		MapViewRequest? view = null;
-		Resolve<SpotCheckViewModel>().ViewRequested += (_, e) => view = e.Value;
-
-		await chips.FindAll(".place-favourite")[0].ClickAsync();
-
-		chips.FindAll(".rz-chip").Select(chip => chip.TextContent.Trim()).Should().Equal("Home", "Set work", "Bakery", "Park");
-		view.Should().NotBeNull();
-		Resolve<PlacePickerViewModel>().IsActive.Should().BeFalse();
 	}
 	#endregion
 

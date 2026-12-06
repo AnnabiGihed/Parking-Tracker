@@ -403,28 +403,19 @@ product. C contradicts R8.
 
 **Accepted negatives:** a larger APK; bUnit tests need Radzen's JS interop set up explicitly; the look changes.
 
-**Side menu, dialog bridge, layers and back button.** The app keeps one route (`/`), because the Leaflet map is a
-singleton that a second route would destroy. The menu button `#menuBtn` in the search bar opens `AppMenu`, a
-`RadzenPanelMenu` in a Radzen side dialog (left, mask, 300 px) with Home, Work, the favourite places, My vehicle and
-the parking card; `MenuViewModel` supplies the secondary texts ("Not set" or the saved address, vehicle or card line).
-In a build that can sign in, the menu is one Account section: an account line at the top (`#menuAccount`: "Sign in",
-or "Account" with the short id), a label (`#menuSectionLabel`: "On this phone only" or "Saved with your account"), and
-after a divider "Sign out" (`#menuSignOut`) and "Delete account" (`#menuDeleteAccount`, which opens the account sheet
-at its confirmation) while signed in. The menu reads the signed-in state when it opens
-(`AccountViewModel.RefreshStateAsync`, a local check that shows no error). A tap closes the menu and then opens the
-existing dialog, so a Radzen dialog is never open over one of the app's own; Home and Work start the map picker
-instead (below). `DialogBridge` joins an `IDialogViewModel` to `DialogService` (`OpenAsync`/`Close`, and `OnClose`
-back to the view model's `Close`), so view models stay free of Radzen; every dialog of the app (welcome, card, car,
-favourite places, My vehicle) now goes through `DialogService` as a bottom sheet, and `DialogShell` is gone. The
-welcome dialog is opened with `Dismissible="false"`: no title bar, close button, mask click, escape key or back
-button, so only "Add my parking card" closes it. Layers: the search bar is 1000, the layers popover 1100, the Radzen
-mask 1500 and dialog 1501 (`radzen-theme.css`), Radzen's popups 2000, the toast 2100, the map 0. The back button
-closes the newest open screen: `IBackNavigation` is a singleton stack that the menu, the bridge register in;
-`MainPage.OnBackButtonPressed` dispatches `TryGoBack` into Blazor through `BlazorWebView.TryDispatchAsync` and leaves
-the app only when nothing is open.
+**Tab bar, dialog bridge, layers and back button.** The app keeps one route (`/`), because the Leaflet map is a
+singleton that a second route would destroy; the tab bar (described at the end of this section) switches the views over
+it. `DialogBridge` joins an `IDialogViewModel` to `DialogService` (`OpenAsync`/`Close`, and `OnClose` back to the view
+model's `Close`), so view models stay free of Radzen; the sheets of the app (spot details, layers, timer, appearance,
+navigation app) go through `DialogService` as bottom sheets, and `DialogShell` is gone. A sheet that must not be
+dismissed is opened with `Dismissible="false"`: no title bar, close button, mask click, escape key or back button.
+Layers: the layers sheet and the Radzen mask 1500 and dialog 1501 (`radzen-theme.css`), Radzen's popups 2000, the toast
+2100, the map 0. The back button closes the newest open screen: `IBackNavigation` is a singleton stack that the pushed
+views and the bridge register in; `MainPage.OnBackButtonPressed` dispatches `TryGoBack` into Blazor through
+`BlazorWebView.TryDispatchAsync` and leaves the app only when nothing is open.
 
 **Map picker for Home and Work.** Setting a place is a map mode, not a dialog (`PlacePickerViewModel`: Idle, Searching,
-Results, Confirming, Saving). The chips of a place that is not set and the menu entries start it; `Home` gives its root
+Results, Confirming, Saving). The Places tab starts it for a place that is not set; `Home` gives its root
 the class `picking`, which hides the bottom sheet, the find button and the right-hand controls, and the top bar becomes
 `PlacePickerHeader` (back, "Set home" or "Set work", "Use my position", a search box and the `AddressResults` list).
 One match goes straight to the confirm step, several are listed; a pick, the position, a tap on the map or a drag of
@@ -434,7 +425,8 @@ saved (a saved place opens with its pin). Nothing is written before Save; Save i
 the domain still refuses such a place. The back button closes the list first and then cancels the picker. The old place
 dialog is gone.
 
-**My vehicle.** `VehicleDialog` is a `RadzenTemplateForm` in a bottom sheet opened through `DialogBridge`;
+**My vehicle.** `VehicleForm` is a `RadzenTemplateForm` pushed inside the Account tab under a back header (the
+`ShellViewModel` holds the pushed views);
 `VehicleViewModel` holds the fields and saves through `IVehicleStore` (`DeviceVehicleStore`, which passes the current
 year from `TimeProvider` to the domain). The plugs, battery and range show only for an electric vehicle or a plug-in
 hybrid and are cleared when the fuel changes; the first rule the domain refuses is shown next to the form
@@ -443,9 +435,19 @@ hybrid and are cleared when the fuel changes; the first rule the domain refuses 
 ADR: [0020](adr/0020-use-radzen-for-the-phone-screens-and-keep-leaflet-for-the-map.md),
 [0030](adr/0030-keep-one-map-page-with-a-side-menu-and-dialogs-through-dialogservice.md).
 
-**Redesign (proposed).** The screens are being redone answer first, with a bottom tab bar instead of the side menu,
-as decided in [ADR-0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) and specified in
-[the UI design specification](reference/ui-design.md). This section describes the app as it is until each part ships.
+**Redesign (ADR-0040, proposed).** The screens are answer first, as specified in
+[the UI design specification](reference/ui-design.md), and replace the side menu and the dialogs of the first version:
+
+- `ShellViewModel` holds the selected tab (`#tabHere`, `#tabCar`, `#tabPlaces`, `#tabAccount`) and the views pushed
+  inside Account. The Here content and the one `MapView` stay mounted under an opaque layer for the other tabs.
+- The verdict banner (`StatusBlock`, `#status`) heads Here. The details, the map layers, the timer, the appearance and
+  the navigation app open as bottom sheets through `DialogBridge`.
+- `FirstRunScreen` (welcome, location, card) follows the sign-in once. `CardForm` and `VehicleForm` are shared by the
+  first run and the Account views.
+- The status bar follows the appearance through the `IStatusBarStyle` port; the parking alert's "Start timer" action
+  opens the Car tab through `LaunchRequestRouter`.
+- `AppMenu`, `CarDialog`, `CarChip`, `FavouritesDialog`, `PlaceChips`, `CardDialog`, `VehicleDialog`, `WelcomeDialog`
+  and `LayersPopover` are gone.
 
 ### 3.13 Bounded contexts and project layout
 
@@ -1477,7 +1479,7 @@ sequenceDiagram
     restored marker without the excluded database would tell the move that the data was already moved. The price: those
     preferences are not restored on a new phone either.
 - **Binding to the account.** Whenever a signed-in account becomes known (after sign-in and `GET /me`, when the sheet
-  opens, and when the menu refreshes the state at start), `AccountViewModel` compares the hash of the API account ID
+  opens, and when `AccountView` refreshes the state at start), `AccountViewModel` compares the hash of the API account ID
   (lowercase hex SHA-256 of the ID in the `N` format, so no account ID is stored in plain text) with `device_owner`
   through `IDeviceOwnerStore`; the owner row is the source of truth, so a restart or a closed sheet loses nothing. No
   owner: the account is bound, because migrated data belongs to the first account that signs in. Same hash: nothing
@@ -1515,8 +1517,8 @@ sequenceDiagram
   stop the run with the changes kept; a network failure or timeout ends `Offline` with the changes kept. The base
   revision is stored and `dirty` cleared in one transaction that first checks that no section moment changed since the
   snapshot; an edit made during the upload therefore keeps `dirty` and runs one more round, and applying a download is
-  refused the same way. The state (`Synced`, `Pending`, `Syncing`, `Offline`, `Error`) has a `Changed` event; the menu
-  shows it under the account line (`menuSyncText`): "Saved to your account", "Saving…", "Waiting for network", "Not
+  refused the same way. The state (`Synced`, `Pending`, `Syncing`, `Offline`, `Error`) has a `Changed` event; `AccountView`
+  shows it under the account line (`syncText`): "Saved to your account", "Saving…", "Waiting for network", "Not
   saved, try later".
 - **Document shape.** `schemaVersion` 1, `home`, `work`, `favourites` (always present, with its own `updatedAt`),
   `vehicle`, `card` and the optional `cleared` (`home`, `work`, `vehicle`, `card`: the moment a section that is absent

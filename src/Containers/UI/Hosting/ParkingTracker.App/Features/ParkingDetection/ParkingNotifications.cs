@@ -61,6 +61,21 @@ internal static class ParkingNotifications
 	public const string WatchText = "Watching where you park, to tell you if it is free or paid.";
 
 	/// <summary>
+	/// The name of the extra of the launch intent that asks the app to open the Car tab with the timer sheet; the tap on "Start timer" sets it.
+	/// </summary>
+	public const string StartTimerExtra = "startTimer";
+
+	/// <summary>
+	/// The label of the one action of a parking alert.
+	/// </summary>
+	public const string StartTimerLabel = "Start timer";
+
+	/// <summary>
+	/// The request code of the pending intent of the "Start timer" action; the tap on the notification itself uses 0.
+	/// </summary>
+	private const int StartTimerRequestCode = 1;
+
+	/// <summary>
 	/// The colour of the notifications, the blue of the app.
 	/// </summary>
 	private const string BrandColour = "#1D4ED8";
@@ -110,16 +125,21 @@ internal static class ParkingNotifications
 	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/> or <see cref="TimerChannelId"/>.</param>
 	/// <param name="title">The title.</param>
 	/// <param name="body">The text under the title, shown in full.</param>
-	public static void Show(Context context, int id, string channelId, string title, string body)
+	/// <param name="withStartTimer">Whether the notification has the action "Start timer", which opens the app on the Car tab with the timer sheet open.</param>
+	public static void Show(Context context, int id, string channelId, string title, string body, bool withStartTimer = false)
 	{
 		EnsureChannels(context);
-		var notification = Compose(context, channelId, title, body)
+		var builder = Compose(context, channelId, title, body)
 			.SetOngoing(false)!
 			.SetAutoCancel(true)!
 			.SetPriority(NotificationCompat.PriorityHigh)!
-			.SetVisibility(NotificationCompat.VisibilityPrivate)!
-			.Build()!;
-		NotificationManagerCompat.From(context)!.Notify(id, notification);
+			.SetVisibility(NotificationCompat.VisibilityPrivate)!;
+		if (withStartTimer)
+		{
+			builder.AddAction(Resource.Drawable.ic_stat_parking, StartTimerLabel, StartTimerIntent(context));
+		}
+
+		NotificationManagerCompat.From(context)!.Notify(id, builder.Build()!);
 	}
 	#endregion
 
@@ -154,6 +174,18 @@ internal static class ParkingNotifications
 	private static NotificationChannel PrivateChannel(string id, string name)
 	{
 		return new NotificationChannel(id, name, NotificationImportance.High) { LockscreenVisibility = NotificationVisibility.Private };
+	}
+
+	/// <summary>
+	/// Builds the action that brings the app to the front with the request to open the timer, which the activity reads from the intent.
+	/// </summary>
+	/// <param name="context">Any context of the app.</param>
+	/// <returns>The pending intent of the launch activity, with its own request code so that it is not the one of the tap on the notification.</returns>
+	private static PendingIntent? StartTimerIntent(Context context)
+	{
+		var launch = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName ?? string.Empty);
+		launch?.PutExtra(StartTimerExtra, true);
+		return PendingIntent.GetActivity(context, StartTimerRequestCode, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 	}
 
 	/// <summary>

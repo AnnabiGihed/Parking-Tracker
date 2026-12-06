@@ -21,8 +21,8 @@
                 </div>
             </RadzenStack>
             <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" class="nav-row">
-                <RadzenButton ButtonStyle="ButtonStyle.Base" class="btn-waze" Click="OnWazeAsync"><Icon Name="navigation" />Waze</RadzenButton>
-                <RadzenButton ButtonStyle="ButtonStyle.Base" class="btn-gmaps" Click="OnGoogleMapsAsync"><Icon Name="directions" />Google Maps</RadzenButton>
+                <RadzenButton id="goThere" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Click="OnGoThereAsync"><Icon Name="directions" />Go there</RadzenButton>
+                <RadzenButton id="goThereOther" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Click="OnGoThereOtherAsync">@OtherText</RadzenButton>
             </RadzenStack>
             @if (ViewModel.Others.Count > 0)
             {

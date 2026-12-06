@@ -23,6 +23,23 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The answer-first screens (ADR-0040, [the UI design specification](docs/reference/ui-design.md)):
+  - A verdict banner at the top of the map, coloured by the answer (green, red, amber or grey), with an icon, a short
+    title ("Free with your card", "Pay here", "Don't park here"...), the reason, the paid hours or the time limit, and
+    when the answer was read. A tap opens the details: why, the tariff for others, what to watch out for and how it was
+    checked.
+  - A bottom tab bar with Here, Car, Places and Account replaces the side menu; the map stays in place under the other
+    tabs.
+  - The Car tab: the parked car, a ring with the time left (amber under 15 minutes, red once over), "Walk to my car",
+    "+30 min", "I left", "Show on map" and the parking alerts. The tab carries a badge with the time left.
+  - The Places tab: Home, Work and the favourites, each with a live verdict chip (at most 10 places, kept 2 minutes;
+    "Can't check" on failure, never free).
+  - The Account tab: the residents' card and the vehicle as views inside the tab, Appearance (follow phone, light or
+    dark), Notifications, Navigation app (Waze or Google Maps, used by "Go there" on the nearest free spot), privacy,
+    sign out and delete account.
+  - A first-run flow after the sign-in (what the app does, location, residents' card) replaces the welcome dialog;
+    people who already saw the welcome do not see it.
+  - The parking alert has a "Start timer" action that opens the Car tab with the timer sheet.
 - The sign-in screen (stage S9, pull request 2): Google sign-in, the reason for it, a message for a missing Google Play
   services, no network, a cancel, no Google account or a refused sign-in, and a link to the privacy notice. The app reads
   only the keystore at start, so it also opens offline with an expired access token.
@@ -184,6 +201,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The whole phone UI follows one set of design tokens (colours, type, spacing, radii) in light and dark, with touch
+  targets of at least 48 px. The map layers, the timer and the address results open as bottom sheets; the location
+  prompts are a row under the banner. The sign-in and update screens follow the new design.
+- When there is no network, the banner says "Can't check right now. No connection. The app never guesses free." with
+  "Try again".
+- The parking alert starts with the verdict word, and the timer reminder says the time left and the street.
+- The Android status bar follows the appearance.
 - Release builds of the app now sign in with the Web client of the production Google project, whose consent screen is
   published and which holds the release key's Android client. Debug builds keep the development project. The API
   accepts ID tokens for both Web clients. Releases before this one can no longer sign in, because the release key's
@@ -220,6 +244,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - Home and Work are edited from the menu; the pencil buttons on the chips are gone. A chip for a place that is not set
   still opens its dialog.
 - The back button closes the menu or the open dialog instead of leaving the app.
+
+### Removed
+
+- The side menu, the welcome dialog and the car, favourites, card and vehicle dialogs, replaced by the tabs, the views
+  and the first-run flow.
 
 ### Security
 

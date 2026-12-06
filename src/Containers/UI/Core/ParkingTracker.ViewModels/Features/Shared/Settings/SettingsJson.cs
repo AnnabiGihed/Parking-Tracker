@@ -2,9 +2,11 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 
 namespace ParkingTracker.ViewModels.Features.Shared.Settings;
@@ -55,6 +57,16 @@ public static class SettingsJson
 	/// The key of the flag that the welcome dialog was seen; new in the .NET version, so the old storage has no such value.
 	/// </summary>
 	public const string WelcomeSeenKey = "pt.welcomeSeen";
+
+	/// <summary>
+	/// The key of the colour scheme choice; new in the .NET version, so the old storage has no such value.
+	/// </summary>
+	public const string AppearanceKey = "pt.appearance";
+
+	/// <summary>
+	/// The key of the navigation application choice; new in the .NET version, so the old storage has no such value.
+	/// </summary>
+	public const string NavigationAppKey = "pt.navigationApp";
 
 	/// <summary>
 	/// The municipality of a card saved before cards could name one.
@@ -317,6 +329,56 @@ public static class SettingsJson
 	{
 		return until.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
 	}
+	#endregion
+
+	#region Appearance
+	/// <summary>
+	/// Reads the <c>pt.appearance</c> value: the text <c>light</c> or <c>dark</c>. Anything else, or nothing, follows the phone.
+	/// </summary>
+	/// <param name="text">The saved text, or <see langword="null"/> when nothing is saved.</param>
+	/// <returns>The saved choice.</returns>
+	public static AppearanceMode ParseAppearance(string? text) => text?.Trim() switch
+	{
+		"light" => AppearanceMode.Light,
+		"dark" => AppearanceMode.Dark,
+		_ => AppearanceMode.FollowPhone,
+	};
+
+	/// <summary>
+	/// Writes the colour scheme choice as the <c>pt.appearance</c> value.
+	/// </summary>
+	/// <param name="mode">The choice to keep.</param>
+	/// <returns><c>light</c>, <c>dark</c> or <c>auto</c> as text.</returns>
+	public static string SerializeAppearance(AppearanceMode mode) => mode switch
+	{
+		AppearanceMode.Light => "light",
+		AppearanceMode.Dark => "dark",
+		_ => "auto",
+	};
+	#endregion
+
+	#region Navigation App
+	/// <summary>
+	/// Reads the <c>pt.navigationApp</c> value: the text <c>gmaps</c> for Google Maps. Anything else, or nothing, is Waze.
+	/// </summary>
+	/// <param name="text">The saved text, or <see langword="null"/> when nothing is saved.</param>
+	/// <returns>The saved choice.</returns>
+	public static NavigationApp ParseNavigationApp(string? text) => text?.Trim() switch
+	{
+		"gmaps" => NavigationApp.GoogleMaps,
+		_ => NavigationApp.Waze,
+	};
+
+	/// <summary>
+	/// Writes the navigation application choice as the <c>pt.navigationApp</c> value.
+	/// </summary>
+	/// <param name="app">The choice to keep.</param>
+	/// <returns><c>gmaps</c> or <c>waze</c> as text.</returns>
+	public static string SerializeNavigationApp(NavigationApp app) => app switch
+	{
+		NavigationApp.GoogleMaps => "gmaps",
+		_ => "waze",
+	};
 	#endregion
 
 	#region Private Helpers

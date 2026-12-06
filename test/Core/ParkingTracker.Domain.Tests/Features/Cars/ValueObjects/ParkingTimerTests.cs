@@ -50,8 +50,23 @@ public sealed class ParkingTimerTests
 		var plan = timer.Plan(Now);
 
 		plan.Should().Equal(
-			new TimerReminder(4101, Now.AddMinutes(50), "Your parking time ends in 10 minutes."),
+			new TimerReminder(4101, Now.AddMinutes(50), "10 minutes left on your parking"),
 			new TimerReminder(4102, Now.AddMinutes(60), "Your parking time is over."));
+	}
+
+	/// <summary>
+	/// Verifies that the reminders name the street when it is known, so that the user sees which car they are about.
+	/// </summary>
+	[Fact]
+	public void Plan_WithStreet_ShouldWriteTheTimeLeftThenTheStreet()
+	{
+		var timer = ParkingTimer.StartingAt(60, Now);
+
+		var plan = timer.Plan(Now, " Avenue Louise 216 ");
+
+		plan.Select(reminder => reminder.Body).Should().Equal(
+			"10 minutes left on your parking · Avenue Louise 216",
+			"Your parking time is over. · Avenue Louise 216");
 	}
 
 	/// <summary>

@@ -10,7 +10,7 @@
 // of https://localhost through the devtools protocol, wait until the web view flushed them to disk, force-stop, launch the old app once
 // more and wait (so that LevelDB recovery or compaction writes table files, as for a real user who used the app for a while),
 // force-stop again, record the files of Local Storage/leveldb, install the MAUI build over it with `adb install -r`, launch it, and
-// read the card, the car and the migration marker (with the reader that was used) through window.ptTest. The welcome dialog, which
+// read the card, the car and the migration marker (with the reader that was used) through window.ptTest. The first-run flow, which
 // shows when there is no card, must not be shown. See docs/architecture.md section 6.3.
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -160,10 +160,10 @@ async function checkMigratedData(app, report) {
   report.reader = marker?.reader;
   check('The migration marker names the reader that was used', KNOWN_READERS.includes(marker?.reader), `reader ${marker?.reader}`);
   check('The alerts switch and the layers were copied', ['pt.bgAlerts', 'pt.layers', 'pt.permSnooze'].every((k) => marker?.found?.includes(k)), JSON.stringify(marker?.found));
-  // The welcome dialog opens on start when there is no card; give it time to appear before concluding it did not.
+  // The first-run flow shows on start when there is no card; give it time to appear before concluding it did not.
   await sleep(5000);
-  const welcome = await app.evaluate('!!document.querySelector(\'#welcomeDialog\')');
-  check('The welcome dialog is not shown for a migrated card', welcome === false);
+  const welcome = await app.evaluate('!!document.querySelector(\'#firstRunScreen\')');
+  check('The first-run flow is not shown for a migrated card', welcome === false);
   const cardLine = await app.evaluate('document.querySelector(\'#sheet\')?.innerText || document.body.innerText.slice(0, 200)');
   report.screenText = cardLine;
   screenshot('after-upgrade');

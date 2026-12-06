@@ -78,6 +78,26 @@ public sealed class PlacesViewModelTests
 	}
 	#endregion
 
+	#region Text Tests
+	/// <summary>
+	/// Verifies the text under the Home and Work rows: the address, the position text for a place without an address, and "Not set".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Texts_PlacesSetAndNot_ShouldWriteTheAddressOrWhyNot()
+	{
+		using var ui = new UiFixture();
+		var (model, store) = Arrange(ui);
+		model.HomeText.Should().Be(PlacesViewModel.NotSetText);
+		store.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"), new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Work, "Work", Centre, string.Empty)]);
+
+		await model.LoadAsync();
+
+		model.HomeText.Should().Be("Grand-Place");
+		model.WorkText.Should().Be(PlacesViewModel.PositionText);
+	}
+	#endregion
+
 	#region Load Tests
 	/// <summary>
 	/// Verifies that places that cannot be read leave both chips unset and are told in the toast.

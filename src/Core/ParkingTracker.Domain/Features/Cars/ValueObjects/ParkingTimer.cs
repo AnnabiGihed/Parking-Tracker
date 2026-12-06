@@ -35,7 +35,7 @@ public sealed record ParkingTimer(DateTimeOffset End, int Minutes)
 	/// <summary>
 	/// The text of the reminder 10 minutes before the end.
 	/// </summary>
-	public const string WarningText = "Your parking time ends in 10 minutes.";
+	public const string WarningText = "10 minutes left on your parking";
 
 	/// <summary>
 	/// The text of the reminder at the end.
@@ -89,11 +89,24 @@ public sealed record ParkingTimer(DateTimeOffset End, int Minutes)
 	/// Plans the reminders still worth showing: the warning and the end, each only when it is more than 5 seconds away.
 	/// </summary>
 	/// <param name="now">The current moment.</param>
+	/// <param name="street">Where the car stands, written after the time left; nothing is added when it is empty.</param>
 	/// <returns>The reminders, earliest first; empty when both are too close or past.</returns>
-	public IReadOnlyList<TimerReminder> Plan(DateTimeOffset now)
+	public IReadOnlyList<TimerReminder> Plan(DateTimeOffset now, string street = "")
 	{
-		TimerReminder[] all = [new(WarningId, End - WarningBefore, WarningText), new(EndId, End, EndText)];
+		TimerReminder[] all = [new(WarningId, End - WarningBefore, ReminderText(WarningText, street)), new(EndId, End, ReminderText(EndText, street))];
 		return all.Where(reminder => reminder.At > now + MinimumLead).ToArray();
+	}
+
+	/// <summary>
+	/// Writes the text of a reminder: the time left, then the street when it is known, so that the user sees which car it is about.
+	/// </summary>
+	/// <param name="timeLeft">The sentence about the time.</param>
+	/// <param name="street">Where the car stands, or empty.</param>
+	/// <returns>The text of the reminder.</returns>
+	public static string ReminderText(string timeLeft, string street)
+	{
+		ArgumentNullException.ThrowIfNull(timeLeft);
+		return string.IsNullOrWhiteSpace(street) ? timeLeft : $"{timeLeft} · {street.Trim()}";
 	}
 	#endregion
 }

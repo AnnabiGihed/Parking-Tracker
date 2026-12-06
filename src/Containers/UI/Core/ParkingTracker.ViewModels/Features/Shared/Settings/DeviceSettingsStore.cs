@@ -6,9 +6,11 @@ using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingSessions.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Errors;
@@ -409,6 +411,18 @@ public sealed partial class DeviceSettingsStore : ISettingsStore, IDisposable
 
 	/// <inheritdoc />
 	public Task SavePermissionSnoozeUntilAsync(DateTimeOffset until) => inner.SavePermissionSnoozeUntilAsync(until);
+
+	/// <inheritdoc />
+	public Task<AppearanceMode> GetAppearanceAsync() => inner.GetAppearanceAsync();
+
+	/// <inheritdoc />
+	public Task SaveAppearanceAsync(AppearanceMode mode) => inner.SaveAppearanceAsync(mode);
+
+	/// <inheritdoc />
+	public Task<NavigationApp> GetNavigationAppAsync() => inner.GetNavigationAppAsync();
+
+	/// <inheritdoc />
+	public Task SaveNavigationAppAsync(NavigationApp app) => inner.SaveNavigationAppAsync(app);
 	#endregion
 
 	#region IDisposable Implementation

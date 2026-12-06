@@ -64,7 +64,7 @@ public sealed class SpotCheckViewModelTests
 		ui.RaiseFix(ui.FixNow(accuracy: 12));
 
 		await ui.Sender.Received(1).Send(Arg.Is<DecideSpotQuery>(q => Math.Abs((q.AccuracyMeters ?? 0) - 12) < 0.001 && Math.Abs(q.Latitude - UiFixture.Here.Latitude) < 0.000001), Arg.Any<CancellationToken>());
-		ui.Spot.Status.Title.Should().Be("Paid parking");
+		ui.Spot.Status.Title.Should().Be("Pay here");
 		ui.Spot.Status.Detail.Should().Be("Paid here.");
 		ui.Spot.Chips.Select(chip => chip.Text).Should().Contain("My position ±12 m");
 		ui.Spot.IsChecking.Should().BeFalse();
@@ -188,7 +188,7 @@ public sealed class SpotCheckViewModelTests
 
 		await ui.Spot.TickAsync();
 
-		ui.Spot.Status.Title.Should().Be("Can't verify right now");
+		ui.Spot.Status.Title.Should().Be("Can't check right now");
 		ui.Spot.Status.Detail.Should().Be("Lost the GPS signal. Waiting for a fresh position…");
 		await ui.Sender.Received(1).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
 	}
@@ -257,7 +257,7 @@ public sealed class SpotCheckViewModelTests
 		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
 		ui.RaiseFix(ui.FixNow());
 
-		ui.Spot.Status.Title.Should().Be("Paid parking");
+		ui.Spot.Status.Title.Should().Be("Pay here");
 	}
 
 	/// <summary>
@@ -273,7 +273,7 @@ public sealed class SpotCheckViewModelTests
 
 		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
 
-		ui.Spot.Status.Title.Should().Be("Paid parking");
+		ui.Spot.Status.Title.Should().Be("Pay here");
 		ui.Toast.Message.Should().BeEmpty();
 	}
 
@@ -290,7 +290,7 @@ public sealed class SpotCheckViewModelTests
 
 		ui.RaiseLocationError("no signal");
 
-		ui.Spot.Status.Title.Should().Be("Paid parking");
+		ui.Spot.Status.Title.Should().Be("Pay here");
 		ui.Toast.Message.Should().Be("No GPS: showing the pin you dropped");
 	}
 
@@ -306,7 +306,7 @@ public sealed class SpotCheckViewModelTests
 
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
-		ui.Spot.Status.Title.Should().Be("Can't verify right now");
+		ui.Spot.Status.Title.Should().Be("Can't check right now");
 		ui.Spot.Status.Detail.Should().Be("Unexpected error: latitude out of range");
 	}
 
@@ -322,7 +322,7 @@ public sealed class SpotCheckViewModelTests
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		await ui.Spot.HandleConnectivityChangeAsync(false);
-		ui.Spot.Status.Detail.Should().Be("Internet connection lost. The app only answers with live data.");
+		ui.Spot.Status.Detail.Should().Be("No connection. The app never guesses free.");
 		await ui.Spot.HandleConnectivityChangeAsync(true);
 
 		ui.Toast.Message.Should().Be("Back online");
@@ -411,7 +411,7 @@ public sealed class SpotCheckViewModelTests
 		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "Free here.")));
 		await check;
 
-		ui.Spot.Status.Detail.Should().Be("Internet connection lost. The app only answers with live data.");
+		ui.Spot.Status.Detail.Should().Be("No connection. The app never guesses free.");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
 
@@ -470,7 +470,7 @@ public sealed class SpotCheckViewModelTests
 
 		ui.RaiseFix(ui.FixNow());
 
-		ui.Spot.Status.Title.Should().Be("Can't verify right now");
+		ui.Spot.Status.Title.Should().Be("Can't check right now");
 		ui.Spot.Status.Detail.Should().Be("Unexpected error: boom");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
@@ -510,7 +510,7 @@ public sealed class SpotCheckViewModelTests
 		pending.SetCanceled();
 		SpinWait.SpinUntil(() => !ui.Spot.IsChecking, TimeSpan.FromSeconds(5)).Should().BeTrue("a cancelled task runs its continuation on the thread pool");
 
-		ui.Spot.Status.Title.Should().Be("Can't verify right now");
+		ui.Spot.Status.Title.Should().Be("Can't check right now");
 	}
 
 	/// <summary>
@@ -528,7 +528,7 @@ public sealed class SpotCheckViewModelTests
 		ui.Spot.Dispose();
 		pending.SetCanceled();
 
-		ui.Spot.Status.Title.Should().NotBe("Can't verify right now");
+		ui.Spot.Status.Title.Should().NotBe("Can't check right now");
 	}
 
 	/// <summary>
@@ -865,7 +865,7 @@ public sealed class SpotCheckViewModelTests
 
 		await ui.Spot.CheckParkedPlaceAsync(UiFixture.Here, 6);
 
-		ui.Spot.Status.Title.Should().Be("Paid parking");
+		ui.Spot.Status.Title.Should().Be("Pay here");
 		await ui.Sender.Received(1).Send(Arg.Is<DecideSpotQuery>(query => query.AccuracyMeters.Equals(6.0)), Arg.Any<CancellationToken>());
 	}
 

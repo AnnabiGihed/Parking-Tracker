@@ -1,0 +1,26 @@
+namespace ParkingTracker.ViewModels.Features.Shell;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : Port to what the phone asked of the app when it was opened: today only the "Start timer" action of the parking alert
+///              (ui-design.md screen 20). The host reads the intent of the launch or of a new tap and records the request here; the
+///              screen takes it when it is ready, which may be later than the intent when the sign-in or the first-run flow comes first.
+/// </summary>
+public interface ILaunchRequests
+{
+	#region Events
+	/// <summary>
+	/// Occurs when the phone asked to open the timer while the app already runs.
+	/// </summary>
+	event EventHandler? TimerRequested;
+	#endregion
+
+	#region Methods
+	/// <summary>
+	/// Takes the pending request to open the timer.
+	/// </summary>
+	/// <returns><see langword="true"/> once for each request; <see langword="false"/> when none is pending.</returns>
+	bool TakeTimerRequest();
+	#endregion
+}

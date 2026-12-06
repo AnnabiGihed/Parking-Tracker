@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
@@ -140,6 +141,26 @@ public sealed class NearestSpotViewModelTests
 
 		await ui.Launcher.Received(1).OpenAsync(new Uri("https://waze.com/ul?ll=50.825200,4.360800&navigate=yes"), Arg.Any<CancellationToken>());
 		await ui.Launcher.Received(1).OpenAsync(new Uri("https://www.google.com/maps/dir/?api=1&destination=50.825200,4.360800&travelmode=driving"), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that "Go there" opens the best spot in the application that was chosen, and does nothing without a spot.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Open_ChosenApp_ShouldOpenItsLink()
+	{
+		using var ui = new UiFixture();
+		await ui.Nearest.OpenAsync(NavigationApp.GoogleMaps);
+		await ui.Launcher.DidNotReceiveWithAnyArgs().OpenAsync(default!, default);
+		ui.AnswerSearches(Best);
+		await ui.Nearest.ShowAsync(UiFixture.Here);
+
+		await ui.Nearest.OpenAsync(NavigationApp.GoogleMaps);
+		await ui.Nearest.OpenAsync(NavigationApp.Waze);
+
+		await ui.Launcher.Received(1).OpenAsync(new Uri("https://www.google.com/maps/dir/?api=1&destination=50.825200,4.360800&travelmode=driving"), Arg.Any<CancellationToken>());
+		await ui.Launcher.Received(1).OpenAsync(new Uri("https://waze.com/ul?ll=50.825200,4.360800&navigate=yes"), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

@@ -1,9 +1,11 @@
 using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using Pivot.Framework.Domain.Shared;
 
@@ -12,44 +14,47 @@ namespace ParkingTracker.Shared.Tests.Features.SpotCheck.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Component tests for <see cref="StatusBlock"/>, <see cref="LiveChips"/> and <see cref="NearestSpot"/>, built from Radzen: the status
-///              block keeps the <c>.hero-title</c> and <c>.hero-sub</c> classes the emulator test reads, escapes the decision text, offers
-///              the actions of the verdict, and the nearest spot opens the Waze link through the launcher.
+/// Purpose     : Component tests for <see cref="StatusBlock"/> (the verdict banner), <see cref="SpotActions"/>, <see cref="LiveChips"/> and
+///              <see cref="NearestSpot"/>, built from Radzen: the banner keeps the <c>.hero-title</c> and <c>.hero-sub</c> classes the emulator
+///              test reads, takes the tone of every verdict, escapes the decision text and offers "Try again" offline; the sheet offers
+///              <c>#parkedHere</c> and the other actions of the verdict, and the nearest spot opens the Waze link through the launcher.
 /// </summary>
 public sealed class StatusBlockTests : UiTestContext
 {
 	#region Status Block Tests
 	/// <summary>
-	/// Verifies the invitation shown before any check.
+	/// Verifies the invitation shown before any check: unknown tone, "Find a spot", the live region and the hint.
 	/// </summary>
 	[Fact]
 	public void Render_BeforeAnyCheck_ShouldShowTheInvitationInTheHeroClasses()
 	{
 		var cut = Render<StatusBlock>();
 
-		cut.Find(".hero-title").TextContent.Should().Be("Where do you want to park?");
+		cut.Find(".hero-title").TextContent.Should().Be("Find a spot");
 		cut.Find(".hero-sub").TextContent.Should().Contain("my location");
-		cut.Find("#status").ClassList.Should().Contain("idle");
+		cut.Find("#status").ClassList.Should().Contain(["banner", "unknown", "idle"]);
+		cut.Find("#status").GetAttribute("role").Should().Be("status");
+		cut.Find("#status").GetAttribute("aria-live").Should().Be("polite");
 	}
 
 	/// <summary>
-	/// Verifies that an answer fills <c>.hero-title</c> and <c>.hero-sub</c>, colours the block and shows the tariff and the notes.
+	/// Verifies that an answer fills the title, the "why", the "until" and the freshness lines and takes the tone of the verdict.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Render_PaidAnswer_ShouldFillTheHeroClassesAndColourTheBlock()
+	public async Task Render_PaidAnswer_ShouldFillTheBannerAndTakeItsTone()
 	{
-		AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here, until 18:00.") with { Tariff = "€3 per hour", Notes = ["Roadworks nearby."] });
+		AnswerChecks(InZone(Verdict.Pay, "Paid here, until 18:00."));
 		AnswerSearches();
 		var cut = Render<StatusBlock>();
 
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
 
-		cut.Find(".hero-title").TextContent.Should().Be("Paid parking");
+		cut.Find(".hero-title").TextContent.Should().Be("Pay here");
 		cut.Find(".hero-sub").TextContent.Should().Be("Paid here, until 18:00.");
+		cut.Find(".hero-fresh").TextContent.Should().Be("Live · 10:00");
 		cut.Find("#status").ClassList.Should().Contain("pay");
-		cut.Find(".tariff").TextContent.Should().Contain("€3 per hour");
-		cut.Find(".notes li").TextContent.Should().Be("Roadworks nearby.");
+		cut.FindAll(".hero-until").Should().BeEmpty("the zone of the test carries no rule, so there are no paid hours to show");
 	}
 
 	/// <summary>
@@ -66,76 +71,150 @@ public sealed class StatusBlockTests : UiTestContext
 
 		cut.Find(".hero-sub").InnerHtml.Should().Contain("&lt;img src=x onerror=alert(1)&gt;");
 		cut.FindAll(".hero-sub img").Should().BeEmpty();
+		cut.Find(".hero-until").TextContent.Should().Be("Read the street signs to be sure");
 	}
 
 	/// <summary>
-	/// Verifies that a paid spot in a zone offers the three payment applications and opens one through the launcher.
+	/// Verifies that the banner takes the tone class of every verdict, with the title and the "why" line, on the elements the emulator test reads.
+	/// </summary>
+	/// <param name="verdict">The verdict answered.</param>
+	/// <param name="tone">The tone class expected on the banner.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(Verdict.Free, "free")]
+	[InlineData(Verdict.FreeNow, "free")]
+	[InlineData(Verdict.TimeLimited, "free")]
+	[InlineData(Verdict.Pay, "pay")]
+	[InlineData(Verdict.Reserved, "pay")]
+	[InlineData(Verdict.ParkingDisc, "check")]
+	[InlineData(Verdict.CheckNumber, "check")]
+	[InlineData(Verdict.CheckCard, "check")]
+	[InlineData(Verdict.CheckSigns, "check")]
+	[InlineData(Verdict.CantVerify, "unknown")]
+	public async Task Render_Verdict_ShouldShowItsTitleWhyLineAndToneClass(Verdict verdict, string tone)
+	{
+		AnswerChecks(SpotDecision.Create(verdict, "The detail."));
+		AnswerSearches();
+		var cut = Render<StatusBlock>();
+
+		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
+
+		cut.Find(".hero-title").TextContent.Should().Be(SpotStatusPresenter.Present(SpotDecision.Create(verdict, "x")).Title);
+		cut.Find(".hero-sub").TextContent.Should().Be("The detail.");
+		cut.Find("#status").ClassList.Should().Contain(tone);
+		cut.FindAll("#status .hero-icon svg.ic").Should().HaveCount(1);
+	}
+
+	/// <summary>
+	/// Verifies that while a check runs the banner shows the unknown tone, a spinner and "Checking this spot".
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Render_PaidInZone_ShouldOfferPayAppsThroughTheLauncher()
+	public async Task Render_WhileChecking_ShouldShowTheSpinnerAndTheCheckingTitle()
 	{
-		AnswerChecks(InZone(Verdict.Pay));
+		var release = new TaskCompletionSource<Result<SpotDecision>>();
+		Sender.Send(Arg.Any<ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot.DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(_ => release.Task);
+		var cut = Render<StatusBlock>();
+
+		var check = cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
+
+		await cut.WaitForAssertionAsync(() => cut.Find(".hero-title").TextContent.Should().Be("Checking this spot"));
+		cut.Find("#status").ClassList.Should().Contain(["unknown", "checking"]);
+		cut.FindAll("#status .spinner").Should().HaveCount(1);
+		release.SetResult(Result.Success(InZone(Verdict.Free)));
+		await check;
+		cut.Find(".hero-title").TextContent.Should().Be("Free with your card");
+	}
+
+	/// <summary>
+	/// Verifies the offline state: unknown tone, "Can't check right now", the honest sentence and "Try again", which checks the place again.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_Offline_ShouldShowCantCheckAndTryAgainThatChecksAgain()
+	{
+		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
 		AnswerSearches();
 		var cut = Render<StatusBlock>();
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
 
-		cut.FindAll(".paylinks button").Select(button => button.TextContent).Should().Equal("4411", "EasyPark", "Seety");
-		await cut.FindAll(".paylinks button")[1].ClickAsync();
+		cut.Find(".hero-title").TextContent.Should().Be("Can't check right now");
+		cut.Find(".hero-sub").TextContent.Should().Be("No connection. The app never guesses free.");
+		cut.Find("#status").ClassList.Should().Contain("unknown");
+		AnswerChecks(InZone(Verdict.Free));
+		await cut.Find("#retryCheck").ClickAsync();
 
-		await Launcher.Received(1).OpenAsync(new Uri("https://www.easypark.com"), Arg.Any<CancellationToken>());
+		await cut.WaitForAssertionAsync(() => cut.Find(".hero-title").TextContent.Should().Be("Free with your card"));
+		cut.FindAll("#retryCheck").Should().BeEmpty();
 	}
 
 	/// <summary>
-	/// Verifies that a free spot offers "I parked here", which saves the car and opens the car dialog.
+	/// Verifies that a failure that is not about the network offers no "Try again".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_OtherFailure_ShouldNotOfferTryAgain()
+	{
+		AnswerChecks(SpotDecision.CantVerify("Could not read parking.brussels."));
+		var cut = Render<StatusBlock>();
+
+		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
+
+		cut.FindAll("#retryCheck").Should().BeEmpty();
+	}
+	#endregion
+
+	#region Details Button Tests
+	/// <summary>
+	/// Verifies that the chevron button and a tap on the banner open the details only while the banner holds an answer.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task DetailsButton_WithAnAnswer_ShouldOpenTheDetailsAndHideWithoutOne()
+	{
+		var cut = Render<StatusBlock>();
+		cut.FindAll("#detailsBtn").Should().BeEmpty();
+		AnswerChecks(InZone(Verdict.Free));
+		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
+		var details = Resolve<SpotDetailsViewModel>();
+
+		await cut.Find("#detailsBtn").ClickAsync();
+		details.IsOpen.Should().BeTrue();
+		details.Close();
+		await cut.Find(".banner-row").ClickAsync();
+
+		cut.Find("#detailsBtn").GetAttribute("aria-label").Should().Be("Spot details");
+		details.IsOpen.Should().BeTrue();
+	}
+	#endregion
+
+	#region Spot Actions Tests
+	/// <summary>
+	/// Verifies that a free spot offers "I parked here" as <c>#parkedHere</c>, which saves the car and shows the Car tab.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
 	public async Task Render_FreeSpot_ShouldOfferParkedHere()
 	{
 		AnswerChecks(InZone(Verdict.Free));
-		var cut = Render<StatusBlock>();
+		var cut = Render<SpotActions>();
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
 
-		await cut.Find(".actions .btn-primary").ClickAsync();
+		await cut.Find("#parkedHere").ClickAsync();
 
 		_ = Settings.Received(1).SaveCarAsync(Arg.Any<ParkingTracker.Domain.Features.Cars.ValueObjects.ParkedCar>());
-		Resolve<ParkingTracker.ViewModels.Features.Car.CarViewModel>().IsOpen.Should().BeTrue();
+		Resolve<ParkingTracker.ViewModels.Features.Shell.ShellViewModel>().Current.Should().Be(ParkingTracker.ViewModels.Features.Shell.AppTab.Car);
 	}
 
 	/// <summary>
-	/// Verifies the title, the sub-text and the colour class of each kind of verdict, on the elements the emulator test reads.
-	/// </summary>
-	/// <param name="verdict">The verdict answered.</param>
-	/// <param name="colour">The colour class expected on the block.</param>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Theory]
-	[InlineData(Verdict.Free, "free")]
-	[InlineData(Verdict.Pay, "pay")]
-	[InlineData(Verdict.CantVerify, "unknown")]
-	public async Task Render_Verdict_ShouldShowItsHeadlineDetailAndColour(Verdict verdict, string colour)
-	{
-		var decision = SpotDecision.Create(verdict, "The detail.");
-		AnswerChecks(decision);
-		AnswerSearches();
-		var cut = Render<StatusBlock>();
-
-		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
-
-		cut.Find(".hero-title").TextContent.Should().Be(decision.Headline);
-		cut.Find(".hero-sub").TextContent.Should().Be("The detail.");
-		cut.Find("#status").ClassList.Should().Contain(colour);
-	}
-
-	/// <summary>
-	/// Verifies that the block offers no action and no tariff before any check.
+	/// Verifies that the sheet offers no action before any check.
 	/// </summary>
 	[Fact]
 	public void Render_BeforeAnyCheck_ShouldOfferNoActions()
 	{
-		var cut = Render<StatusBlock>();
+		var cut = Render<SpotActions>();
 
-		cut.FindAll(".actions, .tariff, .notes").Should().BeEmpty();
+		cut.FindAll(".actions, .tariff, .notes, #parkedHere").Should().BeEmpty();
 	}
 	#endregion
 
@@ -173,11 +252,11 @@ public sealed class StatusBlockTests : UiTestContext
 
 	#region Nearest Spot Tests
 	/// <summary>
-	/// Verifies that the nearest spot shows its title and subtitle and that the Waze button opens the spot's link.
+	/// Verifies that the nearest spot shows its title and subtitle and that "Go there" opens the spot in Waze, the default choice.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Render_SpotFound_ShouldOpenTheWazeLinkThroughTheLauncher()
+	public async Task Render_SpotFound_GoThereShouldOpenWazeByDefault()
 	{
 		AnswerSearches(new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"));
 		var cut = Render<NearestSpot>();
@@ -186,12 +265,12 @@ public sealed class StatusBlockTests : UiTestContext
 
 		cut.Find(".spot-title").TextContent.Should().Be("Rue Test, Ixelles");
 		cut.Find(".spot-sub").TextContent.Should().Be("Free with your card · 25 m · about 1 min on foot");
-		await cut.Find(".btn-waze").ClickAsync();
+		await cut.Find("#goThere").ClickAsync();
 		await Launcher.Received(1).OpenAsync(new Uri("https://waze.com/ul?ll=50.825200,4.360800&navigate=yes"), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
-	/// Verifies that the Google Maps button opens the spot's link and that other spots are listed.
+	/// Verifies that the text button opens the other application, Google Maps, and that other spots are listed.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -203,10 +282,28 @@ public sealed class StatusBlockTests : UiTestContext
 		var cut = Render<NearestSpot>();
 
 		await cut.InvokeAsync(() => Resolve<NearestSpotViewModel>().ShowAsync(Here));
-		await cut.Find(".btn-gmaps").ClickAsync();
+		await cut.Find("#goThereOther").ClickAsync();
 
 		cut.Find(".spot-more").TextContent.Should().Contain("Rue Autre, Ixelles");
 		await Launcher.Received(1).OpenAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that with Google Maps chosen in Account, "Go there" opens Google Maps and the text button offers Waze.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_GoogleMapsChosen_GoThereShouldOpenGoogleMapsAndOfferWaze()
+	{
+		AnswerSearches(new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"));
+		var cut = Render<NearestSpot>();
+		await cut.InvokeAsync(() => Resolve<NavigationAppViewModel>().SetAsync(NavigationApp.GoogleMaps));
+		await cut.InvokeAsync(() => Resolve<NearestSpotViewModel>().ShowAsync(Here));
+
+		cut.Find("#goThereOther").TextContent.Should().Be("Waze");
+		await cut.Find("#goThere").ClickAsync();
+
+		await Launcher.Received(1).OpenAsync(new Uri("https://www.google.com/maps/dir/?api=1&destination=50.825200,4.360800&travelmode=driving"), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

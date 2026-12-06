@@ -11,11 +11,11 @@ namespace ParkingTracker.ViewModels.Features.Car;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The "My car" dialog and the car chip: saves where the user parked from the position or the pin that is on screen,
-///              shows it on the map, opens Google Maps with walking directions back to it, and forgets it. It also holds the parking
-///              alerts switch (which starts and stops the background service) and the parking timer (presets, start, stop, the line
-///              above the status block and the chip, which turns late 10 minutes before the end). The texts refresh every 30 seconds. The dialog
-///              is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so this class never references Radzen.
+/// Purpose     : The Car tab and its badge: saves where the user parked from the position or the pin that is on screen, shows it on the
+///              map, opens Google Maps with walking directions back to it, and forgets it. It also holds the parking alerts switch (which
+///              starts and stops the background service) and the parking timer (presets, start, stop, +30 minutes), with the texts of the
+///              ring and of the badge of the tab, which turn warn 15 minutes before the end. The texts refresh every 30 seconds. The sheet
+///              that sets the timer is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so this class never references Radzen.
 /// </summary>
 public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 {
@@ -24,6 +24,21 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// The length the timer form starts with, in minutes.
 	/// </summary>
 	public const int DefaultMinutes = 120;
+
+	/// <summary>
+	/// The minutes the "+30 min" button adds.
+	/// </summary>
+	public const int ExtensionMinutes = 30;
+
+	/// <summary>
+	/// What the Car tab says while no car is saved.
+	/// </summary>
+	public const string EmptyText = "The app saves your car when you park. You can also save it yourself.";
+
+	/// <summary>
+	/// What the Car tab shows under the title while the car has no address in words.
+	/// </summary>
+	public const string PositionText = "Saved position";
 	#endregion
 
 	#region Static Instances
@@ -36,6 +51,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// How often the time left is written again.
 	/// </summary>
 	private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(30);
+
+	/// <summary>
+	/// The time left under which the ring and the badge warn.
+	/// </summary>
+	private static readonly TimeSpan WarnBelow = TimeSpan.FromMinutes(15);
 	#endregion
 
 	#region Fields
@@ -55,7 +75,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	private readonly SpotCheckViewModel spot;
 
 	/// <summary>
-	/// Shows the messages of the dialog.
+	/// Shows the messages of the Car tab.
 	/// </summary>
 	private readonly ToastViewModel toast;
 
@@ -97,7 +117,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="settings">Keeps the car.</param>
 	/// <param name="launcher">Opens the walking directions.</param>
 	/// <param name="spot">The screen that knows where the user is.</param>
-	/// <param name="toast">Shows the messages of the dialog.</param>
+	/// <param name="toast">Shows the messages of the Car tab.</param>
 	/// <param name="clock">Clock that stamps the saved position and measures the timer.</param>
 	/// <param name="alarms">Schedules and cancels the reminders of the timer.</param>
 	/// <param name="notifier">Asks for the permission to show notifications.</param>
@@ -150,46 +170,123 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public int Minutes { get; private set; } = DefaultMinutes;
 
 	/// <summary>
-	/// Gets the line above the status block, or <see langword="null"/> when no timer runs.
+	/// Gets the time left of the running timer in the short form <c>0:28</c>, or an empty text when no timer runs.
 	/// </summary>
-	public string? TimerLine => Timer is null ? null : TimerText.Line(Timer, clock.GetLocalNow());
+	public string TimeLeftText => Timer is null ? string.Empty : TimerText.Compact(Timer.Remaining(clock.GetLocalNow()));
 
 	/// <summary>
-	/// Gets the text of the car chip: the time left while a timer runs, otherwise "My car".
+	/// Gets the line under the ring: until when the paid time runs, or that it is over; <see langword="null"/> when no timer runs.
 	/// </summary>
-	public string ChipText => Timer is null ? "My car" : TimerText.Chip(Timer, clock.GetLocalNow());
+	public string? UntilText => Timer is null ? null : TimerText.Until(Timer, clock.GetLocalNow());
 
 	/// <summary>
-	/// Gets a value indicating whether the chip is shown: while a car is saved or a timer runs.
+	/// Gets how urgent the timer is: calm, warn below 15 minutes, over once the end passed.
 	/// </summary>
-	public bool ChipVisible => Car is not null || Timer is not null;
+	public TimerTone Tone
+	{
+		get
+		{
+			if (Timer is null)
+			{
+				return TimerTone.Calm;
+			}
+
+			var left = Timer.Remaining(clock.GetLocalNow());
+			if (left <= TimeSpan.Zero)
+			{
+				return TimerTone.Over;
+			}
+
+			return left < WarnBelow ? TimerTone.Warn : TimerTone.Calm;
+		}
+	}
 
 	/// <summary>
-	/// Gets a value indicating whether the chip shows a timer that has 10 minutes or less left.
+	/// Gets how much of the timer is left, as a whole percentage from 0 to 100, which the ring draws.
 	/// </summary>
-	public bool ChipIsLate => Timer is { } timer && timer.IsLate(clock.GetLocalNow());
+	public int RingPercent
+	{
+		get
+		{
+			if (Timer is null || Timer.Minutes <= 0)
+			{
+				return 0;
+			}
+
+			var share = Timer.Remaining(clock.GetLocalNow()) / TimeSpan.FromMinutes(Timer.Minutes);
+			return (int)Math.Round(Math.Clamp(share, 0, 1) * 100);
+		}
+	}
 
 	/// <summary>
-	/// Gets a value indicating whether the dialog is open.
+	/// Gets a value indicating whether the badge of the Car tab is shown: while a car is saved, or while a timer runs that is not over (an over timer without a car would
+	/// show a red "0:00" beside the empty state).
+	/// </summary>
+	public bool ChipVisible => Car is not null || (Timer is not null && Tone != TimerTone.Over);
+
+	/// <summary>
+	/// Gets the visible text of the badge: the time left while a timer runs, otherwise empty (the badge is a dot).
+	/// </summary>
+	public string BadgeText => TimeLeftText;
+
+	/// <summary>
+	/// Gets the word that goes with the badge for a reader who does not see it: "left" or "over" while a timer runs, "car saved" otherwise.
+	/// </summary>
+	public string BadgeHint
+	{
+		get
+		{
+			if (Timer is null)
+			{
+				return "car saved";
+			}
+
+			return Tone == TimerTone.Over ? "over" : "left";
+		}
+	}
+
+	/// <summary>
+	/// Gets the accessible name of the Car tab: "Car, 28 minutes left", "Car, time is over", "Car, saved" or "Car".
+	/// </summary>
+	public string TabName
+	{
+		get
+		{
+			if (Timer is { } timer)
+			{
+				var left = timer.Remaining(clock.GetLocalNow());
+				return left <= TimeSpan.Zero ? "Car, time is over" : $"Car, {TimerText.Spoken(left)} left";
+			}
+
+			return Car is null ? "Car" : "Car, saved";
+		}
+	}
+
+	/// <summary>
+	/// Gets a value indicating whether the timer sheet is open.
 	/// </summary>
 	public bool IsOpen { get; private set; }
 
 	/// <summary>
-	/// Gets when and where the car was parked, in words; the explanation of the feature when no car is saved.
+	/// Gets where the car is in words, or <see cref="PositionText"/> when the car was saved from a position without an address; empty when no car is saved.
 	/// </summary>
-	public string Info
+	public string AddressText
 	{
 		get
 		{
 			if (Car is null)
 			{
-				return "Save where you park, so you can find your car again.";
+				return string.Empty;
 			}
 
-			var where = string.IsNullOrEmpty(Car.Where) ? string.Empty : " · " + Car.Where;
-			return $"Parked {ClockText.DateTime(Car.Time)}{where}";
+			return string.IsNullOrEmpty(Car.Where) ? PositionText : Car.Where;
 		}
 	}
+
+	/// <summary>
+	/// Gets when the car was parked, in words; empty when no car is saved.
+	/// </summary>
+	public string ParkedText => Car is null ? string.Empty : $"Parked {ClockText.DateTime(Car.Time)}";
 
 	/// <summary>
 	/// Gets what the app said when the car was parked; empty when unknown.
@@ -224,10 +321,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
-	/// Opens the dialog. While no timer runs and the last answer knows the maximum stay of the zone, the timer form starts with that
+	/// Opens the timer sheet. While no timer runs and the last answer knows the maximum stay of the zone, the form starts with that
 	/// length, as the first version did, so that one tap on start covers the time the zone allows.
 	/// </summary>
-	public void Open()
+	public void OpenTimerSheet()
 	{
 		if (Timer is null && spot.LastMaxStayMinutes is { } maximum)
 		{
@@ -239,7 +336,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
-	/// Closes the dialog.
+	/// Closes the timer sheet.
 	/// </summary>
 	public void Close()
 	{
@@ -268,18 +365,6 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
-	/// Handles "I parked here" in the status block: saves the car and opens the dialog.
-	/// </summary>
-	/// <returns>A task that completes when the car was saved.</returns>
-	public async Task ParkHereAsync()
-	{
-		if (await SaveHereAsync().ConfigureAwait(false))
-		{
-			Open();
-		}
-	}
-
-	/// <summary>
 	/// Opens Google Maps with walking directions to the car.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
@@ -290,7 +375,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
-	/// Closes the dialog and asks the screen to show the car on the map.
+	/// Asks the screen to show the car on the map.
 	/// </summary>
 	public void ShowOnMap()
 	{
@@ -299,7 +384,6 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			return;
 		}
 
-		Close();
 		ShowRequested?.Invoke(this, new ValueEventArgs<MapViewRequest>(new MapViewRequest(Car.Point, 18)));
 	}
 
@@ -361,6 +445,19 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public Task<bool> StartTimerAsync() => ApplyTimerAsync(ParkingTimer.StartingAt(Minutes, clock.GetLocalNow()));
 
 	/// <summary>
+	/// Adds <see cref="ExtensionMinutes"/> to the end of the running timer; with no timer, or one that is over, it starts a new timer of that length.
+	/// </summary>
+	/// <returns>A task with <see langword="true"/> when the timer was set.</returns>
+	public Task<bool> AddTimeAsync()
+	{
+		var now = clock.GetLocalNow();
+		var timer = Timer is { } running && running.Remaining(now) > TimeSpan.Zero
+			? new ParkingTimer(running.End.AddMinutes(ExtensionMinutes), running.Minutes + ExtensionMinutes)
+			: ParkingTimer.StartingAt(ExtensionMinutes, now);
+		return ApplyTimerAsync(timer);
+	}
+
+	/// <summary>
 	/// Starts the given timer: asks for the permission to notify, replaces the scheduled reminders, saves the timer and tells the
 	/// user. When the phone only allows inexact alarms the user is told and the system screen for exact alarms opens.
 	/// </summary>
@@ -376,7 +473,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		}
 
 		await alarms.CancelAsync().ConfigureAwait(false);
-		var precision = await alarms.ScheduleAsync(timer.Plan(clock.GetLocalNow())).ConfigureAwait(false);
+		var precision = await alarms.ScheduleAsync(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty)).ConfigureAwait(false);
 		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
 		Timer = timer;
 		NotifyChanged();

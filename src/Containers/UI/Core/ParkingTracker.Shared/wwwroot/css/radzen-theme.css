@@ -33,34 +33,27 @@
   --rz-dialog-zindex: 1501;
   --rz-dialog-mask-background-color: var(--scrim);
   --rz-dialog-title-background-color: var(--surface);
-  /* The side menu: Radzen draws the panel menu for a dark side bar, the app draws it on its surface in both schemes. */
-  --rz-panel-menu-item-background-color: transparent;
-  --rz-panel-menu-item-color: var(--fg);
-  --rz-panel-menu-item-border: none;
-  --rz-panel-menu-item-hover-background-color: var(--surface-2);
-  --rz-panel-menu-item-hover-color: var(--fg);
-  --rz-panel-menu-item-active-background-color: var(--surface-2);
-  --rz-panel-menu-item-active-color: var(--fg);
-  --rz-panel-menu-item-active-indicator: var(--brand);
-  --rz-panel-menu-item-padding-block: 0.5rem;
-  --rz-panel-menu-item-padding-inline: 1rem;
+  --rz-dialog-border-radius: var(--radius);
   --rz-card-background-color: var(--surface);
   --rz-text-color: var(--fg);
   --rz-text-title-color: var(--fg);
   --rz-text-secondary-color: var(--muted);
   --rz-border-normal: 1px solid var(--line);
-  --rz-border-radius: 12px;
+  --rz-border-radius: var(--radius-control);
   --rz-card-border-radius: var(--radius);
-  --rz-text-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --rz-text-font-family: var(--font-family);
   --rz-body-font-size: 15px;
+  /* Buttons (ui-design.md 4.3): the primary button is the --primary fill with --primary-ink text, 48 px high, and every button has the
+     radius of a control. The colours of the primary button are set on its class at the end of this file, because Radzen builds them from --rz-primary. */
+  --rz-button-border-radius: var(--radius-control);
   /* Inputs: one look for the text box, drop-down, numeric box and date picker, from the colours of the app (light and dark follow
      the app variables). Radzen takes the height from the size and the padding from the "md" values, which every input of the
      forms uses; the font is 16px so that Android does not zoom the page on focus. */
-  --rz-input-size-md: 46px;
-  --rz-input-padding-block-md: 11px;
+  --rz-input-size-md: 48px;
+  --rz-input-padding-block-md: 12px;
   --rz-input-padding-inline-md: 12px;
   --rz-input-font-size-md: 16px;
-  --rz-input-border-radius: 12px;
+  --rz-input-border-radius: var(--radius-control);
   --rz-input-background-color: var(--surface-2);
   --rz-input-hover-background-color: var(--surface-2);
   --rz-input-focus-background-color: var(--surface-2);
@@ -79,7 +72,25 @@
   --rz-dropdown-open-border: 1px solid var(--brand);
   --rz-datepicker-focus-outline: none;
   /* The numeric input is shorter than the other inputs inside the same box (its line is 20px, not 22px), so it needs 1px more
-     padding on each side to reach the same 46px outer height. */
-  --rz-numeric-input-padding-block-md: 12px;
+     padding on each side to reach the same 48px outer height. */
+  --rz-numeric-input-padding-block-md: 13px;
   --rz-numeric-input-padding-inline-md: 12px;
+}
+
+/* The primary button: Radzen's "Primary" style takes the --primary fill and --primary-ink text of the app, not the brand blue, and every
+   button is at least 48 px high. Declared outside :root, so that the test that reads the :root rule is not affected. */
+.rz-button.rz-primary:not(.rz-state-disabled):not(.rz-variant-outlined):not(.rz-variant-text) {
+  background-color: var(--primary);
+  color: var(--primary-ink);
+}
+.rz-button.rz-primary:not(.rz-state-disabled):not(.rz-variant-outlined):not(.rz-variant-text):hover,
+.rz-button.rz-primary:not(.rz-state-disabled):not(.rz-variant-outlined):not(.rz-variant-text):active {
+  background-color: var(--primary);
+  color: var(--primary-ink);
+}
+.rz-button.rz-base, .rz-button.rz-light, .rz-button.rz-primary { min-height: var(--touch); }
+/* The secondary button: outlined with the hairline colour and the text colour of the app. */
+.rz-button.rz-base.rz-variant-outlined:not(.rz-state-disabled) {
+  border-color: var(--line);
+  color: var(--fg);
 }

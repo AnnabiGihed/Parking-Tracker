@@ -28,7 +28,7 @@ public sealed class SignInScreenTests : UiTestContext
 		var cut = Render<SignInScreen>();
 
 		cut.Find("#signInReason").TextContent.Should().Be(SignInViewModel.ReasonText);
-		cut.Find("#signInButton").TextContent.Should().Contain("Sign in with Google");
+		cut.Find("#signInButton").TextContent.Should().Contain("Continue with Google");
 		cut.Find("#signInPrivacy").TextContent.Should().Contain("Privacy notice");
 		cut.FindAll("#signInError").Should().BeEmpty();
 	}

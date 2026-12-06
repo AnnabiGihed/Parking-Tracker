@@ -9,7 +9,7 @@ namespace ParkingTracker.ViewModels.Features.Places;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The saved Home, Work and favourite places behind the shortcut chips, the side menu and the favourites list: it reads them, and a tap on a saved place
+/// Purpose     : The saved Home, Work and favourite places behind the rows of the Places tab: it reads them, and a tap on a saved place
 ///              moves the map there and checks the spot like a search result. Setting, changing or removing a place is done in the map
 ///              picker (<see cref="PlacePickerViewModel"/>), which asks this view model to read the places again. A failed read is told
 ///              in the toast and never thrown to the screen.
@@ -21,6 +21,16 @@ public sealed class PlacesViewModel : ViewModelBase
 	/// What the user is told when the saved places could not be read for a reason other than unreadable data.
 	/// </summary>
 	public const string ReadFailedText = "Your places could not be read. Please try again.";
+
+	/// <summary>
+	/// What a row shows while its place is not set.
+	/// </summary>
+	public const string NotSetText = "Not set";
+
+	/// <summary>
+	/// What a place shows when it was saved from a position on the map and has no address in words.
+	/// </summary>
+	public const string PositionText = "Saved from the map";
 	#endregion
 
 	#region Fields
@@ -35,7 +45,7 @@ public sealed class PlacesViewModel : ViewModelBase
 	private readonly SpotCheckViewModel spot;
 
 	/// <summary>
-	/// Shows the messages of the chips.
+	/// Shows the messages of the Places tab.
 	/// </summary>
 	private readonly ToastViewModel toast;
 	#endregion
@@ -46,7 +56,7 @@ public sealed class PlacesViewModel : ViewModelBase
 	/// </summary>
 	/// <param name="store">Port to the saved places.</param>
 	/// <param name="spot">The screen that shows the place and knows the position on screen.</param>
-	/// <param name="toast">Shows the messages of the chips.</param>
+	/// <param name="toast">Shows the messages of the Places tab.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
 	public PlacesViewModel(IPlacesStore store, SpotCheckViewModel spot, ToastViewModel toast)
 	{
@@ -74,6 +84,21 @@ public sealed class PlacesViewModel : ViewModelBase
 	/// Gets the saved favourites in the order they were saved; empty when none is saved.
 	/// </summary>
 	public IReadOnlyList<PlaceShortcut> Favourites { get; private set; } = [];
+
+	/// <summary>
+	/// Gets every saved place in the order the Places tab shows them: home, work, then the favourites.
+	/// </summary>
+	public IReadOnlyList<PlaceShortcut> Saved => [.. new[] { Home, Work }.OfType<PlaceShortcut>(), .. Favourites];
+
+	/// <summary>
+	/// Gets the text under Home: the saved address, <see cref="PositionText"/> when it has none, or <see cref="NotSetText"/>.
+	/// </summary>
+	public string HomeText => TextOf(Home);
+
+	/// <summary>
+	/// Gets the text under Work: the saved address, <see cref="PositionText"/> when it has none, or <see cref="NotSetText"/>.
+	/// </summary>
+	public string WorkText => TextOf(Work);
 	#endregion
 
 	#region Public Methods
@@ -112,7 +137,7 @@ public sealed class PlacesViewModel : ViewModelBase
 	}
 
 	/// <summary>
-	/// Handles a tap on a chip whose place is saved: shows the place on the map and checks the spot there.
+	/// Handles a tap on a row whose place is saved: shows the place on the map and checks the spot there.
 	/// </summary>
 	/// <param name="kind">Home or work.</param>
 	/// <returns>A task that completes when the place was shown; at once when the place is not saved.</returns>
@@ -135,6 +160,21 @@ public sealed class PlacesViewModel : ViewModelBase
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Builds the text under a row.
+	/// </summary>
+	/// <param name="place">The saved place, or <see langword="null"/>.</param>
+	/// <returns>The address, <see cref="PositionText"/> when it has none, or <see cref="NotSetText"/> when the place is not saved.</returns>
+	private static string TextOf(PlaceShortcut? place)
+	{
+		if (place is null)
+		{
+			return NotSetText;
+		}
+
+		return string.IsNullOrEmpty(place.AddressText) ? PositionText : place.AddressText;
+	}
+
 	/// <summary>
 	/// Takes over the places that were read and tells the components.
 	/// </summary>

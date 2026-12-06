@@ -1,7 +1,9 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.TestDoubles;
 
@@ -75,6 +77,18 @@ public sealed class StaticSettingsStore : ISettingsStore
 
 	/// <inheritdoc />
 	public Task SaveWelcomeSeenAsync() => throw new NotSupportedException("This store is read-only.");
+
+	/// <inheritdoc />
+	public Task<AppearanceMode> GetAppearanceAsync() => Task.FromResult(AppearanceMode.FollowPhone);
+
+	/// <inheritdoc />
+	public Task SaveAppearanceAsync(AppearanceMode mode) => throw new NotSupportedException("This store is read-only.");
+
+	/// <inheritdoc />
+	public Task<NavigationApp> GetNavigationAppAsync() => Task.FromResult(NavigationApp.Waze);
+
+	/// <inheritdoc />
+	public Task SaveNavigationAppAsync(NavigationApp app) => throw new NotSupportedException("This store is read-only.");
 
 	/// <inheritdoc />
 	public Task<DateTimeOffset?> GetPermissionSnoozeUntilAsync() => Task.FromResult<DateTimeOffset?>(null);

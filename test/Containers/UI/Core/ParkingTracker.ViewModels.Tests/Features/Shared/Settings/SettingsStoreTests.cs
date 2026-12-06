@@ -128,6 +128,38 @@ public sealed class SettingsStoreTests
 	}
 
 	/// <summary>
+	/// Verifies that the colour scheme goes to the plain storage under <c>pt.appearance</c> and reads back, and that an empty store follows the phone.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Appearance_SaveThenGet_ShouldRoundTripUnderItsKey()
+	{
+		var (store, _, plain) = Create();
+		(await store.GetAppearanceAsync()).Should().Be(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.FollowPhone);
+
+		await store.SaveAppearanceAsync(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.Dark);
+
+		plain.Values.Keys.Should().BeEquivalentTo("pt.appearance");
+		(await store.GetAppearanceAsync()).Should().Be(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.Dark);
+	}
+
+	/// <summary>
+	/// Verifies that the navigation application goes to the plain storage under <c>pt.navigationApp</c> and reads back, and that an empty store is Waze.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task NavigationApp_SaveThenGet_ShouldRoundTripUnderItsKey()
+	{
+		var (store, _, plain) = Create();
+		(await store.GetNavigationAppAsync()).Should().Be(ParkingTracker.Domain.Features.Navigation.ValueObjects.NavigationApp.Waze);
+
+		await store.SaveNavigationAppAsync(ParkingTracker.Domain.Features.Navigation.ValueObjects.NavigationApp.GoogleMaps);
+
+		plain.Values.Keys.Should().BeEquivalentTo("pt.navigationApp");
+		(await store.GetNavigationAppAsync()).Should().Be(ParkingTracker.Domain.Features.Navigation.ValueObjects.NavigationApp.GoogleMaps);
+	}
+
+	/// <summary>
 	/// Verifies that an empty store gives the calm defaults, and that clearing the car removes it.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

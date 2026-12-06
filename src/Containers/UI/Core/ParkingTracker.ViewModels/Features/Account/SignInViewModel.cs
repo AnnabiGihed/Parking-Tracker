@@ -8,7 +8,7 @@ namespace ParkingTracker.ViewModels.Features.Account;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The sign-in screen, which the app shows instead of the map while the phone holds no session (mandatory sign-in, stage S9,
-///              ADR-0015): the app name, why a sign-in is needed, "Sign in with Google" and the privacy notice. A failure is shown in
+///              ADR-0015): the app name, why a sign-in is needed, "Continue with Google" and the privacy notice. A failure is shown in
 ///              plain words with the way to try again: no network, no Google account, a refused sign-in, a closed chooser, and, as its own
 ///              message, that the app needs Google Play services. A successful sign-in shows nothing here: the saved tokens raise the
 ///              session-changed event of the token store, and the shell of the app swaps the screen for the map. The screen is drawn by
@@ -30,9 +30,14 @@ public sealed class SignInViewModel : ViewModelBase
 	public const string AppName = "Parking Tracker";
 
 	/// <summary>
+	/// The line under the name that says what the app does.
+	/// </summary>
+	public const string PurposeText = "Know in a second whether your residents' card covers the spot where you park.";
+
+	/// <summary>
 	/// Why the app asks for a sign-in.
 	/// </summary>
-	public const string ReasonText = "Sign in with your Google account to use Parking Tracker. Your places, vehicle and card are saved to your account and follow you to a new phone.";
+	public const string ReasonText = "Sign in with your Google account. Your places, vehicle and card are saved to your account and follow you to a new phone.";
 
 	/// <summary>
 	/// What is shown when Google sign-in cannot run on this phone.
@@ -138,9 +143,9 @@ public sealed class SignInViewModel : ViewModelBase
 	};
 
 	/// <summary>
-	/// Gets the label of the button: "Sign in with Google", or "Try again" after a failure.
+	/// Gets the label of the button: "Continue with Google", or "Try again" after a failure.
 	/// </summary>
-	public string ButtonText => Failure == SignInFailure.None ? "Sign in with Google" : "Try again";
+	public string ButtonText => Failure == SignInFailure.None ? "Continue with Google" : "Try again";
 	#endregion
 
 	#region Public Methods

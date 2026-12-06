@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Devices;
 using Microsoft.Maui.Storage;
 using ParkingTracker.App.Features.Accounts;
+using ParkingTracker.App.Features.Appearance;
 using ParkingTracker.App.Features.Cards;
 using ParkingTracker.App.Features.ParkingDetection;
 using ParkingTracker.App.Features.Shared;
@@ -25,6 +26,8 @@ using ParkingTracker.Infrastructure.Features.Shared.Legacy;
 using ParkingTracker.Persistence.Device;
 using ParkingTracker.Persistence.Device.Features.Shared.Encryption;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
@@ -175,7 +178,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 	}
 
 	/// <summary>
-	/// Registers the services of the phone: location, permissions, links, the card reader, parking alerts, visibility, connection and
+	/// Registers the services of the phone: location, permissions, links, the card reader, the status bar, parking alerts, visibility, connection and
 	/// vibration.
 	/// </summary>
 	/// <param name="services">The service collection.</param>
@@ -185,6 +188,12 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		services.AddSingleton<ILocationPermissions, MauiLocationPermissions>();
 		services.AddSingleton<ILinkLauncher, MauiLinkLauncher>();
 		services.AddSingleton<ICardTextReader, MlKitCardTextReader>();
+
+		// The colours of the status bar follow the colour scheme of the app.
+		services.AddSingleton<IStatusBarStyle, AndroidStatusBarStyle>();
+
+		// The "Notifications" row of the Account tab opens the notification settings of the phone.
+		services.AddSingleton<INotificationSettings, AndroidNotificationSettings>();
 
 		// Parking alerts (ADR-0002): notifications, exact alarms for the timer and the foreground service. Singletons, because the
 		// service and the receivers live outside the scope of the web view and reach them from the root provider.
@@ -202,6 +211,8 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		services.AddSingleton<ConnectivityNetworkStatus>();
 		services.AddSingleton<INetworkStatus>(provider => provider.GetRequiredService<ConnectivityNetworkStatus>());
 		services.AddSingleton<AppResumeNotifier>();
+		services.AddSingleton<LaunchRequests>();
+		services.AddSingleton<ILaunchRequests>(provider => provider.GetRequiredService<LaunchRequests>());
 		services.TryAddSingleton<IVibration>(Vibration.Default);
 		services.AddSingleton<CoverageVibrator>();
 	}

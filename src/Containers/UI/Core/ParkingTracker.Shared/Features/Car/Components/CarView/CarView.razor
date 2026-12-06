@@ -1,0 +1,50 @@
+@namespace ParkingTracker.Shared.Features.Car.Components
+@inherits ViewModelComponent<CarViewModel>
+<section id="carView" class="tab-view" aria-label="Car">
+    @if (ViewModel.Car is null)
+    {
+        <div id="carEmpty" class="empty-state">
+            <span class="empty-icon"><Icon Name="car" /></span>
+            <h1 class="view-title">Save where you park</h1>
+            <p id="carInfo" class="muted">@CarViewModel.EmptyText</p>
+            <RadzenButton id="carHere" ButtonStyle="ButtonStyle.Primary" class="btn-block" Style="width:100%" Click="OnSaveHereAsync"><Icon Name="car" />My car is here</RadzenButton>
+        </div>
+    }
+    else
+    {
+        <h1 id="carTitle" class="view-title">Your car</h1>
+        <p id="carAddress" class="car-address">@ViewModel.AddressText</p>
+        <p id="carInfo" class="muted">@ViewModel.ParkedText</p>
+        @if (!string.IsNullOrEmpty(ViewModel.AppSaid))
+        {
+            <p><span id="carZone" class="chip">@ViewModel.AppSaid</span></p>
+        }
+        @if (ViewModel.Timer is not null)
+        {
+            <div id="timerRing" class="timer-ring @ToneClass" style="--p:@ViewModel.RingPercent">
+                <div class="timer-ring-inner">
+                    <span id="timerLeft" class="timer-ring-time">@ViewModel.TimeLeftText</span>
+                    <span class="sr-only">@ViewModel.BadgeHint</span>
+                    <span id="timerUntil" class="timer-ring-until">@ViewModel.UntilText</span>
+                </div>
+            </div>
+            <RadzenButton id="timerChange" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnOpenTimer">Change timer</RadzenButton>
+        }
+        else
+        {
+            <RadzenButton id="timerSet" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Click="OnOpenTimer"><Icon Name="timer" />Set a parking timer</RadzenButton>
+        }
+        <RadzenStack Gap="0.5rem" id="carActions">
+            <RadzenButton id="carWalk" ButtonStyle="ButtonStyle.Primary" class="btn-block" Style="width:100%" Click="OnWalkAsync"><Icon Name="walk" />Walk to my car</RadzenButton>
+            <div class="grid2">
+                <RadzenButton id="carAdd" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Style="width:100%" Click="OnAddTimeAsync">+30 min</RadzenButton>
+                <RadzenButton id="carClear" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Style="width:100%" Click="OnForgetAsync">I left</RadzenButton>
+            </div>
+            <RadzenButton id="carShow" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnShow">Show on map</RadzenButton>
+        </RadzenStack>
+    }
+    <div class="switch-row">
+        <RadzenSwitch id="alertsToggle" aria-label="Parking alerts" Value="ViewModel.AlertsEnabled" ValueChanged="OnAlertsChangedAsync" />
+        <span><b>Parking alerts</b><small class="muted small" style="display:block">When you park, the app checks the spot and notifies you if it's free or paid, even when it isn't open. Needs location “all the time”.</small></span>
+    </div>
+</section>

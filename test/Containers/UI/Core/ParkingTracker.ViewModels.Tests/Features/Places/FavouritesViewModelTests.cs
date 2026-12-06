@@ -78,82 +78,50 @@ public sealed class FavouritesViewModelTests
 		using var ui = new UiFixture();
 		var (almost, _, _) = await ArrangeAsync(ui, SavedPlacesList.MaximumFavourites - 1);
 		var (full, picker, _) = await ArrangeAsync(ui, SavedPlacesList.MaximumFavourites);
-		full.Open();
-
 		full.Add();
 
 		almost.CanAdd.Should().BeTrue();
 		full.CanAdd.Should().BeFalse();
 		full.AddDisabledReason.Should().Be(FavouritesViewModel.LimitReachedText);
-		full.IsOpen.Should().BeTrue();
 		picker.IsActive.Should().BeFalse();
 	}
 	#endregion
 
-	#region Dialog Tests
+	#region Action Tests
 	/// <summary>
-	/// Verifies that Open and Close raise the change once each and that a second call changes nothing.
+	/// Verifies that a tap on a favourite shows the place on the map.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task OpenAndClose_ShouldRaiseChangedOnceEach()
-	{
-		using var ui = new UiFixture();
-		var (favourites, _, _) = await ArrangeAsync(ui, 1);
-		var raised = 0;
-		favourites.Changed += (_, _) => raised++;
-
-		favourites.Open();
-		favourites.Open();
-		favourites.Close();
-		favourites.Close();
-
-		raised.Should().Be(2);
-		favourites.IsOpen.Should().BeFalse();
-	}
-
-	/// <summary>
-	/// Verifies that a tap on a favourite closes the list and shows the place on the map.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Show_Favourite_ShouldCloseAndShowItOnTheMap()
+	public async Task Show_Favourite_ShouldShowItOnTheMap()
 	{
 		using var ui = new UiFixture();
 		var (favourites, _, saved) = await ArrangeAsync(ui, 1);
 		ui.AnswerChecks(UiFixture.InZone(Verdict.Pay));
 		MapViewRequest? view = null;
 		ui.Spot.ViewRequested += (_, e) => view = e.Value;
-		favourites.Open();
-
 		await favourites.ShowAsync(saved[0]);
 
-		favourites.IsOpen.Should().BeFalse();
 		view.Should().NotBeNull();
 	}
 
 	/// <summary>
-	/// Verifies that edit opens the picker on the favourite and Add starts a new one, each closing the list.
+	/// Verifies that edit opens the picker on the favourite and Add starts a new one.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task EditAndAdd_ShouldCloseTheListAndOpenThePicker()
+	public async Task EditAndAdd_ShouldOpenThePicker()
 	{
 		using var ui = new UiFixture();
 		var (favourites, picker, saved) = await ArrangeAsync(ui, 1);
-		favourites.Open();
-
 		favourites.Edit(saved[0]);
 
-		favourites.IsOpen.Should().BeFalse();
 		picker.IsActive.Should().BeTrue();
 		picker.FavouriteName.Should().Be("Place 1");
 		picker.Cancel();
-		favourites.Open();
 
 		favourites.Add();
 
-		favourites.IsOpen.Should().BeFalse();
 		picker.State.Should().Be(PlacePickerState.Searching);
 		picker.Kind.Should().Be(PlaceKind.Favourite);
 		picker.HasSavedPlace.Should().BeFalse();

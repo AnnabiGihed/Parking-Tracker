@@ -1,6 +1,7 @@
 using System.Globalization;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -179,6 +180,17 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	public Task OpenGoogleMapsAsync(CancellationToken cancellationToken = default)
 	{
 		return Best is null ? Task.CompletedTask : launcher.OpenAsync(NavigationLinks.GoogleMapsDriving(Best.Point), cancellationToken);
+	}
+
+	/// <summary>
+	/// Opens the best spot in the navigation application the user chose.
+	/// </summary>
+	/// <param name="app">The application to open.</param>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the link was handed to the launcher.</returns>
+	public Task OpenAsync(NavigationApp app, CancellationToken cancellationToken = default)
+	{
+		return app == NavigationApp.GoogleMaps ? OpenGoogleMapsAsync(cancellationToken) : OpenWazeAsync(cancellationToken);
 	}
 	#endregion
 

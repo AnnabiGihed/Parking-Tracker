@@ -1,7 +1,9 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 
 namespace ParkingTracker.ViewModels.Features.Shared.Settings;
 
@@ -159,6 +161,18 @@ public sealed class SettingsStore : ISettingsStore
 
 	/// <inheritdoc />
 	public Task SavePermissionSnoozeUntilAsync(DateTimeOffset until) => plain.WriteAsync(SettingsJson.PermissionSnoozeKey, SettingsJson.SerializePermissionSnooze(until));
+
+	/// <inheritdoc />
+	public async Task<AppearanceMode> GetAppearanceAsync() => SettingsJson.ParseAppearance(await plain.ReadAsync(SettingsJson.AppearanceKey).ConfigureAwait(false));
+
+	/// <inheritdoc />
+	public Task SaveAppearanceAsync(AppearanceMode mode) => plain.WriteAsync(SettingsJson.AppearanceKey, SettingsJson.SerializeAppearance(mode));
+
+	/// <inheritdoc />
+	public async Task<NavigationApp> GetNavigationAppAsync() => SettingsJson.ParseNavigationApp(await plain.ReadAsync(SettingsJson.NavigationAppKey).ConfigureAwait(false));
+
+	/// <inheritdoc />
+	public Task SaveNavigationAppAsync(NavigationApp app) => plain.WriteAsync(SettingsJson.NavigationAppKey, SettingsJson.SerializeNavigationApp(app));
 	#endregion
 
 	#region Private Helpers

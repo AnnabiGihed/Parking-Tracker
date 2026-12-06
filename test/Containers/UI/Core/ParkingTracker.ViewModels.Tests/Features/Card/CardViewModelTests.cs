@@ -480,4 +480,36 @@ public sealed class CardViewModelTests
 		ui.Card.Line.Dot.Should().Be(CardDot.Bad);
 	}
 	#endregion
+
+	#region Summary Tests
+	/// <summary>
+	/// Verifies that without a card the row of the Account tab invites the user to add one, and that it is not a warning.
+	/// </summary>
+	[Fact]
+	public void SummaryText_NoCard_ShouldInviteToAddOne()
+	{
+		using var ui = new UiFixture();
+
+		ui.Card.SummaryText.Should().Be(CardViewModel.NoCardText);
+		ui.Card.IsSummaryWarning.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a card whose official list changed shows the summary followed by the warning.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SummaryText_DocumentChanged_ShouldFollowTheSummaryWithTheWarning()
+	{
+		using var ui = new UiFixture();
+		ui.Settings.GetCardAsync().Returns(new ParkingCard("bruxelles", "louise", new CardPeriod(null, null), [], [], []));
+		var changed = OfficialListStatus.ChangedDocument("https://example.org/list.pdf", null, UiFixture.Start);
+		ui.Sender.Send(Arg.Any<GetOfficialListStatusQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new GetOfficialListStatusResponse(changed)));
+
+		await ui.Card.RefreshListIfStaleAsync();
+
+		ui.Card.SummaryText.Should().Be($"{ui.Card.Line.Pill} · City list changed — update the app");
+		ui.Card.IsSummaryWarning.Should().BeTrue();
+	}
+	#endregion
 }

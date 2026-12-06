@@ -6,18 +6,19 @@ using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Places;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.Vehicles;
-using ParkingTracker.ViewModels.Features.Welcome;
 
 namespace ParkingTracker.Shared.Features.SpotCheck.Pages;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The only page of the app: the map with its controls, the search bar, the bottom sheet and the dialogs, laid out as
-///              <c>index.html</c> did. It joins the view models to the map: it draws the markers and layers the view models
+/// Purpose     : The only page of the app: the map with its controls, the verdict banner, the search bar, the bottom sheet, the tab bar with
+///              the layer of the other tabs, and the dialogs. The map and the content of the Here tab stay mounted under every tab; the
+///              page tells the map when the Here tab comes back, so that it redraws. It joins the view models to the map: it draws the markers and layers the view models
 ///              publish, carries out their requests to move the map, and passes the map's events back to them. It holds no
 ///              parking rules.
 /// </summary>
@@ -49,10 +50,16 @@ public sealed partial class Home : ComponentBase, IDisposable
 	public MapLayersViewModel Layers { get; set; } = null!;
 
 	/// <summary>
-	/// Gets or sets the welcome dialog.
+	/// Gets or sets what the phone asked at launch, such as the "Start timer" action of the parking alert.
 	/// </summary>
 	[Inject]
-	public WelcomeViewModel Welcome { get; set; } = null!;
+	public LaunchRequestRouter Launch { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the map layers sheet, which the layers button opens.
+	/// </summary>
+	[Inject]
+	public LayersSheetViewModel LayersSheet { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the location permission flow.
@@ -73,10 +80,22 @@ public sealed partial class Home : ComponentBase, IDisposable
 	public PlacePickerViewModel Picker { get; set; } = null!;
 
 	/// <summary>
-	/// Gets or sets the saved vehicle, read at start so that the side menu shows it.
+	/// Gets or sets the saved vehicle, read at start so that the Account tab shows it.
 	/// </summary>
 	[Inject]
 	public VehicleViewModel Vehicle { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the saved places, read at start so that the Places tab shows them.
+	/// </summary>
+	[Inject]
+	public PlacesViewModel Places { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the tab shell, which says whether the Here tab is shown.
+	/// </summary>
+	[Inject]
+	public ShellViewModel Tabs { get; set; } = null!;
 	#endregion
 
 	#region Fields
@@ -94,11 +113,6 @@ public sealed partial class Home : ComponentBase, IDisposable
 	/// Whether the bottom sheet is collapsed to its headline.
 	/// </summary>
 	private bool sheetCompact;
-
-	/// <summary>
-	/// Whether the layers popover is open.
-	/// </summary>
-	private bool layersOpen;
 
 	/// <summary>
 	/// Whether the map exists, so that the markers can be drawn.
@@ -121,9 +135,9 @@ public sealed partial class Home : ComponentBase, IDisposable
 	private GeoPoint? drawnCandidate;
 
 	/// <summary>
-	/// Whether the layout was last drawn for the picker, so that the map is told when it changes.
+	/// Whether the layout was last drawn for the picker, and for a tab other than Here, so that the map is told when either changes.
 	/// </summary>
-	private bool layoutPicking;
+	private (bool Picking, bool Away) layout;
 
 	/// <summary>
 	/// The nearest free spot as last drawn on the map.
@@ -141,9 +155,9 @@ public sealed partial class Home : ComponentBase, IDisposable
 	private bool drawnZoneImage;
 
 	/// <summary>
-	/// What the markup of this page shows that comes from the view models, as last rendered: picker open, car present, following.
+	/// What the markup of this page shows that comes from the view models, as last rendered: picker open, following, tab other than Here.
 	/// </summary>
-	private (bool Picking, bool HasCar, bool Tracking) renderedKey;
+	private (bool Picking, bool Tracking, bool Away) renderedKey;
 	#endregion
 
 	#region Lifecycle Methods
@@ -153,6 +167,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		await Card.RefreshLineAsync();
 		await Car.LoadAsync();
 		await Vehicle.LoadAsync();
+		await Places.LoadAsync();
 		await Layers.LoadSwitchesAsync();
 	}
 
@@ -164,24 +179,27 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Car.Changed += OnStateChanged;
 		Layers.Changed += OnStateChanged;
 		Picker.Changed += OnPickerChanged;
+		Tabs.Changed += OnStateChanged;
 		Spot.ViewRequested += OnViewRequested;
 		Spot.FitRequested += OnFitRequested;
 		Spot.LocationFailed += OnLocationFailed;
 		Car.ShowRequested += OnCarShowRequested;
 		Layers.LayerUpdated += OnLayerUpdated;
 		Card.CardSaved += OnCardSaved;
-		Welcome.AddCardRequested += OnAddCardRequested;
 		Permission.ForegroundGranted += OnForegroundGranted;
+		Launch.Start();
 	}
 
 	/// <inheritdoc />
 	protected override async Task OnAfterRenderAsync(bool firstRender)
 	{
-		// Switching to the picker hides the sheet and the controls, so Leaflet is told that its surroundings changed.
+		// Switching to the picker or to another tab hides the sheet and the controls, and the Here tab coming back shows them again, so
+		// Leaflet is told that its surroundings changed.
 		await base.OnAfterRenderAsync(firstRender);
-		if (mapReady && layoutPicking != Picker.IsActive)
+		var current = (Picker.IsActive, Tabs.Current != AppTab.Here);
+		if (mapReady && layout != current)
 		{
-			layoutPicking = Picker.IsActive;
+			layout = current;
 			try
 			{
 				await map!.Script.InvalidateSizeAsync();
@@ -200,7 +218,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 
 	#region Event Handlers
 	/// <summary>
-	/// Starts everything that needs the map once it exists: the layers, the markers, the tracking and the welcome dialog.
+	/// Starts everything that needs the map once it exists: the layers, the markers and the tracking.
 	/// </summary>
 	/// <returns>A task that completes when the start finished.</returns>
 	private async Task OnMapReadyAsync()
@@ -210,13 +228,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Layers.Start();
 		await SyncMapAsync();
 		await Spot.StartTrackingAsync();
-		await Welcome.StartAsync();
 		await Permission.RefreshAsync();
 	}
 
 	/// <summary>
-	/// Handles a tap on the map: while the picker is open it moves the pin of the picker; otherwise it closes the layers popover and
-	/// the list of matches, and drops the pin.
+	/// Handles a tap on the map: while the picker is open it moves the pin of the picker; otherwise it closes the list of matches and
+	/// drops the pin.
 	/// </summary>
 	/// <param name="point">The place that was tapped.</param>
 	/// <returns>A task that completes when the spot was checked.</returns>
@@ -228,7 +245,6 @@ public sealed partial class Home : ComponentBase, IDisposable
 			return Task.CompletedTask;
 		}
 
-		layersOpen = false;
 		Search.CloseList();
 		return Spot.HandleMapClickAsync(point);
 	}
@@ -266,23 +282,9 @@ public sealed partial class Home : ComponentBase, IDisposable
 	private Task OnPopupActionAsync(MapPopupAction action) => Layers.HandlePopupActionAsync(action.Kind, action.Id);
 
 	/// <summary>
-	/// Handles the layers button: opens or closes the popover, and collapses the sheet to make room when it opens.
+	/// Handles the layers button: opens the layers sheet.
 	/// </summary>
-	private void OnToggleLayers()
-	{
-		layersOpen = !layersOpen;
-		sheetCompact |= layersOpen;
-	}
-
-	/// <summary>
-	/// Handles the close button of the layers popover.
-	/// </summary>
-	private void OnCloseLayers() => layersOpen = false;
-
-	/// <summary>
-	/// Handles the car button.
-	/// </summary>
-	private void OnOpenCar() => Car.Open();
+	private void OnOpenLayers() => LayersSheet.Open();
 
 	/// <summary>
 	/// Handles the button that follows the position.
@@ -308,6 +310,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 
 	#region Private Helpers
 	/// <summary>
+	/// Gets a value indicating whether the bottom sheet has anything to show: the "I parked here" action or the nearest-spot block. An empty sheet is hidden
+	/// (not removed) so that the element the map script observes stays in the page and the observer sees the sheet grow when it appears.
+	/// </summary>
+	private bool SheetHasContent => Spot.Status.ShowParkedHere || Spot.Nearest.State != NearestSpotState.Hidden;
+
+	/// <summary>
 	/// Draws what changed on the map and renders the page again.
 	/// </summary>
 	/// <param name="sender">The view model that changed.</param>
@@ -319,7 +327,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 			await SyncMapAsync();
 
 			// The parts of the page own their own updates; only what Home itself shows renders it again, so a fix every second does not.
-			var key = (Picker.IsActive, Car.Car is not null, Spot.IsTracking);
+			var key = (Picker.IsActive, Spot.IsTracking, Tabs.Current != AppTab.Here);
 			if (key != renderedKey)
 			{
 				renderedKey = key;
@@ -366,9 +374,9 @@ public sealed partial class Home : ComponentBase, IDisposable
 	}
 
 	/// <summary>
-	/// Shows the car on the map with its popup open, as the car dialog asked.
+	/// Shows the car on the map with its popup open, as the Car tab asked.
 	/// </summary>
-	/// <param name="sender">The car dialog.</param>
+	/// <param name="sender">The car view model.</param>
 	/// <param name="e">The request.</param>
 	private void OnCarShowRequested(object? sender, ValueEventArgs<MapViewRequest> e)
 	{
@@ -422,16 +430,6 @@ public sealed partial class Home : ComponentBase, IDisposable
 				await Spot.StartTrackingAsync();
 			}
 		});
-	}
-
-	/// <summary>
-	/// Opens the card dialog after the welcome dialog.
-	/// </summary>
-	/// <param name="sender">The welcome view model.</param>
-	/// <param name="e">Not used.</param>
-	private void OnAddCardRequested(object? sender, EventArgs e)
-	{
-		_ = InvokeAsync(() => Card.OpenAsync());
 	}
 
 	/// <summary>
@@ -539,14 +537,15 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Car.Changed -= OnStateChanged;
 		Layers.Changed -= OnStateChanged;
 		Picker.Changed -= OnPickerChanged;
+		Tabs.Changed -= OnStateChanged;
 		Spot.ViewRequested -= OnViewRequested;
 		Spot.FitRequested -= OnFitRequested;
 		Spot.LocationFailed -= OnLocationFailed;
 		Car.ShowRequested -= OnCarShowRequested;
 		Layers.LayerUpdated -= OnLayerUpdated;
 		Card.CardSaved -= OnCardSaved;
-		Welcome.AddCardRequested -= OnAddCardRequested;
 		Permission.ForegroundGranted -= OnForegroundGranted;
+		Launch.Dispose();
 		GC.SuppressFinalize(this);
 	}
 	#endregion

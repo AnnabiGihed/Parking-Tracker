@@ -17,8 +17,7 @@ namespace ParkingTracker.Shared.Tests.Features.SpotCheck.Pages;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Component tests for the <see cref="Home"/> page: once the map exists the page starts following the user and opens the
-///              welcome dialog, a tap on the map drops a pin and shows the answer, the page lays out the controls of <c>index.html</c>,
+/// Purpose     : Component tests for the <see cref="Home"/> page: once the map exists the page starts following the user, the layers button opens the layers sheet, a pending "Start timer" request opens the timer, a tap on the map drops a pin and shows the answer, the page lays out the banner, the search bar, the controls, the sheet and the tab bar, the map stays mounted under the other tabs and is resized when Here comes back,
 ///              and disposing it disposes the map module.
 /// </summary>
 public sealed class HomeTests : UiTestContext
@@ -43,10 +42,10 @@ public sealed class HomeTests : UiTestContext
 
 	#region Page Tests
 	/// <summary>
-	/// Verifies the layout of the page: map, search bar, controls, call to action, sheet and its parts.
+	/// Verifies the layout of the page: map, banner, search bar, controls, call to action, sheet and its parts, and the tab bar.
 	/// </summary>
 	[Fact]
-	public void Render_Page_ShouldLayOutTheControlsOfTheFirstVersion()
+	public void Render_Page_ShouldLayOutTheBannerTheControlsTheSheetAndTheTabBar()
 	{
 		SetUpMap();
 
@@ -56,46 +55,63 @@ public sealed class HomeTests : UiTestContext
 		cut.Find("#searchInput").GetAttribute("placeholder").Should().Be("Search a street or address");
 		cut.FindAll("#cardBtn, #cardLine").Should().BeEmpty();
 		cut.Find("#layersBtn").Should().NotBeNull();
-		cut.Find("#carBtn").Should().NotBeNull();
 		cut.Find("#trackBtn").Should().NotBeNull();
 		cut.Find("#findBtn").TextContent.Should().Be("Find free parking");
-		cut.FindAll("#sheet #status, #sheet #liveLine, #sheet #nearest, #sheet #permBanner").Should().HaveCount(4);
+		cut.FindAll("#sheet #nearest").Should().HaveCount(1);
+		cut.FindAll("#sheet #liveLine, #sheet #permBanner, #sheet .tariff, #sheet .notes, #layersPanel").Should().BeEmpty();
+		cut.FindAll(".top-stack #status, .top-stack #permBanner, .top-stack #searchForm").Should().HaveCount(3);
+		cut.FindAll("#menuBtn, #carBtn, #timerLine, .place-chips").Should().BeEmpty();
+		cut.FindAll("#tabBar [role=tab]").Select(tab => tab.Id).Should().Equal("tabHere", "tabCar", "tabPlaces", "tabAccount");
 		cut.Find("#carChip").ClassList.Should().Contain("hidden");
+		cut.FindAll("#tabLayer").Should().BeEmpty();
 	}
 
 	/// <summary>
-	/// Verifies that when the map is ready the page follows the user and opens the welcome dialog for a first launch.
+	/// Verifies that when the map is ready the page follows the user.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Render_MapReady_ShouldFollowTheUserAndOpenTheWelcomeDialog()
+	public async Task Render_MapReady_ShouldFollowTheUser()
 	{
 		SetUpMap();
 
-		var host = Render<RadzenDialog>();
 		var cut = Render<Home>();
 
 		await cut.WaitForAssertionAsync(() => cut.Find("#trackBtn").ClassList.Should().Contain("active"));
 		await Tracker.Received(1).StartAsync(Arg.Any<CancellationToken>());
-		await host.WaitForAssertionAsync(() => host.Find("#welcomeStart").Should().NotBeNull());
 	}
 
 	/// <summary>
-	/// Verifies that "Add my parking card" in the welcome dialog replaces it with the card dialog, in this order, through the one dialog service.
+	/// Verifies that the layers button opens the layers sheet, which keeps its panel id.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Welcome_AddMyParkingCard_ShouldReplaceTheWelcomeWithTheCardDialog()
+	public async Task LayersButton_Tap_ShouldOpenTheLayersSheet()
 	{
 		SetUpMap();
 		var host = Render<RadzenDialog>();
-		Render<Home>();
-		await host.WaitForAssertionAsync(() => host.Find("#welcomeStart").Should().NotBeNull());
+		var cut = Render<Home>();
 
-		await host.Find("#welcomeStart").ClickAsync();
+		await cut.Find("#layersBtn").ClickAsync();
 
-		await host.WaitForAssertionAsync(() => host.FindAll("#cardForm").Should().HaveCount(1));
-		host.FindAll("#welcomeDialog").Should().BeEmpty();
+		await host.WaitForAssertionAsync(() => host.FindAll(".rz-dialog.app-sheet #layersPanel").Should().HaveCount(1));
+	}
+
+	/// <summary>
+	/// Verifies that a "Start timer" request of the parking alert, pending at start, opens the Car tab with the timer sheet.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_WithAPendingTimerRequest_ShouldOpenTheCarTabAndTheTimerSheet()
+	{
+		SetUpMap();
+		LaunchRequests.TakeTimerRequest().Returns(true, false);
+		var host = Render<RadzenDialog>();
+
+		var cut = Render<Home>();
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#tabCar").GetAttribute("aria-selected").Should().Be("true"));
+		await host.WaitForAssertionAsync(() => host.FindAll("#timerForm").Should().HaveCount(1));
 	}
 
 	/// <summary>
@@ -112,7 +128,7 @@ public sealed class HomeTests : UiTestContext
 
 		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(50.83, 4.36));
 
-		await cut.WaitForAssertionAsync(() => cut.Find(".hero-title").TextContent.Should().Be("Can't verify right now"));
+		await cut.WaitForAssertionAsync(() => cut.Find(".hero-title").TextContent.Should().Be("Can't check right now"));
 		cut.Find(".hero-sub").TextContent.Should().Be("Could not read parking.brussels.");
 		module.Invocations["setPin"].Should().NotBeEmpty();
 		cut.Find("#trackBtn").ClassList.Should().NotContain("active");
@@ -152,21 +168,110 @@ public sealed class HomeTests : UiTestContext
 	}
 
 	/// <summary>
-	/// Verifies that the layers button opens the popover and collapses the sheet, and that the handle toggles the sheet.
+	/// Verifies that the layers button opens the layers sheet and collapses the sheet, and that the handle toggles the sheet.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Click_LayersAndHandle_ShouldOpenThePopoverAndToggleTheSheet()
+	public async Task Click_LayersAndHandle_ShouldOpenTheLayersSheetAndToggleTheSheet()
 	{
 		SetUpMap();
+		var host = Render<RadzenDialog>();
 		var cut = Render<Home>();
 
 		await cut.Find("#layersBtn").ClickAsync();
 
-		cut.Find("#layersPanel").ClassList.Should().NotContain("hidden");
+		await host.WaitForAssertionAsync(() => host.FindAll(".rz-dialog.app-sheet #layersPanel").Should().HaveCount(1));
+		await cut.Find("#sheetHandle").ClickAsync();
 		cut.Find("#sheet").ClassList.Should().Contain("compact");
 		await cut.Find("#sheetHandle").ClickAsync();
 		cut.Find("#sheet").ClassList.Should().NotContain("compact");
+	}
+
+	/// <summary>
+	/// Verifies that choosing another tab covers the map with that tab's layer, hides what belongs to Here, never disposes or removes the map,
+	/// and that the map is told to resize when Here comes back.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Tabs_SelectOtherAndBack_ShouldKeepTheMapAndResizeItOnReturn()
+	{
+		var module = SetUpMap();
+		var cut = Render<Home>();
+		await cut.WaitForAssertionAsync(() => module.Invocations["observeSheet"].Should().NotBeEmpty());
+
+		await cut.Find("#tabPlaces").ClickAsync();
+
+		cut.Find("#homeRoot").ClassList.Should().Contain("away");
+		cut.Find("#tabLayer #placesView").Should().NotBeNull();
+		cut.Find("#tabPlaces").GetAttribute("aria-selected").Should().Be("true");
+		cut.Find("#tabHere").GetAttribute("aria-selected").Should().Be("false");
+		cut.FindAll("#map").Should().ContainSingle();
+		module.VerifyNotInvoke("dispose");
+		await cut.WaitForAssertionAsync(() => module.Invocations["invalidateSize"].Should().HaveCount(1));
+
+		await cut.Find("#tabHere").ClickAsync();
+
+		cut.Find("#homeRoot").ClassList.Should().NotContain("away");
+		cut.FindAll("#tabLayer").Should().BeEmpty();
+		await cut.WaitForAssertionAsync(() => module.Invocations["invalidateSize"].Should().HaveCount(2));
+		module.VerifyNotInvoke("dispose");
+	}
+
+	/// <summary>
+	/// Verifies that while the picker is open the tab bar is hidden, so that no tab is chosen halfway through setting a place.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Picker_Open_ShouldHideTheTabBar()
+	{
+		SetUpMap();
+		var cut = Render<Home>();
+		var picker = Resolve<PlacePickerViewModel>();
+
+		await cut.InvokeAsync(() => picker.Start(PlaceKind.Work));
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#tabBar").ClassList.Should().Contain("hidden"));
+		await cut.InvokeAsync(picker.Cancel);
+		await cut.WaitForAssertionAsync(() => cut.Find("#tabBar").ClassList.Should().NotContain("hidden"));
+	}
+
+	/// <summary>
+	/// Verifies that the sheet is hidden while it has nothing to show, and shown once "I parked here" is offered.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Sheet_NoContent_ShouldBeHiddenUntilThereIsSomethingToShow()
+	{
+		SetUpMap();
+		AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
+		var cut = Render<Home>();
+		cut.Find("#sheet").ClassList.Should().Contain("hidden");
+
+		var map = cut.FindComponent<MapView>();
+		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(50.83, 4.36));
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#sheet").ClassList.Should().NotContain("hidden"));
+	}
+
+	/// <summary>
+	/// Verifies that "I parked here" saves the car and shows the Car tab.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ParkedHere_Tap_ShouldSaveTheCarAndShowTheCarTab()
+	{
+		SetUpMap();
+		AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
+		var cut = Render<Home>();
+		var map = cut.FindComponent<MapView>();
+		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(50.83, 4.36));
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#parkedHere").Should().ContainSingle());
+
+		await cut.Find("#parkedHere").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#tabCar").GetAttribute("aria-selected").Should().Be("true"));
+		cut.Find("#carView").Should().NotBeNull();
+		_ = Settings.Received(1).SaveCarAsync(Arg.Any<ParkingTracker.Domain.Features.Cars.ValueObjects.ParkedCar>());
 	}
 
 	/// <summary>

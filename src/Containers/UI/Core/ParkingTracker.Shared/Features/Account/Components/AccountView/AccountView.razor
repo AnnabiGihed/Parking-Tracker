@@ -1,0 +1,55 @@
+@namespace ParkingTracker.Shared.Features.Account.Components
+@inherits ViewModelComponent<AccountViewModel>
+@switch (Tabs.Page)
+{
+    case AccountPage.Card:
+        <section id="accountCardView" class="tab-view" aria-label="Residents' card">
+            <PushedHeader Title="Residents' card" OnBack="OnBack" />
+            <CardForm />
+        </section>
+        break;
+    case AccountPage.Vehicle:
+        <section id="accountVehicleView" class="tab-view" aria-label="Vehicle">
+            <PushedHeader Title="Vehicle" OnBack="OnBack" />
+            <VehicleForm />
+        </section>
+        break;
+    default:
+        <section id="accountView" class="tab-view" aria-label="Account">
+            <h1 class="view-title">Account</h1>
+            @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)
+            {
+                <header class="account-head">
+                    <span class="avatar"><Icon Name="person" /></span>
+                    <span class="account-head-text">
+                        <span class="row-title">@AccountViewModel.AccountTitleText</span>
+                        <span id="accountText" class="row-sub">@ViewModel.AccountText</span>
+                        @if (ViewModel.IsSyncVisible)
+                        {
+                            <span id="syncText" class="row-sub">@ViewModel.SyncText</span>
+                        }
+                    </span>
+                </header>
+            }
+            <ul id="accountRows" class="rows">
+                <ListRow Id="menuCard" IconName="card" Title="Residents' card" Subtitle="@Card.SummaryText" IsWarning="Card.IsSummaryWarning" ShowChevron="true" OnClick="OnCardAsync" />
+                <ListRow Id="menuVehicle" IconName="car" Title="Vehicle" Subtitle="@Vehicle.SummaryText" ShowChevron="true" OnClick="OnVehicle" />
+                <ListRow Id="menuNotifications" IconName="bell" Title="Notifications" Subtitle="Parking alerts and reminders" ShowChevron="true" OnClick="OnNotifications" />
+                <ListRow Id="menuNavigation" IconName="directions" Title="Navigation app" Subtitle="@Navigation.ChoiceText" ShowChevron="true" OnClick="OnNavigation" />
+                <ListRow Id="menuAppearance" IconName="contrast" Title="Appearance" Subtitle="@Appearance.ModeText" ShowChevron="true" OnClick="OnAppearance" />
+                <ListRow Id="menuPrivacy" IconName="shield" Title="Privacy and data" ShowChevron="true" OnClick="OnPrivacyAsync" />
+            </ul>
+            @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)
+            {
+                <ul id="accountActions" class="rows">
+                    <ListRow Id="signOut" IconName="logout" Title="Sign out" IsDestructive="true" Disabled="ViewModel.IsBusy" OnClick="OnSignOutAsync" />
+                    <ListRow Id="deleteAccount" IconName="delete" Title="Delete account" IsDestructive="true" Disabled="ViewModel.IsBusy" OnClick="OnDeleteAsync" />
+                </ul>
+                @if (!string.IsNullOrEmpty(ViewModel.Error))
+                {
+                    <p id="accountError" class="account-error" role="alert">@ViewModel.Error</p>
+                }
+            }
+        </section>
+        break;
+}

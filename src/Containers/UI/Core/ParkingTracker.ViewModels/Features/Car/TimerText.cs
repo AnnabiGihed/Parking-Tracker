@@ -7,47 +7,69 @@ namespace ParkingTracker.ViewModels.Features.Car;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Writes the parking timer the way the first version of the screen did: the time left as <c>1h05</c>, the line above the
-///              status block and the text of the chip. Pure code, so that the texts are tested without a screen.
+/// Purpose     : Writes the parking timer: the time left in the compact form of the badge and the ring (<c>1:05</c>), in words, and the
+///              line under the ring. Pure code, so that the texts are tested without a screen.
 /// </summary>
 public static class TimerText
 {
 	#region Public Methods
 	/// <summary>
-	/// Writes a time left as hours and two-digit minutes, for example <c>1h05</c>; a time that is up is written as <c>0h00</c>.
+	/// Writes a time left in the compact form of the tab badge and the ring, for example <c>0:28</c> or <c>1:05</c>; a time that is up is
+	/// written as <c>0:00</c>.
 	/// </summary>
 	/// <param name="left">The time left.</param>
 	/// <returns>The text.</returns>
-	public static string Left(TimeSpan left)
+	public static string Compact(TimeSpan left)
 	{
 		var positive = left < TimeSpan.Zero ? TimeSpan.Zero : left;
-		return string.Create(CultureInfo.InvariantCulture, $"{(int)positive.TotalHours}h{positive.Minutes:00}");
+		return string.Create(CultureInfo.InvariantCulture, $"{(int)positive.TotalHours}:{positive.Minutes:00}");
 	}
 
 	/// <summary>
-	/// Writes the line above the status block.
+	/// Writes a time left in words, for the accessible name of the Car tab, for example <c>28 minutes</c> or <c>1 hour 5 minutes</c>.
 	/// </summary>
-	/// <param name="timer">The running timer.</param>
-	/// <param name="now">The current moment.</param>
-	/// <returns>"Parking time left 1h05 · until 11:05", or "Your parking time is over." once the end passed.</returns>
-	public static string Line(ParkingTimer timer, DateTimeOffset now)
+	/// <param name="left">The time left.</param>
+	/// <returns>The text; <c>less than a minute</c> below one minute.</returns>
+	public static string Spoken(TimeSpan left)
 	{
-		ArgumentNullException.ThrowIfNull(timer);
-		var left = timer.Remaining(now);
-		return left > TimeSpan.Zero ? $"Parking time left {Left(left)} · until {ClockText.ShortTime(timer.End)}" : ParkingTimer.EndText;
+		var hours = (int)left.TotalHours;
+		var minutes = left.Minutes;
+		if (hours == 0 && minutes <= 0)
+		{
+			return "less than a minute";
+		}
+
+		var hourText = Count(hours, "hour");
+		var minuteText = Count(minutes, "minute");
+		return string.Join(' ', new[] { hourText, minuteText }.Where(part => part.Length > 0));
 	}
 
 	/// <summary>
-	/// Writes the text of the car chip while a timer runs.
+	/// Writes a count with its unit in the singular or the plural.
+	/// </summary>
+	/// <param name="count">The count; zero gives an empty text.</param>
+	/// <param name="unit">The unit in the singular, for example <c>hour</c>.</param>
+	/// <returns>The text, for example <c>1 hour</c> or <c>2 hours</c>.</returns>
+	private static string Count(int count, string unit)
+	{
+		if (count == 0)
+		{
+			return string.Empty;
+		}
+
+		return count == 1 ? $"1 {unit}" : $"{count} {unit}s";
+	}
+
+	/// <summary>
+	/// Writes the line under the ring of the Car tab: until when the paid time runs, or that it is over.
 	/// </summary>
 	/// <param name="timer">The running timer.</param>
 	/// <param name="now">The current moment.</param>
-	/// <returns>"1h05 left", or "Time is over" once the end passed.</returns>
-	public static string Chip(ParkingTimer timer, DateTimeOffset now)
+	/// <returns>"Until 11:05", or "Your parking time is over." once the end passed.</returns>
+	public static string Until(ParkingTimer timer, DateTimeOffset now)
 	{
 		ArgumentNullException.ThrowIfNull(timer);
-		var left = timer.Remaining(now);
-		return left > TimeSpan.Zero ? $"{Left(left)} left" : "Time is over";
+		return timer.Remaining(now) > TimeSpan.Zero ? $"Until {ClockText.ShortTime(timer.End)}" : ParkingTimer.EndText;
 	}
 
 	/// <summary>

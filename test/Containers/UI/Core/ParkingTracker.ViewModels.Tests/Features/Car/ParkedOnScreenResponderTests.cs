@@ -30,7 +30,7 @@ public sealed class ParkedOnScreenResponderTests
 		await responder.RespondAsync(new ParkedOnScreenEventArgs("Paid parking", UiFixture.Here, 6));
 
 		ui.Toast.Message.Should().Be("🚗 Parked: Paid parking");
-		ui.Spot.Status.Title.Should().Be("Paid parking");
+		ui.Spot.Status.Title.Should().Be("Pay here");
 		await ui.Sender.Received(1).Send(Arg.Is<DecideSpotQuery>(query => query.AccuracyMeters.Equals(6.0)), Arg.Any<CancellationToken>());
 	}
 

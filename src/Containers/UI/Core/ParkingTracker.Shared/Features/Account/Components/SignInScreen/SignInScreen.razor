@@ -1,15 +1,22 @@
 @namespace ParkingTracker.Shared.Features.Account.Components
 @inherits ViewModelComponent<SignInViewModel>
 <div id="signInScreen" class="sign-in">
-    <RadzenStack class="sign-in-body" Gap="1rem" AlignItems="AlignItems.Stretch">
-        <div class="welcome-logo"><Icon Name="parking" /></div>
-        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" class="welcome-title">@SignInViewModel.AppName</RadzenText>
-        <RadzenText id="signInReason" TextStyle="TextStyle.Body1" TagName="TagName.P" class="muted">@SignInViewModel.ReasonText</RadzenText>
+    <RadzenStack class="sign-in-body" Gap="0.75rem" AlignItems="AlignItems.Stretch">
+        <div class="hero-logo"><Icon Name="parking" /></div>
+        <h1 class="view-title">@SignInViewModel.AppName</h1>
+        <p id="signInPurpose" class="sign-in-purpose">@SignInViewModel.PurposeText</p>
+        <p id="signInReason" class="muted">@SignInViewModel.ReasonText</p>
         @if (ViewModel.Failure != SignInFailure.None)
         {
-            <RadzenAlert id="signInError" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.Message</RadzenAlert>
+            <p id="signInError" class="form-error" role="alert">@ViewModel.Message</p>
         }
-        <RadzenButton id="signInButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="welcome-button" Text="@ViewModel.ButtonText" Disabled="ViewModel.IsBusy" Click="OnSignInAsync" />
-        <RadzenButton id="signInPrivacy" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="welcome-button" Text="Privacy notice" Click="OnPrivacyAsync" />
+        <RadzenButton id="signInButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Disabled="ViewModel.IsBusy" Click="OnSignInAsync">
+            @if (ViewModel.IsBusy)
+            {
+                <span class="spinner spinner-sm" aria-hidden="true"></span>
+            }
+            @ViewModel.ButtonText
+        </RadzenButton>
+        <RadzenButton id="signInPrivacy" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-primary" Text="Privacy notice" Click="OnPrivacyAsync" />
     </RadzenStack>
 </div>
