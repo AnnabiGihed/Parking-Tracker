@@ -547,6 +547,7 @@ flowchart LR
     urbis[UrbIS address points<br/>WFS<br/>house numbers]
     bxl[bruxelles.be<br/>official sector documents]
     osm[OpenStreetMap<br/>tiles and Nominatim search]
+    photon[Photon, komoot<br/>address suggestions while typing]
     nav[Waze, Google Maps, pay apps]
 
     driver -->|checks spots<br/>Android app| pt
@@ -557,6 +558,7 @@ flowchart LR
     pt -->|daily refresh, live fallback<br/>HTTPS GeoJSON| urbis
     pt -->|document check every 6 h<br/>HTTPS| bxl
     pt -->|tiles, address search<br/>HTTPS| osm
+    pt -->|suggestions while typing<br/>HTTPS| photon
     pt -->|opens links<br/>Android intents| nav
 
     classDef person   fill:#fce5cd,stroke:#b45f06,stroke-width:1px,color:#000
@@ -564,7 +566,7 @@ flowchart LR
     classDef external fill:#e8e8e8,stroke:#666,stroke-width:1px,color:#000
     class driver,admin person
     class pt system
-    class google,pb,bm,urbis,bxl,osm,nav external
+    class google,pb,bm,urbis,bxl,osm,photon,nav external
 ```
 
 ### 4.2 Containers as deployed
@@ -903,6 +905,7 @@ parity tests touch is renamed or reshaped.
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
+| Address suggestions while typing (Photon, ADR-0041) | Phone, live, only the typed text, from 3 characters after 300 ms | live | n/a | nothing shown; the search still works |
 | Position, GPS accuracy, connectivity | Phone | live | ±25 m, 15 s (unchanged) | CAN'T VERIFY (unchanged) |
 | Card, places, parked car, timer | Phone only (3.8) | user edits | n/a | n/a |
 | Account, sessions | API | at sign-in and refresh | n/a | n/a |

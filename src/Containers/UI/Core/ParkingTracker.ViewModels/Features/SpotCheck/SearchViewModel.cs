@@ -8,12 +8,14 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The search bar: sends the typed text to the Application (only when it is submitted, as the usage policy of the
-///              search service forbids search-as-you-type). One match is shown on the map with a pin and a spot check; several open a
-///              list to choose from, which closes when a match is picked, when the text changes or when the map is tapped. "Not found"
-///              and a failed search are told to the user in the toast.
+/// Purpose     : The search bar: sends the typed text to the Application when it is submitted (the Nominatim usage policy
+///              forbids search-as-you-type), and, from three typed characters, asks the suggestion service after a pause of
+///              300 ms and opens the list with what it returns (ADR-0041); a failed suggestion says nothing. One match is
+///              shown on the map with a pin and a spot check; several open a list to choose from, which closes when a match
+///              is picked, when the text changes or when the map is tapped. "Not found" and a failed search are told to the
+///              user in the toast.
 /// </summary>
-public sealed class SearchViewModel : ViewModelBase
+public sealed class SearchViewModel : ViewModelBase, IDisposable
 {
 	#region Fields
 	/// <summary>
@@ -32,6 +34,11 @@ public sealed class SearchViewModel : ViewModelBase
 	private readonly ToastViewModel toast;
 
 	/// <summary>
+	/// Suggests addresses while the user types.
+	/// </summary>
+	private readonly AddressSuggester suggester;
+
+	/// <summary>
 	/// The text in the search box.
 	/// </summary>
 	private string text = string.Empty;
@@ -44,11 +51,13 @@ public sealed class SearchViewModel : ViewModelBase
 	/// <param name="sender">Sends the search to the Application.</param>
 	/// <param name="spot">The screen that shows the result.</param>
 	/// <param name="toast">Shows the messages of the search.</param>
-	public SearchViewModel(ISender sender, SpotCheckViewModel spot, ToastViewModel toast)
+	/// <param name="clock">Times the pause before the suggestions are asked.</param>
+	public SearchViewModel(ISender sender, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock)
 	{
 		this.sender = sender;
 		this.spot = spot;
 		this.toast = toast;
+		suggester = new AddressSuggester(sender, clock, ShowSuggestions);
 	}
 	#endregion
 
@@ -71,6 +80,9 @@ public sealed class SearchViewModel : ViewModelBase
 			}
 
 			text = value;
+
+			// The suggester first: an answer of the old text delivered before this point is closed again just below.
+			suggester.TextChanged(value);
 			CloseList();
 		}
 	}
@@ -100,6 +112,7 @@ public sealed class SearchViewModel : ViewModelBase
 			return;
 		}
 
+		suggester.Cancel();
 		CloseList();
 		var result = await sender.Send(new SearchAddressQuery(typed), cancellationToken).ConfigureAwait(false);
 		if (result.IsFailure)
@@ -133,6 +146,7 @@ public sealed class SearchViewModel : ViewModelBase
 	/// <returns>A task that completes when the match was shown.</returns>
 	public Task PickAsync(AddressMatch match)
 	{
+		suggester.Cancel();
 		CloseList();
 		return spot.ShowSearchResultAsync(match.Point);
 	}
@@ -149,6 +163,27 @@ public sealed class SearchViewModel : ViewModelBase
 
 		IsListOpen = false;
 		Matches = [];
+		NotifyChanged();
+	}
+	#endregion
+
+	#region IDisposable Implementation
+	/// <inheritdoc />
+	public void Dispose()
+	{
+		suggester.Dispose();
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Opens the list with the suggestions of the typed text.
+	/// </summary>
+	/// <param name="suggestions">The suggestions, at least one.</param>
+	private void ShowSuggestions(IReadOnlyList<AddressMatch> suggestions)
+	{
+		Matches = suggestions;
+		IsListOpen = true;
 		NotifyChanged();
 	}
 	#endregion

@@ -55,6 +55,9 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 
 		// Nominatim answers in the language of the request: French, as the first version of the app asked.
 		AddSourceClient<IAddressSearch, NominatimClient>(services, client => client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr"));
+
+		// Photon takes the language in the request address, and has no gate: the view model debounces what it sends (ADR-0041).
+		AddSourceClient<IAddressSuggestions, PhotonClient>(services);
 	}
 	#endregion
 

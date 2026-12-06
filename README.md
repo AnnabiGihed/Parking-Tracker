@@ -106,6 +106,7 @@ Tick it in the card form if your card has it. Ask the City if you are not sure.
 | Reserved spaces (delivery, PMR, taxi, EV…) | **parking.brussels API** (`on_street`) | **live, at every check** |
 | Roadworks, traffic events, car parks, EV charging | **Brussels Mobility** (`bm_osiris:chantiers_actu`, `bm_traffic:events`, `bm_parking:parkingpublic`, `bm_equipment:evse`) | live, when checking / moving the map |
 | Address search | **Nominatim** (OpenStreetMap), asked directly by the app | when you search |
+| Address suggestions | **Photon** (komoot), asked directly by the app | while you type (3 characters or more, after a short pause) |
 | Where you are | phone GPS (Google Play services fused location), high accuracy, no cached fixes | continuously; re-checked every 8 m or 30 s |
 
 The app calls these services directly from the phone; there is no proxy. Nothing is stored between checks. No

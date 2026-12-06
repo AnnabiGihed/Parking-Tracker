@@ -89,6 +89,11 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	private PositionFix? me;
 
 	/// <summary>
+	/// Whether a fix arrived since the following started; an interruption then keeps the answer that belongs to that fix.
+	/// </summary>
+	private bool hasFixSinceFollowing;
+
+	/// <summary>
 	/// The pin the user dropped.
 	/// </summary>
 	private GeoPoint? pin;
@@ -257,6 +262,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		lock (gate)
 		{
 			isTracking = true;
+			hasFixSinceFollowing = false;
 			pin = null;
 			known = me;
 		}
@@ -585,6 +591,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		{
 			first = me is null;
 			me = new PositionFix(fix, now);
+			hasFixSinceFollowing = true;
 			following = isTracking;
 			mapFree = !isFollowSuspended;
 		}
@@ -636,11 +643,19 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
-	/// Says that there is no position for now while the following goes on; nothing is said when a pin is shown.
+	/// Says that there is no position for now while the following goes on; nothing is said when a pin is shown. Once a fix has
+	/// arrived the answer stays: it belongs to that fix and its freshness line says when it was checked (ADR-0024), whereas the
+	/// fused provider reports short gaps often, indoors and between fixes.
 	/// </summary>
 	private void ShowInterruption()
 	{
-		if (!HasPin())
+		bool hasFix;
+		lock (gate)
+		{
+			hasFix = hasFixSinceFollowing;
+		}
+
+		if (!hasFix && !HasPin())
 		{
 			checker.ShowCantVerify("No GPS position right now: waiting for a fix.", CheckSource.Me);
 		}

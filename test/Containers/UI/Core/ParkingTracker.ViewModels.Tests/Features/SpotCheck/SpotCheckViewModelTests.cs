@@ -261,6 +261,81 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
+	/// Verifies that an interruption after a fix keeps the answer of that fix instead of replacing it with "can't verify".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LocationError_InterruptedAfterAFix_ShouldKeepTheAnswer()
+	{
+		using var ui = new UiFixture();
+		await ui.Spot.StartTrackingAsync();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.RaiseFix(ui.FixNow());
+
+		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
+
+		ui.Spot.Status.Title.Should().Be("Pay here");
+		ui.Spot.IsTracking.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a real stop still says "can't verify" after a fix.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LocationError_StoppedAfterAFix_ShouldSayCantVerify()
+	{
+		using var ui = new UiFixture();
+		await ui.Spot.StartTrackingAsync();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.RaiseFix(ui.FixNow());
+
+		ui.RaiseLocationError("location not allowed");
+
+		ui.Spot.Status.Detail.Should().Be("No GPS position: location not allowed. Allow location for this app, or tap the map.");
+		ui.Spot.IsTracking.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a second start of the following forgets the fix of the first, so that an interruption says "waiting for a fix" again.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LocationError_InterruptedAfterARestart_ShouldWaitForAFixAgain()
+	{
+		using var ui = new UiFixture();
+		await ui.Spot.StartTrackingAsync();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.RaiseFix(ui.FixNow());
+		await ui.Spot.StopTrackingAsync();
+		await ui.Spot.StartTrackingAsync();
+
+		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
+
+		ui.Spot.Status.Detail.Should().Be("No GPS position right now: waiting for a fix.");
+	}
+
+	/// <summary>
+	/// Verifies that the watchdog still replaces an answer that an interruption kept, once no fix has come for too long.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Tick_AfterAnInterruptionWithoutAFurtherFix_ShouldSayTheSignalIsLost()
+	{
+		using var ui = new UiFixture();
+		await ui.Spot.StartTrackingAsync();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.RaiseFix(ui.FixNow());
+		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
+		ui.Spot.Status.Title.Should().Be("Pay here");
+		ui.Clock.Advance(TimeSpan.FromSeconds(31));
+
+		await ui.Spot.TickAsync();
+
+		ui.Spot.Status.Detail.Should().Be("Lost the GPS signal. Waiting for a fresh position…");
+	}
+
+	/// <summary>
 	/// Verifies that an interrupted location shows nothing new while a pin is shown.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

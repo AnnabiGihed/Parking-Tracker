@@ -76,7 +76,7 @@ internal sealed class UiFixture : IDisposable
 		FirstRun = new FirstRunViewModel(Settings, Permission, Card, BackNavigation);
 		Nearest = new NearestSpotViewModel(Sender, Launcher, Clock);
 		Spot = new SpotCheckViewModel(Sender, Tracker, Clock, Toast, Nearest, Card);
-		Search = new SearchViewModel(Sender, Spot, Toast);
+		Search = new SearchViewModel(Sender, Spot, Toast, Clock);
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Notifier.AreAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(true);

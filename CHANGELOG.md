@@ -23,6 +23,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Address suggestions while you type in the search box and in the place picker: from three characters, after a pause of
+  300 ms, the app asks the Photon service of komoot and lists the matches. A failed suggestion shows nothing; the search
+  you submit still goes to Nominatim (ADR-0041).
 - The answer-first screens (ADR-0040, [the UI design specification](docs/reference/ui-design.md)):
   - A verdict banner at the top of the map, coloured by the answer (green, red, amber or grey), with an icon, a short
     title ("Free with your card", "Pay here", "Don't park here"...), the reason, the paid hours or the time limit, and
@@ -280,6 +283,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The text of a button, a tab, a chip or a list row can no longer be selected by a long press or a drag; text boxes stay
+  selectable.
+- The Car tab shows the address of a car saved by the first version as plain text ("Avenue louise 218"), not as
+  `<b>Avenue louise 218</b>`; phones that were migrated already are repaired when the car is read.
+- A short gap of the location (indoors, between fixes) no longer replaces a valid answer with "Can't verify: no GPS"; the
+  message only shows while no position has arrived since the following started.
 - The admin web app uses the theme font instead of the browser default, and `admin.parking.pivotsoftwares.com` sends one
   `Strict-Transport-Security` header instead of two: the shared Caddy block now replaces the header the app sends. The
   Caddy change takes effect when `provision.sh` runs again on the server.

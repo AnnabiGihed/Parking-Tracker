@@ -42,3 +42,4 @@
 | 38 | [Start admin sessions only from the admin client](0038-start-admin-sessions-only-from-the-admin-client.md) | Accepted |
 | 39 | [Give the owner data source mode to the admin allow-list](0039-give-the-owner-data-source-mode-to-the-admin-allow-list.md) | Proposed |
 | 40 | [Answer-first screens with a bottom tab bar over one kept map](0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) | Proposed |
+| 41 | [Suggest addresses while typing with Photon](0041-suggest-addresses-while-typing-with-photon.md) | Accepted |

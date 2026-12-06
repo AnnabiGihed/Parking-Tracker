@@ -428,3 +428,9 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
   color: var(--fg); font: var(--type-body); text-align: left; cursor: pointer; }
 .choice[aria-checked="true"] { font-weight: 500; }
 .choice .choice-check { color: var(--brand); }
+
+/* ---------- controls are not text (a long press or drag must never select a label) ---------- */
+button, .rz-button, [role="button"], [role="tab"], a.btn,
+.tabbar, .tab, .row-main, .choice, .chip,
+.rz-button-box, .rz-button-text { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }

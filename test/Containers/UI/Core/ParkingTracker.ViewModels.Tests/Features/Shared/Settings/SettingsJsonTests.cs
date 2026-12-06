@@ -111,16 +111,16 @@ public sealed class SettingsJsonTests
 
 	#region Car Tests
 	/// <summary>
-	/// Verifies that a car saved by the dialog of <c>app.js</c>, with milliseconds since 1970 and the HTML of the place, is read unchanged.
+	/// Verifies that a car saved by the dialog of <c>app.js</c>, with milliseconds since 1970 and the HTML of the place, is read with the markup removed.
 	/// </summary>
 	[Fact]
-	public void ParseCar_CarFromAppJs_ShouldReadPositionTimeAndTexts()
+	public void ParseCar_CarFromAppJs_ShouldReadPositionTimeAndPlainTexts()
 	{
 		const string json = """{"lat":50.82655,"lon":4.36505,"t":1763373600000,"status":"Free for you here","where":"<b>Avenue Louise 216</b>"}""";
 
 		var car = SettingsJson.ParseCar(json);
 
-		car.Should().Be(new ParkedCar(new GeoPoint(50.82655, 4.36505), DateTimeOffset.FromUnixTimeMilliseconds(1763373600000), "Free for you here", "<b>Avenue Louise 216</b>"));
+		car.Should().Be(new ParkedCar(new GeoPoint(50.82655, 4.36505), DateTimeOffset.FromUnixTimeMilliseconds(1763373600000), "Free for you here", "Avenue Louise 216"));
 	}
 
 	/// <summary>

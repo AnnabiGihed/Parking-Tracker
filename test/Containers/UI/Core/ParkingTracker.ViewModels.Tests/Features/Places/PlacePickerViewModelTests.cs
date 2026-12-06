@@ -1,5 +1,6 @@
 using NSubstitute;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
+using ParkingTracker.Application.Features.AddressSearch.Queries.SuggestAddresses;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
@@ -62,7 +63,7 @@ public sealed class PlacePickerViewModelTests
 		store.SavePlaceAsync(Arg.Any<PlaceKind>(), Arg.Any<GeoPoint>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		var places = new PlacesViewModel(store, ui.Spot, ui.Toast);
 		await places.LoadAsync().ConfigureAwait(false);
-		return (new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast), places, store);
+		return (new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock), places, store);
 	}
 
 	/// <summary>
@@ -894,6 +895,155 @@ public sealed class PlacePickerViewModelTests
 	}
 	#endregion
 
+	#region Suggestion Tests
+	/// <summary>
+	/// Verifies that two quick changes of the text make one request after 300 ms and that the list opens with the matches.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SearchText_TwoQuickChanges_ShouldAskOnceAndOpenTheList()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, _) = await ArrangeAsync(ui);
+		picker.Start(PlaceKind.Home);
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SuggestAddressesResponse([GrandPlace, RueNeuve])));
+
+		picker.SearchText = "Gra";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(100));
+		picker.SearchText = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		await ui.Sender.Received(1).Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>());
+		picker.State.Should().Be(PlacePickerState.Results);
+		picker.Matches.Should().Equal(GrandPlace, RueNeuve);
+	}
+
+	/// <summary>
+	/// Verifies that a text under three characters sends no request.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SearchText_UnderThreeCharacters_ShouldSendNoRequest()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, _) = await ArrangeAsync(ui);
+		picker.Start(PlaceKind.Home);
+
+		picker.SearchText = "Gr";
+		ui.Clock.Advance(TimeSpan.FromSeconds(2));
+
+		await ui.Sender.DidNotReceive().Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>());
+		picker.State.Should().Be(PlacePickerState.Searching);
+	}
+
+	/// <summary>
+	/// Verifies that an answer that arrives after a search was submitted is ignored.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SearchText_AnswerAfterSubmit_ShouldBeIgnored()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, _) = await ArrangeAsync(ui);
+		picker.Start(PlaceKind.Home);
+		var late = new TaskCompletionSource<Result<SuggestAddressesResponse>>();
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(late.Task);
+		AnswerMatches(ui, GrandPlace);
+		picker.SearchText = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		await picker.SearchAsync();
+		late.SetResult(Result.Success(new SuggestAddressesResponse([RueNeuve])));
+
+		picker.State.Should().Be(PlacePickerState.Confirming);
+		picker.Matches.Should().BeEmpty();
+		picker.Candidate.Should().Be(GrandPlace.Point);
+	}
+
+	/// <summary>
+	/// Verifies that a failed suggestion request says nothing and opens no list.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SearchText_SuggestionFails_ShouldStaySilent()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, _) = await ArrangeAsync(ui);
+		picker.Start(PlaceKind.Home);
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>())
+			.Returns(Result.Failure<SuggestAddressesResponse>(new Error("Photon.Timeout", "address suggestions timed out")));
+
+		picker.SearchText = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		ui.Toast.Message.Should().BeEmpty();
+		picker.State.Should().Be(PlacePickerState.Searching);
+	}
+
+	/// <summary>
+	/// Verifies that suggestions are ignored while the picker is closed.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SearchText_PickerInactive_ShouldIgnoreTheSuggestions()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, _) = await ArrangeAsync(ui);
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SuggestAddressesResponse([GrandPlace])));
+
+		picker.SearchText = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		picker.State.Should().Be(PlacePickerState.Idle);
+		picker.Matches.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that suggestions are ignored while the place is being saved.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SearchText_Saving_ShouldIgnoreTheSuggestions()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, store) = await ArrangeAsync(ui);
+		var write = new TaskCompletionSource<Result>();
+		store.SavePlaceAsync(Arg.Any<PlaceKind>(), Arg.Any<GeoPoint>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(write.Task);
+		picker.Start(PlaceKind.Home);
+		picker.MoveCandidate(Centre);
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SuggestAddressesResponse([GrandPlace])));
+		var saving = picker.SaveAsync();
+
+		picker.SearchText = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		picker.State.Should().Be(PlacePickerState.Saving);
+		picker.Matches.Should().BeEmpty();
+		write.SetResult(Result.Success());
+		await saving;
+	}
+
+	/// <summary>
+	/// Verifies that picking a suggestion chooses it like a match of a search.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Pick_Suggestion_ShouldChooseThePlace()
+	{
+		using var ui = new UiFixture();
+		var (picker, _, _) = await ArrangeAsync(ui);
+		picker.Start(PlaceKind.Home);
+		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SuggestAddressesResponse([GrandPlace, RueNeuve])));
+		picker.SearchText = "Grand";
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
+
+		picker.Pick(RueNeuve);
+
+		picker.State.Should().Be(PlacePickerState.Confirming);
+		picker.Candidate.Should().Be(RueNeuve.Point);
+	}
+	#endregion
+
 	#region Constructor Tests
 	/// <summary>
 	/// Verifies that the constructor rejects missing arguments.
@@ -905,17 +1055,19 @@ public sealed class PlacePickerViewModelTests
 		using var ui = new UiFixture();
 		var (_, places, store) = await ArrangeAsync(ui);
 
-		var noStore = () => new PlacePickerViewModel(null!, ui.Sender, ui.Spot, places, ui.Toast); // null on purpose: proves the guard clause rejects it
-		var noSender = () => new PlacePickerViewModel(store, null!, ui.Spot, places, ui.Toast); // null on purpose: proves the guard clause rejects it
-		var noSpot = () => new PlacePickerViewModel(store, ui.Sender, null!, places, ui.Toast); // null on purpose: proves the guard clause rejects it
-		var noPlaces = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, null!, ui.Toast); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, null!); // null on purpose: proves the guard clause rejects it
+		var noStore = () => new PlacePickerViewModel(null!, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noSender = () => new PlacePickerViewModel(store, null!, ui.Spot, places, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noSpot = () => new PlacePickerViewModel(store, ui.Sender, null!, places, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noPlaces = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, null!, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noClock = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, null!); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, null!, ui.Clock); // null on purpose: proves the guard clause rejects it
 
 		noStore.Should().Throw<ArgumentNullException>();
 		noSender.Should().Throw<ArgumentNullException>();
 		noSpot.Should().Throw<ArgumentNullException>();
 		noPlaces.Should().Throw<ArgumentNullException>();
 		noToast.Should().Throw<ArgumentNullException>();
+		noClock.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }
