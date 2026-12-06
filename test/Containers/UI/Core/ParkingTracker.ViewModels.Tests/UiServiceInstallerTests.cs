@@ -84,6 +84,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IVehicleStore>());
 		services.AddSingleton(Substitute.For<ISessionClient>());
 		services.AddSingleton(Substitute.For<IGoogleSignIn>());
+		services.AddSingleton(Substitute.For<ISessionTokenStore>());
 		services.AddSingleton(Substitute.For<IDeviceOwnerStore>());
 		services.AddSingleton(Substitute.For<IDeviceDataWiper>());
 		services.AddSingleton(Substitute.For<IProfileClient>());

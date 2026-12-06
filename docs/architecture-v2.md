@@ -1148,7 +1148,8 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   of the `freshness` entries and of the `ETag`. The mailles, `GET /mailles/options` and the region sources (rules,
   works, car parks, charging points, the City documents) do not use the outlines: the mailles are a region source (5.6),
   so the box endpoint reads the region dataset and `GET /mailles/options` answers the region's options, whatever valid
-  municipality it is asked for. No phone reads these endpoints before S9. Car parks and charging points use their 7
+  municipality it is asked for. Phones read these endpoints only in the API modes (S9); in `Upstream` mode none
+  does. Car parks and charging points use their 7
   days, roadworks 3 hours, the City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the
   statuses.
 - **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
@@ -1164,10 +1165,12 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   The phone adapter answers the header check of a document from its stored fingerprint (a document the server does not
   hold is a `404`) and its download as a PDF with the stored hash, because the server stores only documents that were
   downloaded as a PDF; the check job (pull request 8) must keep that rule. The adapter reads the status once and keeps it
-  for its lifetime, so one decision makes one request. The check of `verifiedAt` against the phone's clock (5.7) is
-  stage S9
-  work and is not in the adapter. `GET /mailles/options` needs a municipality that the phone port does not give, so the
-  adapter takes it as a constructor argument.
+  for its lifetime, so one decision makes one request. The check of `verifiedAt` against the phone's clock (5.7) is in
+  the adapter since S9: an entry older than the maximum age of its source in the phone's configuration (5.9) is refused
+  with `ParkingApi.Stale`, whatever the server's status says. The adapter keeps no cache of the official lists now: it
+  reads the status on every call, and the fallback of 5.9 reruns a whole decision on one source only.
+  `GET /mailles/options` is not asked of the API: the phone's maille options always come from upstream, because they
+  need a municipality that the phone port does not give.
 
 ### 5.6 Jobs design and run history
 
@@ -1590,6 +1593,35 @@ The mode starts at `Upstream` in the first release with sign-in, moves to `ApiWi
 only, then for everyone once the licence question Q1 is answered. There are no offline answers from cached data
 (decided by default, 10.2).
 
+How the phone applies this (S9, pull request 2):
+
+- **Sign-in is mandatory.** The shell (`MainLayout`) reads only the keystore: tokens present means the app opens, with
+  no call to the server, so an offline start with an expired access token still works. No tokens, or an update
+  required, shows the sign-in screen or the update screen instead of the page. Signing in, signing out and a refused
+  session raise the session-changed event of the token store, and the shell swaps the screens at once. A `401` that
+  a refresh cannot fix (the refresh token is refused, or the retried request is refused again) deletes the tokens;
+  local data is kept. The sign-in screen names a missing Google Play services, a missing network, a cancel and a
+  refused sign-in in words, and links to the privacy notice.
+- **The configuration.** The phone starts from a built-in default (`Upstream`, minimum `0.0.0`, the ages of the
+  freshness policy), loads its last good copy from the preferences at start-up, and refreshes it from
+  `GET /api/v1/client-config` after a sign-in, at start-up when signed in and when the app resumes. A refresh that
+  fails keeps the copy. An answer with an unknown mode, a minimum that is not a version or whose major version is more
+  than one above the app's, or an age that is not positive is dropped whole and never kept, so a damaged answer cannot
+  lock the phone out.
+- **The minimum version.** An app older than the minimum shows the update screen, which links to the latest release
+  page, also from the cached copy and without a network.
+- **One source for a whole decision.** The decision queries (the spot check, the free-spot search, the area statuses,
+  the map layers and the mailles) run through a pipeline behavior. In `Upstream` it runs the handler on upstream. In
+  `Api` it runs it on the API; a `ParkingApi.Stale` or `ParkingApi.Unavailable` stays the answer (CAN'T VERIFY). In
+  `ApiWithUpstreamFallback` it runs it on the API and, when any port recorded one of those two codes, runs the whole
+  handler again on upstream and returns only that answer, never a mix. Other failures do not fall back. Each engine
+  port has a mode-switching implementation that sends its calls to the source of the running decision (a call outside a
+  decision follows the mode on its own), and every outcome is logged: `api`, `upstream`, `fallback <codes>` or
+  `api-failed <codes>`.
+- **Worst case.** A fallback costs the 12 s timeout of the API call plus the upstream decision.
+- **Test hooks.** The emulator build adds `ptTest.seedSession`, `clearSession`, `setClientConfig` and `dataSourceLog`.
+  They exist only in that build; CI fails a Release build whose assemblies contain them.
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -1993,7 +2025,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S6 | Jobs host: region job, roadworks job and one pilot municipality (Bruxelles, chosen 2026-12-01, so the City document check moves here from S7); `RefreshRun`, snapshots, freshness, admin endpoints, alerts; a shadow job compares API answers with live upstream at sample points for two weeks. Progress: the step 0 spike passed on 2026-12-01 (Hangfire.Core 1.8.25 with Hangfire.PostgreSql 1.21.1 on .NET 10 and Npgsql 10.0.3: enqueue, a recurring job in Europe/Brussels, `DisableConcurrentExecution`, a transient-only retry filter and a `hangfire` schema owned by its own role; Newtonsoft.Json must be pinned to 13.0.4); the shared upstream parsers (ADR-0034) are in pull request 1 of S6; pull request 5 adds the dormant phone adapter `ParkingDataApiClient` (not registered, the data source mode stays Upstream) and the API-mode parity suite in `test/ParkingTracker.Api.E2E.Tests` (20 scenarios green); pull request 6 adds the jobs host (Hangfire with 2 workers, the outbox drain, abandoned runs, the seeded pilot areas, a heartbeat), its image and Compose service on `data` and `egress`, per-table grants after the migrator and the restore checks (ADR-0035); pull request 7a adds the egress firewall (ADR-0036) and one dead-man file per refresh job; pull request 7 adds the refresh pipeline with the region job, the roadworks job and the cleanup job, the publication transaction with the per-source guard, and the dead-man pings (it needs the egress firewall of pull request 7a merged and provisioned first); pull request 8a adds the municipality outlines (the `AreaOutlines` source of the region job, the `area_outlines` table, migration `AddAreaOutlines`) and the box-to-area check, so that a municipal box answer checks exactly the areas the box touches (5.5); pull request 8b adds the first municipal job, `refresh:bruxelles` (zones, spaces and address points read with a server-side `cql_filter` on the municipality attribute of each layer, no box, 5.6), makes the mailles a source of the region job (the mailles box endpoint now reads the region dataset), and adds the `deadman_refresh_bruxelles_url` secret; pull request 8c adds the City documents check, `check:city-documents` (the fingerprints of the 10 official documents, every 6 hours, 5.6), with its dead-man check left to pull request 10; pull request 9 adds the admin endpoints (areas, schedules, run now with a `requestId`, runs, datasets, source health, alerts) behind `AdminOnly`, `GET /health/data`, the dead-man files `deadman_check_city_documents_url` and `deadman_shadow_url`, the secret `admin_subjects`, and the shadow comparison (`shadow` service, ADR-0037). The two-week shadow clock starts when this pull request is deployed and the first row appears in `shadow.comparisons`. Pass rule: 14 days, at least 90 % of the pairs comparable, no Different, each Lag reviewed (query in the runbook) | API-mode parity green; no verdict difference on fresh data |
 | S7 | The other 18 municipalities (the City document check moved to S6 with the Bruxelles pilot). Progress: the 18 areas are seeded with a daily refresh each, staggered every 5 minutes from 02:50 to 04:15, and they share one dead-man check, `Municipalities` | Every area fresh for 7 consecutive days |
 | S8 | Admin web app: sign-in and allow-list, freshness board, runs, details, schedules, run now, rejected datasets, alerts, `/jobs`. Progress: one pull request adds the admin app. The API side (ADR-0038: the admin audience and the admin session flag, migration `AddAdminSessions`); the host `ParkingTracker.AdminWeb` (Blazor Server and Radzen; Google sign-in with the nonce of the API challenge, the raw `sub` checked against `admin_subjects` on every request, the API tokens kept server-side, the pages of 3.10 and a read-only `/jobs`); the deployment adds the fifth image `parking-tracker-admin`, the Compose service `admin` (160 MB, networks `web` and `data`, volume `admin-keys`), the Caddy site `admin.parking.pivotsoftwares.com` in place of its 503 answer, the database role `pt_admin_hangfire` (read-only on `hangfire`), the secrets `admin_oidc_client_id`, `admin_oidc_client_secret` and `admin_hangfire_connection` made by `provision.sh`, the runbook section "Admin web app" and the smoke checks of the admin host (anonymous `/` redirects to Google, `/jobs` is not served, the security headers, the read-only role) | Admin tests green; outside checks show only allow-listed access; the owner uses it for a week |
-| S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only. Progress: pull request 1 adds `GET /api/v1/client-config` with the settings `ClientConfig:*` (modes, minimum and latest app version, checked at start), the owner mode for the accounts on the admin allow-list through one shared check (ADR-0039, proposed) and the runbook section "Switch the data source mode"; the phone release is pull request 2 | Emulator scenarios green; one week of owner use without a wrong answer |
+| S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only. Progress: pull request 1 adds `GET /api/v1/client-config` with the settings `ClientConfig:*` (modes, minimum and latest app version, checked at start), the owner mode for the accounts on the admin allow-list through one shared check (ADR-0039, proposed) and the runbook section "Switch the data source mode"; pull request 2 is the phone release: mandatory sign-in, the data source mode with the fallback of 5.9, the update screen and the emulator scenarios (in review) | Emulator scenarios green; one week of owner use without a wrong answer |
 | S10 | `ApiWithUpstreamFallback` for everyone. **Blocked by Q1** | Q1 answered yes; mode switched through `client-config` |
 | S11 | Bundle endpoint, reference data served with versions, decision on retiring the upstream fallback (new ADR) | ADR accepted |
 

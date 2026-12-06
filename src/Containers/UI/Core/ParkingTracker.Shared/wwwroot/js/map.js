@@ -272,7 +272,13 @@ export function dispose() {
   sheetObserver = null;
   if (map && popupClickHandler) map.getContainer().removeEventListener('click', popupClickHandler);
   popupClickHandler = null;
-  if (map) map.remove();
+  if (map) {
+    // Leaflet 1.9.4 ends a zoom animation from a timer that remove() does not cancel, and that timer then reads the removed
+    // panes (signing out while the map zooms). Its handler does nothing once the animation is marked as over.
+    map.stop();
+    map._animatingZoom = false;
+    map.remove();
+  }
   map = null;
   callbacks = null;
   zonesWms = me = meAccuracy = pin = candidate = car = target = null;

@@ -34,5 +34,19 @@ public sealed class TestHookScriptTests
 	{
 		TestHookScript.Hooks.Select(h => h.JsName).Should().Equal("setCard", "getCard", "decide", "freeSpots", "officialList", "platformStatus", "screenState", "startTimer", "parseCardText", "getCar", "migration", "dbMigration", "injectTransition", "parkingState");
 	}
+
+	/// <summary>
+	/// Verifies that the hooks a host adds are defined next to the common ones, and that a missing list is rejected.
+	/// </summary>
+	[Fact]
+	public void Build_WithExtraHooks_ShouldDefineThemToo()
+	{
+		var script = TestHookScript.Build([("extra", "Extra")]);
+
+		script.Should().Contain("extra: (...args) => ref.invokeMethodAsync('Extra', ...args)").And.Contain("setCard:");
+		TestHookScript.Build().Should().NotContain("extra:");
+		var act = () => TestHookScript.Build(null!); // null on purpose: proves the guard clause rejects it
+		act.Should().Throw<ArgumentNullException>();
+	}
 	#endregion
 }

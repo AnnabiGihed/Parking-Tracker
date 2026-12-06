@@ -10,8 +10,32 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Signing in is now required (stage S9, pull request 2). A phone that has version 1.0.x shows the sign-in screen after
+  the upgrade; the places, vehicle, card, car and timer on the phone are kept and are still there after signing in.
+  Without a Google account or Google Play services the app cannot be used. The "Sign in" entry of the account sheet and
+  the "Developer build" line are gone.
+- A request that the server refuses with `401` after a token refresh now ends the session (the tokens are deleted and
+  the sign-in screen is shown), where it used to keep them.
+- With the data source mode `ApiWithUpstreamFallback`, the worst case before an answer from upstream is the 12 s
+  timeout of the API call plus the upstream decision. The default mode is still `Upstream`.
+
 ### Added
 
+- The sign-in screen (stage S9, pull request 2): Google sign-in, the reason for it, a message for a missing Google Play
+  services, no network, a cancel, no Google account or a refused sign-in, and a link to the privacy notice. The app reads
+  only the keystore at start, so it also opens offline with an expired access token.
+- The data source mode on the phone: `Upstream` (as before), `Api` and `ApiWithUpstreamFallback`, from
+  `GET /api/v1/client-config`, kept on the phone and refreshed after a sign-in, at start-up and on resume. A decision
+  runs on one source only: in the fallback mode a `ParkingApi.Stale` or `ParkingApi.Unavailable` answer from the API
+  runs the whole check again on upstream. The API data older than the maximum age of its source on the phone's clock is
+  refused. The mailles options always come from upstream.
+- The update screen: an app older than the minimum version of the configuration shows it, with a link to the latest
+  release, also offline from the kept copy.
+- Emulator scenarios for the sign-in screen, the update screen and the fallback to upstream with a refused session,
+  the test hooks `seedSession`, `clearSession`, `setClientConfig` and `dataSourceLog` (test-hooks build only), and a CI
+  guard that fails a Release build that contains them.
 - `GET /api/v1/client-config` (stage S9, pull request 1), the configuration of the phone for a signed-in user: the data
   source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`), the minimum app version and the maximum age in seconds of
   each source, from the freshness policy. An account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every

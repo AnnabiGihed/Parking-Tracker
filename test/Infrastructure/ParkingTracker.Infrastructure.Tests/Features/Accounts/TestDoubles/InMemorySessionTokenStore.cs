@@ -23,7 +23,17 @@ internal sealed class InMemorySessionTokenStore : ISessionTokenStore
 	private int clears;
 	#endregion
 
+	#region Events
+	/// <inheritdoc />
+	public event EventHandler? SessionChanged;
+	#endregion
+
 	#region Properties
+	/// <summary>
+	/// Gets or sets a value indicating whether <see cref="ClearAsync"/> fails like a secure storage that cannot be written.
+	/// </summary>
+	public bool FailClears { get; set; }
+
 	/// <summary>
 	/// Gets the saved tokens, or <see langword="null"/> when nobody is signed in.
 	/// </summary>
@@ -51,14 +61,21 @@ internal sealed class InMemorySessionTokenStore : ISessionTokenStore
 	public Task SaveAsync(SessionTokens tokens, CancellationToken cancellationToken = default)
 	{
 		Volatile.Write(ref current, tokens);
+		SessionChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
 
 	/// <inheritdoc />
 	public Task ClearAsync(CancellationToken cancellationToken = default)
 	{
+		if (FailClears)
+		{
+			throw new IOException("The secure storage cannot be written.");
+		}
+
 		Volatile.Write(ref current, null);
 		_ = Interlocked.Increment(ref clears);
+		SessionChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
 	#endregion

@@ -34,12 +34,22 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
 - Install with `-g`, launch `be.parkingtracker.app/be.parkingtracker.app.MainActivity`, find the
   `webview_devtools_remote_<pid>` socket and talk to the web view over the Chrome DevTools Protocol.
 - `window.ptTest` (setCard, getCard, decide, freeSpots, officialList, platformStatus, screenState, startTimer,
-  parseCardText, getCar, migration, dbMigration) reaches the app's own C# code. The answers at Avenue Louise 216 and Place du
+  parseCardText, getCar, migration, dbMigration, seedSession, clearSession, setClientConfig, dataSourceLog) reaches
+  the app's own C# code. The answers at Avenue Louise 216 and Place du
   Châtelain, the official-list check, the permissions and the nearest free spot are compared with the expected values.
 - The card scan (ADR-0003): `ptTest.parseCardText` reads a recognised sample card text (number with a misread `8`,
   validity range with an en dash, plate, sector, tolerance code) with the same parser the scan uses. The camera and the
   picker cannot be driven on a CI emulator, so taking a photo and the ML Kit recognition itself are not covered here;
   they need a check on a phone.
+- Mandatory sign-in and the data source mode (architecture-v2 5.9). A fresh install shows the sign-in screen
+  (`#signInScreen`) and no main screen. `ptTest.setClientConfig` pins the mode to `Upstream` and `ptTest.seedSession`
+  stands in for a Google sign-in (an emulator cannot do one), after which the main screen shows and every other check
+  runs in `Upstream`. Later, in `ApiWithUpstreamFallback` with the dummy session, the API answers `401` and the check at
+  Avenue Louise 216 gives the same answer from upstream, and `ptTest.dataSourceLog` shows `fallback ...` then
+  `upstream`. A minimum version of 99.0.0 shows the update screen (`#updateRequiredScreen`), and `ptTest.clearSession`
+  returns to the sign-in screen. The test-hooks APK is built with the development Web client ID.
+  The session hooks exist only in the test-hooks APK; the real Google sign-in is a manual
+  check ([runbook](../../docs/operations/runbook.md), "Check the phone release by hand").
 - The screen (`.hero-title`, `.hero-sub`) shows the answer for the emulator GPS position.
 - Parking alerts (ADR-0002): the foreground service of type location is running with its notice; after a short drive
   above 20 km/h and a stop at Avenue Louise 216 with the app in the background, the notification "Free for you here"

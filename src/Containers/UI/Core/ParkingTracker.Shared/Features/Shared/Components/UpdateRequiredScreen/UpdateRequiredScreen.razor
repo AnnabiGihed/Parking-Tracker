@@ -1,0 +1,9 @@
+@namespace ParkingTracker.Shared.Features.Shared.Components
+<div id="updateRequiredScreen" class="sign-in">
+    <RadzenStack class="sign-in-body" Gap="1rem" AlignItems="AlignItems.Stretch">
+        <div class="welcome-logo"><Icon Name="parking" /></div>
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" class="welcome-title">Update Parking Tracker</RadzenText>
+        <RadzenText id="updateRequiredText" TextStyle="TextStyle.Body1" TagName="TagName.P" class="muted">@MessageText</RadzenText>
+        <RadzenButton id="updateRequiredButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="welcome-button" Text="Get the latest version" Click="OnUpdateAsync" />
+    </RadzenStack>
+</div>

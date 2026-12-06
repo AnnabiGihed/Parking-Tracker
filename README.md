@@ -24,8 +24,9 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 
 ## Features
 
-- **Account (S5)**: sign in with Google from the account line at the top of the side menu, view your account, sign out
-  or delete your account from the menu; the menu reads as one Account section. See the
+- **Account (S5, S9)**: signing in with Google is required to use the app (the app opens on the sign-in screen), and it
+  works offline once signed in; view your account, sign out or delete your account from the menu; the menu reads as one
+  Account section. See the
   [mobile sign-in settings](docs/reference/configuration.md#mobile-sign-in-build-settings) for build overrides.
 - **My card** (🪪): type your card details or **scan a photo** of the card (text recognition on the phone fills in the
   number, plate, sector and validity dates). The card stays on your phone, in encrypted storage. It warns you 30 days
@@ -132,7 +133,9 @@ The MAUI host builds only in CI ([docs/architecture.md](docs/architecture.md), s
 upgrade test and the budget check run on your PC with the APKs CI built
 ([test/ParkingTracker.E2E.Tests](test/ParkingTracker.E2E.Tests/README.md),
 [ADR-0027](docs/adr/0027-run-the-app-on-a-developer-pc-not-in-ci.md)). On a PC you need the .NET SDK named in
-`global.json`.
+`global.json`. The emulator test cannot sign in with Google: it checks the sign-in screen, then seeds a dummy session
+through a hook that exists only in the test-hooks APK (CI fails a Release build that contains it); the real sign-in is a
+manual check in the [runbook](docs/operations/runbook.md).
 
 ## Run the back end locally
 

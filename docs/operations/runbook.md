@@ -686,6 +686,23 @@ drivers sign in again; the owner re-enters the admin allow-list, and the run his
   `refresh.malformed` and `save.failed` (a second request won the race for the same token). The answer is always the
   same `401`.
 
+## Check the phone release by hand
+
+The emulator test seeds a dummy session, because an emulator cannot do a Google sign-in
+([test/ParkingTracker.E2E.Tests](../../test/ParkingTracker.E2E.Tests/README.md)). Before the owner's phone moves to
+another data source mode, and after each release that changes the sign-in, check these by hand with the APK of the
+release (Google Play services and a Google account needed):
+
+1. On the emulator with Google APIs and on a real phone, install the APK over a clean install and open it: the sign-in
+   screen is the only screen. Tap "Sign in with Google", choose the account and see the main screen.
+2. Install the release over a phone that has the previous version with data: the app opens on the sign-in screen, and
+   after signing in the places, vehicle and card are still there (local data is kept; the account's profile is merged).
+3. Open the account sheet from the menu and sign out. The app returns to the sign-in screen, and signing in again works.
+4. Switch the phone to airplane mode while signed in and restart the app: it opens on the main screen, with no
+   sign-in screen.
+5. Set `ClientConfig:OwnerDataSourceMode` to `ApiWithUpstreamFallback` (see "Switch the data source mode"), restart
+   `api`, reopen the app on the owner's phone and ask for a spot: the answer is the same as in `Upstream`.
+
 ## Admin web app
 
 The admin web app (S8, `ParkingTracker.AdminWeb`) is the Compose service `admin`, public at

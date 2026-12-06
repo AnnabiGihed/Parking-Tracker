@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Shared helpers of the release guards (version-guard.sh, certificate-guard.sh). Source it; it runs nothing by itself.
+# Shared helpers of the release guards (version-guard.sh, certificate-guard.sh, test-hooks-guard.sh). Source it; it runs
+# nothing by itself.
 #   needs ANDROID_HOME with the build-tools of an installed Android SDK, and the GitHub CLI with GH_TOKEN and GH_REPO set
 # Every failure is reported as a ::error:: line on stderr.
 

@@ -56,6 +56,12 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public SettingsToDatabaseMigration DatabaseMigration { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the session and data source hooks.
+	/// </summary>
+	[Inject]
+	public SessionTestHooks Session { get; set; } = null!;
 	#endregion
 
 	#region IDisposable Implementation
@@ -81,8 +87,8 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	/// <returns>A task that completes when the hooks are installed.</returns>
 	private async Task RegisterTestHooksAsync()
 	{
-		await JS.InvokeVoidAsync("eval", TestHookScript.Build()).ConfigureAwait(true);
-		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Migration, DatabaseMigration, Parking));
+		await JS.InvokeVoidAsync("eval", TestHookScript.Build(SessionTestHooks.Hooks)).ConfigureAwait(true);
+		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Migration, DatabaseMigration, Parking, Session));
 		await JS.InvokeVoidAsync(TestHookScript.InstallFunction, bridgeReference).ConfigureAwait(true);
 	}
 	#endregion

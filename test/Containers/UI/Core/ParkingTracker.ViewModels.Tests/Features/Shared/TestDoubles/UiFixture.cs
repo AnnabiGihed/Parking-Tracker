@@ -238,6 +238,11 @@ internal sealed class UiFixture : IDisposable
 	public IDeviceDataWiper Wiper { get; } = Substitute.For<IDeviceDataWiper>();
 
 	/// <summary>
+	/// Gets the substitute for the store of the session tokens.
+	/// </summary>
+	public ISessionTokenStore Tokens { get; } = Substitute.For<ISessionTokenStore>();
+
+	/// <summary>
 	/// Gets the substitute for the store of the device owner, which holds no owner.
 	/// </summary>
 	public IDeviceOwnerStore Owner { get; } = Substitute.For<IDeviceOwnerStore>();
@@ -289,7 +294,7 @@ internal sealed class UiFixture : IDisposable
 	/// <param name="client">The session client.</param>
 	/// <param name="google">Tells whether this build can sign in with Google.</param>
 	/// <returns>The account view model.</returns>
-	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock);
+	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock, Tokens);
 
 	/// <summary>
 	/// Makes every spot check answer with a decision.

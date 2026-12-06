@@ -1,3 +1,4 @@
+using NSubstitute;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -120,9 +121,11 @@ public sealed class ApplicationServiceInstallerTests
 		var services = new ServiceCollection();
 		new ApplicationServiceInstaller().Install(services, EmptyConfiguration());
 		services.AddScoped<IValidator<SampleCommand>, SampleCommandValidator>();
+		services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(Microsoft.Extensions.Logging.Abstractions.NullLogger<>));
+		services.AddSingleton(Substitute.For<ParkingTracker.Application.Features.ClientConfig.Abstractions.IClientConfigProvider>());
 		using var provider = services.BuildServiceProvider();
 		using var scope = provider.CreateScope();
-		var behavior = scope.ServiceProvider.GetRequiredService<IPipelineBehavior<SampleCommand, Result>>();
+		var behavior = scope.ServiceProvider.GetServices<IPipelineBehavior<SampleCommand, Result>>().Single(candidate => candidate.GetType().Name.StartsWith("Validation", StringComparison.Ordinal));
 
 		var result = await behavior.Handle(new SampleCommand(string.Empty), _ => Task.FromResult(Result.Success()), CancellationToken.None);
 

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.App.Features.SpotDecisions;
+using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -22,8 +24,8 @@ namespace ParkingTracker.App.Features.Shared;
 ///              vibration. It also keeps the background service of the parking alerts in line with the switch and the permissions
 ///              (when the app opens and when the user comes back), asks for the notification permission a few seconds after the
 ///              start while the alerts are on, and reads the saved car again on a return, because the service saves it while the
-///              app is away. A parking found while the app is on screen comes here instead of as a notification: it shows a
-///              message and checks the place.
+///              app is away. A return also asks the server for the client configuration again while signed in. A parking found while the
+///              app is on screen comes here instead of as a notification: it shows a message and checks the place.
 /// </summary>
 public sealed partial class PlatformRelay : ComponentBase, IDisposable
 {
@@ -127,6 +129,18 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public ActivityPermissionPrompter ActivityPrompt { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the configuration the server gives the phone, which a return to the app asks for again while signed in.
+	/// </summary>
+	[Inject]
+	public IClientConfigProvider Config { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the account on the API, which says whether the phone holds a session.
+	/// </summary>
+	[Inject]
+	public ISessionClient Session { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the clock that times the wait before the notification question.
 	/// </summary>
 	[Inject]
@@ -209,6 +223,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		try
 		{
 			ProfileSync.RequestNow();
+			_ = RefreshConfigAsync();
 			await Permission.RefreshAsync().ConfigureAwait(false);
 			await Car.LoadAsync().ConfigureAwait(false);
 			await ActivityPrompt.AskOnceAsync(await Alerts.ApplyAsync().ConfigureAwait(false)).ConfigureAwait(false);
@@ -284,6 +299,26 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 
 	#region Private Helpers
 	/// <summary>
+	/// Asks the server for the configuration of the signed-in user after a return to the app, without holding the other reactions to
+	/// the return; the provider keeps what it has when the call fails.
+	/// </summary>
+	/// <returns>A task that completes when the answer was applied or dropped.</returns>
+	private async Task RefreshConfigAsync()
+	{
+		try
+		{
+			if (await Session.IsSignedInAsync().ConfigureAwait(false))
+			{
+				await Config.RefreshAsync().ConfigureAwait(false);
+			}
+		}
+		catch (Exception exception)
+		{
+			LogConfigRefreshFailed(Logger, exception);
+		}
+	}
+
+	/// <summary>
 	/// Asks for the notification permission a few seconds after the start (the location question comes first), while the alerts are
 	/// on, as the first version did, then starts the background service when everything it needs is allowed.
 	/// </summary>
@@ -340,6 +375,14 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// <param name="exception">What went wrong.</param>
 	[LoggerMessage(Level = LogLevel.Error, Message = "Reading the location permission after resume failed")]
 	private static partial void LogResumeFailed(ILogger logger, Exception exception);
+
+	/// <summary>
+	/// Logs that refreshing the client configuration after the resume failed.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">What went wrong.</param>
+	[LoggerMessage(Level = LogLevel.Error, Message = "Refreshing the client configuration after resume failed")]
+	private static partial void LogConfigRefreshFailed(ILogger logger, Exception exception);
 
 	/// <summary>
 	/// Logs that stopping or starting the following of the position after a change of visibility failed.

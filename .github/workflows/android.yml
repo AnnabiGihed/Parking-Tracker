@@ -5,8 +5,8 @@ name: Android APK
 # android.yml so that github.run_number keeps counting from the runs of the earlier Capacitor workflow; the versionCode
 # is the run number and must stay above the one of the latest release (v1.0.11 had 11).
 #   1. build        - the Release APK signed with the release key, the same code with the test hooks (-p:EnableTestHooks=true,
-#                     signed with the debug key), and the guards: the versionCode is higher than the latest release's and the
-#                     signing certificate is the same, so that the phones accept the update
+#                     signed with the debug key), and the guards: the Release assemblies hold no session test hook, the versionCode is
+#                     higher than the latest release's and the signing certificate is the same, so that the phones accept the update
 #   2. release      - publish the signed APK on the Releases page; only on a push to main, only after the build passed
 # No job starts the app: the emulator test, the upgrade test and the cold-start budget run on a developer PC with the APKs
 # of the apks artifact (test/ParkingTracker.E2E.Tests/README.md).
@@ -123,13 +123,26 @@ jobs:
       - name: Keep the Release APK
         run: bash test/ParkingTracker.E2E.Tests/collect-apk.sh "$RUNNER_TEMP/publish-plain" "$RUNNER_TEMP/apk/ParkingTracker.apk"
 
+      # The session test hooks (ptTest.seedSession) sign a phone in without Google. They are compiled only into the
+      # test-hooks build below; the Release assemblies must not hold them. This runs before that build replaces the
+      # intermediate output.
+      - name: Test the test-hooks guard
+        run: python3 -m unittest discover -s tools/ci/tests -v
+
+      - name: Guard the Release APK (no session test hooks)
+        run: bash tools/ci/test-hooks-guard.sh "$(dirname "$APP_PROJECT")/obj/Release"
+
       # The test-hooks build changes a compile constant, so start from clean intermediate output of the host. It gets no
-      # release key: it is only installed on emulators.
+      # release key: it is only installed on emulators. Like pull request builds it takes the development Web client, because
+      # the debug key's Android client is in the development project (the sign-in itself is not driven on the emulator).
       - name: Publish the test-hooks APK (same Release code plus window.ptTest)
+        env:
+          GOOGLE_DEVELOPMENT_WEB_CLIENT_ID: 1055999651780-ttrl5injs8ooc3dp84u67umpfcqgut49.apps.googleusercontent.com
         run: |
           rm -rf "$(dirname "$APP_PROJECT")/bin" "$(dirname "$APP_PROJECT")/obj/Release"
           dotnet publish "$APP_PROJECT" -f net10.0-android -c Release --no-restore \
             -p:EnableTestHooks=true -p:ApplicationVersion="$VERSION_CODE" -p:ApplicationDisplayVersion="1.0.$VERSION_CODE" \
+            -p:GoogleWebClientId="$GOOGLE_DEVELOPMENT_WEB_CLIENT_ID" \
             -o "$RUNNER_TEMP/publish-hooks"
           bash test/ParkingTracker.E2E.Tests/collect-apk.sh "$RUNNER_TEMP/publish-hooks" "$RUNNER_TEMP/apk/ParkingTracker-test.apk"
 

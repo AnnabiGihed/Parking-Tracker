@@ -8,8 +8,9 @@ namespace ParkingTracker.Infrastructure.Features.Accounts;
 /// Date        : 11-2026
 /// Purpose     : The one place that refreshes the session (ADR-0015). Callers that need a token while a refresh runs wait for it and share its
 ///              result, so the single-use refresh token is spent once. The access token is renewed shortly before it expires, or when the API
-///              refused it. A refresh that the API rejects (401) deletes the tokens, which is the only way the app signs out by itself; a
-///              network error or a server error keeps the tokens, and an access token that is still valid is used meanwhile.
+///              refused it. A refresh that the API rejects (401) deletes the tokens, which is one of two ways the app signs out by itself; a
+///              network error or a server error keeps the tokens, and an access token that is still valid is used meanwhile. An access
+///              token the API refuses right after a refresh ends the session as well (<see cref="EndSessionAsync"/>).
 /// </summary>
 internal sealed class AccessTokenRefresher : IDisposable
 {
@@ -81,6 +82,30 @@ internal sealed class AccessTokenRefresher : IDisposable
 	/// <param name="cancellationToken">Cancels the wait and the refresh.</param>
 	/// <returns>A task with the token, or a failure as for <see cref="GetAccessTokenAsync"/>.</returns>
 	internal Task<Result<string>> RefreshAfterRejectionAsync(string rejectedAccessToken, CancellationToken cancellationToken) => EnsureAsync(rejectedAccessToken, cancellationToken);
+
+	/// <summary>
+	/// Deletes the tokens after the API refused an access token that had just been refreshed, which no refresh can fix. Nothing is deleted
+	/// when another caller has already replaced the token, because that session may be fine.
+	/// </summary>
+	/// <param name="refusedAccessToken">The access token the API refused.</param>
+	/// <param name="cancellationToken">Cancels the wait and the delete.</param>
+	/// <returns>A task that completes when the tokens are gone or were found replaced.</returns>
+	internal async Task EndSessionAsync(string refusedAccessToken, CancellationToken cancellationToken)
+	{
+		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
+		{
+			var tokens = await store.GetAsync(cancellationToken).ConfigureAwait(false);
+			if (tokens is not null && string.Equals(tokens.AccessToken, refusedAccessToken, StringComparison.Ordinal))
+			{
+				await store.ClearAsync(cancellationToken).ConfigureAwait(false);
+			}
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
 	#endregion
 
 	#region Private Helpers

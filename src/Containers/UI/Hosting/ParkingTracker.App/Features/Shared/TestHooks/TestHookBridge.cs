@@ -35,6 +35,11 @@ public sealed class TestHookBridge
 	/// The parking detection hooks: inject an activity transition and read the detector state.
 	/// </summary>
 	private readonly ParkingDetectionHooks parking;
+
+	/// <summary>
+	/// The session and data source hooks.
+	/// </summary>
+	private readonly SessionTestHooks session;
 	#endregion
 
 	#region Constructors
@@ -45,11 +50,14 @@ public sealed class TestHookBridge
 	/// <param name="migration">The migration of the saved data of the previous version.</param>
 	/// <param name="databaseMigration">The move of the card, car and timer into the device database.</param>
 	/// <param name="parking">The parking detection hooks.</param>
+	/// <param name="session">The session and data source hooks.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration, ParkingDetectionHooks parking)
+	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration, ParkingDetectionHooks parking, SessionTestHooks session)
 	{
 		ArgumentNullException.ThrowIfNull(parking);
+		ArgumentNullException.ThrowIfNull(session);
 		this.parking = parking;
+		this.session = session;
 		ArgumentNullException.ThrowIfNull(hooks);
 		ArgumentNullException.ThrowIfNull(migration);
 		ArgumentNullException.ThrowIfNull(databaseMigration);
@@ -168,6 +176,38 @@ public sealed class TestHookBridge
 	/// <returns>The state of the screen.</returns>
 	[JSInvokable("ScreenState")]
 	public ScreenStateAnswer ScreenState() => hooks.ScreenState();
+
+	/// <summary>
+	/// Stores a made-up session, so that the gate of the app passes.
+	/// </summary>
+	/// <returns>A task that completes when the session is stored.</returns>
+	[JSInvokable("SeedSession")]
+	public Task SeedSession() => session.SeedSessionAsync();
+
+	/// <summary>
+	/// Deletes the session, so that the app shows the sign-in screen.
+	/// </summary>
+	/// <returns>A task that completes when the session is gone.</returns>
+	[JSInvokable("ClearSession")]
+	public Task ClearSession() => session.ClearSessionAsync();
+
+	/// <summary>
+	/// Pins the data source mode and the minimum version.
+	/// </summary>
+	/// <param name="config">The mode and the minimum version.</param>
+	[JSInvokable("SetClientConfig")]
+	public void SetClientConfig(ClientConfigPin config)
+	{
+		ArgumentNullException.ThrowIfNull(config);
+		session.SetClientConfig(config.Mode, config.MinimumAppVersion);
+	}
+
+	/// <summary>
+	/// Reads which path answered the latest decisions.
+	/// </summary>
+	/// <returns>The entries, oldest first.</returns>
+	[JSInvokable("DataSourceLog")]
+	public IReadOnlyList<string> DataSourceLog() => session.DataSourceLog();
 	#endregion
 }
 #endif

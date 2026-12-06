@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
@@ -14,7 +15,8 @@ namespace ParkingTracker.Infrastructure.Tests.Features.ParkingDataApi;
 /// Purpose     : Tests of <see cref="ParkingDataApiClient"/> against a stub of the API (architecture 5.5 and 5.7): the request addresses
 ///              and their invariant formatting, the mapping of answers back to domain values, the stale answer (503 with the problem
 ///              type <c>parking-data-stale</c>, or an entry that is not Fresh in a 200), every other failure as unavailable
-///              without an exception, a cancel by the caller, and the City documents read from one shared status request.
+///              without an exception, a cancel by the caller, and the City documents read from a fresh status request on every call, and the check of the age of the data
+///              against the phone's clock (5.7): an entry older than the maximum age of its source is stale even when the server says Fresh.
 /// </summary>
 public sealed class ParkingDataApiClientTests
 {
@@ -42,6 +44,11 @@ public sealed class ParkingDataApiClientTests
 
 	#region Test Infrastructure
 	/// <summary>
+	/// The phone's clock: 17 November 2026, 11:00 UTC, an hour after the verification moment of <see cref="FreshJson"/>.
+	/// </summary>
+	private static readonly FixedTimeProvider Now = new(new DateTimeOffset(2026, 11, 17, 11, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc);
+
+	/// <summary>
 	/// A box with six decimals.
 	/// </summary>
 	private static readonly GeoBox Box = new(50.825547, 4.363237, 50.827747, 4.366757);
@@ -55,7 +62,7 @@ public sealed class ParkingDataApiClientTests
 	private static ParkingDataApiClient Create(Func<HttpRequestMessage, HttpResponseMessage> respond, out StubHttpMessageHandler handler)
 	{
 		handler = new StubHttpMessageHandler((request, _) => Task.FromResult(respond(request)));
-		return new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") });
+		return new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") }, new DefaultClientConfigProvider(), Now);
 	}
 
 	/// <summary>
@@ -156,7 +163,7 @@ public sealed class ParkingDataApiClientTests
 	public async Task GetMailleOptionsAsync_WithAMunicipality_ShouldSendIt()
 	{
 		var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(StubHttpMessageHandler.Text(HttpStatusCode.OK, """{"options":[{"zoneCode":"A1","nameFrench":"Maille A"}],"freshness":[{"areaCode":"x","source":"S","verifiedAt":"2026-11-17T09:00:00+00:00","status":"Fresh"}]}""")));
-		var client = new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") }, "ixelles");
+		var client = new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") }, new DefaultClientConfigProvider(), Now, "ixelles");
 
 		var result = await client.GetMailleOptionsAsync(CancellationToken.None);
 
@@ -327,7 +334,7 @@ public sealed class ParkingDataApiClientTests
 	public async Task GetZonesAsync_WhenTheNetworkFails_ShouldFailAsUnavailable()
 	{
 		var handler = new StubHttpMessageHandler((_, _) => throw new HttpRequestException("down"));
-		var client = new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") });
+		var client = new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") }, new DefaultClientConfigProvider(), Now);
 
 		var result = await client.GetZonesAsync(Box, CancellationToken.None);
 
@@ -342,7 +349,7 @@ public sealed class ParkingDataApiClientTests
 	[Fact]
 	public async Task GetZonesAsync_WhenTheLimitFiresOrTheCallerCancels_ShouldFailOrCancel()
 	{
-		var slow = new ParkingDataApiClient(new HttpClient(StubHttpMessageHandler.Silent()) { BaseAddress = new Uri("https://api.example.test/"), Timeout = TimeSpan.FromMilliseconds(50) });
+		var slow = new ParkingDataApiClient(new HttpClient(StubHttpMessageHandler.Silent()) { BaseAddress = new Uri("https://api.example.test/"), Timeout = TimeSpan.FromMilliseconds(50) }, new DefaultClientConfigProvider(), Now);
 		var limited = await slow.GetZonesAsync(Box, CancellationToken.None);
 		using var source = new CancellationTokenSource();
 		await source.CancelAsync();
@@ -355,15 +362,139 @@ public sealed class ParkingDataApiClientTests
 	}
 	#endregion
 
-	#region Official Document Tests
+	#region Age Of Data Tests
 	/// <summary>
-	/// Verifies that a document of the status answer has the stored headers and counts as a downloaded PDF, from one request.
+	/// Builds a freshness list with one entry the server calls Fresh.
+	/// </summary>
+	/// <param name="source">The name of the source.</param>
+	/// <param name="verifiedAt">The verification moment as JSON, with its quotes, or <c>null</c>.</param>
+	/// <returns>The JSON.</returns>
+	private static string FreshAt(string source, string verifiedAt)
+	{
+		return $$"""[{"areaCode":"bruxelles","source":"{{source}}","verifiedAt":{{verifiedAt}},"status":"Fresh"}]""";
+	}
+
+	/// <summary>
+	/// Verifies that data the server calls Fresh is stale when its verification moment is older than the maximum age of its source by the
+	/// phone's clock, and fresh up to and including that age.
+	/// </summary>
+	/// <param name="verifiedAt">The verification moment.</param>
+	/// <param name="isStale">Whether the answer is stale.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("2026-11-15T23:00:00+00:00", false)]
+	[InlineData("2026-11-15T22:59:59+00:00", true)]
+	[InlineData("2026-11-10T10:00:00+00:00", true)]
+	[InlineData("2026-11-17T12:00:00+00:00", false)]
+	public async Task GetZonesAsync_WhenTheVerificationMomentIsOlderThanTheMaximumAge_ShouldFailAsStale(string verifiedAt, bool isStale)
+	{
+		var result = await Always(HttpStatusCode.OK, ZonesBody(FreshAt("Zones", $"\"{verifiedAt}\""))).GetZonesAsync(Box, CancellationToken.None);
+
+		result.IsFailure.Should().Be(isStale);
+		if (isStale)
+		{
+			result.Error.Code.Should().Be(ParkingApiFailures.StaleCode);
+		}
+	}
+
+	/// <summary>
+	/// Verifies that every source has its own maximum age: roadworks are stale after 3 hours although the daily sources last 36.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Documents_ForAStoredDocument_ShouldAnswerItsHeadersAndFingerprintFromOneRequest()
+	public async Task GetWorksAsync_WhenOlderThanTheThreeHoursOfRoadworks_ShouldFailAsStale()
 	{
-		using var client = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, StatusBody()), out var handler);
+		const string works = """{"works":[],"at":"2026-11-17T10:00:00+00:00","freshness":""";
+		var old = Always(HttpStatusCode.OK, works + FreshAt("Works", "\"2026-11-17T07:00:00+00:00\"") + "}");
+		var recent = Always(HttpStatusCode.OK, works + FreshAt("Works", "\"2026-11-17T08:30:00+00:00\"") + "}");
+		var at = Now.GetUtcNow();
+
+		var oldResult = await old.GetWorksAsync(Box, at, CancellationToken.None);
+		var recentResult = await recent.GetWorksAsync(Box, at, CancellationToken.None);
+
+		oldResult.Error.Code.Should().Be(ParkingApiFailures.StaleCode);
+		recentResult.IsSuccess.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that the maximum ages come from the configuration in force, not from a copy in the client.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetZonesAsync_WithAShorterMaximumAgeInTheConfiguration_ShouldFailAsStale()
+	{
+		var ages = ClientConfigSnapshot.Default.MaximumAges.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+		ages["Zones"] = TimeSpan.FromMinutes(30);
+		var config = new DefaultClientConfigProvider(ClientConfigSnapshot.Default with { MaximumAges = ages });
+		var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(StubHttpMessageHandler.Text(HttpStatusCode.OK, ZonesBody(FreshJson))));
+		var client = new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") }, config, Now);
+
+		var result = await client.GetZonesAsync(Box, CancellationToken.None);
+
+		result.Error.Code.Should().Be(ParkingApiFailures.StaleCode);
+	}
+
+	/// <summary>
+	/// Verifies that a source missing from the configuration in force takes the age of the built-in default, so a
+	/// configuration without ages cannot let old data pass; a source neither knows is left to the server's word.
+	/// </summary>
+	/// <param name="source">The source in the answer.</param>
+	/// <param name="verifiedAt">The verification moment as JSON, with its quotes.</param>
+	/// <param name="isStale">Whether the answer is stale.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("Zones", "\"2026-11-17T10:00:00+00:00\"", false)]
+	[InlineData("Zones", "\"2026-11-10T10:00:00+00:00\"", true)]
+	[InlineData("Future", "\"2026-11-10T10:00:00+00:00\"", false)]
+	public async Task GetZonesAsync_WhenTheSourceIsMissingFromTheConfiguration_ShouldUseTheDefaultAge(string source, string verifiedAt, bool isStale)
+	{
+		var config = new DefaultClientConfigProvider(ClientConfigSnapshot.Default with { MaximumAges = new Dictionary<string, TimeSpan>(StringComparer.Ordinal) });
+		var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(StubHttpMessageHandler.Text(HttpStatusCode.OK, ZonesBody(FreshAt(source, verifiedAt)))));
+		var client = new ParkingDataApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://api.example.test/") }, config, Now);
+
+		var result = await client.GetZonesAsync(Box, CancellationToken.None);
+
+		result.IsFailure.Should().Be(isStale);
+	}
+
+	/// <summary>
+	/// Verifies that an entry the server calls Fresh without a verification moment cannot be checked, so it fails closed as stale.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetZonesAsync_WithFreshButNoVerificationMoment_ShouldFailAsStale()
+	{
+		var result = await Always(HttpStatusCode.OK, ZonesBody(FreshAt("Zones", "null"))).GetZonesAsync(Box, CancellationToken.None);
+
+		result.Error.Code.Should().Be(ParkingApiFailures.StaleCode);
+	}
+
+	/// <summary>
+	/// Verifies that the guards of the constructor reject missing arguments.
+	/// </summary>
+	[Fact]
+	public void Constructor_WithAMissingArgument_ShouldThrow()
+	{
+		using var http = new HttpClient();
+		var noHttp = () => new ParkingDataApiClient(null!, new DefaultClientConfigProvider(), Now); // null on purpose: proves the guard clause rejects it
+		var noConfig = () => new ParkingDataApiClient(http, null!, Now); // null on purpose: proves the guard clause rejects it
+		var noClock = () => new ParkingDataApiClient(http, new DefaultClientConfigProvider(), null!); // null on purpose: proves the guard clause rejects it
+
+		noHttp.Should().Throw<ArgumentNullException>();
+		noConfig.Should().Throw<ArgumentNullException>();
+		noClock.Should().Throw<ArgumentNullException>();
+	}
+	#endregion
+
+	#region Official Document Tests
+	/// <summary>
+	/// Verifies that a document of the status answer has the stored headers and counts as a downloaded PDF; the list is read again for every call, never kept.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Documents_ForAStoredDocument_ShouldAnswerItsHeadersAndFingerprintFromAFreshRequestEachTime()
+	{
+		var client = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, StatusBody()), out var handler);
 
 		var headers = await client.GetHeadersAsync(DocumentUrl, CancellationToken.None);
 		var download = await client.DownloadAsync(DocumentUrl, CancellationToken.None);
@@ -371,7 +502,7 @@ public sealed class ParkingDataApiClientTests
 		headers.Value.Should().Be(new ParkingTracker.Application.Features.Sectors.Abstractions.DocumentHeaders(200, "\"abc\"", "Mon, 02 Nov 2026 09:00:00 GMT"));
 		download.Value.IsPdf.Should().BeTrue();
 		download.Value.Sha256.Should().Be(new string('a', 64));
-		handler.Requests.Should().Equal("GET https://api.example.test/api/v1/official-lists/status");
+		handler.Requests.Should().Equal("GET https://api.example.test/api/v1/official-lists/status", "GET https://api.example.test/api/v1/official-lists/status");
 	}
 
 	/// <summary>
@@ -381,7 +512,7 @@ public sealed class ParkingDataApiClientTests
 	[Fact]
 	public async Task Documents_ForAnUnknownDocument_ShouldBeNotFoundAndFailTheDownload()
 	{
-		using var client = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, StatusBody()), out _);
+		var client = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, StatusBody()), out _);
 
 		var headers = await client.GetHeadersAsync(DocumentUrl + "x", CancellationToken.None);
 		var download = await client.DownloadAsync(DocumentUrl + "x", CancellationToken.None);
@@ -400,7 +531,7 @@ public sealed class ParkingDataApiClientTests
 	public async Task Documents_AfterAFailedStatusRead_ShouldAskAgainOnTheNextCall()
 	{
 		var calls = 0;
-		using var client = Create(_ => ++calls == 1 ? StubHttpMessageHandler.Text(HttpStatusCode.InternalServerError, string.Empty) : StubHttpMessageHandler.Text(HttpStatusCode.OK, StatusBody()), out var handler);
+		var client = Create(_ => ++calls == 1 ? StubHttpMessageHandler.Text(HttpStatusCode.InternalServerError, string.Empty) : StubHttpMessageHandler.Text(HttpStatusCode.OK, StatusBody()), out var handler);
 
 		var failed = await client.GetHeadersAsync(DocumentUrl, CancellationToken.None);
 		var retried = await client.GetHeadersAsync(DocumentUrl, CancellationToken.None);
@@ -409,7 +540,7 @@ public sealed class ParkingDataApiClientTests
 		failed.IsFailure.Should().BeTrue();
 		retried.Value.HttpStatus.Should().Be(200);
 		kept.IsSuccess.Should().BeTrue();
-		handler.Requests.Should().HaveCount(2);
+		handler.Requests.Should().HaveCount(3);
 	}
 
 	/// <summary>
@@ -419,7 +550,7 @@ public sealed class ParkingDataApiClientTests
 	[Fact]
 	public async Task Documents_WhenTheStatusIsStale_ShouldFailBothCalls()
 	{
-		using var client = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.ServiceUnavailable, StaleProblem), out var handler);
+		var client = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.ServiceUnavailable, StaleProblem), out var handler);
 
 		var headers = await client.GetHeadersAsync(DocumentUrl, CancellationToken.None);
 		var download = await client.DownloadAsync(DocumentUrl, CancellationToken.None);

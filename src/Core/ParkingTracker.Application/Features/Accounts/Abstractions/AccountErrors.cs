@@ -47,9 +47,20 @@ public static class AccountErrors
 	/// The server answered with an error or with something the app cannot read; the session is kept.
 	/// </summary>
 	public const string ServerCode = "Account.Server";
+
+	/// <summary>
+	/// The sign-in worked, but the phone could not tell which account its saved data belongs to, so the new account was signed out again.
+	/// </summary>
+	public const string OwnerUnknownCode = "Account.OwnerUnknown";
 	#endregion
 
 	#region Public Methods
+	/// <summary>
+	/// Builds the failure for a sign-in that was undone because the owner of the data on the phone could not be checked.
+	/// </summary>
+	/// <returns>The error with the code <see cref="OwnerUnknownCode"/>.</returns>
+	public static Error OwnerUnknown() => new(OwnerUnknownCode, "This phone could not check which account its saved data belongs to. Sign in again.");
+
 	/// <summary>
 	/// Builds the failure for a user who left the account chooser.
 	/// </summary>

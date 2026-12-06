@@ -1,6 +1,9 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Application.Features.DataSources.Abstractions;
+using ParkingTracker.Application.Features.DataSources.Behaviors;
+using ParkingTracker.Application.Features.DataSources.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Sectors.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
@@ -15,8 +18,8 @@ namespace ParkingTracker.Application;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Registers the Application layer: the parking watcher, alert coordinator and timer restorer, the Pivot mediator with
-///              every query and command handler of this assembly, the FluentValidation validators of this assembly and the
-///              validation pipeline behavior, called from the composition root.
+///              every query and command handler of this assembly, the FluentValidation validators of this assembly, the
+///              validation pipeline behavior and the data source fallback behavior, called from the composition root.
 /// </summary>
 public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IServiceInstaller
 {
@@ -30,7 +33,14 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 
 		services.AddPivotMediator(options => options
 			.RegisterServicesFromAssemblyContaining<ApplicationServiceInstaller>()
-			.AddOpenBehavior(typeof(ValidationPipelineBehavior<,>)));
+			.AddOpenBehavior(typeof(ValidationPipelineBehavior<,>))
+			.AddOpenBehavior(typeof(DataSourceFallbackBehavior<,>)));
+
+		// One instance each, registered before the convention scan: the choice follows the asynchronous flow of a decision, not a
+		// scope (the map asks several decisions at once and the shared official-list check outlives every scope), and the log is the
+		// app's one memory of which path answered.
+		services.AddSingleton<IDataSourceChoice, DataSourceChoice>();
+		services.AddSingleton<IDataSourceLog, DataSourceLog>();
 
 		services.AddValidatorsFromAssembly(AssemblyReference.Assembly);
 

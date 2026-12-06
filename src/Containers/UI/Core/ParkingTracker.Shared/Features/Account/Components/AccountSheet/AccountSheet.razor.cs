@@ -6,21 +6,16 @@ namespace ParkingTracker.Shared.Features.Account.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The account sheet (stage S5), shown as a bottom sheet through the <c>DialogBridge</c>: "Sign in with Google"
-///              while signed out, and the account from the API with Sign out and Delete account (after a confirm step) while
-///              signed in. After a sign-in with another account than the one the phone's data belongs to it asks whether to
+/// Purpose     : The account sheet (stage S5), shown as a bottom sheet through the <c>DialogBridge</c>: the account from the API with
+///              Sign out and Delete account (after a confirm step) while signed in. The sign-in itself is the sign-in screen of the
+///              shell (stage S9), so the sheet offers none; signed out it only carries what a sign-out or a deletion left to ask or
+///              retry. After a sign-in with another account than the one the phone's data belongs to it asks whether to
 ///              remove that data, and after a deletion whose wipe failed it offers to try again. It hands every tap to the
 ///              <see cref="AccountViewModel"/>, which holds the state and the words of the failures.
 /// </summary>
 public sealed partial class AccountSheet : ViewModelComponent<AccountViewModel>
 {
 	#region Event Handlers
-	/// <summary>
-	/// Handles "Sign in with Google".
-	/// </summary>
-	/// <returns>A task that completes when the sign-in ended.</returns>
-	private Task OnSignInAsync() => ViewModel.SignInAsync();
-
 	/// <summary>
 	/// Handles "Sign out".
 	/// </summary>

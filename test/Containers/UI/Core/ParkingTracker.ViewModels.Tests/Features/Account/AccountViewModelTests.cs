@@ -613,6 +613,72 @@ public sealed class AccountViewModelTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that a rejected sign-in whose sign-out fails (an error result or a secure storage failure) still deletes the local session
+	/// tokens, so that no unbound session stays that the app would show as signed in.
+	/// </summary>
+	/// <param name="throws">Whether the sign-out throws instead of returning a failure.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task SignInAsync_OwnerUnreadableAndSignOutFails_ShouldStillClearTheLocalTokens(bool throws)
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(new Error("x", "x")));
+		if (throws)
+		{
+			client.SignOutAsync(Arg.Any<CancellationToken>()).Returns<Result>(_ => throw new IOException("storage"));
+		}
+		else
+		{
+			client.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure(AccountErrors.Server()));
+		}
+
+		await account.SignInAsync();
+
+		await ui.Tokens.Received(1).ClearAsync(Arg.Any<CancellationToken>());
+		account.IsSignedIn.Should().BeFalse();
+		account.Error.Should().Be(AccountViewModel.OwnerUnknownText);
+	}
+
+	/// <summary>
+	/// Verifies that the local tokens are left alone when the sign-out worked, and that a storage that cannot clear them leaves the
+	/// account shown as signed in, with the reason.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignInAsync_OwnerUnreadable_ShouldOnlyClearLocallyWhenTheSignOutFailed()
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(new Error("x", "x")));
+
+		await account.SignInAsync();
+
+		await ui.Tokens.DidNotReceiveWithAnyArgs().ClearAsync();
+	}
+
+	/// <summary>
+	/// Verifies that when neither the sign-out nor the local delete works, the failure is not thrown and the reason is shown.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignInAsync_OwnerUnreadableAndNothingCanBeCleared_ShouldShowTheReason()
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(new Error("x", "x")));
+		client.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure(AccountErrors.Server()));
+		ui.Tokens.ClearAsync(Arg.Any<CancellationToken>()).Returns<Task>(_ => throw new IOException("storage"));
+
+		await account.SignInAsync();
+
+		account.IsSignedIn.Should().BeTrue();
+		account.Error.Should().Be(AccountViewModel.OwnerUnknownText);
+	}
+
+	/// <summary>
 	/// Verifies that a binding that failed right after the sign-in also signs the new account out.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -1209,17 +1275,19 @@ public sealed class AccountViewModelTests : IDisposable
 	[Fact]
 	public void Constructor_NullArguments_ShouldThrowArgumentNullException()
 	{
-		var noClient = () => new AccountViewModel(null!, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock); // null on purpose: proves the guard clause rejects it
-		var noGoogle = () => new AccountViewModel(client, null!, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new AccountViewModel(client, google, null!, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock); // null on purpose: proves the guard clause rejects it
-		var noOwner = () => new AccountViewModel(client, google, ui.Toast, null!, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock); // null on purpose: proves the guard clause rejects it
-		var noEraser = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, null!, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noClient = () => new AccountViewModel(null!, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
+		var noGoogle = () => new AccountViewModel(client, null!, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new AccountViewModel(client, google, null!, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
+		var noOwner = () => new AccountViewModel(client, google, ui.Toast, null!, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
+		var noEraser = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, null!, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
+		var noTokens = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, null!); // null on purpose: proves the guard clause rejects it
 
 		noClient.Should().Throw<ArgumentNullException>();
 		noGoogle.Should().Throw<ArgumentNullException>();
 		noToast.Should().Throw<ArgumentNullException>();
 		noOwner.Should().Throw<ArgumentNullException>();
 		noEraser.Should().Throw<ArgumentNullException>();
+		noTokens.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }
