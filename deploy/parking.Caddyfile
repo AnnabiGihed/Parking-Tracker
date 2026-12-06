@@ -12,7 +12,8 @@
 
 (parking_tracker_common) {
 	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000"
+	# Deferred (">"), so it replaces an HSTS header the app already sends instead of adding a second one.
+	header >Strict-Transport-Security "max-age=31536000"
 	log {
 		format filter {
 			request>uri regexp \?.*$ ""

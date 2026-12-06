@@ -1,4 +1,6 @@
 /* The admin app's own styles. Colours come from the Radzen theme variables, so the theme owns them; a status is always a label and an icon as well. */
+/* Radzen styles its components but not the page itself, so the body takes the theme font and text colour here. */
+body { font-family: var(--rz-text-font-family); font-size: var(--rz-body-font-size); line-height: var(--rz-body-line-height); color: var(--rz-text-color); }
 .admin-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .admin-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--rz-base-300); background: var(--rz-base-100); }
 .admin-title { font-weight: 700; }
