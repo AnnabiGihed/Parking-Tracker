@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -167,6 +168,16 @@ public abstract class UiTestContext : BunitContext
 	protected ISessionClient Session { get; } = Substitute.For<ISessionClient>();
 
 	/// <summary>
+	/// Gets the keystore of the session tokens whose <c>SessionChanged</c> event a test raises.
+	/// </summary>
+	protected ISessionTokenStore Tokens { get; } = Substitute.For<ISessionTokenStore>();
+
+	/// <summary>
+	/// Gets the client configuration, the built-in default unless a test says otherwise.
+	/// </summary>
+	protected IClientConfigProvider Config { get; } = Substitute.For<IClientConfigProvider>();
+
+	/// <summary>
 	/// Gets the substitute for the store of the device owner, which holds no owner and accepts every binding.
 	/// </summary>
 	protected IDeviceOwnerStore Owner { get; } = Substitute.For<IDeviceOwnerStore>();
@@ -300,6 +311,10 @@ public abstract class UiTestContext : BunitContext
 		Wiper.WipeProfileIfSavedAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(true));
 		Owner.GetErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(false));
 		Owner.MarkErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(true);
+		Config.Current.Returns(ClientConfigSnapshot.Default);
+		Services.AddSingleton(Tokens);
+		Services.AddSingleton(Config);
 		Services.AddSingleton(Owner);
 		Services.AddSingleton(Wiper);
 		Services.AddSingleton<DeviceDataResetNotice>();

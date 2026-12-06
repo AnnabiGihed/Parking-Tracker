@@ -9,11 +9,11 @@ using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
+using ParkingTracker.Infrastructure.Features.DataSources;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ProfileSync;
 using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
-using ParkingTracker.Infrastructure.Features.Zones;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Tools.DependencyInjection;
 using Pivot.Framework.Tools.DependencyInjection.Abstractions;
@@ -24,7 +24,8 @@ namespace ParkingTracker.Infrastructure;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Registers the Infrastructure layer, the implementations of the Application ports, by convention
-///              (each concrete class against its matching interface), called from the composition root.
+///              (each concrete class against its matching interface), called from the composition root. The five source ports of the
+///              decision engine are registered as the mode-switching clients (<see cref="DataSourceModeExtensions"/>).
 /// </summary>
 public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServiceInstaller
 {
@@ -44,16 +45,16 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 			IncludeConventionBasedRegistrations(services, configuration, [AssemblyReference.Assembly]);
 		}
 
-		// After the convention-based registration, so that the typed clients below are the ones that resolve.
-		services.AddUpstreamSourceClients();
+		// After the convention-based registration, so that the typed clients below are the ones that resolve. The five source ports are the
+		// mode-switching clients here; the upstream clients and the API client are registered as concrete types behind them.
+		AddAccountClients(services);
+		services.AddDataSourceModeClients();
 
 		// One gate for every search: the usage policy of Nominatim is per application, not per client instance.
 		services.AddSingleton(_ => new AddressSearchGate(TimeProvider.System));
 
 		// Nominatim answers in the language of the request: French, as the first version of the app asked.
 		AddSourceClient<IAddressSearch, NominatimClient>(services, client => client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("fr"));
-
-		AddAccountClients(services);
 	}
 	#endregion
 
@@ -83,11 +84,34 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 	/// </summary>
 	/// <param name="provider">The service provider, which holds the address.</param>
 	/// <param name="client">The HTTP client to set up.</param>
-	private static void ConfigureAccountClient(IServiceProvider provider, HttpClient client)
+	internal static void ConfigureAccountClient(IServiceProvider provider, HttpClient client)
 	{
 		client.BaseAddress = provider.GetRequiredService<SessionApiSettings>().BaseAddress;
 		client.Timeout = TimeSpan.FromSeconds(20);
 		client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ParkingTracker", "1.0"));
+	}
+
+	/// <summary>
+	/// Sets the address and the user agent of the parking data API client, with the shorter limit of time of ADR-0024 so that a slow
+	/// API gives way to the upstream services quickly.
+	/// </summary>
+	/// <param name="provider">The service provider, which holds the address.</param>
+	/// <param name="client">The HTTP client to set up.</param>
+	internal static void ConfigureParkingApiClient(IServiceProvider provider, HttpClient client)
+	{
+		ConfigureAccountClient(provider, client);
+		client.Timeout = TimeSpan.FromSeconds(DataSourceModeExtensions.ParkingApiTimeoutSeconds);
+	}
+
+	/// <summary>
+	/// Registers a source client as a typed HTTP client under its own type, for the mode-switching clients that choose between it and the API client.
+	/// </summary>
+	/// <typeparam name="TClient">The HTTP client that implements a port.</typeparam>
+	/// <param name="services">The service collection.</param>
+	internal static void AddSourceClient<TClient>(IServiceCollection services)
+		where TClient : class
+	{
+		services.AddHttpClient<TClient>(ConfigureSourceClient);
 	}
 
 	/// <summary>
@@ -103,12 +127,21 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 	{
 		services.AddHttpClient<TPort, TClient>(client =>
 		{
-			// The limit of time is applied per call by the client, so that it can tell a timeout from a cancellation.
-			client.Timeout = Timeout.InfiniteTimeSpan;
-			client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ParkingTracker", "1.0"));
-			client.DefaultRequestHeaders.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+			ConfigureSourceClient(client);
 			configure?.Invoke(client);
 		});
+	}
+
+	/// <summary>
+	/// Sets the limit of time, the user agent and the cache headers of an upstream source client.
+	/// </summary>
+	/// <param name="client">The HTTP client to set up.</param>
+	private static void ConfigureSourceClient(HttpClient client)
+	{
+		// The limit of time is applied per call by the client, so that it can tell a timeout from a cancellation.
+		client.Timeout = Timeout.InfiniteTimeSpan;
+		client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ParkingTracker", "1.0"));
+		client.DefaultRequestHeaders.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
 	}
 	#endregion
 }

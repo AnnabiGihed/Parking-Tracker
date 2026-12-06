@@ -2,7 +2,18 @@
 @inherits LayoutComponentBase
 @if (ready)
 {
-    @Body
+    @if (isUpdateRequired)
+    {
+        <UpdateRequiredScreen />
+    }
+    else if (isSignedIn)
+    {
+        @Body
+    }
+    else
+    {
+        <SignInScreen />
+    }
 }
 <Toast />
 <RadzenComponents />

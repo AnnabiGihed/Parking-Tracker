@@ -58,7 +58,7 @@ public sealed class AccountSheetTests : UiTestContext
 		Session.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Success("other"));
 		var host = await OpenAsync(signedIn: false).ConfigureAwait(false);
-		await host.Find("#accountSignIn").ClickAsync().ConfigureAwait(false);
+		await host.InvokeAsync(Resolve<AccountViewModel>().SignInAsync).ConfigureAwait(false);
 		await host.WaitForAssertionAsync(() => host.FindAll("#accountOwnerChangeConfirm").Should().HaveCount(1)).ConfigureAwait(false);
 		return host;
 	}
@@ -66,18 +66,18 @@ public sealed class AccountSheetTests : UiTestContext
 
 	#region Signed Out Tests
 	/// <summary>
-	/// Verifies that the sheet opens as a bottom sheet with its title, the back button closes it, and while signed out it offers only "Sign in with Google".
+	/// Verifies that the sheet opens as a bottom sheet with its title, the back button closes it, and while signed out it offers no account action.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Open_SignedOut_ShouldOfferOnlySignIn()
+	public async Task Open_SignedOut_ShouldOfferNoAccountActions()
 	{
 		var host = await OpenAsync(signedIn: false);
 
 		host.Find(".rz-dialog-title").TextContent.Should().Be("Account");
 		host.FindAll(".rz-dialog.app-sheet").Should().HaveCount(1);
-		host.Find("#accountSignIn").TextContent.Should().Contain("Sign in with Google");
-		host.FindAll("#accountSignOut, #accountDelete, #accountId").Should().BeEmpty();
+		host.FindAll("#accountSignIn, #accountSignOut, #accountDelete, #accountId").Should().BeEmpty();
+		host.Markup.Should().NotContain("Developer build");
 		Resolve<IBackNavigation>().CanGoBack.Should().BeTrue();
 	}
 
@@ -91,13 +91,12 @@ public sealed class AccountSheetTests : UiTestContext
 		Session.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		var host = await OpenAsync(signedIn: false);
 
-		await host.Find("#accountSignIn").ClickAsync();
+		await host.InvokeAsync(Resolve<AccountViewModel>().SignInAsync);
 
 		await host.WaitForAssertionAsync(() => host.Find("#accountId").TextContent.Should().Be("0f3c2a1b"));
 		host.Find("#accountCreated").TextContent.Should().Be("3 Nov 2026");
 		host.Find("#accountLastSeen").TextContent.Should().Be("17 Nov 2026");
 		host.Find("#accountSessions").TextContent.Should().Be("2");
-		host.FindAll("#accountSignIn").Should().BeEmpty();
 	}
 
 	/// <summary>
@@ -116,10 +115,10 @@ public sealed class AccountSheetTests : UiTestContext
 		Session.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure(new Error(code, message)));
 		var host = await OpenAsync(signedIn: false);
 
-		await host.Find("#accountSignIn").ClickAsync();
+		await host.InvokeAsync(Resolve<AccountViewModel>().SignInAsync);
 
 		await host.WaitForAssertionAsync(() => host.Find("#accountError").TextContent.Trim().Should().Be(message));
-		host.FindAll("#accountSignIn").Should().HaveCount(1);
+		host.FindAll("#accountId, #accountSignOut").Should().BeEmpty();
 	}
 	#endregion
 
@@ -168,7 +167,7 @@ public sealed class AccountSheetTests : UiTestContext
 
 		await host.Find("#accountOwnerChangeCancel").ClickAsync();
 
-		await host.WaitForAssertionAsync(() => host.FindAll("#accountSignIn").Should().HaveCount(1));
+		await host.WaitForAssertionAsync(() => host.FindAll("#accountId, #accountSignOut").Should().BeEmpty());
 		await Session.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
 		await Wiper.DidNotReceiveWithAnyArgs().WipeProfileAsync();
 	}
@@ -208,7 +207,7 @@ public sealed class AccountSheetTests : UiTestContext
 		host.Find("#accountId").TextContent.Should().Be("0f3c2a1b");
 		host.FindAll("#accountSignOut").Should().HaveCount(1);
 		host.FindAll("#accountDelete").Should().HaveCount(1);
-		host.FindAll("#accountSignIn, #accountDeleteConfirm").Should().BeEmpty();
+		host.FindAll("#accountDeleteConfirm").Should().BeEmpty();
 	}
 
 	/// <summary>
@@ -222,7 +221,7 @@ public sealed class AccountSheetTests : UiTestContext
 
 		await host.Find("#accountSignOut").ClickAsync();
 
-		await host.WaitForAssertionAsync(() => host.FindAll("#accountSignIn").Should().HaveCount(1));
+		await host.WaitForAssertionAsync(() => host.FindAll("#accountId, #accountSignOut").Should().BeEmpty());
 		await Session.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
 	}
 
@@ -243,7 +242,7 @@ public sealed class AccountSheetTests : UiTestContext
 
 		await host.Find("#accountDeleteConfirm").ClickAsync();
 
-		await host.WaitForAssertionAsync(() => host.FindAll("#accountSignIn").Should().HaveCount(1));
+		await host.WaitForAssertionAsync(() => host.FindAll("#accountId, #accountSignOut").Should().BeEmpty());
 		await Session.Received(1).DeleteAccountAsync(Arg.Any<CancellationToken>());
 	}
 
@@ -328,7 +327,7 @@ public sealed class AccountSheetTests : UiTestContext
 
 		await host.Find("#accountSignOutAnyway").ClickAsync();
 
-		await host.WaitForAssertionAsync(() => host.FindAll("#accountSignIn").Should().HaveCount(1));
+		await host.WaitForAssertionAsync(() => host.FindAll("#accountId, #accountSignOut").Should().BeEmpty());
 		await Session.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
 		await Wiper.Received(1).WipeProfileAsync(Arg.Any<CancellationToken>());
 	}
@@ -344,7 +343,7 @@ public sealed class AccountSheetTests : UiTestContext
 
 		await host.Find("#accountSignOut").ClickAsync();
 
-		await host.WaitForAssertionAsync(() => host.FindAll("#accountSignIn").Should().HaveCount(1));
+		await host.WaitForAssertionAsync(() => host.FindAll("#accountId, #accountSignOut").Should().BeEmpty());
 		host.FindAll("#accountSignOutNote").Should().BeEmpty();
 		await Wiper.Received(1).WipeProfileIfSavedAsync(Arg.Any<CancellationToken>());
 	}
@@ -368,7 +367,7 @@ public sealed class AccountSheetTests : UiTestContext
 		host.Find("#accountLocalRemovalNote").TextContent.Should().Be(AccountViewModel.LocalRemovalNoteText);
 		host.Find("#accountRemoveFromPhone").TextContent.Should().Contain("Remove from this phone");
 		host.Find("#accountKeepOnPhone").TextContent.Should().Contain("Keep on this phone");
-		host.FindAll("#accountSignIn").Should().HaveCount(1);
+		host.FindAll("#accountId, #accountSignOut").Should().BeEmpty();
 		await Wiper.DidNotReceiveWithAnyArgs().WipeProfileAsync();
 	}
 

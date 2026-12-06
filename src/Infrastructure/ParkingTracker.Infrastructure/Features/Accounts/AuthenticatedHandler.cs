@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using Pivot.Framework.Domain.Shared;
 
@@ -11,11 +12,12 @@ namespace ParkingTracker.Infrastructure.Features.Accounts;
 /// Purpose     : Adds the bearer token to every request of the signed-in user (ADR-0015). When the API answers 401 it asks the refresher for a
 ///              new token and sends the request once more; a second 401 is returned as it is. Without a session no request is sent and the
 ///              answer is a 401. When the token cannot be refreshed because the network or the server failed, the handler throws
-///              <see cref="TokenRefreshException"/>, which the client reports with the reason. A request with a body is retried only
+///              <see cref="TokenRefreshException"/>, which the client reports with the reason. When the retry is refused as well, no
+///              refresh can fix the session and the tokens are deleted, so that the app asks for a sign-in. A request with a body is retried only
 ///              when the body fits in <see cref="MaxRetryBodyBytes"/>: it is buffered before the first send and copied into the retry.
 ///              A larger body, or one that cannot be read twice, is sent once and its 401 is returned as it is.
 /// </summary>
-internal sealed class AuthenticatedHandler : DelegatingHandler
+internal sealed partial class AuthenticatedHandler : DelegatingHandler
 {
 	#region Constants
 	/// <summary>
@@ -29,6 +31,11 @@ internal sealed class AuthenticatedHandler : DelegatingHandler
 	/// Gives and renews the access token.
 	/// </summary>
 	private readonly AccessTokenRefresher refresher;
+
+	/// <summary>
+	/// Tells when the session could not be ended.
+	/// </summary>
+	private readonly ILogger<AuthenticatedHandler> logger;
 	#endregion
 
 	#region Constructors
@@ -36,11 +43,14 @@ internal sealed class AuthenticatedHandler : DelegatingHandler
 	/// Initializes a new instance of the <see cref="AuthenticatedHandler"/> class.
 	/// </summary>
 	/// <param name="refresher">Gives and renews the access token.</param>
-	/// <exception cref="ArgumentNullException">Thrown when <paramref name="refresher"/> is <see langword="null"/>.</exception>
-	public AuthenticatedHandler(AccessTokenRefresher refresher)
+	/// <param name="logger">Tells when the session could not be ended.</param>
+	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+	public AuthenticatedHandler(AccessTokenRefresher refresher, ILogger<AuthenticatedHandler> logger)
 	{
 		ArgumentNullException.ThrowIfNull(refresher);
+		ArgumentNullException.ThrowIfNull(logger);
 		this.refresher = refresher;
+		this.logger = logger;
 	}
 	#endregion
 
@@ -71,11 +81,37 @@ internal sealed class AuthenticatedHandler : DelegatingHandler
 		}
 
 		retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", second.Value);
-		return await base.SendAsync(retry, cancellationToken).ConfigureAwait(false);
+		var retried = await base.SendAsync(retry, cancellationToken).ConfigureAwait(false);
+		if (retried.StatusCode == HttpStatusCode.Unauthorized)
+		{
+			// A token that was just refreshed is refused too: no refresh can fix this session, so the user signs in again (mandatory sign-in).
+			await EndSessionAsync(second.Value, cancellationToken).ConfigureAwait(false);
+		}
+
+		return retried;
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Ends the session after a refused fresh token. A secure storage that cannot be written is logged and the 401 is still returned, so
+	/// the caller sees the refusal and not an exception from the pipeline.
+	/// </summary>
+	/// <param name="refusedAccessToken">The access token the API refused.</param>
+	/// <param name="cancellationToken">Cancels the wait and the delete.</param>
+	/// <returns>A task that completes when the session ended or the failure was logged.</returns>
+	private async Task EndSessionAsync(string refusedAccessToken, CancellationToken cancellationToken)
+	{
+		try
+		{
+			await refresher.EndSessionAsync(refusedAccessToken, cancellationToken).ConfigureAwait(false);
+		}
+		catch (IOException exception)
+		{
+			LogSessionNotEnded(logger, exception);
+		}
+	}
+
 	/// <summary>
 	/// Answers a request that cannot be authenticated: a 401 when the user is signed out, an exception when the network failed.
 	/// </summary>
@@ -189,5 +225,15 @@ internal sealed class AuthenticatedHandler : DelegatingHandler
 
 		return copy;
 	}
+	#endregion
+
+	#region Logging
+	/// <summary>
+	/// Logs that the tokens refused by the API could not be deleted.
+	/// </summary>
+	/// <param name="logger">The logger.</param>
+	/// <param name="exception">The failure of the secure storage.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The session could not be ended after the API refused a fresh token; the 401 is returned.")]
+	private static partial void LogSessionNotEnded(ILogger logger, Exception exception);
 	#endregion
 }

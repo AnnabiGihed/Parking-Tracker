@@ -9,8 +9,6 @@
         }
         @if (!ViewModel.IsSignedIn)
         {
-            <p class="account-note">Developer build: sign in with Google against the API.</p>
-            <RadzenButton id="accountSignIn" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Text="Sign in with Google" Disabled="ViewModel.IsBusy" Click="OnSignInAsync" />
             @if (ViewModel.IsConfirmingLocalRemoval)
             {
                 <p id="accountLocalRemovalNote" class="account-note">@AccountViewModel.LocalRemovalNoteText</p>

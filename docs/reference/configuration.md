@@ -144,14 +144,17 @@ Android host; they are separate from the API settings above and contain no secre
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `GoogleWebClientId` | Production Web client ID for Release builds, development Web client ID for the others; `-p:GoogleWebClientId=...` overrides it | The Google Web client ID for Credential Manager; empty hides the account entry |
+| `GoogleWebClientId` | Production Web client ID for Release builds, development Web client ID for the others; `-p:GoogleWebClientId=...` overrides it | The Google Web client ID for Credential Manager; empty makes sign-in unavailable, and the sign-in screen says so |
 | `ApiBaseUrl` | `https://api.parking.pivotsoftwares.com/` | The account API base address, ending with a slash |
 
-Override either property with `-p:GoogleWebClientId=...` or `-p:ApiBaseUrl=...` on the Android build command. The API's
-`Authentication:Google:Audiences` must accept that Web client ID. Production sign-in remains deferred to stage S9;
-the map continues to work without signing in.
+The test-hooks APK that the emulator test installs is built with the development Web client ID, like pull request builds.
 
-The sheet offers Google sign-in, account details, sign-out and account deletion with confirmation. Access and refresh
+Override either property with `-p:GoogleWebClientId=...` or `-p:ApiBaseUrl=...` on the Android build command. The API's
+`Authentication:Google:Audiences` must accept that Web client ID. Sign-in is mandatory since stage S9: without a
+session the app shows only the sign-in screen, and an empty `GoogleWebClientId` leaves the phone unable to sign in.
+
+The sign-in screen offers Google sign-in. The account sheet offers account details, sign-out and account deletion
+with confirmation. Access and refresh
 tokens are saved in encrypted storage, with the refresh token written first. Requests refresh an expiring access token
 or retry once after a 401.
 A refused refresh clears the session; network and server failures keep it. Sign-out clears the phone's session even

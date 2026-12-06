@@ -139,6 +139,11 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	private readonly SemaphoreSlim gate = new(1, 1);
 
 	/// <summary>
+	/// The session tokens on the phone.
+	/// </summary>
+	private readonly ISessionTokenStore tokens;
+
+	/// <summary>
 	/// Whether an action of the user is running or waiting for the gate, so that a second tap on the same button does nothing.
 	/// </summary>
 	private bool isActionRunning;
@@ -162,8 +167,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// <param name="sync">Syncs the profile with the account.</param>
 	/// <param name="localProfile">Reads whether the phone holds any place, vehicle or card.</param>
 	/// <param name="clock">The clock of the bounded wait for the sync at sign-out.</param>
+	/// <param name="tokens">The session tokens on the phone, deleted locally when a rejected sign-in cannot be undone on the server.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public AccountViewModel(ISessionClient client, IGoogleSignIn google, ToastViewModel toast, IDeviceOwnerStore owner, LocalDataEraser eraser, OwnerVerification verification, IProfileSync sync, IProfileLocalStore localProfile, TimeProvider clock)
+	public AccountViewModel(ISessionClient client, IGoogleSignIn google, ToastViewModel toast, IDeviceOwnerStore owner, LocalDataEraser eraser, OwnerVerification verification, IProfileSync sync, IProfileLocalStore localProfile, TimeProvider clock, ISessionTokenStore tokens)
 	{
 		ArgumentNullException.ThrowIfNull(client);
 		ArgumentNullException.ThrowIfNull(google);
@@ -174,6 +180,7 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		ArgumentNullException.ThrowIfNull(sync);
 		ArgumentNullException.ThrowIfNull(localProfile);
 		ArgumentNullException.ThrowIfNull(clock);
+		ArgumentNullException.ThrowIfNull(tokens);
 		this.client = client;
 		this.google = google;
 		this.toast = toast;
@@ -183,6 +190,7 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		this.sync = sync;
 		this.localProfile = localProfile;
 		this.clock = clock;
+		this.tokens = tokens;
 	}
 	#endregion
 
@@ -268,6 +276,11 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// Gets the number of devices signed in to the account; empty while there is no account.
 	/// </summary>
 	public string ActiveSessionsText => Account is null ? string.Empty : Account.ActiveSessionCount.ToString(CultureInfo.InvariantCulture);
+
+	/// <summary>
+	/// Gets or sets a value indicating whether the last sign-in was undone because the owner of the phone's data could not be checked.
+	/// </summary>
+	private bool IsSignInRejected { get; set; }
 	#endregion
 
 	#region Public Methods
@@ -405,19 +418,26 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	{
 		return RunAsync(async token =>
 		{
-			var result = await client.SignInAsync(token).ConfigureAwait(false);
-			if (result.IsFailure)
+			var result = await SignInAndCheckOwnerAsync(token).ConfigureAwait(false);
+			if (result.IsFailure && !string.Equals(result.Error.Code, AccountErrors.OwnerUnknownCode, StringComparison.Ordinal))
 			{
 				Error = result.Error.Message;
-				return;
 			}
-
-			IsSignedIn = true;
-			IsWipePending = false;
-			IsConfirmingLocalRemoval = false;
-			await LoadAccountAsync(token).ConfigureAwait(false);
-			await CheckAccountAsync(freshSignIn: true, token).ConfigureAwait(false);
 		}, cancellationToken);
+	}
+
+	/// <summary>
+	/// Signs in with Google, reads the account and runs the owner check of the data on the phone, exactly as the account sheet does, and
+	/// returns the outcome as a result for the sign-in screen: the sign-in failure, or <see cref="AccountErrors.OwnerUnknownCode"/> when
+	/// the new account was signed out again because the owner could not be checked.
+	/// </summary>
+	/// <param name="cancellationToken">A token to cancel the operation.</param>
+	/// <returns>A task with the outcome; a success means the account is signed in (a decision about another account's data may still wait).</returns>
+	public async Task<Result> SignInWithOwnerCheckAsync(CancellationToken cancellationToken)
+	{
+		var outcome = Result.Failure(AccountErrors.Server());
+		await RunAsync(async token => outcome = await SignInAndCheckOwnerAsync(token).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+		return outcome;
 	}
 
 	/// <summary>
@@ -953,19 +973,77 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	}
 
 	/// <summary>
+	/// Signs in and runs the owner check; the one place where both the account sheet and the sign-in screen do it.
+	/// </summary>
+	/// <param name="cancellationToken">A token to cancel the operation.</param>
+	/// <returns>A task with the sign-in failure, the owner failure, or a success.</returns>
+	private async Task<Result> SignInAndCheckOwnerAsync(CancellationToken cancellationToken)
+	{
+		var result = await client.SignInAsync(cancellationToken).ConfigureAwait(false);
+		if (result.IsFailure)
+		{
+			return result;
+		}
+
+		IsSignedIn = true;
+		IsWipePending = false;
+		IsConfirmingLocalRemoval = false;
+		IsSignInRejected = false;
+		await LoadAccountAsync(cancellationToken).ConfigureAwait(false);
+		await CheckAccountAsync(freshSignIn: true, cancellationToken).ConfigureAwait(false);
+		return IsSignInRejected ? Result.Failure(AccountErrors.OwnerUnknown()) : Result.Success();
+	}
+
+	/// <summary>
 	/// Signs the account out again after a sign-in whose owner check failed, and says why.
 	/// </summary>
 	/// <param name="cancellationToken">A token to cancel the operation.</param>
 	/// <returns>A task that completes when the sign-out ended.</returns>
 	private async Task RejectUnboundSignInAsync(CancellationToken cancellationToken)
 	{
-		var result = await client.SignOutAsync(cancellationToken).ConfigureAwait(false);
-		if (result.IsSuccess)
+		IsSignInRejected = true;
+		if (await TrySignOutAsync(cancellationToken).ConfigureAwait(false) || await TryClearTokensAsync(cancellationToken).ConfigureAwait(false))
 		{
 			ShowSignedOut();
 		}
 
 		Error = OwnerUnknownText;
+	}
+
+	/// <summary>
+	/// Signs out on the server and the phone; a failure is not thrown, so that the local tokens can still be deleted.
+	/// </summary>
+	/// <param name="cancellationToken">A token to cancel the operation.</param>
+	/// <returns>A task with <see langword="true"/> when the sign-out worked.</returns>
+	private async Task<bool> TrySignOutAsync(CancellationToken cancellationToken)
+	{
+		try
+		{
+			var result = await client.SignOutAsync(cancellationToken).ConfigureAwait(false);
+			return result.IsSuccess;
+		}
+		catch (IOException)
+		{
+			return false;
+		}
+	}
+
+	/// <summary>
+	/// Deletes the session tokens on the phone, so that a rejected sign-in never leaves a session that the app treats as signed in.
+	/// </summary>
+	/// <param name="cancellationToken">A token to cancel the operation.</param>
+	/// <returns>A task with <see langword="true"/> when the tokens are gone.</returns>
+	private async Task<bool> TryClearTokensAsync(CancellationToken cancellationToken)
+	{
+		try
+		{
+			await tokens.ClearAsync(cancellationToken).ConfigureAwait(false);
+			return true;
+		}
+		catch (IOException)
+		{
+			return false;
+		}
 	}
 
 	/// <summary>

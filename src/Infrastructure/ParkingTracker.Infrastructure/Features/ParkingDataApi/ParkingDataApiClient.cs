@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Contracts.Features.ParkingData;
@@ -19,22 +21,23 @@ namespace ParkingTracker.Infrastructure.Features.ParkingDataApi;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The phone's adapter for the parking data endpoints (architecture 5.5 and 5.7): it implements the source ports of the
-///              decision engine over an HTTP client whose base address and bearer token the caller sets, and maps every answer
-///              back to the domain value objects. Data that is not fresh (a 503 with the problem type <c>parking-data-stale</c>,
-///              or any freshness entry that is not Fresh in a 200) is a <c>ParkingApi.Stale</c> failure; every other failure
-///              (network, timeout, 401, 413, 429, 5xx, an unreadable body) is <c>ParkingApi.Unavailable</c>. Failures are results,
-///              never exceptions, except a cancel by the caller.
+///              decision engine over a typed HTTP client whose base address and bearer token come from the account API settings and the
+///              <c>AuthenticatedHandler</c>, and maps every answer back to the domain value objects. Data that is not fresh is a
+///              <c>ParkingApi.Stale</c> failure: a 503 with the problem type <c>parking-data-stale</c>, a freshness entry that is not
+///              Fresh in a 200, or (5.7) an entry whose verification moment is older than the maximum age of its source by the phone's
+///              own clock, so that a server or a copy that is itself behind cannot pass old data as fresh. Every other failure (network,
+///              timeout, 401, 413, 429, 5xx, an unreadable body) is <c>ParkingApi.Unavailable</c>. Failures are results, never
+///              exceptions, except a cancel by the caller.
 ///
-///              City documents come from <c>official-lists/status</c>, read once and kept for the life of the client so that the
-///              header check and the download of one decision share one request (a failed read is not kept). A document in the answer has the headers the
-///              server stored and counts as a downloaded PDF, because the server only stores documents that were downloaded as a
-///              PDF (the check job must keep that rule); a document that is not in the answer is a 404 for the headers and a
-///              failure for the download.
+///              City documents come from <c>official-lists/status</c>, read on every call and never kept, because the lists change
+///              and the lifetime of this client is the host's choice. A document in the answer has the headers the server stored and
+///              counts as a downloaded PDF, because the server only stores documents that were downloaded as a PDF (the check job must
+///              keep that rule); a document that is not in the answer is a 404 for the headers and a failure for the download.
 ///
-///              Dormant: nothing registers this class and the phone's data source mode stays Upstream. The check of the
-///              verification moment against the phone's clock (5.7) belongs to stage S9 and is not done here.
+///              It is reached through the mode-switching clients of the ports, which pick it according to the data source mode of the
+///              server; the maille options are always read from the upstream services until the port carries the municipality.
 /// </summary>
-internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPointsClient, IParkingRulesClient, IMobilityLayersClient, ICityDocumentsClient, IDisposable
+internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPointsClient, IParkingRulesClient, IMobilityLayersClient, ICityDocumentsClient
 {
 	#region Constants
 	/// <summary>
@@ -70,32 +73,51 @@ internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPoi
 	private readonly HttpClient http;
 
 	/// <summary>
+	/// The configuration that holds the maximum age of each source.
+	/// </summary>
+	private readonly IClientConfigProvider config;
+
+	/// <summary>
+	/// The phone's clock, which the age of the data is measured against.
+	/// </summary>
+	private readonly TimeProvider clock;
+
+	/// <summary>
 	/// The code of the municipality whose maille options are listed, or <see langword="null"/> for none.
 	/// </summary>
 	private readonly string? municipality;
-
-	/// <summary>
-	/// Keeps one request for the official documents at a time.
-	/// </summary>
-	private readonly SemaphoreSlim documentsGate = new(1, 1);
-
-	/// <summary>
-	/// The answer about the official documents, once read.
-	/// </summary>
-	private Result<IReadOnlyList<OfficialDocumentResponse>>? documents;
 	#endregion
 
 	#region Constructors
 	/// <summary>
+	/// Initializes a new instance of the <see cref="ParkingDataApiClient"/> class for the dependency container.
+	/// </summary>
+	/// <param name="http">The HTTP client, whose base address and bearer token the host has set.</param>
+	/// <param name="config">The configuration that holds the maximum age of each source.</param>
+	/// <param name="clock">The phone's clock.</param>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	[ActivatorUtilitiesConstructor]
+	public ParkingDataApiClient(HttpClient http, IClientConfigProvider config, TimeProvider clock)
+		: this(http, config, clock, municipality: null)
+	{
+	}
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="ParkingDataApiClient"/> class.
 	/// </summary>
 	/// <param name="http">The HTTP client, whose base address and bearer token the caller has set.</param>
+	/// <param name="config">The configuration that holds the maximum age of each source.</param>
+	/// <param name="clock">The phone's clock.</param>
 	/// <param name="municipality">The code of the municipality the maille options are asked for (the endpoint needs one, the port gives none), or <see langword="null"/>.</param>
-	/// <exception cref="ArgumentNullException"><paramref name="http"/> is <see langword="null"/>.</exception>
-	public ParkingDataApiClient(HttpClient http, string? municipality = null)
+	/// <exception cref="ArgumentNullException">An argument other than <paramref name="municipality"/> is <see langword="null"/>.</exception>
+	public ParkingDataApiClient(HttpClient http, IClientConfigProvider config, TimeProvider clock, string? municipality)
 	{
 		ArgumentNullException.ThrowIfNull(http);
+		ArgumentNullException.ThrowIfNull(config);
+		ArgumentNullException.ThrowIfNull(clock);
 		this.http = http;
+		this.config = config;
+		this.clock = clock;
 		this.municipality = municipality;
 	}
 	#endregion
@@ -202,14 +224,6 @@ internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPoi
 	}
 	#endregion
 
-	#region IDisposable Implementation
-	/// <inheritdoc />
-	public void Dispose()
-	{
-		documentsGate.Dispose();
-	}
-	#endregion
-
 	#region Private Helpers
 	/// <summary>
 	/// Builds the route of an endpoint with its query.
@@ -261,36 +275,19 @@ internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPoi
 	}
 
 	/// <summary>
-	/// Reads the official documents and keeps the answer once it is a success.
+	/// Reads the official documents.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>The documents, or the failure of the request.</returns>
-	private async Task<Result<IReadOnlyList<OfficialDocumentResponse>>> GetDocumentsAsync(CancellationToken cancellationToken)
+	private Task<Result<IReadOnlyList<OfficialDocumentResponse>>> GetDocumentsAsync(CancellationToken cancellationToken)
 	{
-		await documentsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-		try
-		{
-			if (documents is not null)
-			{
-				return documents;
-			}
-
-			var current = await GetAsync(
-				Route("official-lists/status", string.Empty),
-				DocumentsWhat,
-				ParkingDataApiJsonContext.Default.OfficialListsStatusResponse,
-				answer => answer.Freshness,
-				answer => answer.Documents,
-				cancellationToken).ConfigureAwait(false);
-
-			// Only an answer is kept; a failure is asked again by the next call.
-			documents = current.IsSuccess ? current : null;
-			return current;
-		}
-		finally
-		{
-			_ = documentsGate.Release();
-		}
+		return GetAsync(
+			Route("official-lists/status", string.Empty),
+			DocumentsWhat,
+			ParkingDataApiJsonContext.Default.OfficialListsStatusResponse,
+			answer => answer.Freshness,
+			answer => answer.Documents,
+			cancellationToken);
 	}
 
 	/// <summary>
@@ -330,7 +327,7 @@ internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPoi
 
 			// The server always names the datasets it used, so an empty list is an answer that cannot be trusted as fresh.
 			var freshness = freshnessOf(answer);
-			return freshness.Count == 0 || freshness.Any(entry => !string.Equals(entry.Status, FreshStatus, StringComparison.Ordinal))
+			return freshness.Count == 0 || freshness.Any(entry => !IsFresh(entry))
 				? Result.Failure<TValue>(ParkingApiFailures.Stale(what))
 				: Result.Success(map(answer));
 		}
@@ -349,6 +346,29 @@ internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPoi
 		{
 			return Result.Failure<TValue>(ParkingApiFailures.BadResponse(what));
 		}
+	}
+
+	/// <summary>
+	/// Tells whether a dataset of an answer counts as fresh: the server says Fresh and, by the phone's own clock, its verification moment
+	/// is no older than the maximum age of its source (5.7). A source missing from the configuration in force takes the age of the
+	/// built-in default. A source that neither knows (one a newer server adds) has no age here, so only the server's word counts for it.
+	/// </summary>
+	/// <param name="entry">The freshness entry of the dataset.</param>
+	/// <returns><see langword="true"/> when the data may be used.</returns>
+	private bool IsFresh(FreshnessEntryResponse entry)
+	{
+		if (!string.Equals(entry.Status, FreshStatus, StringComparison.Ordinal) || entry.VerifiedAt is not { } verifiedAt)
+		{
+			return false;
+		}
+
+		if (!config.Current.MaximumAges.TryGetValue(entry.Source, out var maximumAge)
+			&& !ClientConfigSnapshot.Default.MaximumAges.TryGetValue(entry.Source, out maximumAge))
+		{
+			return true;
+		}
+
+		return clock.GetUtcNow() - verifiedAt <= maximumAge;
 	}
 
 	/// <summary>

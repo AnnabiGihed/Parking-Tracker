@@ -393,11 +393,11 @@ public sealed class SessionClientTests
 	}
 
 	/// <summary>
-	/// Verifies that a second 401 after the refresh is not retried again: the call fails as not signed in, the tokens stay and the refresh ran once.
+	/// Verifies that a second 401 after the refresh is not retried again: the call fails as not signed in, the refresh ran once and, because no refresh can fix the session, the tokens are deleted.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetMeAsync_StillRefusedAfterRefresh_ShouldStopAfterOneRetry()
+	public async Task GetMeAsync_StillRefusedAfterRefresh_ShouldStopAfterOneRetryAndDeleteTheTokens()
 	{
 		using var harness = Arrange(request => IsRoute(request, RefreshRoute) ? Session("access-2", "refresh-2") : Status(HttpStatusCode.Unauthorized));
 		harness.Store.Seed(Valid);
@@ -407,7 +407,8 @@ public sealed class SessionClientTests
 		result.Error.Code.Should().Be(AccountErrors.NotSignedInCode);
 		harness.CountOf("GET /api/v1/me").Should().Be(2);
 		harness.CountOf(RefreshRoute).Should().Be(1);
-		harness.Store.Current.Should().NotBeNull();
+		harness.Store.Current.Should().BeNull();
+		harness.Store.Clears.Should().Be(1);
 	}
 
 	/// <summary>

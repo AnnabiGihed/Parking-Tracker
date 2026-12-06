@@ -7,7 +7,8 @@
 //
 // The test APK is the Release build made with -p:EnableTestHooks=true: its web view can be inspected through the Chrome
 // DevTools Protocol, and window.ptTest (setCard, getCard, decide, freeSpots, officialList, platformStatus, screenState, startTimer, parseCardText)
-// calls the app's own C# code. It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
+// calls the app's own C# code. It also checks the mandatory sign-in and the data source mode of architecture 5.9 (seedSession, clearSession,
+// setClientConfig and dataSourceLog; the session is a dummy one, so the API refuses it and the fallback to upstream shows). It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
 // in the background and a timer reminder. See docs/architecture.md section 6.3.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -159,9 +160,20 @@ async function main() {
   report.aliveAfterLaunch = tryAdb(['shell', 'pidof', PKG]);
   stepTo('connect to WebView');
   await cdp();
-  stepTo('wait for the app');
-  await waitFor('!!window.ptTest && !!document.querySelector(\'.hero-title\')', 120000);
+  stepTo('sign-in screen');
+  // A fresh install has no session: the app asks to sign in before it shows anything else.
+  await waitFor('!!window.ptTest && !!document.querySelector(\'#signInScreen, .hero-title\')', 120000);
   check('App runs in the .NET MAUI web view with the test hooks', await evaluate('!!window.ptTest && typeof window.ptTest.decide === \'function\''));
+  check('Without a session the sign-in screen is shown', await evaluate(`!!document.querySelector('#signInScreen #signInButton') && !document.querySelector('.hero-title')`));
+  screenshot('sign-in');
+
+  stepTo('seed a session');
+  // The dummy session stands in for a Google sign-in, which an emulator cannot do. The data source stays Upstream and pinned, so the
+  // background refresh of the configuration does not ask the server with the dummy token (which would end the session).
+  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  await evaluate('ptTest.seedSession().then(() => true)');
+  const shown = await waitFor('!!window.ptTest && !!document.querySelector(\'.hero-title\')', 120000);
+  check('With a session the app opens on its main screen', !!shown && await evaluate(`!document.querySelector('#signInScreen')`));
 
   stepTo('add test card');
   await evaluate(`ptTest.setCard(${JSON.stringify(JSON.stringify(TEST_CARD))}).then(() => true)`);
@@ -270,6 +282,35 @@ async function main() {
   check('Timer reminder shown at the end of the timer', !!reminder, reminder || 'no reminder after 2.5 minutes');
   tryAdb(['shell', 'am', 'start', '-n', ACTIVITY]);
   await sleep(2000);
+
+  stepTo('data source fallback');
+  // Mode ApiWithUpstreamFallback with the dummy session: the API answers 401, the whole check is rerun on upstream, and the answer is the same.
+  await evaluate(`ptTest.setClientConfig({ mode: 'ApiWithUpstreamFallback', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  const viaFallback = await withSourceRetry('answer through the fallback', () => evaluate(`ptTest.decide(${HOME.lat}, ${HOME.lon}, 5)`),
+    (x) => x?.error || isSourceTimeout(x?.detail));
+  report.scenarios['fallback'] = viaFallback;
+  const sourceLog = (await evaluate('ptTest.dataSourceLog()')) || [];
+  report.dataSourceLog = sourceLog;
+  check('The API refuses the dummy session and the answer at Avenue Louise 216 still comes, from upstream',
+    HOME.expect.includes(viaFallback?.title) && viaFallback?.title === report.scenarios[HOME.name]?.title && viaFallback?.detail === report.scenarios[HOME.name]?.detail,
+    `${viaFallback?.title} — ${viaFallback?.detail}`);
+  check('The data source log shows the fallback to upstream', sourceLog.some((e) => /^fallback /.test(e)) && sourceLog[sourceLog.length - 1] === 'upstream', JSON.stringify(sourceLog.slice(-4)));
+  // The refused session may have been ended (a 401 that a refresh cannot fix); a session is seeded again whatever happened.
+  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  await evaluate('ptTest.seedSession().then(() => true)');
+  await waitFor('!!document.querySelector(\'.hero-title\')', 60000);
+
+  stepTo('update required');
+  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '99.0.0' }).then(() => true)`);
+  const updateScreen = await waitFor(`!!document.querySelector('#updateRequiredScreen #updateRequiredButton') && !document.querySelector('.hero-title')`, 30000);
+  check('A minimum version above the app shows the update screen', !!updateScreen);
+  screenshot('update-required');
+  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  check('The app opens again when the minimum is no longer above it', !!(await waitFor('!!document.querySelector(\'.hero-title\')', 30000)));
+
+  stepTo('sign out');
+  await evaluate('ptTest.clearSession().then(() => true)');
+  check('Clearing the session returns to the sign-in screen', !!(await waitFor('!!document.querySelector(\'#signInScreen\')', 30000)));
 
   stepTo('errors');
   const exceptions = logs.filter((l) => l.startsWith('EXCEPTION'));

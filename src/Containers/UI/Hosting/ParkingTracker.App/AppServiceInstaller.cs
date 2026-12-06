@@ -11,6 +11,7 @@ using ParkingTracker.App.Features.Shared;
 using ParkingTracker.App.Features.SpotDecisions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Cards.Abstractions;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingSessions.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
@@ -29,6 +30,7 @@ using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using Pivot.Framework.Tools.DependencyInjection.Abstractions;
 #if TEST_HOOKS
+using ParkingTracker.App.Features.Shared.TestHooks;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
 #endif
 
@@ -39,7 +41,8 @@ namespace ParkingTracker.App;
 /// Date        : 11-2026
 /// Purpose     : Registers what only the phone can provide: the implementations of the device ports of the Application layer
 ///              (position, permissions, links, card photo text, connection, saved settings, notifications, alarms, the background service of the
-///              parking alerts, whether the app is on screen, Google sign-in and the stored session tokens) and the helpers that join phone events to the view models. They are
+///              parking alerts, whether the app is on screen, Google sign-in, the stored session tokens, the app version and the kept
+///              client configuration) and the helpers that join phone events to the view models. They are
 ///              registered by hand, not by convention, because each one is tied to the platform.
 /// </summary>
 public sealed class AppServiceInstaller : IServiceInstaller
@@ -69,6 +72,9 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		// Scoped like the view models it reads, so that the hooks see the same card line the screen shows.
 		services.AddScoped<TestHookService>();
 		services.AddSingleton<ParkingDetectionHooks>();
+
+		// The session and data source hooks; their names exist only in a build made with the test hooks.
+		services.AddSingleton<SessionTestHooks>();
 #endif
 	}
 	#endregion
@@ -216,6 +222,11 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		services.AddSingleton<IGoogleSignIn>(provider => new AndroidGoogleSignIn(
 			SignInConfiguration.GoogleWebClientId,
 			provider.GetRequiredService<ILogger<AndroidGoogleSignIn>>()));
+
+		// What the data source mode needs from the phone: the version of the app, which the minimum version of the server is compared
+		// with, and the preferences, where the last answer of the server is kept for an offline start.
+		services.AddSingleton<IAppVersion, MauiAppVersion>();
+		services.AddSingleton<IClientConfigCache>(_ => new PreferencesClientConfigCache(new PreferencesValueStorage()));
 	}
 
 	/// <summary>

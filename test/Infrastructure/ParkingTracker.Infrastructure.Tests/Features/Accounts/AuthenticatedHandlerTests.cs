@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Infrastructure.Features.Accounts;
@@ -107,7 +108,7 @@ public sealed class AuthenticatedHandlerTests
 			services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = apiHandler));
 			provider = services.BuildServiceProvider(validateScopes: true);
 			Store.Seed(new SessionTokens("access-1", Start.AddMinutes(10), "refresh-1"));
-			var handler = new AuthenticatedHandler(provider.GetRequiredService<AccessTokenRefresher>()) { InnerHandler = new StubHttpMessageHandler(server) };
+			var handler = new AuthenticatedHandler(provider.GetRequiredService<AccessTokenRefresher>(), NullLogger<AuthenticatedHandler>.Instance) { InnerHandler = new StubHttpMessageHandler(server) };
 			Client = new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") };
 		}
 		#endregion
@@ -310,6 +311,60 @@ public sealed class AuthenticatedHandlerTests
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 		harness.CountOf(RefreshRoute).Should().Be(1);
 		harness.CountOf($"PUT {ProfileRoute}").Should().Be(2);
+	}
+
+	/// <summary>
+	/// Verifies that a token the API refuses right after a refresh ends the session: no refresh can fix it, so the tokens are deleted and
+	/// the app asks for a sign-in.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SendAsync_RefusedAgainAfterRefresh_ShouldDeleteTheTokens()
+	{
+		using var harness = new Harness(RefuseEveryToken);
+		using var request = new HttpRequestMessage(HttpMethod.Get, ProfileRoute);
+
+		using var response = await harness.Client.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+		harness.Store.Current.Should().BeNull();
+		harness.Store.Clears.Should().Be(1);
+	}
+
+	/// <summary>
+	/// Verifies that a secure storage that cannot delete the tokens does not turn the 401 into an exception.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SendAsync_RefusedAgainAndTheStorageFails_ShouldStillReturnTheUnauthorizedAnswer()
+	{
+		using var harness = new Harness(RefuseEveryToken);
+		harness.Store.FailClears = true;
+		using var request = new HttpRequestMessage(HttpMethod.Get, ProfileRoute);
+
+		using var response = await harness.Client.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+		harness.Store.Current.Should().NotBeNull();
+	}
+
+	/// <summary>
+	/// Verifies that the session is not deleted when another caller has already replaced the refused token, because that session may be fine.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task EndSessionAsync_WhenAnotherTokenWasSavedMeanwhile_ShouldKeepTheTokens()
+	{
+		var store = new InMemorySessionTokenStore();
+		store.Seed(new SessionTokens("access-new", Start.AddMinutes(10), "refresh-new"));
+		using var services = new ServiceCollection().AddHttpClient().BuildServiceProvider();
+		using var refresher = new AccessTokenRefresher(services.GetRequiredService<IHttpClientFactory>(), store, new FakeTimeProvider(Start));
+
+		await refresher.EndSessionAsync("access-old", CancellationToken.None);
+		store.Current.Should().NotBeNull();
+
+		await refresher.EndSessionAsync("access-new", CancellationToken.None);
+		store.Current.Should().BeNull();
 	}
 	#endregion
 

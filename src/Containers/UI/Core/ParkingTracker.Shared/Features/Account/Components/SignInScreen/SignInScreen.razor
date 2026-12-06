@@ -1,0 +1,15 @@
+@namespace ParkingTracker.Shared.Features.Account.Components
+@inherits ViewModelComponent<SignInViewModel>
+<div id="signInScreen" class="sign-in">
+    <RadzenStack class="sign-in-body" Gap="1rem" AlignItems="AlignItems.Stretch">
+        <div class="welcome-logo"><Icon Name="parking" /></div>
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" class="welcome-title">@SignInViewModel.AppName</RadzenText>
+        <RadzenText id="signInReason" TextStyle="TextStyle.Body1" TagName="TagName.P" class="muted">@SignInViewModel.ReasonText</RadzenText>
+        @if (ViewModel.Failure != SignInFailure.None)
+        {
+            <RadzenAlert id="signInError" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.Message</RadzenAlert>
+        }
+        <RadzenButton id="signInButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="welcome-button" Text="@ViewModel.ButtonText" Disabled="ViewModel.IsBusy" Click="OnSignInAsync" />
+        <RadzenButton id="signInPrivacy" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="welcome-button" Text="Privacy notice" Click="OnPrivacyAsync" />
+    </RadzenStack>
+</div>

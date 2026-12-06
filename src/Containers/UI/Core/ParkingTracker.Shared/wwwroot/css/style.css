@@ -275,6 +275,10 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
 .perm-box .perm-title .ic { color: var(--brand); }
 .welcome-button { width: 100%; }
 
+/* sign-in and update screens: they replace the map, so they fill the screen and scroll when the keyboard or a large font needs it */
+.sign-in { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; background: var(--bg); color: var(--fg); }
+.sign-in-body { width: 100%; max-width: 420px; }
+
 /* map markers */
 .me-dot { width: 18px; height: 18px; border-radius: 50%; background: #1d4ed8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29, 78, 216, .2), 0 1px 4px rgba(0,0,0,.4); }
 .pin-marker { color: var(--pay); filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }

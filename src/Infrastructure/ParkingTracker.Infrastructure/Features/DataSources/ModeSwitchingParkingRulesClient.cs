@@ -1,0 +1,58 @@
+using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
+using Pivot.Framework.Domain.Shared;
+
+namespace ParkingTracker.Infrastructure.Features.DataSources;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : The <see cref="IParkingRulesClient"/> that the decision engine uses on the phone: it hands each call to the upstream client or to the
+///              parking data API client according to the data source mode and the decision that is running (see <see cref="DataSourceRouter"/>).
+/// </summary>
+internal sealed class ModeSwitchingParkingRulesClient : IParkingRulesClient
+{
+	#region Fields
+	/// <summary>
+	/// The client of the live upstream services.
+	/// </summary>
+	private readonly IParkingRulesClient upstream;
+
+	/// <summary>
+	/// The client of the parking data API.
+	/// </summary>
+	private readonly IParkingRulesClient api;
+
+	/// <summary>
+	/// Picks the path of each call.
+	/// </summary>
+	private readonly DataSourceRouter router;
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="ModeSwitchingParkingRulesClient"/> class.
+	/// </summary>
+	/// <param name="upstream">The client of the live upstream services.</param>
+	/// <param name="api">The client of the parking data API.</param>
+	/// <param name="router">Picks the path of each call.</param>
+	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+	public ModeSwitchingParkingRulesClient(IParkingRulesClient upstream, IParkingRulesClient api, DataSourceRouter router)
+	{
+		ArgumentNullException.ThrowIfNull(upstream);
+		ArgumentNullException.ThrowIfNull(api);
+		ArgumentNullException.ThrowIfNull(router);
+		this.upstream = upstream;
+		this.api = api;
+		this.router = router;
+	}
+	#endregion
+
+	#region IParkingRulesClient Implementation
+	/// <inheritdoc />
+	public Task<Result<IReadOnlyDictionary<string, ParkingRule>>> GetRulesAsync(string? code, DateTimeOffset now, CancellationToken cancellationToken)
+	{
+		return router.RouteAsync(() => upstream.GetRulesAsync(code, now, cancellationToken), () => api.GetRulesAsync(code, now, cancellationToken));
+	}
+	#endregion
+}

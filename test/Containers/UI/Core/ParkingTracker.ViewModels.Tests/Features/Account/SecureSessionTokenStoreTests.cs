@@ -99,6 +99,26 @@ public sealed class SecureSessionTokenStoreTests
 	}
 	#endregion
 
+	#region Session Changed Tests
+	/// <summary>
+	/// Verifies that saving and clearing each announce a change, and that a handler that throws neither stops the others nor the save.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SessionChanged_ShouldBeRaisedAfterSaveAndClear_EvenWhenAHandlerThrows()
+	{
+		var store = new SecureSessionTokenStore(new InMemoryKeyValueStorage());
+		var raised = 0;
+		store.SessionChanged += (_, _) => throw new InvalidOperationException("broken handler");
+		store.SessionChanged += (_, _) => raised++;
+
+		await store.SaveAsync(Tokens);
+		await store.ClearAsync();
+
+		raised.Should().Be(2);
+	}
+	#endregion
+
 	#region Cancellation Tests
 	/// <summary>
 	/// Verifies that a canceled read does not access secure storage.

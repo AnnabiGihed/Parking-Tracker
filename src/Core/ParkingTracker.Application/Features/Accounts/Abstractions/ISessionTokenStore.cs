@@ -32,4 +32,12 @@ public interface ISessionTokenStore
 	/// <returns>A task that completes when the tokens are gone.</returns>
 	Task ClearAsync(CancellationToken cancellationToken = default);
 	#endregion
+
+	#region Events
+	/// <summary>
+	/// Occurs after the tokens were saved or deleted, so that the shell of the app can show the sign-in screen or the map. It can be
+	/// raised from any thread, and a handler that fails does not stop the save or the delete.
+	/// </summary>
+	event EventHandler? SessionChanged;
+	#endregion
 }

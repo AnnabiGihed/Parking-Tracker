@@ -57,9 +57,11 @@ internal sealed class ApiModeHarness : IAsyncDisposable
 		Data = data;
 		this.api = api;
 		this.http = http;
-		Sources = new ParkingDataApiClient(http);
 		var zone = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "Romance Standard Time" : "Europe/Brussels");
 		Clock = new FixedTimeProvider(scenario.Clock, zone);
+
+		// The phone checks the age of the data by its own clock (5.7), which here is the recorded moment the data was published at.
+		Sources = new ParkingDataApiClient(http, new DefaultClientConfigProvider(), Clock);
 		Checker = new OfficialListChecker(Sources);
 		Contexts = new DecisionContextFactory(new StaticSettingsStore(scenario.Card), new ReferenceDataProvider(), Checker);
 	}
@@ -142,7 +144,6 @@ internal sealed class ApiModeHarness : IAsyncDisposable
 	public async ValueTask DisposeAsync()
 	{
 		Checker.Dispose();
-		Sources.Dispose();
 		http.Dispose();
 		await api.DisposeAsync().ConfigureAwait(false);
 	}

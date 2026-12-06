@@ -57,6 +57,7 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<IProfileSync>(provider => provider.GetRequiredService<ProfileSyncService>());
 		services.AddScoped<ProfileSyncTrigger>();
 		services.AddScoped<AccountViewModel>();
+		services.AddScoped<SignInViewModel>();
 		services.AddScoped<MenuViewModel>();
 		services.AddScoped<ParkedOnScreenResponder>();
 		services.AddScoped<MapLayersViewModel>();
