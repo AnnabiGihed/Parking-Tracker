@@ -23,6 +23,10 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `Profiles:Keys:Current` | none | yes | Base64 of 32 random bytes, the AES-256-GCM key that encrypts the stored account profiles (ADR-0032); outside Development it is required; losing it makes every stored profile unreadable, so the owner keeps a copy |
 | `Profiles:Keys:Previous` | empty | yes | The profile key of the rotation before, used to decrypt only; empty when there is none. The provisioning script creates it empty and has no rotation of the profile key yet |
 | `Admin:Subjects` | empty | yes | The Google `sub` of each admin, one per line (the server's `admin_subjects` file); hashed with the subject hash key when the API starts, so a change needs a restart of the API. Empty means nobody is an admin; the admin endpoints answer `403` (ADR-0037) |
+| `ClientConfig:DataSourceMode` | `Upstream` | no | The data source mode `GET /api/v1/client-config` gives every account that is not on the admin allow-list: `Upstream`, `ApiWithUpstreamFallback` or `Api`; any other value stops the start (ADR-0039) |
+| `ClientConfig:OwnerDataSourceMode` | `Upstream` | no | The data source mode of the accounts on the admin allow-list (`Admin:Subjects`); the same three values. Switch it to `ApiWithUpstreamFallback` after the shadow comparison passes (runbook, "Switch the data source mode") |
+| `ClientConfig:MinimumAppVersion` | `0.0.0`; `1.0.0` in `appsettings.Production.json` | no | The oldest app version that may run, as `major.minor.build`, served to the phone. Raise it only after the release is published; a value above `LatestAppVersion` stops the start |
+| `ClientConfig:LatestAppVersion` | `0.0.0`; the current release in `appsettings.Production.json` | no | The newest published app version, as `major.minor.build`. It only guards the minimum: set it to the release when it is published |
 
 ## Jobs host (`ParkingTracker.RefreshJobs`)
 

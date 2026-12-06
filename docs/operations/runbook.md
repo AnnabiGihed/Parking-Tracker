@@ -377,6 +377,28 @@ new sign-in no longer gets the admin role. Confirm with `docker compose logs api
 `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` that it is ready. Keep the
 file mode 0400 and owner 1654.
 
+### Switch the data source mode
+
+`GET /api/v1/client-config` gives each phone its data source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`). The
+accounts on the admin allow-list (see above) get `ClientConfig:OwnerDataSourceMode`, every other account gets
+`ClientConfig:DataSourceMode`; both are `Upstream` until you change them (ADR-0039). Switch the owner's account only after
+the shadow comparison passes. Either way, `api` must restart; the phones read the new value the next time they refresh
+their configuration.
+
+1. Edit `ClientConfig` in `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, open a pull request
+   and merge it; the deployment restarts `api`. Or, for a switch without a merge, add the override under `environment:`
+   of the `api` service in `deploy/compose.yaml` on the server, for example
+   `ClientConfig__OwnerDataSourceMode: ApiWithUpstreamFallback`, and run `docker compose up -d api`.
+2. Confirm that `api` started: `docker compose logs api` shows no options validation error, and
+   `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` answers `200`.
+   A value that is not one of the three modes, a version that is not `major.minor.build` or a minimum above the latest
+   version stops the start.
+3. To go back, set the value to `Upstream` the same way. No release is needed.
+
+`ClientConfig:MinimumAppVersion` locks every older phone out of the app. Raise it only after the release it names is
+published (the GitHub release exists and the APK can be installed), and raise `LatestAppVersion` to that release first or
+in the same change, because the API refuses a minimum above the latest version.
+
 ### Change a schedule
 
 `PUT /api/v1/admin/areas/{code}/schedules/{job}` stores a cron expression, read in Brussels time, and whether the job is
