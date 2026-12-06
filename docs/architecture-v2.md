@@ -1631,6 +1631,68 @@ How the phone applies this (S9, pull request 2):
 - **Test hooks.** The emulator build adds `ptTest.seedSession`, `clearSession`, `setClientConfig` and `dataSourceLog`.
   They exist only in that build; CI fails a Release build whose assemblies contain them.
 
+### 5.10 Vehicle catalogue and the account vehicle
+
+Proposed in [ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md);
+nothing here is built. The EEA column codes, paging and dataset licence are not verified yet
+(the EEA services were down on 2026-12-06) and are checked before the code starts.
+
+**Catalogue snapshots.** Three new sources on the `region` area, on the pipeline of
+[ADR-0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md): `VehicleRegistrations`
+(11, aggregated EEA rows read from Discodata, EU-wide, 2010 to the latest year), `EvSpecifications` (12, the Open EV
+Data file pinned to a commit, frozen at April 2025) and `VehicleCatalogue` (13, the variants the API reads). A variant
+id is `v1-` plus a hash of its key, so a saved choice survives every refresh. A make or model needs at least 10
+registrations. `FuelType` gains `Hydrogen` and `FlexFuel`. The freshness policy allows 45 days; a stale catalogue is
+served with its `asOf` and never answers `503`.
+
+**Job.** `refresh:vehicle-catalogue`, monthly on the 2nd at 06:15, outside the refresh window. Three steps, each a
+publication of its own: the Open EV Data file, the EEA registrations, then the derived catalogue, only when both inputs
+are published or unchanged. The usual guard, approval and cleanup apply. It has its own dead-man ping secret.
+
+**Tables.** Migration `AddVehicleCatalogue`: `vehicle_registrations`, `ev_specifications` and `catalogue_variants`,
+all keyed `(SnapshotId, Ordinal)` as in 5.4, and `account_vehicles` (account id, revision, key id, encrypted payload,
+day of the last update). `pt_jobs` may insert the snapshot rows; `pt_api` may read them and change `account_vehicles`.
+
+**API routes.** All need a sign-in. The catalogue routes use the `data` rate limit, with `ETag` and `private,
+max-age=3600`:
+
+| Method and route | Answer |
+| --- | --- |
+| `GET /vehicle-catalogue` | The catalogue version and the attribution text |
+| `GET /vehicle-catalogue/makes` | The makes |
+| `GET /vehicle-catalogue/makes/{makeCode}/models` | The models of a make |
+| `GET /vehicle-catalogue/makes/{makeCode}/models/{modelKey}/variants` | The variants of a model |
+| `GET /vehicle-catalogue/variants/{variantId}` | One variant in full |
+| `GET`, `PUT`, `DELETE /me/vehicle` | The account vehicle, on the `profile` rate limit |
+
+`/me/vehicle` follows `/me/profile` (5.5): a strong `ETag` that is the revision, `If-Match` or `If-None-Match: *` on
+`PUT`, `If-Match` on `DELETE`, `428` without a precondition and `412` on a stale revision.
+
+**Account vehicle.** The vehicle leaves the profile document and the phone. It is encrypted on the server like the
+profile ([ADR-0032](adr/0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md)), with the profile
+key and an associated-data purpose of its own, and is erased with the account. It adds the catalogue variant id and the
+AC and DC maximum power. The first access migrates the vehicle section of the profile; `PUT /me/profile` then keeps the
+stored vehicle and ignores the client's. A user's Euro class is a hint from the first registration year that the user
+confirms.
+
+**Phone flow.** The Vehicle screen loads the vehicle when it opens, needs the network and keeps nothing on disk. The
+user picks the make, then the model and variant from the API (or "Not in the list"), checks the prefilled energy,
+battery and charging, and saves. An existing local vehicle is moved to the server once; a later release drops the
+`vehicles` table. A feature that reads the vehicle may keep it in memory for the app session. `minimumAppVersion` is
+raised only after the release is published.
+
+**Delivery.** Every merge to `main` deploys, so each pull request leaves production consistent on its own.
+
+| # | Pull request | Content |
+| --- | --- | --- |
+| 1 | Design | ADR-0042, this section, the Vehicle screen in `ui-design.md`, `THIRD-PARTY-NOTICES.md`; the EEA checks |
+| 2 | Domain | Source and job members, make and variant value objects, Euro hint, the builder, `vehicle-makes.json`, parsers |
+| 3 | Job | Migration, grants, stagers, the job, schedule, freshness, alert, memory test |
+| 4 | Catalogue API | Routes, contracts, OpenAPI snapshot |
+| 5 | Account vehicle API | `account_vehicles`, cipher purpose, `/me/vehicle`, legacy migration, erasure |
+| 6 | Phone | API store and catalogue client, the new Vehicle flow, the one-time move, profile sync without the vehicle |
+| 7 | Cleanup | After the release and the raised `minimumAppVersion`: drop the `vehicles` table and the old make list |
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -2017,6 +2079,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0036](adr/0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) (Accepted, 2026-12-04) | Host firewall rules on the `pt-egress` bridge only: HTTPS to public addresses and DNS; the host, other apps and private ranges dropped | Lateral movement from the jobs host on a shared server |
 | [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Accepted, 2026-12-04) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check (its shared audience is superseded by ADR-0038: an admin session starts only from the admin client) | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
 | [0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) (Proposed, 2026-12-06) | Answer-first screens: a verdict banner, a bottom tab bar (Here, Car, Places, Account) over the one kept map, sheets instead of dialogs, one set of design tokens; supersedes ADR-0030's side menu | The owner's request for a more professional and easier UI; the answer read at a glance from a car |
+| [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Proposed, 2026-12-06) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
 
 ## 9. Staged plan
 
@@ -2038,6 +2101,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only. Progress: pull request 1 adds `GET /api/v1/client-config` with the settings `ClientConfig:*` (modes, minimum and latest app version, checked at start), the owner mode for the accounts on the admin allow-list through one shared check (ADR-0039, proposed) and the runbook section "Switch the data source mode"; pull request 2 is the phone release: mandatory sign-in, the data source mode with the fallback of 5.9, the update screen and the emulator scenarios (in review) | Emulator scenarios green; one week of owner use without a wrong answer |
 | S10 | `ApiWithUpstreamFallback` for everyone. **Blocked by Q1** | Q1 answered yes; mode switched through `client-config` |
 | S11 | Bundle endpoint, reference data served with versions, decision on retiring the upstream fallback (new ADR) | ADR accepted |
+| S12 | Vehicle catalogue and the account vehicle ([ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md), proposed), in seven pull requests: design, domain, job, catalogue API, account vehicle API, phone, cleanup (5.10). The server pull requests deploy before the phone release | Every pull request merged; the cleanup only after the release and the raised `minimumAppVersion` |
 
 **S3 budget spike (done 2026-11-18).** The `budget-spike.yml` workflow (manual run: Actions, S3 budget spike, or
 `gh workflow run budget-spike.yml --ref <branch>`) builds the Release APK three times, with `-p:IncludeDeviceDatabase=`

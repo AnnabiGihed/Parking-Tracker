@@ -109,6 +109,9 @@ Tick it in the card form if your card has it. Ask the City if you are not sure.
 | Address suggestions | **Photon** (komoot), asked directly by the app | while you type (3 characters or more, after a short pause) |
 | Where you are | phone GPS (Google Play services fused location), high accuracy, no cached fixes | continuously; re-checked every 8 m or 30 s |
 
+Planned (ADR-0042): vehicle data (makes, models, battery and charging) will come from the
+European Environment Agency and Open EV Data; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 The app calls these services directly from the phone; there is no proxy. Nothing is stored between checks. No
 internet, no answer from one of the sources, GPS worse than ±25 m or a fix older than 15 s gives **CAN'T VERIFY**
 instead of FREE/PAY. Public holidays are computed (1 Jan, Easter Monday, 1 May, Ascension, Whit Monday, 21 Jul,
