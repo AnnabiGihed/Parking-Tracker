@@ -12,6 +12,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- `GET /api/v1/client-config` (stage S9, pull request 1), the configuration of the phone for a signed-in user: the data
+  source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`), the minimum app version and the maximum age in seconds of
+  each source, from the freshness policy. An account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every
+  other account, also an unknown one, gets `ClientConfig:DataSourceMode`; both are `Upstream`, so no phone changes yet.
+  The settings `ClientConfig:*` are checked at start (a wrong mode, an unparseable version or a minimum above the latest
+  version stops the API), the answer is `Cache-Control: private, no-cache` with `Vary: Authorization`, and the
+  allow-list rules are now one shared check. ADR-0039 (proposed), the configuration reference and the runbook section
+  "Switch the data source mode" describe it.
 - The admin web app (stage S8), `ParkingTracker.AdminWeb`, a Blazor Server site with Radzen at
   `admin.parking.pivotsoftwares.com`. The owner signs in with Google; only an account on the allow-list gets in, and the
   session lives on the server for at most 8 hours. It shows the data freshness of every area, the open alerts (also as a

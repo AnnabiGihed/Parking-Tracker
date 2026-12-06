@@ -40,3 +40,4 @@
 | 36 | [Restrict the egress network with host firewall rules that match only its own bridge](0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) | Accepted |
 | 37 | [Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role](0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) | Accepted; the shared-audience part is superseded by [ADR-0038](0038-start-admin-sessions-only-from-the-admin-client.md) |
 | 38 | [Start admin sessions only from the admin client](0038-start-admin-sessions-only-from-the-admin-client.md) | Accepted |
+| 39 | [Give the owner data source mode to the admin allow-list](0039-give-the-owner-data-source-mode-to-the-admin-allow-list.md) | Proposed |

@@ -1202,6 +1202,61 @@
         ]
       }
     },
+    "/api/v1/client-config": {
+      "get": {
+        "tags": [
+          "Client configuration"
+        ],
+        "summary": "Get the configuration of the phone",
+        "description": "Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version and the maximum age in seconds of each source. The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getClientConfig",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientConfigResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/freshness": {
       "get": {
         "tags": [
@@ -3387,6 +3442,30 @@
           ]
         }
       },
+      "ClientConfigResponse": {
+        "required": [
+          "dataSourceMode",
+          "maximumAges",
+          "minimumAppVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "dataSourceMode": {
+            "type": "string"
+          },
+          "minimumAppVersion": {
+            "type": "string"
+          },
+          "maximumAges": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "CreateSessionRequest": {
         "required": [
           "idToken"
@@ -5030,6 +5109,9 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Client configuration"
     },
     {
       "name": "Parking data"

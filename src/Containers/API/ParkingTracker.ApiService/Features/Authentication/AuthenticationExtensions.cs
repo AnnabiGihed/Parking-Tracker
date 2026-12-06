@@ -60,6 +60,7 @@ public static class AuthenticationExtensions
 				.RequireRole(AccessTokenIssuer.AdminRole)
 				.AddRequirements(new AdminAllowListRequirement()));
 		});
+		_ = services.AddScoped<AdminAllowListCheck>();
 		_ = services.AddScoped<IAuthorizationHandler, AdminAllowListHandler>();
 		_ = services.AddHttpContextAccessor();
 		_ = services.AddScoped<AccountCurrentUser>();

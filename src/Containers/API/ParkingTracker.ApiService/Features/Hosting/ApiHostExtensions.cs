@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using ParkingTracker.ApiService.Features.Authentication;
+using ParkingTracker.ApiService.Features.ClientConfig;
 using ParkingTracker.ApiService.Features.Health;
 using ParkingTracker.ApiService.Features.OpenApi;
 using ParkingTracker.ApiService.Features.Profiles;
@@ -83,6 +84,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddParkingDataIdempotentCommands();
 		_ = builder.Services.AddParkingAuthentication(builder.Configuration);
 		_ = builder.Services.AddParkingProfiles(builder.Configuration);
+		_ = builder.Services.AddParkingClientConfig(builder.Configuration);
 		_ = builder.Services.AddPivotApiVersioning();
 		_ = builder.Services.AddControllers();
 		_ = builder.Services.AddSwaggerGen(ConfigureOpenApi);
