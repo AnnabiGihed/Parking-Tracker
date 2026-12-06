@@ -311,6 +311,13 @@ async function main() {
   stepTo('sign out');
   await evaluate('ptTest.clearSession().then(() => true)');
   check('Clearing the session returns to the sign-in screen', !!(await waitFor('!!document.querySelector(\'#signInScreen\')', 30000)));
+  // The map is now removed while the app runs. A zoom timer or canvas frame Leaflet still has queued must then do nothing
+  // (map.js guards both); without the guard each call below throws, as a late callback would.
+  const lateCallbacks = await evaluate(`(() => {
+    const quiet = (call) => { try { call(); return 'ok'; } catch (e) { return String(e); } };
+    return [quiet(() => L.Map.prototype._onZoomTransitionEnd.call({ _animatingZoom: true })), quiet(() => L.canvas()._redraw())].join(', ');
+  })()`);
+  check('A late Leaflet callback after the map is removed does nothing', lateCallbacks === 'ok, ok', lateCallbacks);
 
   stepTo('errors');
   const exceptions = logs.filter((l) => l.startsWith('EXCEPTION'));

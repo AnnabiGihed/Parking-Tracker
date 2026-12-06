@@ -73,6 +73,23 @@ async function ensureLeaflet() {
   loadStyle(`${ROOT}lib/leaflet/leaflet.css`);
   await loadScript(`${ROOT}lib/leaflet/leaflet.js`);
   L = window.L;
+  guardTeardown();
+}
+
+/**
+ * Leaflet 1.9.4 finishes a zoom animation from a timer and redraws the canvas from an animation frame, and removing the map
+ * cancels neither in every case. Since the map is removed while the app runs (sign-out, update screen), such a late callback
+ * would read the removed panes or the deleted canvas context; once the map or canvas is gone there is nothing left to draw.
+ */
+function guardTeardown() {
+  const finishZoom = L.Map.prototype._onZoomTransitionEnd;
+  L.Map.prototype._onZoomTransitionEnd = function finishZoomWhileShown() {
+    if (this._mapPane) finishZoom.call(this);
+  };
+  const redraw = L.Canvas.prototype._redraw;
+  L.Canvas.prototype._redraw = function redrawWhileShown() {
+    if (this._ctx) redraw.call(this); else this._redrawRequest = null;
+  };
 }
 
 function report(method, ...args) {
@@ -273,10 +290,7 @@ export function dispose() {
   if (map && popupClickHandler) map.getContainer().removeEventListener('click', popupClickHandler);
   popupClickHandler = null;
   if (map) {
-    // Leaflet 1.9.4 ends a zoom animation from a timer that remove() does not cancel, and that timer then reads the removed
-    // panes (signing out while the map zooms). Its handler does nothing once the animation is marked as over.
     map.stop();
-    map._animatingZoom = false;
     map.remove();
   }
   map = null;
