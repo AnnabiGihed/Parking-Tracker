@@ -268,7 +268,14 @@ Setting the timer opens a sheet with the presets (`#timerPresets`) and the minut
   renewal warning (`#cardWarning`) when the card expires within 30 days, "Scan again", the municipality, the sector, the
   end date, and "Save".
 - **19. Vehicle** (pushed inside the Account tab, `#accountVehicleView`, `#vehicleForm` in the `VehicleForm`
-  component). Today's fields, laid out on the field grid, and "Save".
+  component). The vehicle is kept with the account, so the screen needs the network: offline it says "Your vehicle is
+  kept with your account. Connect to see or change it." with "Try again". The user picks the make, then the model or
+  variant, from the API (a filtering drop-down for makes and models, cards for variants), or "Not in the list" for a
+  manual entry. The form then shows the energy, battery and charging prefilled from the variant, and the user confirms
+  or edits every value, including the Euro class, which is only a hint ("Check your registration certificate").
+  "Save" sends the vehicle to the account; a conflict from another phone reloads it with "Changed on another phone".
+  A footnote under the vehicle credits the data sources (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
+  Design: [ADR-0042](../adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md).
 
 ### 5.6 System screens
 

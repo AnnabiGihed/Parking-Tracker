@@ -43,3 +43,4 @@
 | 39 | [Give the owner data source mode to the admin allow-list](0039-give-the-owner-data-source-mode-to-the-admin-allow-list.md) | Proposed |
 | 40 | [Answer-first screens with a bottom tab bar over one kept map](0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) | Proposed |
 | 41 | [Suggest addresses while typing with Photon](0041-suggest-addresses-while-typing-with-photon.md) | Accepted |
+| 42 | [Keep the vehicle with the account and pick it from a server catalogue of EEA and Open EV Data](0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) | Proposed |
