@@ -1,0 +1,72 @@
+# Owner rules: gap analysis and work plan
+
+- Date: 2026-12-07
+- Owner: Gihed Annabi
+- Status: Planned. Work starts after the vehicle catalogue (ADR-0042, stage S12) is finished.
+
+The owner set the rules below for the phone app on 2026-12-07. This document records which rules the app does not
+meet yet, answers whether the phone still needs a database, and lists the work in the order it will be done: smallest
+and easiest first.
+
+## Rules and their status
+
+| # | Rule | Met? | What is wrong today |
+| --- | --- | --- | --- |
+| R1 | The phone holds no data; everything comes from the API. | No | The phone keeps an encrypted SQLite database (ADR-0018, ADR-0026) with the vehicle, the resident card, the saved places, the parking sessions and timer, the sync state and the device owner. In `Upstream` data mode (the default until the owner switch) the phone reads the public sources and decides itself, using embedded data files. |
+| R2 | Position tracking is consistent and accurate, with no flood of notifications about losing the position. | Partly | PR 84 stopped the "waiting for a fix" flicker on screen after a first fix. The cause of the notifications the owner sees is not identified yet (the foreground service notice, parking alerts, or something else). Field behaviour has not been measured. |
+| R3 | Detecting that the user stopped and parked is very accurate and consistent. | Not proven | Detection relies on Android activity transitions (in vehicle, still) and a dwell rule. No accuracy figures exist; the emulator injects transitions, so it cannot measure accuracy. |
+| R4 | The Car tab is usable and user friendly. | No | The owner finds it buggy and confusing. |
+| R5 | Every screen is user friendly and clear. | No | No screen-by-screen usability review was done after the redesign (PR 83). |
+| R6 | Places shows a clear answer per saved place. | No | Every saved place shows "Can't check". `PlaceVerdictsViewModel` shows it when the decision fails or gives a verdict that is not mapped. The cause on the owner's phone is not found yet, and the words do not explain anything. |
+| R7 | The app notices when the parked car moves away. | No | Nothing clears or ends the parked car when driving starts again. Only the "I left" button does. The car stays "parked" after the owner drove elsewhere. |
+| R8 | Positions and the parked, moving and driving states are precise enough to share spot availability later. | No | Depends on R2, R3 and R7. No state model of parked, moving and driving exists yet. |
+| R9 | Spot availability never reveals which car or whose car is parked: only available or not. | Not built | Future feature. The rule is recorded here so its design starts from it. |
+| R10 | The app offers French, English and Dutch; the language choice is kept on the server and the API answers in it. | No | No localisation exists: no resources, no `IStringLocalizer`, no language setting. Every text is in English. |
+| R11 | No constant strings in the code; texts live in resources. | No | User texts are C# constants and Razor literals (for example `PlaceVerdict.CantCheckText`, the notification texts, `VerdictWords`). |
+| R12 | The solution is well organised; large folders use subfolders. | No | Folders with more than 15 files: `AdminWeb/Features/Authentication` (27), `Contracts/Features/ParkingData` (23), `Persistence.EntityFrameworkCore/Features/DatasetSnapshots/Rows` (22), `ApiService/Features/Authentication` (20), `Domain/Features/Sectors/ValueObjects` (19), `ViewModels/Features/SpotCheck` (19), `RefreshJobs/Features/Refresh` (17), `Application/Features/Shared/Abstractions` (16), `App/Features/Shared` (16). The migrations folder (20) is generated and stays as it is. |
+| R13 | No data in files of the solution or as raw data in the code, except seeding. | No | `Infrastructure/Data/city-sectors.json`, `municipalities.json` and `tolerance-sectors.json` (also embedded in the jobs host), `Infrastructure.Upstream/Data/vehicle-makes.json` (added by PR 86), the hard-coded `VehicleMakes` list, and `ShadowCompare/Data/shadow-points.json` (test points of the shadow tool). |
+
+Rules R1, R10 and R13 contradict accepted decisions: ADR-0009 (the decision stays on the phone), ADR-0015 and
+ADR-0018 (the driver's data stays on the phone), ADR-0024 (fall back to the public sources) and ADR-0026. Each track
+below starts with a new ADR that supersedes them.
+
+## Does the phone still need a database?
+
+No. Under R1 and R13 the phone keeps nothing that needs a database:
+
+- the card, the places, the favourites, the vehicle, the parking session and the timer move to the API;
+- the reference data (sectors, municipalities, tolerances, makes) comes from the API;
+- the decision comes from the API (`Api` data mode), so the phone no longer reads the public sources.
+
+What stays on the phone is not application data: the sign-in tokens in the Android keystore (`SecureStorage`), the
+scheduled timer alarm held by Android, and short-lived values in memory while the app runs.
+
+The database cannot be removed first: the data it holds must have a home on the server before. Its removal is the
+last step of track T7. One design question must be settled in that track's ADR: what the background parking detection
+does when the phone has no network at the moment the car stops (for example keep the event in memory and send it when
+the network is back, and show "No connection" instead of an answer).
+
+## Work plan, in order
+
+The vehicle catalogue comes first and goes on as planned (ADR-0042): 2b (EEA parser and builder, waiting for the EEA
+services), 3 (the job; `vehicle-makes.json` becomes database seed data there, for R13), 4 (catalogue API), 5 (account
+vehicle API), 6 (phone vehicle from the account, R1 for the vehicle) and 7 (clean-up).
+
+Then, smallest and easiest first. Every track is one or more pull requests, each with tests, documentation, a changelog
+entry and an emulator run where the phone changes.
+
+| Order | Track | Rules | Size | Content | Done when |
+| --- | --- | --- | --- | --- | --- |
+| T1 | "Can't check" on Places | R6 | Small | Reproduce on the owner's data (logcat, data source log); fix the cause; replace the words with an explanation and a retry; test the mapping of every verdict. | Every saved place shows a real answer or a clear reason. |
+| T2 | Folder organisation | R12 | Small to medium, mechanical | Split each folder above 15 files into subfolders by concept (namespaces follow); one project per pull request; no behaviour change. Add a check to the repository rules so new folders stay small. | No folder outside migrations holds more than 15 files. |
+| T3 | Car leaves the spot | R7 | Medium | End the parked state when an "in vehicle" transition comes with a position more than a set distance from the car, or a speed above walking; show "You drove away" once. Unit tests on the rule; emulator scenario with injected transitions and positions. | The car is no longer shown as parked after a drive. |
+| T4 | Notifications and tracking noise | R2 | Small to medium | Find which notifications the owner gets (logcat, notification channels); keep one quiet foreground notice; never notify a lost position; debounce alerts. | One notice while watching; no repeated position messages. |
+| T5 | Car tab redesign | R4 | Medium | Draw the flow first (mock-ups for the owner): parked, not parked, timer, walk to car, "I left"; then build it with Radzen. | The owner accepts the screens on the phone. |
+| T6 | Usability pass of every screen | R5 | Medium, ongoing | Walk every screen of `ui-design.md` with the owner; list problems; fix them in small pull requests. | The owner signs off each screen. |
+| T7 | Data on the server, no phone database | R1, R13 | Large | ADR superseding ADR-0009, 0015, 0018, 0024 and 0026. API resources for the card, places, favourites, parking session and timer (encrypted per account like the profile, ADR-0032); reference data (sectors, municipalities, tolerances) in server tables seeded once and refreshed by jobs, served by the API; `Api` mode for everyone and removal of the upstream path from the phone; then removal of `ParkingTracker.Persistence.Device`, the migrations and the profile sync. | The phone has no database and no data files; every value comes from the API. |
+| T8 | Languages and resources | R10, R11 | Large | `.resx` resources in French, English and Dutch for the phone, the admin app and API messages; every user text moved out of the code; a language setting in Account, stored with the account on the server, with the API answering in it (`Accept-Language` from the stored choice); a test that fails on a new user text written in code. | All three languages work end to end; no user text in code. |
+| T9 | Detection accuracy | R3, R8 | Large, ongoing | A state model (parked, walking, driving) with clear transitions; on-device diagnostics the owner can switch on; field tests on real trips with measured results; thresholds tuned from them. | Measured accuracy agreed with the owner over two weeks of use. |
+| T10 | Spot availability (future) | R8, R9 | Large | Design ADR first: only "available" or "not available" leaves the server, never a car, account or exact trace; aggregation and retention rules; the privacy notice updated before release. Starts only after T3 and T9. | Not planned yet. |
+
+T7 and T8 are large enough to need their own design, reviewed by `architecture-advisor` before any code, and split
+into several pull requests that each leave production consistent (every merge ships).
