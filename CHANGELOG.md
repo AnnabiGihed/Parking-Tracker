@@ -283,6 +283,7 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- Profile sync no longer stops when the synced vehicle cannot be read; only the vehicle is skipped.
 - The text of a button, a tab, a chip or a list row can no longer be selected by a long press or a drag; text boxes stay
   selectable.
 - The Car tab shows the address of a car saved by the first version as plain text ("Avenue louise 218"), not as

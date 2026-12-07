@@ -167,6 +167,8 @@ public sealed class VehicleTests
 	[InlineData(FuelType.Diesel)]
 	[InlineData(FuelType.Hybrid)]
 	[InlineData(FuelType.Gas)]
+	[InlineData(FuelType.Hydrogen)]
+	[InlineData(FuelType.FlexFuel)]
 	public void Create_ChargingOnAVehicleThatDoesNotPlugIn_ShouldFail(FuelType fuel)
 	{
 		var result = Vehicle.Create(Electric() with { Fuel = fuel }, CurrentYear);

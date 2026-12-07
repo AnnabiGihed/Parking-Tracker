@@ -1,0 +1,250 @@
+{
+  "makes": [
+    {
+      "code": "abarth",
+      "name": "Abarth",
+      "aliases": []
+    },
+    {
+      "code": "alfa-romeo",
+      "name": "Alfa Romeo",
+      "aliases": [
+        "Alfa"
+      ]
+    },
+    {
+      "code": "audi",
+      "name": "Audi",
+      "aliases": []
+    },
+    {
+      "code": "bmw",
+      "name": "BMW",
+      "aliases": [
+        "BMW I",
+        "BMW M",
+        "BMW AG"
+      ]
+    },
+    {
+      "code": "byd",
+      "name": "BYD",
+      "aliases": [
+        "BYD Auto"
+      ]
+    },
+    {
+      "code": "citroen",
+      "name": "Citroën",
+      "aliases": [
+        "Citroen"
+      ]
+    },
+    {
+      "code": "cupra",
+      "name": "Cupra",
+      "aliases": []
+    },
+    {
+      "code": "dacia",
+      "name": "Dacia",
+      "aliases": []
+    },
+    {
+      "code": "ds",
+      "name": "DS",
+      "aliases": [
+        "DS Automobiles"
+      ]
+    },
+    {
+      "code": "fiat",
+      "name": "Fiat",
+      "aliases": []
+    },
+    {
+      "code": "ford",
+      "name": "Ford",
+      "aliases": []
+    },
+    {
+      "code": "honda",
+      "name": "Honda",
+      "aliases": []
+    },
+    {
+      "code": "hyundai",
+      "name": "Hyundai",
+      "aliases": [
+        "Hyundai Motor"
+      ]
+    },
+    {
+      "code": "jaguar",
+      "name": "Jaguar",
+      "aliases": []
+    },
+    {
+      "code": "jeep",
+      "name": "Jeep",
+      "aliases": []
+    },
+    {
+      "code": "kia",
+      "name": "Kia",
+      "aliases": [
+        "Kia Motors"
+      ]
+    },
+    {
+      "code": "land-rover",
+      "name": "Land Rover",
+      "aliases": [
+        "Landrover"
+      ]
+    },
+    {
+      "code": "lexus",
+      "name": "Lexus",
+      "aliases": []
+    },
+    {
+      "code": "lynk-co",
+      "name": "Lynk & Co",
+      "aliases": [
+        "Lynk and Co",
+        "Lynk & Co"
+      ]
+    },
+    {
+      "code": "mazda",
+      "name": "Mazda",
+      "aliases": []
+    },
+    {
+      "code": "mercedes-benz",
+      "name": "Mercedes-Benz",
+      "aliases": [
+        "Mercedes",
+        "Mercedes AMG",
+        "Mercedes-AMG",
+        "Mercedes EQ",
+        "Mercedes-Maybach",
+        "Daimler"
+      ]
+    },
+    {
+      "code": "mg",
+      "name": "MG",
+      "aliases": [
+        "MG Motor",
+        "MG Roewe"
+      ]
+    },
+    {
+      "code": "mini",
+      "name": "MINI",
+      "aliases": [
+        "BMW Mini"
+      ]
+    },
+    {
+      "code": "mitsubishi",
+      "name": "Mitsubishi",
+      "aliases": [
+        "Mitsubishi Motors"
+      ]
+    },
+    {
+      "code": "nissan",
+      "name": "Nissan",
+      "aliases": []
+    },
+    {
+      "code": "opel",
+      "name": "Opel",
+      "aliases": [
+        "Opel Vauxhall",
+        "Opel / Vauxhall",
+        "Vauxhall"
+      ]
+    },
+    {
+      "code": "peugeot",
+      "name": "Peugeot",
+      "aliases": []
+    },
+    {
+      "code": "polestar",
+      "name": "Polestar",
+      "aliases": []
+    },
+    {
+      "code": "porsche",
+      "name": "Porsche",
+      "aliases": []
+    },
+    {
+      "code": "renault",
+      "name": "Renault",
+      "aliases": []
+    },
+    {
+      "code": "seat",
+      "name": "SEAT",
+      "aliases": []
+    },
+    {
+      "code": "skoda",
+      "name": "Škoda",
+      "aliases": [
+        "Skoda Auto"
+      ]
+    },
+    {
+      "code": "smart",
+      "name": "smart",
+      "aliases": []
+    },
+    {
+      "code": "subaru",
+      "name": "Subaru",
+      "aliases": []
+    },
+    {
+      "code": "suzuki",
+      "name": "Suzuki",
+      "aliases": []
+    },
+    {
+      "code": "tesla",
+      "name": "Tesla",
+      "aliases": [
+        "Tesla Motors"
+      ]
+    },
+    {
+      "code": "toyota",
+      "name": "Toyota",
+      "aliases": [
+        "Toyota Motor"
+      ]
+    },
+    {
+      "code": "volkswagen",
+      "name": "Volkswagen",
+      "aliases": [
+        "VW",
+        "Volkswagen VW",
+        "Volkswagen PKW"
+      ]
+    },
+    {
+      "code": "volvo",
+      "name": "Volvo",
+      "aliases": [
+        "Volvo Cars"
+      ]
+    }
+  ]
+}

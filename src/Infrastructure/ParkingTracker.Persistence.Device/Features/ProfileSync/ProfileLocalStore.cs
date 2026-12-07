@@ -138,6 +138,14 @@ public sealed partial class ProfileLocalStore : IProfileLocalStore
 	/// <param name="code">The code of the error.</param>
 	[LoggerMessage(Level = LogLevel.Warning, Message = "The local profile could not be used for the sync ({Code})")]
 	private static partial void LogFailed(ILogger logger, string code);
+
+	/// <summary>
+	/// Logs a vehicle section of the server document that was skipped because it cannot be read. The log carries the code only.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="code">The code of the error.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The vehicle of the synced profile was skipped because it cannot be read ({Code})")]
+	private static partial void LogVehicleSkipped(ILogger logger, string code);
 	#endregion
 
 	#region IProfileLocalStore Implementation
@@ -415,7 +423,8 @@ public sealed partial class ProfileLocalStore : IProfileLocalStore
 	/// <param name="scope">The scope that holds the write gate.</param>
 	/// <param name="section">The section to hold, or <see langword="null"/> to remove the vehicle.</param>
 	/// <param name="cancellationToken">Cancels the read.</param>
-	/// <returns>A task with success, or the first failure.</returns>
+	/// <returns>A task with success, or the first failure. A section that cannot be read or breaks a rule of the vehicle (an unknown fuel name, for example)
+	/// is skipped and logged, so that it never stops the places and the card from applying.</returns>
 	private async Task<Result> StageVehicleAsync(IDeviceChangeScope scope, ProfileVehicleSection? section, CancellationToken cancellationToken)
 	{
 		if (section is null)
@@ -427,7 +436,8 @@ public sealed partial class ProfileLocalStore : IProfileLocalStore
 		var details = ProfileMapping.ToVehicleDetails(section);
 		if (details.IsFailure)
 		{
-			return details;
+			LogVehicleSkipped(logger, details.Error.Code);
+			return Result.Success();
 		}
 
 		var year = clock.GetLocalNow().Year;
@@ -448,7 +458,13 @@ public sealed partial class ProfileLocalStore : IProfileLocalStore
 			vehicle = Vehicle.Create(details.Value, year);
 		}
 
-		return vehicle.IsFailure ? vehicle : await vehicles.UpdateAsync(scope, vehicle.Value, cancellationToken).ConfigureAwait(false);
+		if (vehicle.IsFailure)
+		{
+			LogVehicleSkipped(logger, vehicle.Error.Code);
+			return Result.Success();
+		}
+
+		return await vehicles.UpdateAsync(scope, vehicle.Value, cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>

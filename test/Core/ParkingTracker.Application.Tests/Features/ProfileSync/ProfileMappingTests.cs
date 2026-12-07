@@ -146,6 +146,25 @@ public sealed class ProfileMappingTests
 	}
 
 	/// <summary>
+	/// Verifies that the hydrogen and flex fuel vehicles are written by name and read back equal.
+	/// </summary>
+	/// <param name="fuel">The fuel.</param>
+	/// <param name="name">The name written to the document.</param>
+	[Theory]
+	[InlineData(FuelType.Hydrogen, "Hydrogen")]
+	[InlineData(FuelType.FlexFuel, "FlexFuel")]
+	public void VehicleSection_NewFuels_ShouldRoundTripByName(FuelType fuel, string name)
+	{
+		var details = new VehicleDetails("TOYOTA", "Mirai", 2022, fuel, EuroNorm.Unknown, null, null);
+
+		var section = ProfileMapping.ToVehicleSection(details, At);
+		var back = ProfileMapping.ToVehicleDetails(section!);
+
+		section!.Fuel.Should().Be(name);
+		back.Value.Should().BeEquivalentTo(details);
+	}
+
+	/// <summary>
 	/// Verifies that a fuel, a norm or a connector that is not the name of a member is refused, including a number.
 	/// </summary>
 	[Fact]

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Persistence.Device.Features.Shared.Database;
 using ParkingTracker.Persistence.Device.Features.Shared.Encryption;
@@ -93,6 +94,25 @@ public sealed class VehicleRepositoryTests
 
 		(await db.Vehicles.GetAsync()).Value.Fuel.Should().Be(FuelType.Petrol);
 		await second.Should().ThrowAsync<SQLite.SQLiteException>();
+	}
+
+	/// <summary>
+	/// Verifies that the hydrogen and flex fuel vehicles are stored by their numbers and read back with the same fuel.
+	/// </summary>
+	/// <param name="fuel">The fuel.</param>
+	/// <param name="number">The number the database stores.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(FuelType.Hydrogen, 6)]
+	[InlineData(FuelType.FlexFuel, 7)]
+	public async Task Add_NewFuels_ShouldStoreTheirNumbersAndReadThemBack(FuelType fuel, int number)
+	{
+		await using var db = await DeviceTestDatabase.CreateAsync();
+
+		await db.ApplyAsync(scope => db.Vehicles.AddAsync(scope, Vehicle.Create(new VehicleDetails("other", null, 1990, fuel, EuroNorm.Unknown), 2026).Value));
+
+		(await db.ScalarAsync<int>("SELECT fuel FROM vehicles")).Should().Be(number);
+		(await db.Vehicles.GetAsync()).Value.Fuel.Should().Be(fuel);
 	}
 
 	/// <summary>

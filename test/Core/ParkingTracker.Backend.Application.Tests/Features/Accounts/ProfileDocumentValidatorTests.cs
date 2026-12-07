@@ -240,6 +240,8 @@ public sealed class ProfileDocumentValidatorTests
 	[Theory]
 	[InlineData("Electric", "Euro6", "Ccs", true)]
 	[InlineData("PlugInHybrid", "Unknown", "Chademo", true)]
+	[InlineData("Hydrogen", "Unknown", "Ccs", true)]
+	[InlineData("FlexFuel", "Euro6", "Ccs", true)]
 	[InlineData("electric", "Euro6", "Ccs", false)]
 	[InlineData("4", "Euro6", "Ccs", false)]
 	[InlineData("Steam", "Euro6", "Ccs", false)]

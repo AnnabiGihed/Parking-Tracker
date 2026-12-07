@@ -37,4 +37,14 @@ public enum FuelType
 	/// Natural gas or LPG.
 	/// </summary>
 	Gas = 5,
+
+	/// <summary>
+	/// A hydrogen fuel cell vehicle; it does not plug in.
+	/// </summary>
+	Hydrogen = 6,
+
+	/// <summary>
+	/// A petrol vehicle that also runs on ethanol blends up to E85; it does not plug in.
+	/// </summary>
+	FlexFuel = 7,
 }

@@ -1,0 +1,346 @@
+{
+  "meta": {
+    "updated_at": "2025-04-12T15:03:50.025Z",
+    "overall_count": 1321
+  },
+  "brands": [
+    {
+      "id": "3fcb4e15-c510-4453-a0cd-6a8d1a980e8d",
+      "name": "Abarth"
+    },
+    {
+      "id": "89c2668c-0c50-4344-9386-93e4000f7673",
+      "name": "Audi"
+    },
+    {
+      "id": "ef55e52a-51bd-740c-876d-92cbc6a6cac1",
+      "name": "Energica"
+    },
+    {
+      "id": "b2282fbe-f5d9-48d9-943f-a9b66ec51423",
+      "name": "Mercedes"
+    },
+    {
+      "id": "f37896c3-6bc5-45e1-b442-b9cbc38e3a7c",
+      "name": "Tesla"
+    }
+  ],
+  "data": [
+    {
+      "id": "a7805129-057a-45a1-b9a5-3cef58aceb3d",
+      "brand": "Abarth",
+      "brand_id": "3fcb4e15-c510-4453-a0cd-6a8d1a980e8d",
+      "model": "500E",
+      "vehicle_type": "car",
+      "variant": "hatchback",
+      "release_year": 2024,
+      "usable_battery_size": 42.2,
+      "energy_consumption": {
+        "average_consumption": 22.2
+      },
+      "ac_charger": {
+        "ports": [
+          "type2"
+        ],
+        "usable_phases": 3,
+        "max_power": 11
+      },
+      "dc_charger": {
+        "ports": [
+          "ccs"
+        ],
+        "max_power": 85,
+        "charging_curve": [
+          {
+            "percentage": 0,
+            "power": 80.75
+          },
+          {
+            "percentage": 50,
+            "power": 85
+          },
+          {
+            "percentage": 80,
+            "power": 42.5
+          },
+          {
+            "percentage": 100,
+            "power": 17
+          }
+        ],
+        "is_default_charging_curve": true
+      },
+      "charging_voltage": 400
+    },
+    {
+      "id": "b5aa307e-a6b9-46e7-939e-2dd525870c13",
+      "brand": "Tesla",
+      "vehicle_type": "car",
+      "brand_id": "f37896c3-6bc5-45e1-b442-b9cbc38e3a7c",
+      "model": "Model S",
+      "release_year": 2016,
+      "variant": "100",
+      "usable_battery_size": 95,
+      "ac_charger": {
+        "usable_phases": 3,
+        "ports": [
+          "type2"
+        ],
+        "max_power": 16.5
+      },
+      "dc_charger": {
+        "ports": [
+          "ccs",
+          "chademo",
+          "tesla_suc"
+        ],
+        "max_power": 140,
+        "charging_curve": [
+          {
+            "percentage": 0,
+            "power": 125
+          },
+          {
+            "percentage": 43,
+            "power": 140
+          },
+          {
+            "percentage": 80,
+            "power": 37
+          },
+          {
+            "percentage": 100,
+            "power": 12
+          }
+        ],
+        "is_default_charging_curve": false
+      },
+      "energy_consumption": {
+        "average_consumption": 18.4
+      },
+      "charging_voltage": 400
+    },
+    {
+      "id": "7de25a64-e9fa-484f-bf99-d02b02cfb17d",
+      "brand": "Tesla",
+      "vehicle_type": "car",
+      "brand_id": "f37896c3-6bc5-45e1-b442-b9cbc38e3a7c",
+      "model": "Model 3",
+      "release_year": 2020,
+      "variant": "LR",
+      "usable_battery_size": 74,
+      "ac_charger": {
+        "usable_phases": 3,
+        "ports": [
+          "type2"
+        ],
+        "max_power": 11
+      },
+      "dc_charger": {
+        "ports": [
+          "ccs",
+          "tesla_ccs"
+        ],
+        "max_power": 195,
+        "charging_curve": [
+          {
+            "percentage": 0,
+            "power": 180
+          },
+          {
+            "percentage": 40,
+            "power": 195
+          },
+          {
+            "percentage": 60,
+            "power": 110
+          },
+          {
+            "percentage": 100,
+            "power": 12
+          }
+        ],
+        "is_default_charging_curve": false
+      },
+      "energy_consumption": {
+        "average_consumption": 16.1
+      },
+      "charging_voltage": 400
+    },
+    {
+      "id": "52528a60-360d-0fd8-05ec-826572b4d327",
+      "brand": "Energica",
+      "vehicle_type": "motorbike",
+      "brand_id": "ef55e52a-51bd-740c-876d-92cbc6a6cac1",
+      "model": "Eva",
+      "release_year": 2020,
+      "variant": "Ribelle",
+      "usable_battery_size": 18.9,
+      "ac_charger": {
+        "usable_phases": 1,
+        "ports": [
+          "type1"
+        ],
+        "max_power": 3
+      },
+      "dc_charger": {
+        "ports": [
+          "ccs"
+        ],
+        "max_power": 23,
+        "charging_curve": [
+          {
+            "percentage": 0,
+            "power": 22
+          },
+          {
+            "percentage": 25,
+            "power": 23
+          },
+          {
+            "percentage": 35,
+            "power": 23
+          },
+          {
+            "percentage": 50,
+            "power": 18
+          },
+          {
+            "percentage": 60,
+            "power": 17
+          },
+          {
+            "percentage": 75,
+            "power": 15
+          },
+          {
+            "percentage": 85,
+            "power": 15
+          },
+          {
+            "percentage": 100,
+            "power": 3
+          }
+        ],
+        "is_default_charging_curve": false
+      },
+      "energy_consumption": {
+        "average_consumption": 11.6
+      },
+      "charging_voltage": 400
+    },
+    {
+      "brand": "Audi",
+      "model": "e-tron GT quattro",
+      "variant": "",
+      "release_year": 2021,
+      "range": 420,
+      "id": "c945af76-3df3-4f30-bc19-a3b4b1d83be9",
+      "brand_id": "89c2668c-0c50-4344-9386-93e4000f7673",
+      "usable_battery_size": 85,
+      "energy_consumption": {
+        "average_consumption": 20.2,
+        "range": 420
+      },
+      "ac_charger": {
+        "usable_phases": 3,
+        "ports": [
+          "type2"
+        ],
+        "max_power": 11
+      },
+      "dc_charger": {
+        "ports": [
+          "ccs"
+        ],
+        "max_power": 268,
+        "is_default_charging_curve": true,
+        "charging_curve": [
+          {
+            "percentage": 0,
+            "power": 268
+          },
+          {
+            "percentage": 20,
+            "power": 268
+          },
+          {
+            "percentage": 40,
+            "power": 214
+          },
+          {
+            "percentage": 60,
+            "power": 161
+          },
+          {
+            "percentage": 80,
+            "power": 107
+          },
+          {
+            "percentage": 100,
+            "power": 11
+          }
+        ]
+      },
+      "vehicle_type": "car",
+      "charging_voltage": 400,
+      "_manually_fixed_fields": [
+        "charging_curve"
+      ]
+    },
+    {
+      "id": "71cc8552-391f-49b0-b106-2202fa222161",
+      "brand": "Mercedes",
+      "vehicle_type": "car",
+      "brand_id": "b2282fbe-f5d9-48d9-943f-a9b66ec51423",
+      "model": "B-Klasse",
+      "release_year": 2014,
+      "variant": "",
+      "usable_battery_size": 28,
+      "ac_charger": {
+        "usable_phases": 3,
+        "ports": [
+          "type2"
+        ],
+        "max_power": 11
+      },
+      "dc_charger": {
+        "ports": [
+          "ccs"
+        ],
+        "max_power": 150,
+        "charging_curve": [
+          {
+            "percentage": 0,
+            "power": 150
+          },
+          {
+            "percentage": 20,
+            "power": 150
+          },
+          {
+            "percentage": 40,
+            "power": 120
+          },
+          {
+            "percentage": 60,
+            "power": 90
+          },
+          {
+            "percentage": 80,
+            "power": 60
+          },
+          {
+            "percentage": 100,
+            "power": 11
+          }
+        ],
+        "is_default_charging_curve": true
+      },
+      "energy_consumption": {
+        "average_consumption": 16.6
+      },
+      "charging_voltage": 400
+    }
+  ]
+}

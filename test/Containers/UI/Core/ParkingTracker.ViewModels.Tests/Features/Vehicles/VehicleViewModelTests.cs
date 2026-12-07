@@ -172,6 +172,8 @@ public sealed class VehicleViewModelTests
 	[InlineData(FuelType.Diesel, false)]
 	[InlineData(FuelType.Hybrid, false)]
 	[InlineData(FuelType.Gas, false)]
+	[InlineData(FuelType.Hydrogen, false)]
+	[InlineData(FuelType.FlexFuel, false)]
 	[InlineData(FuelType.PlugInHybrid, true)]
 	[InlineData(FuelType.Electric, true)]
 	public void SelectFuel_ShouldShowChargingFieldsOnlyForPlugIns(FuelType fuel, bool shown)
@@ -326,6 +328,25 @@ public sealed class VehicleViewModelTests
 		await vehicle.SaveAsync();
 
 		vehicle.FormError.Should().Be(VehicleErrors.YearOutOfRange(2027).Message);
+	}
+
+	/// <summary>
+	/// Verifies that a hydrogen vehicle has no emission standard either: it is hidden and reset to unknown, while a flex fuel vehicle keeps it.
+	/// </summary>
+	/// <param name="fuel">The fuel.</param>
+	/// <param name="shown">Whether the emission standard is asked.</param>
+	[Theory]
+	[InlineData(FuelType.Hydrogen, false)]
+	[InlineData(FuelType.FlexFuel, true)]
+	public void SelectFuel_HydrogenOrFlexFuel_ShouldHideTheEuroNormOnlyForHydrogen(FuelType fuel, bool shown)
+	{
+		var (vehicle, _, _) = Arrange();
+		vehicle.EuroNorm = EuroNorm.Euro6;
+
+		vehicle.SelectFuel(fuel);
+
+		vehicle.ShowsEuroNorm.Should().Be(shown);
+		vehicle.EuroNorm.Should().Be(shown ? EuroNorm.Euro6 : EuroNorm.Unknown);
 	}
 
 	/// <summary>
