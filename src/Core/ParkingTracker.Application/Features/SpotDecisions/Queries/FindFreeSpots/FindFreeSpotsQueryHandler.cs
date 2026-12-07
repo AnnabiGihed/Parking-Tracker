@@ -1,5 +1,6 @@
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
@@ -11,7 +12,7 @@ namespace ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpot
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="FindFreeSpotsQuery"/>: with a valid card and confirmed street lists it evaluates the
-///              surfaces around the start and picks the nearest covered spot per street; otherwise it finds none.
+///              surfaces around the start and picks the nearest covered spot per street; otherwise it fails with <see cref="SpotSearchErrors.Unavailable"/>, so that an unusable card is never read as "no spot".
 /// </summary>
 public sealed class FindFreeSpotsQueryHandler : IQueryHandler<FindFreeSpotsQuery, IReadOnlyList<FreeSpot>>
 {
@@ -58,9 +59,9 @@ public sealed class FindFreeSpotsQueryHandler : IQueryHandler<FindFreeSpotsQuery
 			return Result.Failure<IReadOnlyList<FreeSpot>>(context.Error);
 		}
 
-		if (!AreaDecider.CanSearchSpots(context.Value, DateOnly.FromDateTime(now.DateTime)))
+		if (AreaDecider.SearchProblem(context.Value, DateOnly.FromDateTime(now.DateTime)) is { } problem)
 		{
-			return Result.Success<IReadOnlyList<FreeSpot>>([]);
+			return Result.Failure<IReadOnlyList<FreeSpot>>(SpotSearchErrors.Unavailable(problem));
 		}
 
 		var origin = new GeoPoint(request.Latitude, request.Longitude);

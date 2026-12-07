@@ -6,8 +6,8 @@ namespace ParkingTracker.Shared.Features.Places.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The verdict chip on the row of a saved place (ui-design.md sections 4.5 and 5.4): free, pay, check, "Set spot" or "Retry"
-///              in the tone of the verdict banner, or a small spinner while the answer is read. A chip with a problem is a button
+/// Purpose     : The verdict chip on the row of a saved place (ui-design.md sections 4.5 and 5.4): free (at the place or nearby), "No free spot", pay, check or "Retry"
+///              in the tone of the verdict banner, or a small spinner while the answer is read. A chip with a problem ("Retry") is a button
 ///              that carries the reason in its title and label and raises <see cref="OnClick"/>; a plain chip is only text. It draws
 ///              nothing for a place that was not decided.
 /// </summary>

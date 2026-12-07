@@ -4,9 +4,11 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.ViewModels.Features.Places;
@@ -20,9 +22,10 @@ namespace ParkingTracker.ViewModels.Tests.Features.Places;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Unit tests for <see cref="PlaceVerdictsViewModel"/> and <see cref="PlaceVerdict"/>: the words and tone of each verdict, a
-///              spinner while the answer is read, "Retry" with a reason on failure and never free, "Set spot" for a place on a building,
-///              the log of a failure without personal data, the retry of one place, the cache of two minutes on a fake clock, the
-///              limit of ten places and the limit of three decisions at a time.
+///              spinner while the answer is read, "Retry" with a reason on failure and never free, the nearest free spot for a place that
+///              is not free itself (or "No free spot"), no search for a free place or an answer that comes from the card, the log of a
+///              failure without personal data, the retry of one place, the cache of two minutes on a fake clock, the limit of ten places
+///              and the limit of three decisions at a time.
 /// </summary>
 public sealed class PlaceVerdictsViewModelTests : IDisposable
 {
@@ -47,8 +50,27 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	/// </summary>
 	private readonly UiFixture fixture = new();
 
+	/// <summary>
+	/// Initializes a new instance of the <see cref="PlaceVerdictsViewModelTests"/> class; a search finds no free spot until a test says otherwise.
+	/// </summary>
+	public PlaceVerdictsViewModelTests() => AnswerSpots();
+
 	/// <inheritdoc />
 	public void Dispose() => fixture.Dispose();
+
+	/// <summary>
+	/// Makes every free-spot search answer with the given spots.
+	/// </summary>
+	/// <param name="spots">The spots to answer with, nearest first.</param>
+	private void AnswerSpots(params FreeSpot[] spots) =>
+		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success<IReadOnlyList<FreeSpot>>(spots));
+
+	/// <summary>
+	/// Builds a free spot.
+	/// </summary>
+	/// <param name="metres">The distance from the place.</param>
+	/// <returns>The spot, on the Rue de la Gare.</returns>
+	private static FreeSpot Spot(double metres) => new(new GeoPoint(50.81, 4.36), metres, "Rue de la Gare", "ETTERBEEK", "Rue de la Gare");
 
 	/// <summary>
 	/// Builds the view model over the substitutes.
@@ -146,18 +168,85 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	}
 
 	/// <summary>
-	/// Verifies that a place saved on a building shows "Set spot" in the check tone with the reason, and is an action.
+	/// Verifies that a free spot nearby gives a free chip with the distance, and the street and distance as the line under the row.
 	/// </summary>
 	[Fact]
-	public void From_OffStreet_ShouldAskToSetTheSpot()
+	public void Nearby_Spot_ShouldGiveAFreeChipWithTheStreetAndTheDistance()
 	{
-		var chip = PlaceVerdict.From(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		var chip = PlaceVerdict.Nearby(Spot(120));
 
-		chip.Text.Should().Be("Set spot");
-		chip.Tone.Should().Be("check");
-		chip.Problem.Should().Be(PlaceProblem.OffStreet);
-		chip.Reason.Should().Be("Saved on a building. Put the pin on the street where you park.");
-		chip.IsAction.Should().BeTrue();
+		chip.Text.Should().Be("Free · 120 m");
+		chip.Tone.Should().Be("free");
+		chip.Problem.Should().Be(PlaceProblem.None);
+		chip.Reason.Should().Be("Free on Rue de la Gare, 120 m away");
+		chip.IsAction.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that the distance is rounded to whole metres like the free-spot sheet of Here, halves away from zero.
+	/// </summary>
+	/// <param name="metres">The distance of the spot.</param>
+	/// <param name="expected">The metres in the chip.</param>
+	[Theory]
+	[InlineData(119.4, "119")]
+	[InlineData(119.5, "120")]
+	[InlineData(0.4, "0")]
+	[InlineData(1234.56, "1235")]
+	public void Nearby_Distance_ShouldBeRoundedToWholeMetres(double metres, string expected)
+	{
+		var chip = PlaceVerdict.Nearby(Spot(metres));
+
+		chip.Text.Should().Be($"Free · {expected} m");
+		chip.Reason.Should().EndWith($", {expected} m away");
+	}
+
+	/// <summary>
+	/// Verifies that no spot gives the pay tone, and the radius of the search taken from the Domain.
+	/// </summary>
+	[Fact]
+	public void NoSpot_ShouldGiveThePayToneAndTheSearchRadius()
+	{
+		var chip = PlaceVerdict.NoSpot();
+
+		chip.Text.Should().Be("No free spot");
+		chip.Tone.Should().Be("pay");
+		chip.Problem.Should().Be(PlaceProblem.None);
+		chip.Reason.Should().Be("No free spot for your card within 400 m.");
+		chip.IsAction.Should().BeFalse();
+		PlaceVerdict.SearchRadiusMetres.Should().Be(400);
+	}
+
+	/// <summary>
+	/// Verifies that a missing spot or decision is refused.
+	/// </summary>
+	[Fact]
+	public void Factories_NullArgument_ShouldThrow()
+	{
+		Action nearby = () => PlaceVerdict.Nearby(null!); // null on purpose: proves the guard clause rejects it
+		Action answer = () => PlaceVerdict.IsAnswerAtPlace(null!); // null on purpose: proves the guard clause rejects it
+		Action from = () => PlaceVerdict.From(null!); // null on purpose: proves the guard clause rejects it
+
+		nearby.Should().Throw<ArgumentNullException>();
+		answer.Should().Throw<ArgumentNullException>();
+		from.Should().Throw<ArgumentNullException>();
+	}
+
+	/// <summary>
+	/// Verifies which decisions are final for the place itself, so that no spot is searched for them.
+	/// </summary>
+	/// <param name="verdict">The verdict of the decision.</param>
+	/// <param name="expected">Whether the answer is final.</param>
+	[Theory]
+	[InlineData(Verdict.Free, true)]
+	[InlineData(Verdict.FreeNow, true)]
+	[InlineData(Verdict.TimeLimited, true)]
+	[InlineData(Verdict.Pay, false)]
+	[InlineData(Verdict.Reserved, false)]
+	[InlineData(Verdict.ParkingDisc, false)]
+	[InlineData(Verdict.CheckSigns, false)]
+	public void IsAnswerAtPlace_ZoneDecision_ShouldBeFinalOnlyWhenFree(Verdict verdict, bool expected)
+	{
+		PlaceVerdict.IsAnswerAtPlace(InZone(verdict)).Should().Be(expected);
 	}
 
 	/// <summary>
@@ -189,15 +278,17 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	}
 
 	/// <summary>
-	/// Verifies that a pay answer without a zone reads like any other pay answer: the chip never guesses more than the verdict says.
+	/// Verifies that a pay answer without a zone, which comes from the card, reads Pay and carries its reason.
 	/// </summary>
 	[Fact]
-	public void From_PayWithoutZone_ShouldReadPay()
+	public void From_PayWithoutZone_ShouldReadPayWithTheReasonOfTheCard()
 	{
-		var chip = PlaceVerdict.From(SpotDecision.Create(Verdict.Pay, "The card is not valid yet."));
+		var chip = PlaceVerdict.From(SpotDecision.Create(Verdict.Pay, "Your card expired on 01/01/2026."));
 
 		chip.Text.Should().Be("Pay");
 		chip.Tone.Should().Be("pay");
+		chip.Reason.Should().Be("Your card expired on 01/01/2026.");
+		chip.IsAction.Should().BeFalse();
 	}
 
 	/// <summary>
@@ -238,7 +329,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		await verdicts.RefreshAsync([home, work]);
 
 		verdicts.VerdictOf(home)!.Text.Should().Be("Free");
-		verdicts.VerdictOf(work)!.Text.Should().Be("Pay");
+		verdicts.VerdictOf(work)!.Text.Should().Be("No free spot");
 		await sender.Received(1).Send(At(home), Arg.Any<CancellationToken>());
 	}
 
@@ -286,6 +377,221 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		await verdicts.RefreshAsync([Place(1)]);
 
 		changes.Should().BeGreaterThanOrEqualTo(2);
+	}
+	#endregion
+
+	#region Nearest Spot Tests
+	/// <summary>
+	/// Verifies that a place that is free is the answer and no spot is searched.
+	/// </summary>
+	/// <param name="verdict">A verdict that is free at the place.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(Verdict.Free)]
+	[InlineData(Verdict.FreeNow)]
+	[InlineData(Verdict.TimeLimited)]
+	public async Task Refresh_FreeAtThePlace_ShouldNotSearch(Verdict verdict)
+	{
+		var place = Place(1);
+		Answer(InZone(verdict));
+		var verdicts = Create();
+
+		await verdicts.RefreshAsync([place]);
+
+		verdicts.VerdictOf(place)!.Text.Should().Be("Free");
+		verdicts.VerdictOf(place)!.Reason.Should().BeNull();
+		await sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a place on a building asks for one spot around the saved point and shows it with its street and distance.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_OffStreetWithASpot_ShouldShowTheSpot()
+	{
+		var place = Place(1, PlaceKind.Home);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerSpots(Spot(119.6));
+		var verdicts = Create();
+
+		await verdicts.RefreshAsync([place]);
+
+		var chip = verdicts.VerdictOf(place)!;
+		chip.Text.Should().Be("Free · 120 m");
+		chip.Tone.Should().Be("free");
+		chip.Reason.Should().Be("Free on Rue de la Gare, 120 m away");
+		await sender.Received(1).Send(
+			Arg.Is<FindFreeSpotsQuery>(query => Math.Abs(query.Latitude - place.Point.Latitude) < 1e-9 && Math.Abs(query.Longitude - place.Point.Longitude) < 1e-9 && query.Count == 1),
+			Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a paid street asks for the nearest free spot and shows it.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_PayWithASpot_ShouldShowTheSpot()
+	{
+		var place = Place(1);
+		Answer(InZone(Verdict.Pay));
+		AnswerSpots(Spot(250));
+		var verdicts = Create();
+
+		await verdicts.RefreshAsync([place]);
+
+		verdicts.VerdictOf(place)!.Text.Should().Be("Free · 250 m");
+	}
+
+	/// <summary>
+	/// Verifies that a paid street with no spot nearby shows "No free spot" with the radius of the search.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_PayWithNoSpot_ShouldShowNoFreeSpot()
+	{
+		var place = Place(1);
+		Answer(InZone(Verdict.Pay));
+		var verdicts = Create();
+
+		await verdicts.RefreshAsync([place]);
+
+		var chip = verdicts.VerdictOf(place)!;
+		chip.Text.Should().Be("No free spot");
+		chip.Reason.Should().Be("No free spot for your card within 400 m.");
+		chip.IsAction.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a card that cannot be used stays a Pay answer with its reason: the search, which finds nothing without a valid
+	/// card, is not asked, so the place never reads "No free spot".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_ExpiredCard_ShouldStayPayWithItsReasonAndNotSearch()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.Create(Verdict.Pay, "Your card expired on 01/01/2026."));
+		var verdicts = Create();
+
+		await verdicts.RefreshAsync([place]);
+
+		var chip = verdicts.VerdictOf(place)!;
+		chip.Text.Should().Be("Pay");
+		chip.Reason.Should().Be("Your card expired on 01/01/2026.");
+		await sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a place that cannot be verified, for example without a card or a network, shows "Retry" with the reason and
+	/// does not search.
+	/// </summary>
+	/// <param name="detail">The reason of the "can't verify".</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(SpotDecision.OfflineDetail)]
+	[InlineData("Add your residents' parking card first (Menu > Account > Parking card).")]
+	[InlineData("Could not reach parking.brussels (timeout).")]
+	public async Task Refresh_CantVerify_ShouldShowRetryAndNotSearch(string detail)
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(detail));
+		var verdicts = Create();
+
+		await verdicts.RefreshAsync([place]);
+
+		var chip = verdicts.VerdictOf(place)!;
+		chip.Text.Should().Be("Retry");
+		chip.Problem.Should().Be(PlaceProblem.CantVerify);
+		chip.Reason.Should().Be(detail);
+		await sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a failed search shows "Retry", never free, and is logged with the code and the kind of the place only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_SearchFails_ShouldShowRetryAndLogWithoutPersonalData()
+	{
+		var place = Place(1, PlaceKind.Home);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Spots.Failed", "boom")));
+		var log = new CapturingLogger<PlaceVerdictsViewModel>();
+
+		var verdicts = Create(log);
+
+		await verdicts.RefreshAsync([place]);
+
+		verdicts.VerdictOf(place).Should().Be(PlaceVerdict.Failed());
+		var entry = log.Entries.Should().ContainSingle().Subject;
+		entry.Level.Should().Be(LogLevel.Warning);
+		entry.Text.Should().Contain("Home").And.Contain("Spots.Failed");
+		entry.Text.Should().NotContain(place.Label).And.NotContain(place.AddressText).And.NotContain(place.Point.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture));
+	}
+
+	/// <summary>
+	/// Verifies that a search that cannot run, for example because of a street-list problem, shows "Retry" with the reason, is not kept
+	/// and is not logged as a warning.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_SearchUnavailable_ShouldShowRetryWithTheReasonAndNotCacheOrLog()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(SpotSearchErrors.Unavailable("The street list could not be checked.")));
+		var log = new CapturingLogger<PlaceVerdictsViewModel>();
+		var verdicts = Create(log);
+
+		await verdicts.RefreshAsync([place]);
+		await verdicts.RefreshAsync([place]);
+
+		var chip = verdicts.VerdictOf(place)!;
+		chip.Text.Should().Be("Retry");
+		chip.Problem.Should().Be(PlaceProblem.CantVerify);
+		chip.Reason.Should().Be("The street list could not be checked.");
+		await sender.Received(2).Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+		log.Entries.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that an exception of the search shows "Retry" and is logged with the exception, without personal data.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_SearchThrows_ShouldShowRetryAndLogTheException()
+	{
+		var place = Place(1, PlaceKind.Work);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns<Result<IReadOnlyList<FreeSpot>>>(_ => throw new InvalidOperationException("network"));
+		var log = new CapturingLogger<PlaceVerdictsViewModel>();
+		var verdicts = Create(log);
+
+		await verdicts.RefreshAsync([place]);
+
+		verdicts.VerdictOf(place).Should().Be(PlaceVerdict.Failed());
+		var entry = log.Entries.Should().ContainSingle().Subject;
+		entry.Exception.Should().BeOfType<InvalidOperationException>();
+		entry.Text.Should().Contain("Work").And.NotContain(place.Label).And.NotContain(place.AddressText);
+	}
+
+	/// <summary>
+	/// Verifies that a retry of a place with no spot searches again and shows the spot that appeared.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Retry_PlaceWithNoSpot_ShouldSearchAgain()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+		AnswerSpots(Spot(60));
+
+		await verdicts.RetryAsync(place);
+
+		verdicts.VerdictOf(place)!.Text.Should().Be("Free · 60 m");
 	}
 	#endregion
 
@@ -387,7 +693,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		await verdicts.RefreshAsync([place]);
 
 		await sender.Received(2).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
-		verdicts.VerdictOf(place)!.Text.Should().Be("Pay");
+		verdicts.VerdictOf(place)!.Text.Should().Be("No free spot");
 	}
 
 	/// <summary>
@@ -408,11 +714,31 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	}
 
 	/// <summary>
-	/// Verifies that a place saved on a building is kept like a real answer, because only editing the place changes it.
+	/// Verifies that the spot found for a place on a building is kept for two minutes like a real answer, without a second search.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Refresh_OffStreet_ShouldBeCached()
+	public async Task Refresh_NearbySpot_ShouldBeCached()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerSpots(Spot(80));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+
+		await verdicts.RefreshAsync([place]);
+
+		await sender.Received(1).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+		await sender.Received(1).Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+		verdicts.VerdictOf(place)!.Text.Should().Be("Free · 80 m");
+	}
+
+	/// <summary>
+	/// Verifies that "No free spot" is kept for two minutes too, and decided again afterwards.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_NoSpot_ShouldBeCachedForTwoMinutes()
 	{
 		var place = Place(1);
 		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
@@ -420,9 +746,29 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		await verdicts.RefreshAsync([place]);
 
 		await verdicts.RefreshAsync([place]);
+		await sender.Received(1).Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+		clock.Advance(PlaceVerdictsViewModel.CacheLifetime);
+		await verdicts.RefreshAsync([place]);
 
-		await sender.Received(1).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
-		verdicts.VerdictOf(place)!.Problem.Should().Be(PlaceProblem.OffStreet);
+		await sender.Received(2).Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a failed search is not kept, so that the next opening tries again.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_SearchFailed_ShouldNotBeCached()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Spots.Failed", "boom")));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+
+		await verdicts.RefreshAsync([place]);
+
+		await sender.Received(2).Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -479,7 +825,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		await verdicts.RefreshAsync([place]);
 
 		await sender.Received(2).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
-		verdicts.VerdictOf(place)!.Text.Should().Be("Pay");
+		verdicts.VerdictOf(place)!.Text.Should().Be("No free spot");
 	}
 
 	/// <summary>
@@ -561,7 +907,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		verdicts.VerdictOf(place)!.IsLoading.Should().BeTrue();
 		pending.SetResult(Result.Success(InZone(Verdict.Pay)));
 		await retry;
-		verdicts.VerdictOf(place)!.Text.Should().Be("Pay");
+		verdicts.VerdictOf(place)!.Text.Should().Be("No free spot");
 	}
 
 	/// <summary>

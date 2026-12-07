@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using Pivot.Framework.Domain.Shared;
 using static ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles.AreaQueryStubs;
@@ -13,7 +14,7 @@ namespace ParkingTracker.Application.Tests.Features.SpotDecisions.Queries.FindFr
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="FindFreeSpotsQueryHandler"/>: a broken context or a failed area is a failed result,
-///              an unusable card finds nothing without fetching, and the search asks for house numbers.
+///              an unusable card is an unavailable search without fetching, and the search asks for house numbers.
 /// </summary>
 public sealed class FindFreeSpotsQueryHandlerTests
 {
@@ -33,11 +34,11 @@ public sealed class FindFreeSpotsQueryHandlerTests
 	}
 
 	/// <summary>
-	/// Verifies that a card that cannot be searched with finds nothing and fetches nothing.
+	/// Verifies that a missing card is an unavailable search with its reason, and fetches nothing.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Handle_NoCard_ShouldFindNothingWithoutFetching()
+	public async Task Handle_NoCard_ShouldFailAsUnavailableWithoutFetching()
 	{
 		var areas = Areas(Failed());
 		var context = Result.Success(new DecisionContext(null, Etterbeek, null, null));
@@ -45,7 +46,7 @@ public sealed class FindFreeSpotsQueryHandlerTests
 
 		var result = await handler.Handle(new FindFreeSpotsQuery(50.825, 4.3606), CancellationToken.None);
 
-		result.Value.Should().BeEmpty();
+		result.Error.Should().Be(SpotSearchErrors.Unavailable(SpotDecision.NoCardDetail));
 		await areas.DidNotReceiveWithAnyArgs().LoadAsync(default!, default, default, default, default);
 	}
 

@@ -78,6 +78,22 @@ public sealed class NearestSpotViewModelTests
 	}
 
 	/// <summary>
+	/// Verifies that a search that cannot run, such as an expired card, is shown as a failure with its reason.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Show_SearchUnavailable_ShouldSayWhy()
+	{
+		using var ui = new UiFixture();
+		ui.Sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(ParkingTracker.Domain.Features.SpotDecisions.Errors.SpotSearchErrors.Unavailable("Your card expired on 01/01/2026")));
+
+		await ui.Nearest.ShowAsync(UiFixture.Here);
+
+		ui.Nearest.State.Should().Be(NearestSpotState.Failed);
+		ui.Nearest.FailureMessage.Should().Be("Could not search right now (Your card expired on 01/01/2026).");
+	}
+
+	/// <summary>
 	/// Verifies that a new search forgets the other spots of the old one and that a failure is forgotten by the next search.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

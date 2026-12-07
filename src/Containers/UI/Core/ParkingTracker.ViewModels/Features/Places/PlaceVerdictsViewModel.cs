@@ -1,9 +1,12 @@
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.Errors;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -18,9 +21,10 @@ namespace ParkingTracker.ViewModels.Features.Places;
 ///              when the tab opens it decides each saved place through the same query the Here view uses, with the card of the user, for
 ///              at most <see cref="MaximumPlaces"/> places, <see cref="MaximumParallel"/> at a time. An answer is kept for
 ///              <see cref="CacheLifetime"/> per place, so reopening the tab does not cost new upstream calls. A place whose answer could
-///              not be read shows "Retry" with the reason and is read again at the next opening or when the chip is tapped; a place saved
-///              on a building shows "Set spot" and is kept, because only editing the place changes the answer. The app never guesses free
-///              (ADR-0024). A failure is logged with the kind of the place only, never its position, address or name. Saving the card
+///              not be read shows "Retry" with the reason and is read again at the next opening or when the chip is tapped. A place
+///              that is free, or whose answer comes from the card, keeps that answer; any other place, such as one saved on a building,
+///              gets the nearest free spot for the card within the search area ("Free · 120 m" with its street) or "No free spot". The
+///              app never guesses free (ADR-0024). A failure is logged with the kind of the place only, never its position, address or name. Saving the card
 ///              clears every answer, because each was decided with the old card.
 /// </summary>
 public sealed partial class PlaceVerdictsViewModel : ViewModelBase
@@ -211,7 +215,9 @@ public sealed partial class PlaceVerdictsViewModel : ViewModelBase
 	}
 
 	/// <summary>
-	/// Asks the Application for the decision of a place; a failed query or an unexpected failure is logged and becomes a "Retry" chip, never free.
+	/// Decides a place in two steps. First the place itself: a free, free-now or time-limited answer, or one that comes from the
+	/// card, is the answer, and a "can't verify" is a "Retry" chip with its reason. Any other answer, including a place off the street,
+	/// asks for the nearest free spot for the card. A failed query or an unexpected failure is logged and becomes a "Retry" chip, never free.
 	/// </summary>
 	/// <param name="place">The place to decide.</param>
 	/// <param name="cancellationToken">Cancels the decision.</param>
@@ -221,19 +227,49 @@ public sealed partial class PlaceVerdictsViewModel : ViewModelBase
 		try
 		{
 			var result = await sender.Send(new DecideSpotQuery(place.Point.Latitude, place.Point.Longitude, null), cancellationToken).ConfigureAwait(false);
-			if (result.IsSuccess)
+			if (result.IsFailure)
 			{
-				return PlaceVerdict.From(result.Value);
+				LogDecisionFailed(logger, place.Kind, result.Error.Code, result.Error.Message);
+				return PlaceVerdict.Failed();
 			}
 
-			LogDecisionFailed(logger, place.Kind, result.Error.Code, result.Error.Message);
-			return PlaceVerdict.Failed();
+			var decision = result.Value;
+			if ((decision.Verdict == Verdict.CantVerify && !decision.IsOffStreet) || PlaceVerdict.IsAnswerAtPlace(decision))
+			{
+				return PlaceVerdict.From(decision);
+			}
+
+			return await FindSpotAsync(place, cancellationToken).ConfigureAwait(false);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			LogDecisionThrew(logger, exception, place.Kind);
 			return PlaceVerdict.Failed();
 		}
+	}
+
+	/// <summary>
+	/// Asks for the nearest free spot for the card around a place that is not free itself.
+	/// </summary>
+	/// <param name="place">The place.</param>
+	/// <param name="cancellationToken">Cancels the search.</param>
+	/// <returns>The chip with the spot, "No free spot" when there is none, or "Retry" when the search failed or cannot run.</returns>
+	private async Task<PlaceVerdict> FindSpotAsync(PlaceShortcut place, CancellationToken cancellationToken)
+	{
+		var spots = await sender.Send(new FindFreeSpotsQuery(place.Point.Latitude, place.Point.Longitude, 1), cancellationToken).ConfigureAwait(false);
+		if (spots.IsFailure && string.Equals(spots.Error.Code, SpotSearchErrors.UnavailableCode, StringComparison.Ordinal))
+		{
+			// An expected state (no card, expired card, street list in doubt): nothing was searched, so it is not a failure to log.
+			return PlaceVerdict.Unavailable(spots.Error.Message);
+		}
+
+		if (spots.IsFailure)
+		{
+			LogDecisionFailed(logger, place.Kind, spots.Error.Code, spots.Error.Message);
+			return PlaceVerdict.Failed();
+		}
+
+		return spots.Value.Count == 0 ? PlaceVerdict.NoSpot() : PlaceVerdict.Nearby(spots.Value[0]);
 	}
 
 	/// <summary>

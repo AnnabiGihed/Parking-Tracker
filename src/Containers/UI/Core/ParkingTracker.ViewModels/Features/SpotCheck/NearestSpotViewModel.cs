@@ -192,6 +192,13 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	{
 		return app == NavigationApp.GoogleMaps ? OpenGoogleMapsAsync(cancellationToken) : OpenWazeAsync(cancellationToken);
 	}
+
+	/// <summary>
+	/// Rounds a distance to whole metres the way the free-spot sheet does, so that the Places tab shows the same figure.
+	/// </summary>
+	/// <param name="metres">The distance.</param>
+	/// <returns>The whole number of metres.</returns>
+	public static double Round(double metres) => Math.Round(metres, MidpointRounding.AwayFromZero);
 	#endregion
 
 	#region Private Helpers
@@ -211,13 +218,6 @@ public sealed class NearestSpotViewModel : ViewModelBase
 		Best = spots[0];
 		Others = [.. spots.Skip(1)];
 	}
-
-	/// <summary>
-	/// Rounds a distance to whole metres the way the first version of the screen did.
-	/// </summary>
-	/// <param name="metres">The distance.</param>
-	/// <returns>The whole number of metres.</returns>
-	private static double Round(double metres) => Math.Round(metres, MidpointRounding.AwayFromZero);
 
 	/// <summary>
 	/// Estimates the walk to a spot, at least one minute.

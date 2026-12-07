@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.Services;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.Services;
@@ -58,20 +59,35 @@ public sealed class AreaDeciderTests
 	}
 
 	/// <summary>
-	/// Verifies that a free-spot search needs a valid card; a flagged official list only counts for municipalities with a sector.
+	/// Verifies that a free-spot search needs a valid card and says why not; a flagged official list only counts for municipalities with a sector.
 	/// </summary>
 	[Fact]
-	public void CanSearchSpots_ByCardAndList_ShouldRequireAValidCard()
+	public void SearchProblem_ByCardAndList_ShouldGiveTheReasonOrNull()
 	{
 		var valid = ZoneBuilder.Context(MunicipalityKind.Whole);
 		var flagged = valid with { OfficialList = OfficialListStatus.CouldNotCheck("down", DateTimeOffset.UnixEpoch) };
 		var expired = valid with { Card = new ParkingCard("test", null, new CardPeriod(null, new DateOnly(2026, 1, 1)), [], [], []) };
 		var today = new DateOnly(2026, 11, 17);
 
-		AreaDecider.CanSearchSpots(valid, today).Should().BeTrue();
-		AreaDecider.CanSearchSpots(expired, today).Should().BeFalse();
-		AreaDecider.CanSearchSpots(valid with { Card = null }, today).Should().BeFalse();
-		AreaDecider.CanSearchSpots(flagged, today).Should().BeTrue("a street-list problem only counts when the municipality has a sector");
+		AreaDecider.SearchProblem(valid, today).Should().BeNull();
+		AreaDecider.SearchProblem(expired, today).Should().Be(CardState.Evaluate(expired.Card.Period, today).Reason).And.Contain("expired");
+		AreaDecider.SearchProblem(valid with { Card = null }, today).Should().Be(SpotDecision.NoCardDetail);
+		AreaDecider.SearchProblem(flagged, today).Should().BeNull("a street-list problem only counts when the municipality has a sector");
+	}
+
+	/// <summary>
+	/// Verifies that a street-list problem of a municipality with a sector is the reason the search cannot run.
+	/// </summary>
+	[Fact]
+	public void SearchProblem_ListProblemWithSector_ShouldGiveTheProblem()
+	{
+		var definition = new SectorDefinition("test", "Test", "Test", "bruxelles", null, [], [new SectorStreet("Rue Test", "Test straat", "1-9", "2-8", null, true)], []);
+		var sector = SectorModel.Build(definition).Value;
+		var flagged = new DecisionContext(ZoneBuilder.Card(), ZoneBuilder.Municipality(MunicipalityKind.Streets, "BRUXELLES"), sector, OfficialListStatus.CouldNotCheck("down", DateTimeOffset.UnixEpoch));
+
+		var problem = AreaDecider.SearchProblem(flagged, new DateOnly(2026, 11, 17));
+
+		problem.Should().NotBeNullOrWhiteSpace().And.Be(flagged.ListProblem);
 	}
 	#endregion
 

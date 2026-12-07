@@ -18,7 +18,7 @@ namespace ParkingTracker.Shared.Tests.Features.Places.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Component tests for the Places tab: Home and Work rows (setting them starts the picker on Here), the favourites after them,
-///              an edit button for each saved place, the verdict chip of each place (spinner, verdict, "Retry", "Set spot"), and "Add a place" with the reason it is disabled at the limit.
+///              an edit button for each saved place, the verdict chip of each place (spinner, verdict, "Retry", the nearest free spot of a place on a building, "No free spot"), and "Add a place" with the reason it is disabled at the limit.
 /// </summary>
 public sealed class PlacesViewTests : UiTestContext
 {
@@ -162,8 +162,8 @@ public sealed class PlacesViewTests : UiTestContext
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
 
 		await cut.WaitForAssertionAsync(() => cut.FindAll("#placeHome ~ .verdict-chip .spinner").Should().ContainSingle());
-		pending.SetResult(Result.Success(InZone(Verdict.Pay)));
-		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Pay"));
+		pending.SetResult(Result.Success(InZone(Verdict.Free)));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Free"));
 		cut.FindAll(".verdict-chip .spinner").Should().BeEmpty();
 	}
 
@@ -191,54 +191,67 @@ public sealed class PlacesViewTests : UiTestContext
 	[Fact]
 	public async Task Render_RealAnswer_ShouldDrawATextChipWithoutNote()
 	{
-		AnswerChecks(InZone(Verdict.Pay));
+		AnswerChecks(InZone(Verdict.Free));
 
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
 
-		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Pay"));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Free"));
 		cut.Find("#placeHome ~ .verdict-chip").TagName.Should().Be("SPAN");
 		cut.FindAll(".row-note").Should().BeEmpty();
 	}
 
 	/// <summary>
-	/// Verifies that a place saved on a building shows "Set spot" with the reason, and that the chip opens the picker on that place.
+	/// Verifies that a place saved on a building shows the nearest free spot as a text chip with its street and distance in the note, and
+	/// no "Set spot" button.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Chip_OffStreet_ShouldOpenThePickerOnThePlace()
+	public async Task Render_OffStreetWithASpot_ShouldShowTheNearbySpotInTheNote()
 	{
 		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerSearches(new FreeSpot(Centre, 119.6, "Rue de la Gare", "ETTERBEEK", "Rue de la Gare"));
+
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
-		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Set spot"));
-		cut.Find("#placeHome .row-note").TextContent.Should().Be("Saved on a building. Put the pin on the street where you park.");
-		Resolve<ShellViewModel>().Select(AppTab.Places);
 
-		await cut.Find("#placeHome ~ .verdict-chip").ClickAsync();
-
-		Resolve<ShellViewModel>().Current.Should().Be(AppTab.Here);
-		var picker = Resolve<PlacePickerViewModel>();
-		picker.IsActive.Should().BeTrue();
-		picker.Kind.Should().Be(PlaceKind.Home);
-		picker.Candidate.Should().Be(Centre);
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Free · 120 m"));
+		cut.Find("#placeHome ~ .verdict-chip").TagName.Should().Be("SPAN");
+		cut.Find("#placeHome .row-note").TextContent.Should().Be("Free on Rue de la Gare, 120 m away");
+		cut.Markup.Should().NotContain("Set spot");
 	}
 
 	/// <summary>
-	/// Verifies that the chip of a favourite off the street opens the picker on that favourite.
+	/// Verifies that a place with no free spot within the search area says so in the note, with the pay tone.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Chip_FavouriteOffStreet_ShouldOpenThePickerOnTheFavourite()
+	public async Task Render_OffStreetWithNoSpot_ShouldSayNoFreeSpot()
 	{
 		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerSearches();
+
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Favourite, "Gym", Centre, "Rue Neuve 1"));
-		await cut.WaitForAssertionAsync(() => cut.Find("#placesList .verdict-chip").TextContent.Should().Be("Set spot"));
 
-		await cut.Find("#placesList .verdict-chip").ClickAsync();
+		await cut.WaitForAssertionAsync(() => cut.Find("#placesList .verdict-chip").TextContent.Should().Be("No free spot"));
+		cut.Find("#placesList .verdict-chip").ClassList.Should().Contain("tone-pay");
+		cut.Find("#placesList .row-note").TextContent.Should().Be("No free spot for your card within 400 m.");
+	}
 
-		var picker = Resolve<PlacePickerViewModel>();
-		picker.IsActive.Should().BeTrue();
-		picker.Kind.Should().Be(PlaceKind.Favourite);
-		picker.FavouriteName.Should().Be("Gym");
+	/// <summary>
+	/// Verifies that the "Retry" chip is a button with the reason, and that it does not open the picker.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Chip_Retry_ShouldBeAButtonThatDoesNotOpenThePicker()
+	{
+		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Retry"));
+		cut.Find("#placeHome .row-note").TextContent.Should().Be(SpotDecision.OfflineDetail);
+		cut.Find("#placeHome ~ button.verdict-chip").GetAttribute("aria-label").Should().Be(SpotDecision.OfflineDetail);
+
+		await cut.Find("#placeHome ~ .verdict-chip").ClickAsync();
+
+		Resolve<PlacePickerViewModel>().IsActive.Should().BeFalse();
 	}
 
 	/// <summary>

@@ -247,21 +247,22 @@ Setting the timer opens a sheet with the presets (`#timerPresets`) and the minut
   an edit button. The chip is Free, Pay or Check, in the tone of the verdict banner (it uses the same verdict-to-tone
   mapping, and a pay answer without a zone is still Pay), or a small spinner while the answer is read. Each saved place
   is decided when the tab opens, through the same query as Here with the card of the user (at most 10 places, 3 at a
-  time, an answer kept for 2 minutes). A place without an answer never shows free (ADR-0024); the row shows the reason
-  in a warning line under the address, and the chip becomes a button:
-  - "Set spot" (check tone) when the saved point is not on a street with parking rules, for example an address point on
-    a building. It opens the picker on that place. The answer is kept, because it changes only when the place moves.
-  - "Retry" (unknown tone) when the answer could not be read: no connection, a public source down, no card, or a check
-    that failed. It decides that place again. The answer is not kept, so the next opening tries again too.
+  time, an answer kept for 2 minutes). You save the exact address; the app finds where to park near it:
+  - When the place itself is free for your card, the chip is "Free".
+  - Otherwise (paid, check, or an address point on a building, away from the street), the app looks for the nearest
+    spot that your card makes free, the same search as "Find free parking". The chip is "Free · 60 m" and a line under
+    the address names the street: "Free on Rue Lens, 60 m away". With no such spot in the search area, the chip is "No
+    free spot" (pay tone) and the line says so.
+  - When the answer could not be read (no connection, a public source down, no card, or a check that failed), the line
+    gives the reason and the chip is a "Retry" button that decides that place again. Such an answer is not kept, so the
+    next opening tries again too. The app never shows free without a source (ADR-0024).
 
   A place that is not set shows "Set home" or "Set work" and starts the picker on Here. "Add a place" (secondary). A
   tap shows the place on the map in Here.
 - **16. Add or edit a place** (map picker). The header "Move the map to the place", a fixed pin in the middle of the
   map, the address under it, the kind as chips (Home, Work, Favourite), the name, "Save place" (primary), and "Remove"
-  (destructive text) when editing. The rules of today's picker stay (Brussels only, nothing written before Save). Each
-  time the pin is placed or moved, the app checks that it is on a street with parking rules ("Checking the street…").
-  A pin on a building shows "This pin is on a building. Drag it onto the street where you park." and Save stays off
-  until the pin is moved. A check that fails, or no connection, does not stop the save.
+  (destructive text) when editing. The rules of today's picker stay (Brussels only, nothing written before Save). The pin
+  can stay on the building of the address: the Places tab looks for the parking spot.
 
 ### 5.5 Account
 
@@ -345,8 +346,9 @@ All six parts are delivered together in one pull request; the table stays as the
 ## 10. Open questions
 
 1. **Live verdicts on Places.** Decided (UI3): one decision per saved place each time the tab opens, through the same
-   query as Here, kept for 2 minutes per place, at most 10 places, 3 at a time. A place without an answer shows the
-   reason with "Set spot" or "Retry" (section 5.4, track T1 of the owner rules work plan).
+   query as Here, kept for 2 minutes per place, at most 10 places, 3 at a time. When the place is not free, the
+   nearest free spot for the card is shown instead; a place without an answer shows the reason with "Retry" (section
+   5.4, track T1 of the owner rules work plan).
 2. **Even or odd.** Decided (UI4): the "Check the number" decision carries no number ranges, only the banner text, so
    the banner text stays the answer and there are no Even and Odd buttons.
 3. **Notification actions.** Decided (UI4): "Go to free spot" needs the nearest spot computed in the background, which

@@ -54,16 +54,22 @@ public static class AreaDecider
 	}
 
 	/// <summary>
-	/// Tells whether a free-spot search makes sense: the card is valid and the street lists are confirmed.
+	/// Tells why a free-spot search cannot run: the card is missing or not valid today, or the street lists are not confirmed.
 	/// </summary>
 	/// <param name="context">The card and its street lists.</param>
 	/// <param name="today">The local calendar day.</param>
-	/// <returns><see langword="true"/> when the search can give an answer.</returns>
+	/// <returns>The reason in words, or <see langword="null"/> when the search can give an answer.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
-	public static bool CanSearchSpots(DecisionContext context, DateOnly today)
+	public static string? SearchProblem(DecisionContext context, DateOnly today)
 	{
 		ArgumentNullException.ThrowIfNull(context);
-		return CardState.Evaluate(context.Card?.Period, today).IsValid && context.ListProblem is null;
+		if (context.Card is null)
+		{
+			return SpotDecision.NoCardDetail;
+		}
+
+		var card = CardState.Evaluate(context.Card.Period, today);
+		return card.IsValid ? context.ListProblem : card.Reason;
 	}
 
 	/// <summary>
