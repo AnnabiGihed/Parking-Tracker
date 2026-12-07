@@ -283,6 +283,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The "Set spot" and "Retry" chips on Places show as coloured pills again, like the other verdict chips; the button
+  style had cleared their background.
 - Places shows a real answer or a reason for every saved place instead of "Can't check" (track T1). A place saved on a
   building, often the point of an address search, shows "Set spot" and opens the picker. A place whose answer could
   not be read shows the reason and "Retry". The picker no longer saves a pin that is not on a street with parking
