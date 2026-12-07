@@ -5,6 +5,10 @@
     {
         <span class="chip verdict-chip tone-unknown" role="status" aria-label="Checking"><span class="spinner spinner-sm"></span></span>
     }
+    else if (verdict.IsAction)
+    {
+        <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="@("chip verdict-chip tone-" + verdict.Tone)" title="@verdict.Reason" aria-label="@verdict.Reason" Click="() => OnClick.InvokeAsync()">@verdict.Text</RadzenButton>
+    }
     else
     {
         <span class="chip verdict-chip tone-@verdict.Tone">@verdict.Text</span>

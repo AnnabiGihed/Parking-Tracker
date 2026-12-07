@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.Errors;
@@ -8,6 +10,7 @@ using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -22,13 +25,15 @@ namespace ParkingTracker.ViewModels.Features.Places;
 ///              so nothing is ever saved before the user confirms. While it is open the map is not moved to the position of
 ///              the user, whether the position is followed or not; the following state is kept and works again when the
 ///              picker closes. A place outside the Brussels box cannot be saved; the domain still validates, and its refusal
-///              is told in the toast. A favourite also has a name, which the user can change, and which is required; a new
+///              is told in the toast. A place on a building, off the street, cannot be saved either: after every choice the picker asks
+///              the Application whether the point is on a street with parking rules and asks the user to move the pin when it is not;
+///              a check that fails, or no network, does not block saving. A favourite also has a name, which the user can change, and which is required; a new
 ///              favourite is offered the name of the match. From three typed characters it also suggests addresses after a
 ///              pause of 300 ms and lists them like the matches of a search (ADR-0041); a failed suggestion says nothing. A
 ///              saved place, or a favourite chosen from the list, is opened with its pin, so that it can be moved, renamed or
 ///              removed. Every failure is told in the toast and never thrown to the screen.
 /// </summary>
-public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
+public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 {
 	#region Constants
 	/// <summary>
@@ -94,6 +99,27 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 	private readonly AddressSuggester suggester;
 
 	/// <summary>
+	/// Logs the street checks that failed.
+	/// </summary>
+	private readonly ILogger<PlacePickerViewModel> logger;
+
+	/// <summary>
+	/// Guards <see cref="streetCheck"/> and the street flags, because the answer of a check arrives on a pool thread while the pin
+	/// moves on the UI thread.
+	/// </summary>
+	private readonly Lock streetGate = new();
+
+	/// <summary>
+	/// Cancels the street check of the previous pin when the pin moves again; <see langword="null"/> while no check runs.
+	/// </summary>
+	private CancellationTokenSource? streetCheck;
+
+	/// <summary>
+	/// The street check that was started last, which a test can await.
+	/// </summary>
+	private Task streetCheckTask = Task.CompletedTask;
+
+	/// <summary>
 	/// The address in words that is saved with the chosen place; <see langword="null"/> when the place was chosen on the map.
 	/// </summary>
 	private string? candidateAddress;
@@ -129,8 +155,9 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 	/// <param name="places">The saved places, which are read again after a change.</param>
 	/// <param name="toast">Shows the messages of the picker.</param>
 	/// <param name="clock">Times the pause before the suggestions are asked.</param>
+	/// <param name="logger">Logs the street checks that failed.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public PlacePickerViewModel(IPlacesStore store, ISender sender, SpotCheckViewModel spot, PlacesViewModel places, ToastViewModel toast, TimeProvider clock)
+	public PlacePickerViewModel(IPlacesStore store, ISender sender, SpotCheckViewModel spot, PlacesViewModel places, ToastViewModel toast, TimeProvider clock, ILogger<PlacePickerViewModel> logger)
 	{
 		ArgumentNullException.ThrowIfNull(store);
 		ArgumentNullException.ThrowIfNull(sender);
@@ -138,11 +165,13 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 		ArgumentNullException.ThrowIfNull(places);
 		ArgumentNullException.ThrowIfNull(toast);
 		ArgumentNullException.ThrowIfNull(clock);
+		ArgumentNullException.ThrowIfNull(logger);
 		this.store = store;
 		this.sender = sender;
 		this.spot = spot;
 		this.places = places;
 		this.toast = toast;
+		this.logger = logger;
 		suggester = new AddressSuggester(sender, clock, ShowSuggestions);
 	}
 	#endregion
@@ -259,9 +288,34 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 	public bool IsOutsideBrussels => Candidate is { } point && !IsInsideBrussels(point);
 
 	/// <summary>
-	/// Gets a value indicating whether Save is enabled: a place is chosen, inside Brussels, a favourite has a name, and nothing is being written.
+	/// Gets a value indicating whether the street under the pin is being checked, which holds Save back for a moment.
 	/// </summary>
-	public bool CanSave => State == PlacePickerState.Confirming && Candidate is not null && !IsOutsideBrussels && (!IsFavourite || HasName);
+	public bool IsCheckingStreet { get; private set; }
+
+	/// <summary>
+	/// Gets a value indicating whether the pin is not on a street with parking rules, for example on a building, where it cannot be saved.
+	/// </summary>
+	public bool IsOffStreet { get; private set; }
+
+	/// <summary>
+	/// Gets the status shown while the street under the pin is checked.
+	/// </summary>
+	public static string CheckingStreetText => PlacesTexts.CheckingStreet;
+
+	/// <summary>
+	/// Gets the alert shown when the pin is not on a street.
+	/// </summary>
+	public static string OffStreetText => PlacesTexts.OffStreetPin;
+
+	/// <summary>
+	/// Gets the street check that was started last; completes at once when none runs. For the tests, which await the check.
+	/// </summary>
+	internal Task PendingStreetCheck => streetCheckTask;
+
+	/// <summary>
+	/// Gets a value indicating whether Save is enabled: a place is chosen, inside Brussels and on a street, a favourite has a name, and nothing is being written.
+	/// </summary>
+	public bool CanSave => State == PlacePickerState.Confirming && Candidate is not null && !IsOutsideBrussels && !IsCheckingStreet && !IsOffStreet && (!IsFavourite || HasName);
 
 	/// <summary>
 	/// Gets a value indicating whether the favourite has a name that is not blank.
@@ -491,6 +545,7 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		CancelStreetCheck();
 		suggester.Dispose();
 	}
 	#endregion
@@ -532,6 +587,7 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 		Candidate = null;
 		CandidateLabel = string.Empty;
 		candidateAddress = null;
+		CancelStreetCheck();
 		State = PlacePickerState.Searching;
 	}
 
@@ -710,8 +766,112 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 		CandidateLabel = label;
 		candidateAddress = address;
 		State = PlacePickerState.Confirming;
+		StartStreetCheck(point);
 		NotifyChanged();
 	}
+
+	/// <summary>
+	/// Starts asking whether a point is on a street, and drops the check of the previous point.
+	/// </summary>
+	/// <param name="point">The point of the pin.</param>
+	private void StartStreetCheck(GeoPoint point)
+	{
+		var source = new CancellationTokenSource();
+		lock (streetGate)
+		{
+			CancelStreetCheck();
+			streetCheck = source;
+			IsOffStreet = false;
+			IsCheckingStreet = true;
+		}
+
+		streetCheckTask = CheckStreetAsync(point, source);
+	}
+
+	/// <summary>
+	/// Cancels the street check that runs, forgets its answer and clears the flags.
+	/// </summary>
+	private void CancelStreetCheck()
+	{
+		lock (streetGate)
+		{
+			if (streetCheck is { } running)
+			{
+				streetCheck = null;
+				running.Cancel();
+				running.Dispose();
+			}
+
+			IsCheckingStreet = false;
+			IsOffStreet = false;
+		}
+	}
+
+	/// <summary>
+	/// Asks the Application whether a point is on a street. Only an answer "off the street" blocks saving: a failed check or no network
+	/// lets the user save, so that the picker works offline.
+	/// </summary>
+	/// <param name="point">The point of the pin.</param>
+	/// <param name="source">The check, whose token is cancelled when the pin moves again.</param>
+	/// <returns>A task that completes when the answer was shown or the check was replaced.</returns>
+	private async Task CheckStreetAsync(GeoPoint point, CancellationTokenSource source)
+	{
+		var offStreet = false;
+		try
+		{
+			var result = await sender.Send(new DecideSpotQuery(point.Latitude, point.Longitude, null), source.Token).ConfigureAwait(false);
+			if (result.IsFailure)
+			{
+				LogStreetCheckFailed(logger, Kind, result.Error.Code, result.Error.Message);
+			}
+			else
+			{
+				offStreet = result.Value.IsOffStreet;
+			}
+		}
+		catch (OperationCanceledException) when (source.IsCancellationRequested)
+		{
+			// The pin moved again or the picker closed; the newer check, if any, tells the answer.
+			return;
+		}
+		catch (Exception exception)
+		{
+			// A cancellation the picker did not ask for, such as a timeout of a source, is a failed check: it must not block saving.
+			LogStreetCheckThrew(logger, exception, Kind);
+		}
+
+		lock (streetGate)
+		{
+			if (!ReferenceEquals(streetCheck, source))
+			{
+				return;
+			}
+
+			IsOffStreet = offStreet;
+			IsCheckingStreet = false;
+		}
+
+		NotifyChanged();
+	}
+
+	/// <summary>
+	/// Logs a street check that came back as a failure. The place is named by its kind only, because its position is personal data.
+	/// </summary>
+	/// <param name="logger">The logger.</param>
+	/// <param name="kind">The kind of the place.</param>
+	/// <param name="code">The error code.</param>
+	/// <param name="message">The error message.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The street check of a {Kind} place failed ({Code}): {Message}")]
+	private static partial void LogStreetCheckFailed(ILogger logger, PlaceKind kind, string code, string message);
+
+	/// <summary>
+	/// Logs a street check that threw. The place is named by its kind only, because its position is personal data.
+	/// </summary>
+	/// <param name="logger">The logger.</param>
+	/// <param name="exception">What was thrown.</param>
+	/// <param name="kind">The kind of the place.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The street check of a {Kind} place threw an exception")]
+	private static partial void LogStreetCheckThrew(ILogger logger, Exception exception, PlaceKind kind);
 
 	/// <summary>
 	/// Goes back to the confirm bar after a save that did not work, and tells the user why.
@@ -731,6 +891,7 @@ public sealed class PlacePickerViewModel : ViewModelBase, IDisposable
 	{
 		suggester.Cancel();
 		spot.ResumeFollowing();
+		CancelStreetCheck();
 		State = PlacePickerState.Idle;
 		Candidate = null;
 		CandidateLabel = string.Empty;

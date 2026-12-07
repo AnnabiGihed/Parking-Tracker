@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
@@ -18,7 +20,8 @@ namespace ParkingTracker.ViewModels.Tests.Features.Places;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Unit tests for <see cref="PlaceVerdictsViewModel"/> and <see cref="PlaceVerdict"/>: the words and tone of each verdict, a
-///              spinner while the answer is read, "Can't check" on failure and never free, the cache of two minutes on a fake clock, the
+///              spinner while the answer is read, "Retry" with a reason on failure and never free, "Set spot" for a place on a building,
+///              the log of a failure without personal data, the retry of one place, the cache of two minutes on a fake clock, the
 ///              limit of ten places and the limit of three decisions at a time.
 /// </summary>
 public sealed class PlaceVerdictsViewModelTests : IDisposable
@@ -50,8 +53,9 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	/// <summary>
 	/// Builds the view model over the substitutes.
 	/// </summary>
+	/// <param name="logger">The logger to use, or <see langword="null"/> for one that drops everything.</param>
 	/// <returns>The view model.</returns>
-	private PlaceVerdictsViewModel Create() => new(sender, clock, fixture.Card);
+	private PlaceVerdictsViewModel Create(ILogger<PlaceVerdictsViewModel>? logger = null) => new(sender, clock, fixture.Card, logger ?? NullLogger<PlaceVerdictsViewModel>.Instance);
 
 	/// <summary>
 	/// Builds a saved place at a distinct position.
@@ -91,29 +95,97 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 
 	#region Verdict Tests
 	/// <summary>
-	/// Verifies the words and the tone of each verdict, with the tone of the verdict banner.
+	/// Verifies the words, the tone and the problem of every verdict, with the tone of the verdict banner.
 	/// </summary>
 	/// <param name="verdict">The verdict of the decision.</param>
 	/// <param name="text">The words expected.</param>
 	/// <param name="tone">The tone expected.</param>
+	/// <param name="problem">The problem expected.</param>
 	[Theory]
-	[InlineData(Verdict.Free, "Free", "free")]
-	[InlineData(Verdict.FreeNow, "Free", "free")]
-	[InlineData(Verdict.TimeLimited, "Free", "free")]
-	[InlineData(Verdict.Pay, "Pay", "pay")]
-	[InlineData(Verdict.Reserved, "Pay", "pay")]
-	[InlineData(Verdict.ParkingDisc, "Check", "check")]
-	[InlineData(Verdict.CheckNumber, "Check", "check")]
-	[InlineData(Verdict.CheckCard, "Check", "check")]
-	[InlineData(Verdict.CheckSigns, "Check", "check")]
-	[InlineData(Verdict.CantVerify, "Can't check", "unknown")]
-	public void From_Decision_ShouldGiveTheWordsAndToneOfTheBanner(Verdict verdict, string text, string tone)
+	[MemberData(nameof(ExpectedChips))]
+	public void From_Decision_ShouldGiveTheWordsAndToneOfTheBanner(Verdict verdict, string text, string tone, PlaceProblem problem)
 	{
 		var chip = PlaceVerdict.From(InZone(verdict));
 
 		chip.Text.Should().Be(text);
 		chip.Tone.Should().Be(tone);
+		chip.Problem.Should().Be(problem);
 		chip.IsLoading.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Gets the expected chip of every verdict of the Domain; a verdict without an entry fails the discovery of the theory, so that a new
+	/// verdict cannot be added without a decision about its chip.
+	/// </summary>
+	public static TheoryData<Verdict, string, string, PlaceProblem> ExpectedChips
+	{
+		get
+		{
+			Dictionary<Verdict, (string Text, string Tone, PlaceProblem Problem)> expected = new()
+			{
+				[Verdict.Free] = ("Free", "free", PlaceProblem.None),
+				[Verdict.FreeNow] = ("Free", "free", PlaceProblem.None),
+				[Verdict.TimeLimited] = ("Free", "free", PlaceProblem.None),
+				[Verdict.Pay] = ("Pay", "pay", PlaceProblem.None),
+				[Verdict.Reserved] = ("Pay", "pay", PlaceProblem.None),
+				[Verdict.ParkingDisc] = ("Check", "check", PlaceProblem.None),
+				[Verdict.CheckNumber] = ("Check", "check", PlaceProblem.None),
+				[Verdict.CheckCard] = ("Check", "check", PlaceProblem.None),
+				[Verdict.CheckSigns] = ("Check", "check", PlaceProblem.None),
+				[Verdict.CantVerify] = ("Retry", "unknown", PlaceProblem.CantVerify),
+			};
+			TheoryData<Verdict, string, string, PlaceProblem> data = [];
+			foreach (var verdict in Enum.GetValues<Verdict>())
+			{
+				var (text, tone, problem) = expected[verdict];
+				data.Add(verdict, text, tone, problem);
+			}
+
+			return data;
+		}
+	}
+
+	/// <summary>
+	/// Verifies that a place saved on a building shows "Set spot" in the check tone with the reason, and is an action.
+	/// </summary>
+	[Fact]
+	public void From_OffStreet_ShouldAskToSetTheSpot()
+	{
+		var chip = PlaceVerdict.From(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+
+		chip.Text.Should().Be("Set spot");
+		chip.Tone.Should().Be("check");
+		chip.Problem.Should().Be(PlaceProblem.OffStreet);
+		chip.Reason.Should().Be("Saved on a building. Put the pin on the street where you park.");
+		chip.IsAction.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that another "can't verify" answer keeps its own detail as the reason.
+	/// </summary>
+	[Fact]
+	public void From_CantVerify_ShouldOfferARetryWithTheDetail()
+	{
+		var chip = PlaceVerdict.From(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+
+		chip.Text.Should().Be("Retry");
+		chip.Tone.Should().Be("unknown");
+		chip.Reason.Should().Be(SpotDecision.OfflineDetail);
+		chip.IsAction.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a failed check offers a retry in the unknown tone, never free.
+	/// </summary>
+	[Fact]
+	public void Failed_ShouldOfferARetryInTheUnknownTone()
+	{
+		var chip = PlaceVerdict.Failed();
+
+		chip.Text.Should().Be("Retry");
+		chip.Tone.Should().Be("unknown");
+		chip.Problem.Should().Be(PlaceProblem.Failed);
+		chip.Reason.Should().Be("The check did not work. Try again.");
 	}
 
 	/// <summary>
@@ -219,11 +291,11 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 
 	#region Failure Tests
 	/// <summary>
-	/// Verifies that a failed query shows "Can't check", never free.
+	/// Verifies that a failed query shows "Retry", never free.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Refresh_QueryFails_ShouldShowCantCheck()
+	public async Task Refresh_QueryFails_ShouldShowRetry()
 	{
 		var place = Place(1);
 		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("Decide.Failed", "boom")));
@@ -231,16 +303,16 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 
 		await verdicts.RefreshAsync([place]);
 
-		verdicts.VerdictOf(place).Should().Be(PlaceVerdict.CantCheck);
+		verdicts.VerdictOf(place).Should().Be(PlaceVerdict.Failed());
 		verdicts.VerdictOf(place)!.Tone.Should().NotBe("free");
 	}
 
 	/// <summary>
-	/// Verifies that an unexpected exception of one place shows "Can't check" for it and leaves the others decided.
+	/// Verifies that an unexpected exception of one place shows "Retry" for it and leaves the others decided.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Refresh_OnePlaceThrows_ShouldShowCantCheckAndDecideTheOthers()
+	public async Task Refresh_OnePlaceThrows_ShouldShowRetryAndDecideTheOthers()
 	{
 		var broken = Place(1);
 		var fine = Place(2);
@@ -250,7 +322,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 
 		await verdicts.RefreshAsync([broken, fine]);
 
-		verdicts.VerdictOf(broken).Should().Be(PlaceVerdict.CantCheck);
+		verdicts.VerdictOf(broken).Should().Be(PlaceVerdict.Failed());
 		verdicts.VerdictOf(fine)!.Text.Should().Be("Free");
 	}
 
@@ -319,14 +391,49 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	}
 
 	/// <summary>
-	/// Verifies that a "can't check" answer is not kept, so that reopening the tab tries again at once.
+	/// Verifies that a "can't verify" answer is not kept, so that reopening the tab tries again at once.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Refresh_CantCheck_ShouldNotBeCached()
+	public async Task Refresh_CantVerify_ShouldNotBeCached()
 	{
 		var place = Place(1);
 		Answer(SpotDecision.CantVerify("offline"));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+
+		await verdicts.RefreshAsync([place]);
+
+		await sender.Received(2).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a place saved on a building is kept like a real answer, because only editing the place changes it.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_OffStreet_ShouldBeCached()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+
+		await verdicts.RefreshAsync([place]);
+
+		await sender.Received(1).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+		verdicts.VerdictOf(place)!.Problem.Should().Be(PlaceProblem.OffStreet);
+	}
+
+	/// <summary>
+	/// Verifies that a failed check is not kept, so that the next opening tries again.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_Failed_ShouldNotBeCached()
+	{
+		var place = Place(1);
+		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("Decide.Failed", "boom")));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
 
@@ -412,6 +519,100 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 		newer.SetResult(Result.Success(InZone(Verdict.Free)));
 		await newest;
 		verdicts.VerdictOf(place)!.Text.Should().Be("Free");
+	}
+	#endregion
+
+	#region Retry Tests
+	/// <summary>
+	/// Verifies that a retry forgets the answer of the place, decides it again within the cache time and shows the new answer.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Retry_PlaceWithAProblem_ShouldDecideAgain()
+	{
+		var place = Place(1);
+		Answer(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+		Answer(InZone(Verdict.Free));
+
+		await verdicts.RetryAsync(place);
+
+		await sender.Received(2).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+		verdicts.VerdictOf(place)!.Text.Should().Be("Free");
+	}
+
+	/// <summary>
+	/// Verifies that a retry decides again even when the answer is still fresh, and shows the spinner while it runs.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Retry_FreshAnswer_ShouldShowTheSpinnerWhileItRuns()
+	{
+		var place = Place(1);
+		Answer(InZone(Verdict.Free));
+		var verdicts = Create();
+		await verdicts.RefreshAsync([place]);
+		var pending = new TaskCompletionSource<Result<SpotDecision>>();
+		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(_ => pending.Task);
+
+		var retry = verdicts.RetryAsync(place);
+
+		verdicts.VerdictOf(place)!.IsLoading.Should().BeTrue();
+		pending.SetResult(Result.Success(InZone(Verdict.Pay)));
+		await retry;
+		verdicts.VerdictOf(place)!.Text.Should().Be("Pay");
+	}
+
+	/// <summary>
+	/// Verifies that a retry without a place is refused.
+	/// </summary>
+	[Fact]
+	public void Retry_NoPlace_ShouldThrow()
+	{
+		Action act = () => _ = Create().RetryAsync(null!); // null on purpose: proves the guard clause rejects it
+
+		act.Should().Throw<ArgumentNullException>();
+	}
+	#endregion
+
+	#region Logging Tests
+	/// <summary>
+	/// Verifies that a failed query is logged as a warning with the code and the kind of the place, and without its position, address or name.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_QueryFails_ShouldLogAWarningWithoutPersonalData()
+	{
+		var place = Place(1, PlaceKind.Home);
+		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("Decide.Failed", "boom")));
+		var log = new CapturingLogger<PlaceVerdictsViewModel>();
+
+		await Create(log).RefreshAsync([place]);
+
+		var entry = log.Entries.Should().ContainSingle().Subject;
+		entry.Level.Should().Be(LogLevel.Warning);
+		entry.Text.Should().Contain("Home").And.Contain("Decide.Failed").And.Contain("boom");
+		entry.Text.Should().NotContain(place.Label).And.NotContain(place.AddressText).And.NotContain(place.Point.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture));
+	}
+
+	/// <summary>
+	/// Verifies that an exception is logged as a warning with the exception, and without personal data.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_QueryThrows_ShouldLogTheException()
+	{
+		var place = Place(1, PlaceKind.Work);
+		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns<Result<SpotDecision>>(_ => throw new InvalidOperationException("network"));
+		var log = new CapturingLogger<PlaceVerdictsViewModel>();
+
+		await Create(log).RefreshAsync([place]);
+
+		var entry = log.Entries.Should().ContainSingle().Subject;
+		entry.Level.Should().Be(LogLevel.Warning);
+		entry.Exception.Should().BeOfType<InvalidOperationException>();
+		entry.Text.Should().Contain("Work").And.NotContain(place.Label).And.NotContain(place.AddressText);
 	}
 	#endregion
 

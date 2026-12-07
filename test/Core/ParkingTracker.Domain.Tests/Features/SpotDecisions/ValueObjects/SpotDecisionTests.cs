@@ -58,4 +58,23 @@ public sealed class SpotDecisionTests
 		SpotDecision.Create(verdict, "detail").Headline.Should().Be(headline);
 	}
 	#endregion
+
+	#region Off Street Tests
+	/// <summary>
+	/// Verifies that only the answer "can't verify" with the off-street explanation is off street.
+	/// </summary>
+	/// <param name="verdict">The verdict of the decision.</param>
+	/// <param name="detail">The explanation of the decision.</param>
+	/// <param name="expected">Whether the decision is off street.</param>
+	[Theory]
+	[InlineData(Verdict.CantVerify, SpotDecision.OffStreetDetail, true)]
+	[InlineData(Verdict.CantVerify, SpotDecision.OfflineDetail, false)]
+	[InlineData(Verdict.CantVerify, "Could not reach parking.brussels (timeout).", false)]
+	[InlineData(Verdict.Pay, SpotDecision.OffStreetDetail, false)]
+	[InlineData(Verdict.Free, "detail", false)]
+	public void IsOffStreet_ByVerdictAndDetail_ShouldBeTrueOnlyForTheOffStreetAnswer(Verdict verdict, string detail, bool expected)
+	{
+		SpotDecision.Create(verdict, detail).IsOffStreet.Should().Be(expected);
+	}
+	#endregion
 }

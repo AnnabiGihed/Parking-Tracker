@@ -283,6 +283,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- Places shows a real answer or a reason for every saved place instead of "Can't check" (track T1). A place saved on a
+  building, often the point of an address search, shows "Set spot" and opens the picker. A place whose answer could
+  not be read shows the reason and "Retry". The picker no longer saves a pin that is not on a street with parking
+  rules. Failed checks are now logged, without positions or addresses.
 - Profile sync no longer stops when the synced vehicle cannot be read; only the vehicle is skipped.
 - The text of a button, a tab, a chip or a list row can no longer be selected by a long press or a drag; text boxes stay
   selectable.

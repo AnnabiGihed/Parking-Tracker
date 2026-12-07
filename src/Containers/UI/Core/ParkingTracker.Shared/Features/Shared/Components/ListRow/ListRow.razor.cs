@@ -5,7 +5,7 @@ namespace ParkingTracker.Shared.Features.Shared.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : One row of a list (ui-design.md section 4.4): a leading icon, a title with an optional secondary line, and a chevron
+/// Purpose     : One row of a list (ui-design.md section 4.4): a leading icon, a title with an optional secondary line and an optional warning note, and a chevron
 ///              when the row opens something. The whole row is one button at least 56 px high; an extra control such as an edit
 ///              button can follow it. Rows are separated by a hairline, not drawn as cards. A destructive row (sign out, delete) is
 ///              drawn in the pay colour. The caller wraps the rows in a <c>ul</c>.
@@ -36,6 +36,12 @@ public sealed partial class ListRow : ComponentBase
 	/// </summary>
 	[Parameter]
 	public string Subtitle { get; set; } = string.Empty;
+
+	/// <summary>
+	/// Gets or sets a warning line shown below the secondary line, or <see langword="null"/> for none.
+	/// </summary>
+	[Parameter]
+	public string? Note { get; set; }
 
 	/// <summary>
 	/// Gets or sets a value indicating whether the secondary line is a warning.

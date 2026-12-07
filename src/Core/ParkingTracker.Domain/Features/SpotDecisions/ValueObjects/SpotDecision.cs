@@ -33,6 +33,12 @@ public sealed record SpotDecision(
 	/// The explanation of the answer "can't verify" when the connection was lost while the app was open.
 	/// </summary>
 	public const string ConnectionLostDetail = "Internet connection lost. The app only answers with live data.";
+
+	/// <summary>
+	/// The explanation of the answer "can't verify" when the point is not on a street with parking rules, for example the address
+	/// point of a building.
+	/// </summary>
+	public const string OffStreetDetail = "This point is not on a street with parking rules. Put the pin on the street, where you park.";
 	#endregion
 
 	#region Properties
@@ -40,6 +46,11 @@ public sealed record SpotDecision(
 	/// Gets a value indicating whether the answer is "can't verify" because there is no network, so that a new try can help.
 	/// </summary>
 	public bool IsOffline => Verdict == Verdict.CantVerify && Detail is OfflineDetail or ConnectionLostDetail;
+
+	/// <summary>
+	/// Gets a value indicating whether the answer is "can't verify" because the point is not on a street, so that moving the point can help.
+	/// </summary>
+	public bool IsOffStreet => Verdict == Verdict.CantVerify && string.Equals(Detail, OffStreetDetail, StringComparison.Ordinal);
 
 	/// <summary>
 	/// Gets the headline shown to the user, for example <c>FREE ✓</c> or <c>PAY</c>.

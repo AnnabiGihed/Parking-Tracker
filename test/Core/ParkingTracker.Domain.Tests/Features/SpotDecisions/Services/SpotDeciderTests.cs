@@ -160,7 +160,8 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
-		decision.Detail.Should().Be("This point is not on a street with parking rules. Put the pin on the street, where you park.");
+		decision.Detail.Should().Be(SpotDecision.OffStreetDetail);
+		decision.IsOffStreet.Should().BeTrue();
 	}
 
 	/// <summary>

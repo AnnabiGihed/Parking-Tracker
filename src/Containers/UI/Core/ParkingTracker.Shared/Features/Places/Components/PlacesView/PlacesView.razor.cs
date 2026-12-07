@@ -14,8 +14,9 @@ namespace ParkingTracker.Shared.Features.Places.Components;
 ///              and shows the place on the map; a tap on Home or Work that is not set ("Set home", "Set work") returns to Here and
 ///              starts the map picker, as does "Add a place" for a favourite. Each saved place has an edit action that opens the
 ///              picker on it. The picker lives on the Here tab, because it draws on the map. When the tab opens, each saved place gets a
-///              verdict chip (free, pay, check, can't check) from the <see cref="PlaceVerdictsViewModel"/>, with a spinner
-///              chip until its answer comes.
+///              verdict chip (free, pay, check, set spot, retry) from the <see cref="PlaceVerdictsViewModel"/>, with a spinner
+///              chip until its answer comes. A place with no real answer shows its reason under the row; its chip is a button that
+///              opens the picker for a place saved on a building ("Set spot") or decides the place again ("Retry").
 /// </summary>
 public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 {
@@ -124,6 +125,24 @@ public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 	}
 
 	/// <summary>
+	/// Handles a tap on the chip of a place with a problem: a place saved on a building opens the picker so the pin can be moved onto
+	/// the street, any other problem decides the place again.
+	/// </summary>
+	/// <param name="place">The saved place.</param>
+	/// <param name="edit">Opens the picker on the place.</param>
+	/// <returns>A task that completes when the place was decided again.</returns>
+	private Task OnChipAsync(PlaceShortcut place, Action edit)
+	{
+		if (Verdicts.VerdictOf(place) is { Problem: PlaceProblem.OffStreet })
+		{
+			edit();
+			return Task.CompletedTask;
+		}
+
+		return Verdicts.RetryAsync(place, lifetime.Token);
+	}
+
+	/// <summary>
 	/// Handles "Add a place".
 	/// </summary>
 	private void OnAdd()
@@ -141,6 +160,13 @@ public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Gets the line that tells why a place has no real answer.
+	/// </summary>
+	/// <param name="place">The saved place, or <see langword="null"/> when it is not set.</param>
+	/// <returns>The reason, or <see langword="null"/> when the place is not set or has an answer.</returns>
+	private string? NoteOf(PlaceShortcut? place) => place is null ? null : Verdicts.VerdictOf(place)?.Reason;
+
 	/// <summary>
 	/// Shows a saved place on the map, or starts the picker when the place is not set.
 	/// </summary>
