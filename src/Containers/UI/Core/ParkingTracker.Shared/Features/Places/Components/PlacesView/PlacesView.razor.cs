@@ -14,9 +14,9 @@ namespace ParkingTracker.Shared.Features.Places.Components;
 ///              and shows the place on the map; a tap on Home or Work that is not set ("Set home", "Set work") returns to Here and
 ///              starts the map picker, as does "Add a place" for a favourite. Each saved place has an edit action that opens the
 ///              picker on it. The picker lives on the Here tab, because it draws on the map. When the tab opens, each saved place gets a
-///              verdict chip (free, pay, check, set spot, retry) from the <see cref="PlaceVerdictsViewModel"/>, with a spinner
-///              chip until its answer comes. A place with no real answer shows its reason under the row; its chip is a button that
-///              opens the picker for a place saved on a building ("Set spot") or decides the place again ("Retry").
+///              verdict chip (free, free nearby, no free spot, pay, check, retry) from the <see cref="PlaceVerdictsViewModel"/>, with a spinner
+///              chip until its answer comes. A place saved on a building shows the nearest free spot for the card under the row, or that
+///              there is none; a place with no answer shows its reason, and its chip is a "Retry" button that decides it again.
 /// </summary>
 public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 {
@@ -122,24 +122,6 @@ public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 	{
 		Tabs.Select(AppTab.Here);
 		Favourites.Edit(favourite);
-	}
-
-	/// <summary>
-	/// Handles a tap on the chip of a place with a problem: a place saved on a building opens the picker so the pin can be moved onto
-	/// the street, any other problem decides the place again.
-	/// </summary>
-	/// <param name="place">The saved place.</param>
-	/// <param name="edit">Opens the picker on the place.</param>
-	/// <returns>A task that completes when the place was decided again.</returns>
-	private Task OnChipAsync(PlaceShortcut place, Action edit)
-	{
-		if (Verdicts.VerdictOf(place) is { Problem: PlaceProblem.OffStreet })
-		{
-			edit();
-			return Task.CompletedTask;
-		}
-
-		return Verdicts.RetryAsync(place, lifetime.Token);
 	}
 
 	/// <summary>

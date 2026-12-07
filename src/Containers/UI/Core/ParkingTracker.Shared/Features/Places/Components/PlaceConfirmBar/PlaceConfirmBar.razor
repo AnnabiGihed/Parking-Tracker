@@ -8,14 +8,6 @@
             <div class="place-confirm-text">
                 <strong id="placeConfirmLabel" class="place-confirm-label">@ViewModel.CandidateLabel</strong>
                 <span class="place-confirm-hint">@PlacePickerViewModel.DragHint</span>
-                @if (ViewModel.IsCheckingStreet)
-                {
-                    <span id="placeConfirmChecking" class="place-confirm-status" role="status">@PlacePickerViewModel.CheckingStreetText</span>
-                }
-                @if (ViewModel.IsOffStreet)
-                {
-                    <span id="placeConfirmStreet" class="place-confirm-error" role="alert">@PlacePickerViewModel.OffStreetText</span>
-                }
                 @if (ViewModel.IsOutsideBrussels)
                 {
                     <span id="placeConfirmError" class="place-confirm-error" role="alert">@OutsideText</span>

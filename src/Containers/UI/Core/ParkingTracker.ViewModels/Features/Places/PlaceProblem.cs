@@ -13,11 +13,6 @@ public enum PlaceProblem
 	None,
 
 	/// <summary>
-	/// The place was saved on a building, off the street; the chip opens the picker to move the pin.
-	/// </summary>
-	OffStreet,
-
-	/// <summary>
 	/// The answer could not be confirmed, for example because there is no network; the chip decides the place again.
 	/// </summary>
 	CantVerify,

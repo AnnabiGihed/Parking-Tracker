@@ -43,7 +43,7 @@ public sealed class FavouritesViewModelTests
 		store.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns(saved);
 		var places = new PlacesViewModel(store, ui.Spot, ui.Toast);
 		await places.LoadAsync().ConfigureAwait(false);
-		var picker = new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock, NullLogger<PlacePickerViewModel>.Instance);
+		var picker = new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock);
 		return (new FavouritesViewModel(places, picker), picker, saved);
 	}
 	#endregion

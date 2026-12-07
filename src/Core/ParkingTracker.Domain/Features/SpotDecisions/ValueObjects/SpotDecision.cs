@@ -35,6 +35,11 @@ public sealed record SpotDecision(
 	public const string ConnectionLostDetail = "Internet connection lost. The app only answers with live data.";
 
 	/// <summary>
+	/// The explanation of the answer "can't verify" when no parking card is set up.
+	/// </summary>
+	public const string NoCardDetail = "Add your residents' parking card first (Menu > Account > Parking card).";
+
+	/// <summary>
 	/// The explanation of the answer "can't verify" when the point is not on a street with parking rules, for example the address
 	/// point of a building.
 	/// </summary>

@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SuggestAddresses;
@@ -23,8 +21,8 @@ namespace ParkingTracker.ViewModels.Tests.Features.Places;
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="PlacePickerViewModel"/>: one match goes straight to the confirm step and several to the
 ///              list, a pick, the position and a moved pin choose a place, Save writes exactly once and only with the confirmed
-///              point, Cancel saves nothing, a place outside Brussels or off the street cannot be saved (a failed or offline street
-///              check does not block it), and every refusal or failure is told in the toast.
+///              point, Cancel saves nothing, a place outside Brussels cannot be saved, a pin on a building saves as it is (the Places tab
+///              finds the free spot, the picker asks nothing), and every refusal or failure is told in the toast.
 /// </summary>
 public sealed class PlacePickerViewModelTests
 {
@@ -60,26 +58,14 @@ public sealed class PlacePickerViewModelTests
 	/// <param name="ui">The fixture that holds the screen.</param>
 	/// <param name="saved">The places the store holds.</param>
 	/// <returns>The picker, the places view model and the store.</returns>
-	private static Task<(PlacePickerViewModel Picker, PlacesViewModel Places, IPlacesStore Store)> ArrangeAsync(UiFixture ui, params PlaceShortcut[] saved)
-	{
-		return ArrangeAsync(ui, null, saved);
-	}
-
-	/// <summary>
-	/// Builds the picker over a store substitute that holds the given places, with a logger.
-	/// </summary>
-	/// <param name="ui">The fixture that holds the screen.</param>
-	/// <param name="logger">The logger of the picker, or <see langword="null"/> for one that drops everything.</param>
-	/// <param name="saved">The places the store holds.</param>
-	/// <returns>The picker, the places view model and the store.</returns>
-	private static async Task<(PlacePickerViewModel Picker, PlacesViewModel Places, IPlacesStore Store)> ArrangeAsync(UiFixture ui, ILogger<PlacePickerViewModel>? logger, params PlaceShortcut[] saved)
+	private static async Task<(PlacePickerViewModel Picker, PlacesViewModel Places, IPlacesStore Store)> ArrangeAsync(UiFixture ui, params PlaceShortcut[] saved)
 	{
 		var store = Substitute.For<IPlacesStore>();
 		store.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns(saved);
 		store.SavePlaceAsync(Arg.Any<PlaceKind>(), Arg.Any<GeoPoint>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		var places = new PlacesViewModel(store, ui.Spot, ui.Toast);
 		await places.LoadAsync().ConfigureAwait(false);
-		return (new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock, logger ?? NullLogger<PlacePickerViewModel>.Instance), places, store);
+		return (new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock), places, store);
 	}
 
 	/// <summary>
@@ -466,13 +452,13 @@ public sealed class PlacePickerViewModelTests
 	}
 	#endregion
 
-	#region Street Check Tests
+	#region Building Tests
 	/// <summary>
-	/// Verifies that a point off the street shows the flag and blocks Save, so a place on a building cannot be saved.
+	/// Verifies that a pin on a building saves as it is: the picker does not ask for the street, the Places tab finds the free spot.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Choose_OffStreet_ShouldFlagItAndBlockSave()
+	public async Task Save_PinOnABuilding_ShouldSaveTheExactPointWithoutAskingTheStreet()
 	{
 		using var ui = new UiFixture();
 		ui.AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
@@ -480,223 +466,27 @@ public sealed class PlacePickerViewModelTests
 		picker.Start(PlaceKind.Home);
 
 		picker.MoveCandidate(Centre);
-		await picker.PendingStreetCheck;
 		await picker.SaveAsync();
 
-		picker.IsOffStreet.Should().BeTrue();
-		picker.IsCheckingStreet.Should().BeFalse();
-		picker.CanSave.Should().BeFalse();
-		await store.DidNotReceiveWithAnyArgs().SavePlaceAsync(default, default, default);
+		picker.CanSave.Should().BeFalse("the picker is closed after the save");
+		await store.Received(1).SavePlaceAsync(PlaceKind.Home, Centre, null, Arg.Any<CancellationToken>());
+		await ui.Sender.DidNotReceive().Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
-	/// Verifies that Save waits while the street is being checked, and the status is shown.
+	/// Verifies that Save is enabled at once for a chosen place, with no street check to wait for.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Choose_CheckRunning_ShouldHoldSaveBack()
+	public async Task Choose_ShouldEnableSaveAtOnce()
 	{
 		using var ui = new UiFixture();
-		var pending = new TaskCompletionSource<Result<SpotDecision>>();
-		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(_ => pending.Task);
 		var (picker, _, _) = await ArrangeAsync(ui);
 		picker.Start(PlaceKind.Home);
 
 		picker.MoveCandidate(Centre);
 
-		picker.IsCheckingStreet.Should().BeTrue();
-		picker.CanSave.Should().BeFalse();
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, "x")));
-		await picker.PendingStreetCheck;
-		picker.IsCheckingStreet.Should().BeFalse();
-		picker.IsOffStreet.Should().BeFalse();
 		picker.CanSave.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that moving the pin onto the street checks again and unblocks Save.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task MoveCandidate_OntoTheStreet_ShouldCheckAgainAndUnblockSave()
-	{
-		using var ui = new UiFixture();
-		ui.Sender.Send(Arg.Is<DecideSpotQuery>(query => Math.Abs(query.Latitude - Centre.Latitude) < 1e-9), Arg.Any<CancellationToken>())
-			.Returns(Result.Success(SpotDecision.CantVerify(SpotDecision.OffStreetDetail)));
-		ui.Sender.Send(Arg.Is<DecideSpotQuery>(query => Math.Abs(query.Latitude - Elsewhere.Latitude) < 1e-9), Arg.Any<CancellationToken>())
-			.Returns(Result.Success(SpotDecision.Create(Verdict.Pay, "x")));
-		var (picker, _, _) = await ArrangeAsync(ui);
-		picker.Start(PlaceKind.Home);
-		picker.MoveCandidate(Centre);
-		await picker.PendingStreetCheck;
-		picker.CanSave.Should().BeFalse();
-
-		picker.MoveCandidate(Elsewhere);
-		await picker.PendingStreetCheck;
-
-		picker.IsOffStreet.Should().BeFalse();
-		picker.CanSave.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that a saved place that lies off the street is flagged when it opens, so that it can be moved.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Start_SavedPlaceOffStreet_ShouldFlagItAtOnce()
-	{
-		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
-		var (picker, _, _) = await ArrangeAsync(ui, new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Avenue Louise 216"));
-
-		picker.Start(PlaceKind.Home);
-		await picker.PendingStreetCheck;
-
-		picker.IsOffStreet.Should().BeTrue();
-		picker.HasSavedPlace.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that a failed check does not block Save, so that saving works when the service is down.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Choose_CheckFails_ShouldNotBlockSaveAndShouldLogWithoutThePosition()
-	{
-		using var ui = new UiFixture();
-		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("Decide.Failed", "boom")));
-		var log = new CapturingLogger<PlacePickerViewModel>();
-		var (picker, _, _) = await ArrangeAsync(ui, log);
-		picker.Start(PlaceKind.Work);
-
-		picker.MoveCandidate(Centre);
-		await picker.PendingStreetCheck;
-
-		picker.IsOffStreet.Should().BeFalse();
-		picker.CanSave.Should().BeTrue();
-		var entry = log.Entries.Should().ContainSingle().Subject;
-		entry.Level.Should().Be(LogLevel.Warning);
-		entry.Text.Should().Contain("Work").And.Contain("Decide.Failed");
-		entry.Text.Should().NotContain(Centre.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture));
-	}
-
-	/// <summary>
-	/// Verifies that an offline answer does not block Save, so that a place can be saved without a network.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Choose_Offline_ShouldNotBlockSave()
-	{
-		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
-		var (picker, _, _) = await ArrangeAsync(ui);
-		picker.Start(PlaceKind.Home);
-
-		picker.MoveCandidate(Centre);
-		await picker.PendingStreetCheck;
-
-		picker.IsOffStreet.Should().BeFalse();
-		picker.CanSave.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that an exception in the check does not block Save and is logged with the exception.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Choose_CheckThrows_ShouldNotBlockSaveAndShouldLogTheException()
-	{
-		using var ui = new UiFixture();
-		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns<Result<SpotDecision>>(_ => throw new InvalidOperationException("network"));
-		var log = new CapturingLogger<PlacePickerViewModel>();
-		var (picker, _, _) = await ArrangeAsync(ui, log);
-		picker.Start(PlaceKind.Home);
-
-		picker.MoveCandidate(Centre);
-		await picker.PendingStreetCheck;
-
-		picker.CanSave.Should().BeTrue();
-		log.Entries.Should().ContainSingle().Which.Exception.Should().BeOfType<InvalidOperationException>();
-	}
-
-	/// <summary>
-	/// Verifies that a cancellation the picker did not ask for, such as a timeout of a source, is a failed check: Save is not
-	/// blocked and the exception is logged.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Choose_CheckTimesOut_ShouldNotBlockSaveAndShouldLogTheException()
-	{
-		using var ui = new UiFixture();
-		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns<Result<SpotDecision>>(_ => throw new TaskCanceledException("timeout"));
-		var log = new CapturingLogger<PlacePickerViewModel>();
-		var (picker, _, _) = await ArrangeAsync(ui, log);
-		picker.Start(PlaceKind.Home);
-
-		picker.MoveCandidate(Centre);
-		await picker.PendingStreetCheck;
-
-		picker.IsCheckingStreet.Should().BeFalse();
-		picker.CanSave.Should().BeTrue();
-		log.Entries.Should().ContainSingle().Which.Exception.Should().BeOfType<TaskCanceledException>();
-	}
-
-	/// <summary>
-	/// Verifies that a newer move cancels the older check, and that the answer of the older check, which came late, is not used.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task MoveCandidate_WhileChecking_ShouldCancelTheOlderCheck()
-	{
-		using var ui = new UiFixture();
-		var older = new TaskCompletionSource<Result<SpotDecision>>();
-		var olderToken = CancellationToken.None;
-		ui.Sender.Send(Arg.Is<DecideSpotQuery>(query => Math.Abs(query.Latitude - Centre.Latitude) < 1e-9), Arg.Any<CancellationToken>())
-			.Returns(call =>
-			{
-				olderToken = call.Arg<CancellationToken>();
-				return older.Task;
-			});
-		ui.Sender.Send(Arg.Is<DecideSpotQuery>(query => Math.Abs(query.Latitude - Elsewhere.Latitude) < 1e-9), Arg.Any<CancellationToken>())
-			.Returns(Result.Success(SpotDecision.Create(Verdict.Pay, "x")));
-		var (picker, _, _) = await ArrangeAsync(ui);
-		picker.Start(PlaceKind.Home);
-		picker.MoveCandidate(Centre);
-		var olderCheck = picker.PendingStreetCheck;
-
-		picker.MoveCandidate(Elsewhere);
-		await picker.PendingStreetCheck;
-		older.SetResult(Result.Success(SpotDecision.CantVerify(SpotDecision.OffStreetDetail)));
-		await olderCheck;
-
-		olderToken.IsCancellationRequested.Should().BeTrue();
-		picker.IsOffStreet.Should().BeFalse();
-		picker.CanSave.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that closing the picker cancels the check and clears the flags.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Cancel_WhileChecking_ShouldCancelTheCheckAndClearTheFlags()
-	{
-		using var ui = new UiFixture();
-		var token = CancellationToken.None;
-		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(call =>
-		{
-			token = call.Arg<CancellationToken>();
-			return new TaskCompletionSource<Result<SpotDecision>>().Task;
-		});
-		var (picker, _, _) = await ArrangeAsync(ui);
-		picker.Start(PlaceKind.Home);
-		picker.MoveCandidate(Centre);
-
-		picker.Cancel();
-
-		token.IsCancellationRequested.Should().BeTrue();
-		picker.IsCheckingStreet.Should().BeFalse();
-		picker.IsOffStreet.Should().BeFalse();
 	}
 	#endregion
 
@@ -1305,12 +1095,12 @@ public sealed class PlacePickerViewModelTests
 		using var ui = new UiFixture();
 		var (_, places, store) = await ArrangeAsync(ui);
 
-		var noStore = () => new PlacePickerViewModel(null!, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock, NullLogger<PlacePickerViewModel>.Instance); // null on purpose: proves the guard clause rejects it
-		var noSender = () => new PlacePickerViewModel(store, null!, ui.Spot, places, ui.Toast, ui.Clock, NullLogger<PlacePickerViewModel>.Instance); // null on purpose: proves the guard clause rejects it
-		var noSpot = () => new PlacePickerViewModel(store, ui.Sender, null!, places, ui.Toast, ui.Clock, NullLogger<PlacePickerViewModel>.Instance); // null on purpose: proves the guard clause rejects it
-		var noPlaces = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, null!, ui.Toast, ui.Clock, NullLogger<PlacePickerViewModel>.Instance); // null on purpose: proves the guard clause rejects it
-		var noClock = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, null!, NullLogger<PlacePickerViewModel>.Instance); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, null!, ui.Clock, NullLogger<PlacePickerViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noStore = () => new PlacePickerViewModel(null!, ui.Sender, ui.Spot, places, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noSender = () => new PlacePickerViewModel(store, null!, ui.Spot, places, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noSpot = () => new PlacePickerViewModel(store, ui.Sender, null!, places, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noPlaces = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, null!, ui.Toast, ui.Clock); // null on purpose: proves the guard clause rejects it
+		var noClock = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, ui.Toast, null!); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new PlacePickerViewModel(store, ui.Sender, ui.Spot, places, null!, ui.Clock); // null on purpose: proves the guard clause rejects it
 
 		noStore.Should().Throw<ArgumentNullException>();
 		noSender.Should().Throw<ArgumentNullException>();

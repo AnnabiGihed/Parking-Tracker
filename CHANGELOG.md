@@ -204,6 +204,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Places suggests where to park near each saved place: when the place itself is not free for your card, the chip shows
+  the nearest free spot ("Free · 60 m") and the line under the address names its street, or says that no free spot is
+  within the search area. You save the exact address again: the picker no longer asks you to drag the pin onto the
+  street, and "Set spot" is gone.
+- When your card is not valid or your street list cannot be confirmed, "Find free parking" and Places say why and
+  Places offers "Retry", where both used to say that no spot was found without searching.
 - The whole phone UI follows one set of design tokens (colours, type, spacing, radii) in light and dark, with touch
   targets of at least 48 px. The map layers, the timer and the address results open as bottom sheets; the location
   prompts are a row under the banner. The sign-in and update screens follow the new design.
@@ -283,10 +289,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
-- Places shows a real answer or a reason for every saved place instead of "Can't check" (track T1). A place saved on a
-  building, often the point of an address search, shows "Set spot" and opens the picker. A place whose answer could
-  not be read shows the reason and "Retry". The picker no longer saves a pin that is not on a street with parking
-  rules. Failed checks are now logged, without positions or addresses.
+- Places shows a real answer or a reason for every saved place instead of "Can't check" (track T1): an address point
+  on a building, away from the street, was decided as "not on a street". A place whose answer could not be read shows
+  the reason and "Retry". Failed checks are now logged, without positions or addresses.
 - Profile sync no longer stops when the synced vehicle cannot be read; only the vehicle is skipped.
 - The text of a button, a tab, a chip or a list row can no longer be selected by a long press or a drag; text boxes stay
   selectable.

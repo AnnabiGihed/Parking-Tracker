@@ -179,7 +179,6 @@ button, input, select { font: inherit; color: inherit; }
 .place-confirm-label { font-size: 16px; overflow-wrap: anywhere; }
 .place-confirm-hint { font-size: 13px; color: var(--muted); }
 .place-confirm-error { font-size: 13px; color: var(--pay); font-weight: 600; }
-.place-confirm-status { font-size: 13px; color: var(--muted); }
 
 .place-confirm-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
 .place-confirm-actions .rz-button { min-width: 88px; }
