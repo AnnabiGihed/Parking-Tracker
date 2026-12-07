@@ -8,6 +8,10 @@
             {
                 <span class="row-sub @(IsWarning ? "warn" : string.Empty)">@Subtitle</span>
             }
+            @if (!string.IsNullOrEmpty(Note))
+            {
+                <span class="row-note">@Note</span>
+            }
         </span>
         @if (ShowChevron)
         {

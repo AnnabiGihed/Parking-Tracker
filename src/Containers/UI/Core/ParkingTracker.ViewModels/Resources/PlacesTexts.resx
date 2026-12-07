@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ChipFree" xml:space="preserve">
+    <value>Free</value>
+    <comment>The words of the chip of a place where parking is free for the user.</comment>
+  </data>
+  <data name="ChipPay" xml:space="preserve">
+    <value>Pay</value>
+    <comment>The words of the chip of a place where paid parking applies.</comment>
+  </data>
+  <data name="ChipCheck" xml:space="preserve">
+    <value>Check</value>
+    <comment>The words of the chip of a place that needs a look at the signs, the card or the house number.</comment>
+  </data>
+  <data name="ChipSetSpot" xml:space="preserve">
+    <value>Set spot</value>
+    <comment>The words of the chip of a place saved on a building, which opens the picker.</comment>
+  </data>
+  <data name="ChipRetry" xml:space="preserve">
+    <value>Retry</value>
+    <comment>The words of the chip of a place whose answer could not be read, which decides it again.</comment>
+  </data>
+  <data name="OffStreetReason" xml:space="preserve">
+    <value>Saved on a building. Put the pin on the street where you park.</value>
+    <comment>The line under a place that was saved off the street.</comment>
+  </data>
+  <data name="FailedReason" xml:space="preserve">
+    <value>The check did not work. Try again.</value>
+    <comment>The line under a place whose check failed.</comment>
+  </data>
+  <data name="CheckingStreet" xml:space="preserve">
+    <value>Checking the street…</value>
+    <comment>The status in the confirm bar while the pin is checked.</comment>
+  </data>
+  <data name="OffStreetPin" xml:space="preserve">
+    <value>This pin is on a building. Drag it onto the street where you park.</value>
+    <comment>The alert in the confirm bar when the pin is not on a street.</comment>
+  </data>
+</root>

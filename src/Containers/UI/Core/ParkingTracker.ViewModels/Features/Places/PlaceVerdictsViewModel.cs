@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
+using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -16,10 +18,12 @@ namespace ParkingTracker.ViewModels.Features.Places;
 ///              when the tab opens it decides each saved place through the same query the Here view uses, with the card of the user, for
 ///              at most <see cref="MaximumPlaces"/> places, <see cref="MaximumParallel"/> at a time. An answer is kept for
 ///              <see cref="CacheLifetime"/> per place, so reopening the tab does not cost new upstream calls. A place whose answer could
-///              not be read shows "Can't check" and is read again at the next opening; the app never guesses free (ADR-0024). Saving the card
+///              not be read shows "Retry" with the reason and is read again at the next opening or when the chip is tapped; a place saved
+///              on a building shows "Set spot" and is kept, because only editing the place changes the answer. The app never guesses free
+///              (ADR-0024). A failure is logged with the kind of the place only, never its position, address or name. Saving the card
 ///              clears every answer, because each was decided with the old card.
 /// </summary>
-public sealed class PlaceVerdictsViewModel : ViewModelBase
+public sealed partial class PlaceVerdictsViewModel : ViewModelBase
 {
 	#region Constants
 	/// <summary>
@@ -60,6 +64,11 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 	/// What is known about each place: the answer, or that it is being read.
 	/// </summary>
 	private readonly Dictionary<SavedPlaceId, Entry> entries = [];
+
+	/// <summary>
+	/// Logs the failed decisions.
+	/// </summary>
+	private readonly ILogger<PlaceVerdictsViewModel> logger;
 	#endregion
 
 	#region Constructors
@@ -69,14 +78,17 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 	/// <param name="sender">Sends the decisions to the Application.</param>
 	/// <param name="clock">Clock for the age of the answers.</param>
 	/// <param name="card">The card of the user; saving it clears the answers.</param>
+	/// <param name="logger">Logs the failed decisions.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public PlaceVerdictsViewModel(ISender sender, TimeProvider clock, CardViewModel card)
+	public PlaceVerdictsViewModel(ISender sender, TimeProvider clock, CardViewModel card, ILogger<PlaceVerdictsViewModel> logger)
 	{
 		ArgumentNullException.ThrowIfNull(sender);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(card);
+		ArgumentNullException.ThrowIfNull(logger);
 		this.sender = sender;
 		this.clock = clock;
+		this.logger = logger;
 		card.CardSaved += OnCardSaved;
 	}
 	#endregion
@@ -127,6 +139,24 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 
 		NotifyChanged();
 	}
+
+	/// <summary>
+	/// Forgets the answer of one place and decides it again, for the chip "Retry". The place shows a spinner while it runs.
+	/// </summary>
+	/// <param name="place">The saved place.</param>
+	/// <param name="cancellationToken">Cancels the decision.</param>
+	/// <returns>A task that completes when the place was decided.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="place"/> is <see langword="null"/>.</exception>
+	public Task RetryAsync(PlaceShortcut place, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(place);
+		lock (gate)
+		{
+			entries.Remove(place.Id);
+		}
+
+		return RefreshAsync([place], cancellationToken);
+	}
 	#endregion
 
 	#region Private Helpers
@@ -158,7 +188,7 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 	}
 
 	/// <summary>
-	/// Decides one place and keeps the answer; an answer that is "can't check" is not kept as fresh, so that the next opening tries again.
+	/// Decides one place and keeps the answer; an answer that could not be read is not kept as fresh, so that the next opening tries again.
 	/// </summary>
 	/// <param name="pending">The place to decide and its spinner entry.</param>
 	/// <param name="cancellationToken">Cancels the decision.</param>
@@ -167,7 +197,7 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 	{
 		var place = pending.Place;
 		var verdict = await DecideAsync(place, cancellationToken).ConfigureAwait(false);
-		var decidedAt = string.Equals(verdict.Tone, SpotStatusView.UnknownTone, StringComparison.Ordinal) ? (DateTimeOffset?)null : clock.GetUtcNow();
+		var decidedAt = verdict.Problem is PlaceProblem.CantVerify or PlaceProblem.Failed ? (DateTimeOffset?)null : clock.GetUtcNow();
 		lock (gate)
 		{
 			// The answer is dropped when a newer refresh or a card change replaced the spinner, because it may be stale.
@@ -181,7 +211,7 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 	}
 
 	/// <summary>
-	/// Asks the Application for the decision of a place; a failed query or an unexpected failure becomes "can't check", never free.
+	/// Asks the Application for the decision of a place; a failed query or an unexpected failure is logged and becomes a "Retry" chip, never free.
 	/// </summary>
 	/// <param name="place">The place to decide.</param>
 	/// <param name="cancellationToken">Cancels the decision.</param>
@@ -191,13 +221,39 @@ public sealed class PlaceVerdictsViewModel : ViewModelBase
 		try
 		{
 			var result = await sender.Send(new DecideSpotQuery(place.Point.Latitude, place.Point.Longitude, null), cancellationToken).ConfigureAwait(false);
-			return result.IsSuccess ? PlaceVerdict.From(result.Value) : PlaceVerdict.CantCheck;
+			if (result.IsSuccess)
+			{
+				return PlaceVerdict.From(result.Value);
+			}
+
+			LogDecisionFailed(logger, place.Kind, result.Error.Code, result.Error.Message);
+			return PlaceVerdict.Failed();
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			return PlaceVerdict.CantCheck;
+			LogDecisionThrew(logger, exception, place.Kind);
+			return PlaceVerdict.Failed();
 		}
 	}
+
+	/// <summary>
+	/// Logs a decision that came back as a failure. The place is named by its kind only, because its position and address are personal data.
+	/// </summary>
+	/// <param name="logger">The logger.</param>
+	/// <param name="kind">The kind of the place.</param>
+	/// <param name="code">The error code.</param>
+	/// <param name="message">The error message.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The check of a {Kind} place failed ({Code}): {Message}")]
+	private static partial void LogDecisionFailed(ILogger logger, PlaceKind kind, string code, string message);
+
+	/// <summary>
+	/// Logs a decision that threw. The place is named by its kind only, because its position and address are personal data.
+	/// </summary>
+	/// <param name="logger">The logger.</param>
+	/// <param name="exception">What was thrown.</param>
+	/// <param name="kind">The kind of the place.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The check of a {Kind} place threw an exception")]
+	private static partial void LogDecisionThrew(ILogger logger, Exception exception, PlaceKind kind);
 
 	/// <summary>
 	/// Removes the spinner of the places whose decision did not finish, for example because the tab closed. Only the entries this

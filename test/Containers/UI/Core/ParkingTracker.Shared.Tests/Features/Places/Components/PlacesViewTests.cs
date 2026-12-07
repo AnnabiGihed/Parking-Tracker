@@ -18,7 +18,7 @@ namespace ParkingTracker.Shared.Tests.Features.Places.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Component tests for the Places tab: Home and Work rows (setting them starts the picker on Here), the favourites after them,
-///              an edit button for each saved place, the verdict chip of each place (spinner, verdict, "Can't check"), and "Add a place" with the reason it is disabled at the limit.
+///              an edit button for each saved place, the verdict chip of each place (spinner, verdict, "Retry", "Set spot"), and "Add a place" with the reason it is disabled at the limit.
 /// </summary>
 public sealed class PlacesViewTests : UiTestContext
 {
@@ -168,18 +168,96 @@ public sealed class PlacesViewTests : UiTestContext
 	}
 
 	/// <summary>
-	/// Verifies that a failed decision shows "Can't check" in the unknown tone, never free.
+	/// Verifies that a failed decision shows "Retry" in the unknown tone with the reason under the row, never free.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Render_DecisionFails_ShouldShowCantCheck()
+	public async Task Render_DecisionFails_ShouldShowRetryWithTheReason()
 	{
 		Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("Decide.Failed", "boom")));
 
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
 
-		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Can't check"));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Retry"));
 		cut.Find("#placeHome ~ .verdict-chip").ClassList.Should().Contain("tone-unknown").And.NotContain("tone-free");
+		cut.Find("#placeHome ~ .verdict-chip").GetAttribute("aria-label").Should().Be("The check did not work. Try again.");
+		cut.Find("#placeHome .row-note").TextContent.Should().Be("The check did not work. Try again.");
+	}
+
+	/// <summary>
+	/// Verifies that a plain chip is text, not a button, and that its row has no note.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_RealAnswer_ShouldDrawATextChipWithoutNote()
+	{
+		AnswerChecks(InZone(Verdict.Pay));
+
+		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Pay"));
+		cut.Find("#placeHome ~ .verdict-chip").TagName.Should().Be("SPAN");
+		cut.FindAll(".row-note").Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a place saved on a building shows "Set spot" with the reason, and that the chip opens the picker on that place.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Chip_OffStreet_ShouldOpenThePickerOnThePlace()
+	{
+		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Set spot"));
+		cut.Find("#placeHome .row-note").TextContent.Should().Be("Saved on a building. Put the pin on the street where you park.");
+		Resolve<ShellViewModel>().Select(AppTab.Places);
+
+		await cut.Find("#placeHome ~ .verdict-chip").ClickAsync();
+
+		Resolve<ShellViewModel>().Current.Should().Be(AppTab.Here);
+		var picker = Resolve<PlacePickerViewModel>();
+		picker.IsActive.Should().BeTrue();
+		picker.Kind.Should().Be(PlaceKind.Home);
+		picker.Candidate.Should().Be(Centre);
+	}
+
+	/// <summary>
+	/// Verifies that the chip of a favourite off the street opens the picker on that favourite.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Chip_FavouriteOffStreet_ShouldOpenThePickerOnTheFavourite()
+	{
+		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Favourite, "Gym", Centre, "Rue Neuve 1"));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placesList .verdict-chip").TextContent.Should().Be("Set spot"));
+
+		await cut.Find("#placesList .verdict-chip").ClickAsync();
+
+		var picker = Resolve<PlacePickerViewModel>();
+		picker.IsActive.Should().BeTrue();
+		picker.Kind.Should().Be(PlaceKind.Favourite);
+		picker.FavouriteName.Should().Be("Gym");
+	}
+
+	/// <summary>
+	/// Verifies that the "Retry" chip of a place that could not be verified decides the place again and shows the new answer.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Chip_CantVerify_ShouldDecideTheSameAgain()
+	{
+		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Retry"));
+		AnswerChecks(InZone(Verdict.Free));
+
+		await cut.Find("#placeHome ~ .verdict-chip").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Free"));
+		Resolve<PlacePickerViewModel>().IsActive.Should().BeFalse();
+		cut.FindAll(".row-note").Should().BeEmpty();
 	}
 	#endregion
 }

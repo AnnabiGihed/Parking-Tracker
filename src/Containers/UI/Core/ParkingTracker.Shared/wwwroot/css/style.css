@@ -179,6 +179,8 @@ button, input, select { font: inherit; color: inherit; }
 .place-confirm-label { font-size: 16px; overflow-wrap: anywhere; }
 .place-confirm-hint { font-size: 13px; color: var(--muted); }
 .place-confirm-error { font-size: 13px; color: var(--pay); font-weight: 600; }
+.place-confirm-status { font-size: 13px; color: var(--muted); }
+
 .place-confirm-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
 .place-confirm-actions .rz-button { min-width: 88px; }
 .place-confirm-actions .rz-button.place-cancel { background: transparent; color: var(--fg); border-color: var(--line); box-shadow: inset 0 0 0 1px var(--line); }
@@ -253,6 +255,8 @@ button, input, select { font: inherit; color: inherit; }
 .chip.tone-check { background: var(--warn-bg); color: var(--warn); font-weight: 500; }
 .chip.tone-unknown { background: var(--idle-bg); color: var(--idle); font-weight: 500; }
 .verdict-chip { flex: none; margin-right: var(--space-2); min-height: 24px; }
+button.verdict-chip { border: 0; cursor: pointer; font-weight: 600; }
+
 @keyframes pulse { 50% { opacity: .35; } }
 .zone-chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
@@ -402,6 +406,8 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
 .row-title { font: var(--type-body); font-weight: 500; overflow-wrap: anywhere; }
 .row-sub { font: var(--type-secondary); color: var(--muted); overflow-wrap: anywhere; }
 .row-sub.warn { color: var(--warn); }
+.row-note { font: var(--type-secondary); color: var(--warn); overflow-wrap: anywhere; }
+
 .row-danger .row-title, .row-danger .row-main > .ic { color: var(--pay); }
 .row-edit.rz-button { flex: none; width: var(--touch); height: var(--touch); min-width: 0; padding: 0; border-radius: 50%; }
 .account-head { display: flex; align-items: center; gap: var(--space-3); }

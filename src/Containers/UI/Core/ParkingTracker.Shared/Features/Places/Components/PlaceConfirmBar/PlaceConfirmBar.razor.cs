@@ -8,7 +8,8 @@ namespace ParkingTracker.Shared.Features.Places.Components;
 /// Date        : 11-2026
 /// Purpose     : The bar at the bottom of the map while a place is chosen in the picker (ADR-0030): the label of the place, the hint to
 ///              drag the pin, a required name box for a favourite, Cancel and Save, and Remove when the place is already saved. Save is
-///              disabled for a place outside the Brussels box, with the reason shown. It colours itself with the variables of the app,
+///              disabled for a place outside the Brussels box, or on a building off the street, with the reason shown, and while the
+///              street under the pin is checked. It colours itself with the variables of the app,
 ///              so that it reads in the light and the dark scheme.
 /// </summary>
 public sealed partial class PlaceConfirmBar : ViewModelComponent<PlacePickerViewModel>

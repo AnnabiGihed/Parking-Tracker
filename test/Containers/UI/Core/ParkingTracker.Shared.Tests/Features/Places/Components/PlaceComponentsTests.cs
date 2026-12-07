@@ -2,6 +2,7 @@ using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
@@ -298,6 +299,52 @@ public sealed class PlaceComponentsTests : UiTestContext
 		await bar.Find("#placeRemove").ClickAsync();
 
 		await Places.Received(1).ClearPlaceAsync(PlaceKind.Home, Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the bar shows the alert and disables Save while the pin is on a building, and that moving the pin onto the street
+	/// clears both.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ConfirmBar_PinOffStreet_ShouldShowTheAlertAndDisableSave()
+	{
+		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		var bar = Render<PlaceConfirmBar>();
+		var picker = Resolve<PlacePickerViewModel>();
+		await bar.InvokeAsync(() => picker.Start(PlaceKind.Home));
+		await bar.InvokeAsync(() => picker.MoveCandidate(Here));
+
+		await bar.WaitForAssertionAsync(() => bar.Find("#placeConfirmStreet").TextContent.Should().Be("This pin is on a building. Drag it onto the street where you park."));
+		bar.Find("#placeConfirmStreet").GetAttribute("role").Should().Be("alert");
+		bar.Find("#placeSave").HasAttribute("disabled").Should().BeTrue();
+		AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		await bar.InvokeAsync(() => picker.MoveCandidate(Here));
+
+		await bar.WaitForAssertionAsync(() => bar.FindAll("#placeConfirmStreet").Should().BeEmpty());
+		bar.Find("#placeSave").HasAttribute("disabled").Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that the bar says it is checking the street while the answer is pending.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ConfirmBar_CheckPending_ShouldShowTheStatusAndDisableSave()
+	{
+		var pending = new TaskCompletionSource<Result<SpotDecision>>();
+		Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(_ => pending.Task);
+		var bar = Render<PlaceConfirmBar>();
+		var picker = Resolve<PlacePickerViewModel>();
+		await bar.InvokeAsync(() => picker.Start(PlaceKind.Home));
+		await bar.InvokeAsync(() => picker.MoveCandidate(Here));
+
+		bar.Find("#placeConfirmChecking").TextContent.Should().Be("Checking the street…");
+		bar.Find("#placeSave").HasAttribute("disabled").Should().BeTrue();
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, "x")));
+
+		await bar.WaitForAssertionAsync(() => bar.FindAll("#placeConfirmChecking").Should().BeEmpty());
+		bar.Find("#placeSave").HasAttribute("disabled").Should().BeFalse();
 	}
 	#endregion
 }

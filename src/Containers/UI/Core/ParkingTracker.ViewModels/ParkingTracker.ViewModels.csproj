@@ -5,6 +5,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The strongly typed class is generated at build time into obj, so no designer file is checked in. -->
+    <EmbeddedResource Update="Resources\PlacesTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)PlacesTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="PlacesTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ParkingTracker.ViewModels.Tests" />
   </ItemGroup>
 

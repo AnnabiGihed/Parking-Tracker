@@ -118,7 +118,7 @@ public static class SpotDecider
 		var (nearest, metres) = NearestSurface(zones.Value, question.Point);
 		if (nearest is null || metres > ZoneSnapMetres + Math.Min(accuracy, ZoneSnapAccuracyCapMetres))
 		{
-			return Annotate(question, SpotDecision.CantVerify("This point is not on a street with parking rules. Put the pin on the street, where you park."));
+			return Annotate(question, SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
 		}
 
 		var code = nearest.ZoneCode;

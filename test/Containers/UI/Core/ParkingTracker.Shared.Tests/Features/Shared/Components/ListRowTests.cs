@@ -47,6 +47,20 @@ public sealed class ListRowTests : UiTestContext
 		danger.Find("li").ClassList.Should().Contain("row-danger");
 		warning.Find(".row-sub").ClassList.Should().Contain("warn");
 	}
+
+	/// <summary>
+	/// Verifies that a note is drawn below the subtitle as a warning line, and that a row without a note draws none.
+	/// </summary>
+	[Fact]
+	public void Render_Note_ShouldDrawTheWarningLineBelowTheSubtitle()
+	{
+		var withNote = Render<ListRow>(parameters => parameters.Add(row => row.Id, "noted").Add(row => row.IconName, "home").Add(row => row.Title, "Home").Add(row => row.Subtitle, "Grand-Place").Add(row => row.Note, "Saved on a building."));
+		var without = Render<ListRow>(parameters => parameters.Add(row => row.Id, "plain").Add(row => row.IconName, "home").Add(row => row.Title, "Home"));
+
+		withNote.Find("#noted .row-note").TextContent.Should().Be("Saved on a building.");
+		withNote.FindAll("#noted .row-text > span").Select(line => line.ClassList[0]).Should().Equal("row-title", "row-sub", "row-note");
+		without.FindAll(".row-note").Should().BeEmpty();
+	}
 	#endregion
 
 	#region Behaviour Tests

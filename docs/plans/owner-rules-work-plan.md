@@ -17,7 +17,7 @@ and easiest first.
 | R3 | Detecting that the user stopped and parked is very accurate and consistent. | Not proven | Detection relies on Android activity transitions (in vehicle, still) and a dwell rule. No accuracy figures exist; the emulator injects transitions, so it cannot measure accuracy. |
 | R4 | The Car tab is usable and user friendly. | No | The owner finds it buggy and confusing. |
 | R5 | Every screen is user friendly and clear. | No | No screen-by-screen usability review was done after the redesign (PR 83). |
-| R6 | Places shows a clear answer per saved place. | No | Every saved place shows "Can't check". `PlaceVerdictsViewModel` shows it when the decision fails or gives a verdict that is not mapped. The cause on the owner's phone is not found yet, and the words do not explain anything. |
+| R6 | Places shows a clear answer per saved place. | In progress (T1) | Every saved place shows "Can't check". Cause found on the owner's phone on 2026-12-07: Home and Work keep the point of the address search, which lies on the building, more than 8 m from a street with parking rules, so the decision is "not on a street". The chip hid that reason. The owner chose to ask for the parking spot in the picker rather than snap to the nearest street. |
 | R7 | The app notices when the parked car moves away. | No | Nothing clears or ends the parked car when driving starts again. Only the "I left" button does. The car stays "parked" after the owner drove elsewhere. |
 | R8 | Positions and the parked, moving and driving states are precise enough to share spot availability later. | No | Depends on R2, R3 and R7. No state model of parked, moving and driving exists yet. |
 | R9 | Spot availability never reveals which car or whose car is parked: only available or not. | Not built | Future feature. The rule is recorded here so its design starts from it. |
@@ -67,6 +67,10 @@ entry and an emulator run where the phone changes.
 | T8 | Languages and resources | R10, R11 | Large | `.resx` resources in French, English and Dutch for the phone, the admin app and API messages; every user text moved out of the code; a language setting in Account, stored with the account on the server, with the API answering in it (`Accept-Language` from the stored choice); a test that fails on a new user text written in code. | All three languages work end to end; no user text in code. |
 | T9 | Detection accuracy | R3, R8 | Large, ongoing | A state model (parked, walking, driving) with clear transitions; on-device diagnostics the owner can switch on; field tests on real trips with measured results; thresholds tuned from them. | Measured accuracy agreed with the owner over two weeks of use. |
 | T10 | Spot availability (future) | R8, R9 | Large | Design ADR first: only "available" or "not available" leaves the server, never a car, account or exact trace; aggregation and retention rules; the privacy notice updated before release. Starts only after T3 and T9. | Not planned yet. |
+
+T1 starts the resources: the texts it adds or touches on Places live in `PlacesTexts.resx`, in English only. The French
+and Dutch files, the other Places texts ("Your places", "Set home", the edit labels) and the reasons that the Domain
+still writes in English (`SpotDecision` details) move in T8.
 
 T7 and T8 are large enough to need their own design, reviewed by `architecture-advisor` before any code, and split
 into several pull requests that each leave production consistent (every merge ships).
