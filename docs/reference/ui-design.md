@@ -251,8 +251,8 @@ Setting the timer opens a sheet with the presets (`#timerPresets`) and the minut
   - When the place itself is free for your card, the chip is "Free".
   - Otherwise (paid, check, or an address point on a building, away from the street), the app looks for the nearest
     spot that your card makes free, the same search as "Find free parking". The chip is "Free · 60 m" and a line under
-    the address names the street: "Free on Rue Lens, 60 m away". With no such spot in the search area, the chip is "No
-    free spot" (pay tone) and the line says so.
+    the address, in the colour of the chip, names the street: "Free on Rue Lens, 60 m away". With no such spot in the
+    search area, the chip is "No free spot" (pay tone) and the line says so.
   - When the answer could not be read (no connection, a public source down, no card, or a check that failed), the line
     gives the reason and the chip is a "Retry" button that decides that place again. Such an answer is not kept, so the
     next opening tries again too. The app never shows free without a source (ADR-0024).

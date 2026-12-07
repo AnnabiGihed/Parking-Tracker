@@ -410,6 +410,8 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
 .row-sub { font: var(--type-secondary); color: var(--muted); overflow-wrap: anywhere; }
 .row-sub.warn { color: var(--warn); }
 .row-note { font: var(--type-secondary); color: var(--warn); overflow-wrap: anywhere; }
+.row-note.tone-free { color: var(--free); }
+.row-note.tone-pay { color: var(--pay); }
 
 .row-danger .row-title, .row-danger .row-main > .ic { color: var(--pay); }
 .row-edit.rz-button { flex: none; width: var(--touch); height: var(--touch); min-width: 0; padding: 0; border-radius: 50%; }

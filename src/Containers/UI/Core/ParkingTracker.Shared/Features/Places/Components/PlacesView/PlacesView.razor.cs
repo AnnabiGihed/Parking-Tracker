@@ -143,11 +143,19 @@ public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 
 	#region Private Helpers
 	/// <summary>
-	/// Gets the line that tells why a place has no real answer.
+	/// Gets the line under a place: the nearby free spot, that none was found, or why the place has no answer.
 	/// </summary>
 	/// <param name="place">The saved place, or <see langword="null"/> when it is not set.</param>
 	/// <returns>The reason, or <see langword="null"/> when the place is not set or has an answer.</returns>
 	private string? NoteOf(PlaceShortcut? place) => place is null ? null : Verdicts.VerdictOf(place)?.Reason;
+
+	/// <summary>
+	/// Gets the tone of the line under a place, the tone of its chip, so that a nearby free spot reads green and only a place
+	/// without an answer reads as a warning.
+	/// </summary>
+	/// <param name="place">The saved place, or <see langword="null"/> when it is not set.</param>
+	/// <returns>The tone, or <see langword="null"/> when the place is not set or not decided yet.</returns>
+	private string? NoteToneOf(PlaceShortcut? place) => place is null ? null : Verdicts.VerdictOf(place)?.Tone;
 
 	/// <summary>
 	/// Shows a saved place on the map, or starts the picker when the place is not set.
