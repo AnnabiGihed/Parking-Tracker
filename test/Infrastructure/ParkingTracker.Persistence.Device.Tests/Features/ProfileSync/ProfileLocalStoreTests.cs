@@ -284,6 +284,29 @@ public sealed class ProfileLocalStoreTests
 	}
 
 	/// <summary>
+	/// Verifies that a vehicle with a fuel name this phone does not know (a newer app wrote it) is skipped, while the places and the card still apply.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ApplyAsync_UnknownFuelName_ShouldApplyPlacesAndCardAndSkipOnlyTheVehicle()
+	{
+		await using var db = await CreateBoundAsync();
+		var snapshot = (await db.LocalProfile.ReadAsync()).Value;
+		var document = FullDocument() with { Vehicle = FullDocument().Vehicle! with { Fuel = "Antimatter" } };
+
+		var applied = await db.LocalProfile.ApplyAsync(snapshot, document, TimesOf(document), 3, needsUpload: false, () => OwnerHash);
+		var read = (await db.LocalProfile.ReadAsync()).Value;
+
+		applied.IsSuccess.Should().BeTrue("{0}", applied.IsFailure ? applied.Error.Code : string.Empty);
+		read.Document.Home.Should().NotBeNull();
+		read.Document.Work.Should().NotBeNull();
+		read.Document.Favourites.Should().NotBeNull();
+		read.Document.Card.Should().NotBeNull();
+		read.Document.Vehicle.Should().BeNull();
+		(await db.Vehicles.GetAsync()).IsFailure.Should().BeTrue();
+	}
+
+	/// <summary>
 	/// Verifies that a document that still has to be uploaded keeps the changed flag.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -361,24 +384,6 @@ public sealed class ProfileLocalStoreTests
 		read.Document.Work.Should().BeNull();
 		read.State.IsDirty.Should().BeTrue();
 		read.State.BaseRevision.Should().BeNull();
-	}
-
-	/// <summary>
-	/// Verifies that a section the phone cannot hold (an unknown fuel) fails the write as a whole and changes nothing.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task ApplyAsync_SectionCannotBeHeld_ShouldFailAndChangeNothing()
-	{
-		await using var db = await CreateBoundAsync();
-		var snapshot = (await db.LocalProfile.ReadAsync()).Value;
-		var broken = FullDocument() with { Vehicle = FullDocument().Vehicle! with { Fuel = "Steam" } };
-
-		var applied = await db.LocalProfile.ApplyAsync(snapshot, broken, TimesOf(broken), 3, needsUpload: false, () => OwnerHash);
-
-		applied.IsFailure.Should().BeTrue();
-		applied.Error.Code.Should().Be(ProfileMapping.InvalidSectionCode);
-		(await db.LocalProfile.ReadAsync()).Value.IsEmpty.Should().BeTrue();
 	}
 
 	/// <summary>

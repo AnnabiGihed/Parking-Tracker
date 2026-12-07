@@ -1634,16 +1634,18 @@ How the phone applies this (S9, pull request 2):
 ### 5.10 Vehicle catalogue and the account vehicle
 
 Proposed in [ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md);
-nothing here is built. The EEA column codes, paging and dataset licence are not verified yet
-(the EEA services were down on 2026-12-06) and are checked before the code starts.
+only pull request 2a (the domain rules and the Open EV Data parser) is built. The EEA column codes, paging and
+dataset licence are not verified yet (the EEA services were down on 2026-12-06) and are checked before the EEA code
+starts.
 
 **Catalogue snapshots.** Three new sources on the `region` area, on the pipeline of
 [ADR-0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md): `VehicleRegistrations`
 (11, aggregated EEA rows read from Discodata, EU-wide, 2010 to the latest year), `EvSpecifications` (12, the Open EV
 Data file pinned to a commit, frozen at April 2025) and `VehicleCatalogue` (13, the variants the API reads). A variant
 id is `v1-` plus a hash of its key, so a saved choice survives every refresh. A make or model needs at least 10
-registrations. `FuelType` gains `Hydrogen` and `FlexFuel`. The freshness policy allows 45 days; a stale catalogue is
-served with its `asOf` and never answers `503`.
+registrations. `FuelType` gains `Hydrogen` and `FlexFuel`; the domain has them from pull request 2a, but the phone
+offers them from pull request 6, when the vehicle leaves the profile document. The freshness policy allows 45 days; a
+stale catalogue is served with its `asOf` and never answers `503`.
 
 **Job.** `refresh:vehicle-catalogue`, monthly on the 2nd at 06:15, outside the refresh window. Three steps, each a
 publication of its own: the Open EV Data file, the EEA registrations, then the derived catalogue, only when both inputs
@@ -1686,7 +1688,8 @@ raised only after the release is published.
 | # | Pull request | Content |
 | --- | --- | --- |
 | 1 | Design | ADR-0042, this section, the Vehicle screen in `ui-design.md`, `THIRD-PARTY-NOTICES.md`; the EEA checks |
-| 2 | Domain | Source and job members, make and variant value objects, Euro hint, the builder, `vehicle-makes.json`, parsers |
+| 2a | Domain and Open EV Data | `FuelType` gains `Hydrogen` and `FlexFuel`, the text keys, `vehicle-makes.json` with its resolver, `CatalogueVariantId`, `EuroNormHint`, the Open EV Data parser and its fixture |
+| 2b | EEA parser and builder | Source and job members, the EEA parser, `VehicleCatalogueBuilder`; waits for the EEA services, whose columns are not verified yet |
 | 3 | Job | Migration, grants, stagers, the job, schedule, freshness, alert, memory test |
 | 4 | Catalogue API | Routes, contracts, OpenAPI snapshot |
 | 5 | Account vehicle API | `account_vehicles`, cipher purpose, `/me/vehicle`, legacy migration, erasure |

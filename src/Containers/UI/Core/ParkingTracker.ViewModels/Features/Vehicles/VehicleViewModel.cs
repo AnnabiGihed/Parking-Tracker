@@ -178,9 +178,9 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	public bool ShowsChargingFields => Fuel is FuelType.Electric or FuelType.PlugInHybrid;
 
 	/// <summary>
-	/// Gets a value indicating whether the emission standard is asked: an electric vehicle has none.
+	/// Gets a value indicating whether the emission standard is asked: an electric or a hydrogen vehicle has none.
 	/// </summary>
-	public bool ShowsEuroNorm => Fuel != FuelType.Electric;
+	public bool ShowsEuroNorm => Fuel is not (FuelType.Electric or FuelType.Hydrogen);
 
 	/// <summary>
 	/// Gets the latest model year: the year after the current one, as the domain allows.
@@ -253,7 +253,7 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 
 	/// <summary>
 	/// Sets what the vehicle runs on; a fuel that does not plug in clears the plugs, the battery and the range, and an electric
-	/// vehicle goes back to an unknown emission standard because it has none.
+	/// or hydrogen vehicle goes back to an unknown emission standard because it has none.
 	/// </summary>
 	/// <param name="fuel">The fuel the user picked.</param>
 	public void SelectFuel(FuelType fuel)

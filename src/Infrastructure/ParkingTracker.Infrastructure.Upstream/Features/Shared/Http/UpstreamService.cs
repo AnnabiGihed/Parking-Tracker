@@ -41,4 +41,9 @@ public enum UpstreamService
 	/// The komoot Photon address suggestions, asked while the user types.
 	/// </summary>
 	Photon,
+
+	/// <summary>
+	/// The Open EV Data file of electric vehicle specifications.
+	/// </summary>
+	OpenEvData,
 }

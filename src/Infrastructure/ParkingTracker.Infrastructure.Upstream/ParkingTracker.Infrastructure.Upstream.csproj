@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Data\*.json" LogicalName="ParkingTracker.Infrastructure.Upstream.Data.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Pivot.Framework.Domain" />
   </ItemGroup>
 
