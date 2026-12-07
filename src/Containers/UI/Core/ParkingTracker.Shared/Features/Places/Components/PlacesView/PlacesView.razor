@@ -3,7 +3,7 @@
 <section id="placesView" class="tab-view" aria-label="Places">
     <h1 class="view-title">Your places</h1>
     <ul id="placesList" class="rows">
-        <ListRow Id="placeHome" IconName="home" Title="@(ViewModel.Home is null ? "Set home" : "Home")" Subtitle="@ViewModel.HomeText" Note="@NoteOf(ViewModel.Home)" ShowChevron="true" OnClick="OnGoHomeAsync">
+        <ListRow Id="placeHome" IconName="home" Title="@(ViewModel.Home is null ? "Set home" : "Home")" Subtitle="@ViewModel.HomeText" Note="@NoteOf(ViewModel.Home)" NoteTone="@NoteToneOf(ViewModel.Home)" ShowChevron="true" OnClick="OnGoHomeAsync">
             <Trailing>
                 <VerdictChip Verdict="@(ViewModel.Home is null ? null : Verdicts.VerdictOf(ViewModel.Home))" OnClick="() => Verdicts.RetryAsync(ViewModel.Home!, lifetime.Token)" />
                 @if (ViewModel.Home is not null)
@@ -12,7 +12,7 @@
                 }
             </Trailing>
         </ListRow>
-        <ListRow Id="placeWork" IconName="work" Title="@(ViewModel.Work is null ? "Set work" : "Work")" Subtitle="@ViewModel.WorkText" Note="@NoteOf(ViewModel.Work)" ShowChevron="true" OnClick="OnGoWorkAsync">
+        <ListRow Id="placeWork" IconName="work" Title="@(ViewModel.Work is null ? "Set work" : "Work")" Subtitle="@ViewModel.WorkText" Note="@NoteOf(ViewModel.Work)" NoteTone="@NoteToneOf(ViewModel.Work)" ShowChevron="true" OnClick="OnGoWorkAsync">
             <Trailing>
                 <VerdictChip Verdict="@(ViewModel.Work is null ? null : Verdicts.VerdictOf(ViewModel.Work))" OnClick="() => Verdicts.RetryAsync(ViewModel.Work!, lifetime.Token)" />
                 @if (ViewModel.Work is not null)
@@ -24,7 +24,7 @@
         @foreach (var favourite in ViewModel.Favourites)
         {
             var place = favourite;
-            <ListRow @key="place.Id" IconName="star" Title="@place.Label" Subtitle="@FavouritesViewModel.AddressOf(place)" Note="@NoteOf(place)" ShowChevron="true" OnClick="() => OnShowAsync(place)">
+            <ListRow @key="place.Id" IconName="star" Title="@place.Label" Subtitle="@FavouritesViewModel.AddressOf(place)" Note="@NoteOf(place)" NoteTone="@NoteToneOf(place)" ShowChevron="true" OnClick="() => OnShowAsync(place)">
                 <Trailing>
                     <VerdictChip Verdict="@Verdicts.VerdictOf(place)" OnClick="() => Verdicts.RetryAsync(place, lifetime.Token)" />
                     <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="@("Edit " + place.Label)" aria-label="@("Edit " + place.Label)" Click="() => OnEdit(place)"><Icon Name="edit" /></RadzenButton>

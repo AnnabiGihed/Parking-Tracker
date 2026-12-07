@@ -60,6 +60,18 @@ public sealed class ListRowTests : UiTestContext
 		withNote.Find("#noted .row-note").TextContent.Should().Be("Saved on a building.");
 		withNote.FindAll("#noted .row-text > span").Select(line => line.ClassList[0]).Should().Equal("row-title", "row-sub", "row-note");
 		without.FindAll(".row-note").Should().BeEmpty();
+		withNote.Find("#noted .row-note").ClassList.Should().Equal("row-note");
+	}
+
+	/// <summary>
+	/// Verifies that a note with a tone carries the tone class, so that good news is not drawn as a warning.
+	/// </summary>
+	[Fact]
+	public void Render_NoteWithTone_ShouldCarryTheToneClass()
+	{
+		var cut = Render<ListRow>(parameters => parameters.Add(row => row.Id, "toned").Add(row => row.IconName, "home").Add(row => row.Title, "Home").Add(row => row.Note, "Free nearby.").Add(row => row.NoteTone, "free"));
+
+		cut.Find("#toned .row-note").ClassList.Should().Contain("tone-free");
 	}
 	#endregion
 

@@ -289,6 +289,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The line under a saved place takes the colour of its chip: green for a nearby free spot, red for "No free spot";
+  only a place without an answer keeps the warning colour.
 - The "Retry" chip on Places shows as a coloured pill again, like the other verdict chips; the button style had cleared
   its background.
 - Places shows a real answer or a reason for every saved place instead of "Can't check" (track T1): an address point
