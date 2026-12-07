@@ -256,6 +256,10 @@ button, input, select { font: inherit; color: inherit; }
 .chip.tone-unknown { background: var(--idle-bg); color: var(--idle); font-weight: 500; }
 .verdict-chip { flex: none; margin-right: var(--space-2); min-height: 24px; }
 button.verdict-chip { border: 0; cursor: pointer; font-weight: 600; }
+/* The Radzen text button clears the background and inherits the colour with three classes, so the chip button needs more. */
+.rz-button.chip.verdict-chip { font: var(--type-caption); font-weight: 600; line-height: normal; padding: 4px 9px; border-radius: 999px; align-self: center; }
+.rz-button.chip.verdict-chip.tone-check, .rz-button.chip.verdict-chip.tone-check:not(.rz-state-disabled):hover, .rz-button.chip.verdict-chip.tone-check:not(.rz-state-disabled):active { background: var(--warn-bg); color: var(--warn); }
+.rz-button.chip.verdict-chip.tone-unknown, .rz-button.chip.verdict-chip.tone-unknown:not(.rz-state-disabled):hover, .rz-button.chip.verdict-chip.tone-unknown:not(.rz-state-disabled):active { background: var(--idle-bg); color: var(--idle); }
 
 @keyframes pulse { 50% { opacity: .35; } }
 .zone-chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
