@@ -43,9 +43,6 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	public LegacyDataMigration Migration { get; set; } = null!;
 
 	/// <summary>
-	/// Gets or sets the move of the card, car and timer into the device database, whose marker the upgrade test reads.
-	/// </summary>
-	/// <summary>
 	/// Gets or sets the parking detection hooks.
 	/// </summary>
 	[Inject]
@@ -87,9 +84,11 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	/// <returns>A task that completes when the hooks are installed.</returns>
 	private async Task RegisterTestHooksAsync()
 	{
+#pragma warning disable BL0016 // This runs in the local Android WebView. A registration failure must surface in the emulator test. Gihed Annabi, 2026-12-09.
 		await JS.InvokeVoidAsync("eval", TestHookScript.Build(SessionTestHooks.Hooks)).ConfigureAwait(true);
 		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Migration, DatabaseMigration, Parking, Session));
 		await JS.InvokeVoidAsync(TestHookScript.InstallFunction, bridgeReference).ConfigureAwait(true);
+#pragma warning restore BL0016
 	}
 	#endregion
 }
