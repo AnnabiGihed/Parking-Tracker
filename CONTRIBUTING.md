@@ -53,10 +53,10 @@ Pull requests are merged with squash, so the title follows Conventional Commits.
 
 ## Local setup
 
-You need the .NET SDK named in `global.json` (10.0.4xx), Python 3 and, for the data
+You need the .NET 11 SDK named in `global.json`, Python 3 and, for the data
 tools, `pdftotext`. Node 22 is needed only to run the E2E scripts.
 The Android build needs Android Studio or the Android SDK with JDK 21 and runs in CI; see
-[Build and test in the README](./README.md#build-and-test).
+[Build and test in the README](./README.md#build-test-and-docs).
 
 The `Pivot.Framework.*` packages come from GitHub Packages, so restore needs a token. Set two environment variables in
 the shell that builds (details in [docs/architecture.md](./docs/architecture.md#41-build-the-net-solution)):

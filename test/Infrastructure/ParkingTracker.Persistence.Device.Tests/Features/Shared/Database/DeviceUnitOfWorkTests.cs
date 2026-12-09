@@ -92,7 +92,9 @@ public sealed class DeviceUnitOfWorkTests
 		first.Stage(connection => connection.Execute("INSERT INTO device_owner (id, account_hash, bound_at) VALUES (1, 'first', 1)"));
 		var secondBegin = db.UnitOfWork.BeginAsync();
 
-		var waitedForFirst = await Task.WhenAny(secondBegin, Task.Delay(TimeSpan.FromMilliseconds(250))) != secondBegin;
+		using var delayCancellation = new CancellationTokenSource();
+		var waitedForFirst = await Task.WhenAny(secondBegin, Task.Delay(TimeSpan.FromMilliseconds(250), delayCancellation.Token)) != secondBegin;
+		await delayCancellation.CancelAsync();
 		await first.DisposeAsync();
 		var second = DeviceChangeScope.From(await secondBegin);
 		await using (second.ConfigureAwait(false))

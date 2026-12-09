@@ -38,10 +38,10 @@ internal sealed class SignInChallengeStore : ISignInChallengeStore
 		var expiredBefore = now.ToUniversalTime();
 		var expiry = expiresAt.ToUniversalTime();
 		_ = await dbContext.Database
-			.ExecuteSqlInterpolatedAsync($"DELETE FROM sign_in_challenges WHERE \"ExpiresAtUtc\" <= {expiredBefore}", cancellationToken)
+			.ExecuteSqlAsync($"DELETE FROM sign_in_challenges WHERE \"ExpiresAtUtc\" <= {expiredBefore}", cancellationToken)
 			.ConfigureAwait(false);
 		_ = await dbContext.Database
-			.ExecuteSqlInterpolatedAsync($"INSERT INTO sign_in_challenges (\"Nonce\", \"ExpiresAtUtc\") VALUES ({nonce}, {expiry})", cancellationToken)
+			.ExecuteSqlAsync($"INSERT INTO sign_in_challenges (\"Nonce\", \"ExpiresAtUtc\") VALUES ({nonce}, {expiry})", cancellationToken)
 			.ConfigureAwait(false);
 	}
 
@@ -51,7 +51,7 @@ internal sealed class SignInChallengeStore : ISignInChallengeStore
 		ArgumentNullException.ThrowIfNull(nonce);
 		var moment = now.ToUniversalTime();
 		var deleted = await dbContext.Database
-			.ExecuteSqlInterpolatedAsync($"DELETE FROM sign_in_challenges WHERE \"Nonce\" = {nonce} AND \"ExpiresAtUtc\" > {moment}", cancellationToken)
+			.ExecuteSqlAsync($"DELETE FROM sign_in_challenges WHERE \"Nonce\" = {nonce} AND \"ExpiresAtUtc\" > {moment}", cancellationToken)
 			.ConfigureAwait(false);
 		return deleted == 1;
 	}

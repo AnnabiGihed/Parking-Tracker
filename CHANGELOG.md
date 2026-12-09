@@ -204,6 +204,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Upgrade the Android app, server, and development tooling to .NET 11 and Pivot.Framework 3.0.0. The Android app
+  still supports Android 7.0 (API 24) and later.
 - Places suggests where to park near each saved place: when the place itself is not free for your card, the chip shows
   the nearest free spot ("Free · 60 m") and the line under the address names its street, or says that no free spot is
   within the search area. You save the exact address again: the picker no longer asks you to drag the pin onto the

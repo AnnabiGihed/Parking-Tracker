@@ -170,7 +170,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 
 		if (Examples.TryGetValue(context.Type, out var example))
 		{
-			concrete.Example = example.DeepClone();
+			concrete.Examples = [example.DeepClone()];
 		}
 
 		if (concrete.Properties is not null && context.Type.Namespace?.StartsWith("ParkingTracker.Contracts", StringComparison.Ordinal) == true)
