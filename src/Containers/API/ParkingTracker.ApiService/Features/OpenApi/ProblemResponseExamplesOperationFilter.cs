@@ -101,7 +101,8 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		{
 			if (response is OpenApiResponse concrete
 				&& concrete.Content is not null
-				&& concrete.Content.TryGetValue(ProblemMediaType, out var media)
+				&& concrete.Content.TryGetValue(ProblemMediaType, out var content)
+				&& content is OpenApiMediaType media
 				&& ExampleOf(status, operation, context) is { } example)
 			{
 				media.Example = example.DeepClone();

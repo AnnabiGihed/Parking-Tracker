@@ -12,6 +12,13 @@ namespace ParkingTracker.Domain.Features.VehicleCatalogue.Services;
 /// </summary>
 public static class VehicleTextKey
 {
+	#region Constants
+	/// <summary>
+	/// The maximum number of UTF-16 code units needed to encode a Unicode scalar value.
+	/// </summary>
+	private const int MaxUtf16CodeUnitsPerRune = 2;
+	#endregion
+
 	#region Static Instances
 	/// <summary>
 	/// The letters that Unicode decomposition leaves alone and that the sources write in their plain forms, by upper-case folding.
@@ -52,10 +59,11 @@ public static class VehicleTextKey
 			return string.Empty;
 		}
 
+		Span<char> utf16 = stackalloc char[MaxUtf16CodeUnitsPerRune];
 		var valid = new StringBuilder(text.Length);
 		foreach (var rune in text.EnumerateRunes())
 		{
-			_ = valid.Append(rune.ToString());
+			_ = valid.Append(utf16[..rune.EncodeToUtf16(utf16)]);
 		}
 
 		var key = new StringBuilder(text.Length);
@@ -81,7 +89,7 @@ public static class VehicleTextKey
 
 			_ = LetterFolds.TryGetValue(rune.Value, out var folded)
 				? key.Append(folded)
-				: key.Append(Rune.ToUpperInvariant(rune).ToString());
+				: key.Append(utf16[..Rune.ToUpperInvariant(rune).EncodeToUtf16(utf16)]);
 		}
 
 		return key.ToString();

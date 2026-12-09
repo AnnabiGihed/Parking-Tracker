@@ -3,11 +3,11 @@
   <!--
     The thin .NET MAUI Blazor Hybrid host (Android only). It builds only where the maui-android workload is installed
     (CI, see .github/workflows/android.yml), so it is not part of ParkingTracker.slnx (build this csproj directly).
-    Build: dotnet publish -f net10.0-android -c Release [-p:EnableTestHooks=true] [-p:ApplicationVersion=N]
+    Build: dotnet publish -f net11.0-android -c Release [-p:EnableTestHooks=true] [-p:ApplicationVersion=N]
   -->
   <PropertyGroup>
-    <!-- Directory.Build.props sets net10.0; the host is Android only. -->
-    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <!-- Directory.Build.props sets net11.0; the host is Android only. -->
+    <TargetFrameworks>net11.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>ParkingTracker.App</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -20,7 +20,7 @@
     <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">1.0.0</ApplicationDisplayVersion>
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
 
-    <!-- .NET MAUI 10 supports Android 7.0 (API 24) and later; the Capacitor app supported API 23. -->
+    <!-- .NET MAUI 11 and the previous Parking Tracker release both require Android 7.0 (API 24) or later. -->
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

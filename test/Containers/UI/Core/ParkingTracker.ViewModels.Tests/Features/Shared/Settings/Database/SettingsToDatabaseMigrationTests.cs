@@ -108,7 +108,9 @@ public sealed class SettingsToDatabaseMigrationTests
 		var session = (await db.Sessions.GetAsync()).Value;
 		SettingsJson.SerializeCar(session.ToParkedCar()).Should().Be(SettingsJson.SerializeCar(SettingsJson.ParseCar(OldCar)!));
 		session.Timer!.Minutes.Should().Be(120);
-		var marker = System.Text.Json.JsonDocument.Parse((await migration.ReadMarkerAsync())!).RootElement;
+		var markerText = await migration.ReadMarkerAsync();
+		Assert.NotNull(markerText);
+		var marker = System.Text.Json.JsonElement.Parse(markerText);
 		marker.GetProperty("outcome").GetString().Should().Be("migrated");
 		marker.GetProperty("found").EnumerateArray().Select(element => element.GetString()).Should().BeEquivalentTo("pt.card", "pt.car", "pt.timer");
 		(await secure.ReadAsync(SettingsJson.CardKey)).Should().Be(OldCard);
@@ -378,7 +380,9 @@ public sealed class SettingsToDatabaseMigrationTests
 		await using (writer.ConfigureAwait(false))
 		{
 			var run = migration.RunOnceAsync();
-			var finishedEarly = await Task.WhenAny(run, Task.Delay(TimeSpan.FromMilliseconds(250))) == run;
+			using var delayCancellation = new CancellationTokenSource();
+			var finishedEarly = await Task.WhenAny(run, Task.Delay(TimeSpan.FromMilliseconds(250), delayCancellation.Token)) == run;
+			await delayCancellation.CancelAsync();
 			(await db.Cards.UpdateAsync(writer, TestData.IxellesCard())).IsSuccess.Should().BeTrue();
 			(await writer.CommitAsync()).IsSuccess.Should().BeTrue();
 			finishedEarly.Should().BeFalse();

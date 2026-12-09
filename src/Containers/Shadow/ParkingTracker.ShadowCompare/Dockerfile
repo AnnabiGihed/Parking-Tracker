@@ -5,8 +5,8 @@
 #     --secret id=github_packages_token,env=GITHUB_PACKAGES_TOKEN -t parking-tracker-shadow .
 # The Pivot packages come from GitHub Packages; the credentials are BuildKit secrets, never a build argument or a layer.
 
-# mcr.microsoft.com/dotnet/sdk:10.0
-FROM mcr.microsoft.com/dotnet/sdk@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS build
+# mcr.microsoft.com/dotnet/sdk:11.0.101
+FROM mcr.microsoft.com/dotnet/sdk@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 
 # Package and project files first, so the restore layer survives a change of source.
@@ -36,8 +36,8 @@ COPY src/Infrastructure/ParkingTracker.Infrastructure/ src/Infrastructure/Parkin
 RUN dotnet publish src/Containers/Shadow/ParkingTracker.ShadowCompare/ParkingTracker.ShadowCompare.csproj \
     --no-restore -c Release -o /app/publish -p:UseAppHost=false
 
-# mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra (ICU and time-zone data, no shell, no package manager)
-FROM mcr.microsoft.com/dotnet/aspnet@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b AS final
+# mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra (ICU and time-zone data, no shell, no package manager)
+FROM mcr.microsoft.com/dotnet/aspnet@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33 AS final
 WORKDIR /app
 COPY --from=build /app/publish ./
 

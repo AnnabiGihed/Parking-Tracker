@@ -41,7 +41,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <summary>
 	/// The replies of the City documents by file name.
 	/// </summary>
-	private readonly Dictionary<string, Reply> documents = [];
+	private readonly Dictionary<string, Reply> documents = new(StringComparer.Ordinal);
 
 	/// <summary>
 	/// The addresses requested, in order.

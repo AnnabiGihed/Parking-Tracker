@@ -73,7 +73,7 @@ jobs:
 
       - name: Install the Android SDK packages the build needs
         run: >
-          dotnet build "$APP_PROJECT" -f net10.0-android -t:InstallAndroidDependencies --no-restore
+          dotnet build "$APP_PROJECT" -f net11.0-android -t:InstallAndroidDependencies --no-restore
           -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
 
       - name: Restore the release signing key
@@ -104,7 +104,7 @@ jobs:
           AndroidSigningKeyAlias: ${{ secrets.ANDROID_KEY_ALIAS }}
           AndroidSigningKeyPass: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: >
-          dotnet publish "$APP_PROJECT" -f net10.0-android -c Release --no-restore
+          dotnet publish "$APP_PROJECT" -f net11.0-android -c Release --no-restore
           -p:ApplicationVersion="$VERSION_CODE" -p:ApplicationDisplayVersion="1.0.$VERSION_CODE"
           -o "$RUNNER_TEMP/publish-plain"
 
@@ -115,7 +115,7 @@ jobs:
         env:
           GOOGLE_DEVELOPMENT_WEB_CLIENT_ID: 1055999651780-ttrl5injs8ooc3dp84u67umpfcqgut49.apps.googleusercontent.com
         run: >
-          dotnet publish "$APP_PROJECT" -f net10.0-android -c Release --no-restore
+          dotnet publish "$APP_PROJECT" -f net11.0-android -c Release --no-restore
           -p:ApplicationVersion="$VERSION_CODE" -p:ApplicationDisplayVersion="1.0.$VERSION_CODE"
           -p:GoogleWebClientId="$GOOGLE_DEVELOPMENT_WEB_CLIENT_ID"
           -o "$RUNNER_TEMP/publish-plain"
@@ -140,7 +140,7 @@ jobs:
           GOOGLE_DEVELOPMENT_WEB_CLIENT_ID: 1055999651780-ttrl5injs8ooc3dp84u67umpfcqgut49.apps.googleusercontent.com
         run: |
           rm -rf "$(dirname "$APP_PROJECT")/bin" "$(dirname "$APP_PROJECT")/obj/Release"
-          dotnet publish "$APP_PROJECT" -f net10.0-android -c Release --no-restore \
+          dotnet publish "$APP_PROJECT" -f net11.0-android -c Release --no-restore \
             -p:EnableTestHooks=true -p:ApplicationVersion="$VERSION_CODE" -p:ApplicationDisplayVersion="1.0.$VERSION_CODE" \
             -p:GoogleWebClientId="$GOOGLE_DEVELOPMENT_WEB_CLIENT_ID" \
             -o "$RUNNER_TEMP/publish-hooks"
