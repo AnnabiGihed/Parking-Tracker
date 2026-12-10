@@ -4,6 +4,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
@@ -13,7 +14,7 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck;
 /// Date        : 11-2026
 /// Purpose     : The heart of the main screen: follows the position of the user or a pin and decides, by the tracking rules, when
 ///              the spot is checked. The checks and the answer live in <see cref="SpotChecker"/>, the periodic look in
-///              <see cref="FixWatchdog"/>. It says "can't verify" for a lost signal, a failed location or a lost connection, and
+///              <see cref="FixWatchdog"/>. It says "can't verify" for a stopped tracker, a failed location or a lost connection, and
 ///              asks the screen to move the map through events. Tracker events and timers arrive on any thread, so the position,
 ///              the pin and the follow flag are guarded by one lock. It knows no map, no browser and no MAUI type.
 /// </summary>
@@ -277,7 +278,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		}
 		else
 		{
-			checker.ShowBusy("Finding your position…");
+			checker.ShowBusy(SpotCheckTexts.FindingPosition);
 		}
 
 		NotifyChanged();
@@ -520,8 +521,9 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 
 	/// <summary>
 	/// Looks whether a check is due although no fix arrived, as the <see cref="FixWatchdog"/> judges: after 30 seconds without a check
-	/// the place is checked again, and when the last fix is older than 15 seconds the answer says the signal is lost. It also
-	/// refreshes the official-list status of the card line.
+	/// the place is checked again when the last fix is fresh. An old fix changes nothing: the answer stays and its time chip shows
+	/// its age, so that a pause of the fixes never floods the screen with messages (owner rule R2). It also refreshes the
+	/// official-list status of the card line.
 	/// </summary>
 	/// <returns>A task that completes when the work ended.</returns>
 	public async Task TickAsync()
@@ -537,9 +539,6 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 
 		switch (FixWatchdog.Judge(following, position, checker.LastCheck, clock.GetUtcNow()))
 		{
-			case WatchdogVerdict.SignalLost:
-				checker.ShowCantVerify("Lost the GPS signal. Waiting for a fresh position…", CheckSource.Me);
-				break;
 			case WatchdogVerdict.Recheck:
 				await checker.RunAsync(position!.Fix.Point, CheckSource.Me, position.Fix.AccuracyMetres).ConfigureAwait(false);
 				break;
@@ -643,9 +642,10 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
-	/// Says that there is no position for now while the following goes on; nothing is said when a pin is shown. Once a fix has
-	/// arrived the answer stays: it belongs to that fix and its freshness line says when it was checked (ADR-0024), whereas the
-	/// fused provider reports short gaps often, indoors and between fixes.
+	/// Handles a gap of the provider while the following goes on; nothing is said when a pin is shown. Once a fix has arrived the
+	/// answer stays: it belongs to that fix and its freshness line says when it was checked (ADR-0024), whereas the fused provider
+	/// reports short gaps often, indoors and between fixes. Before the first fix the busy line is shown again instead of a
+	/// "no position" message, which would only repeat on every gap (owner rule R2).
 	/// </summary>
 	private void ShowInterruption()
 	{
@@ -657,7 +657,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 
 		if (!hasFix && !HasPin())
 		{
-			checker.ShowCantVerify("No GPS position right now: waiting for a fix.", CheckSource.Me);
+			checker.ShowBusy(SpotCheckTexts.FindingPosition);
 		}
 	}
 

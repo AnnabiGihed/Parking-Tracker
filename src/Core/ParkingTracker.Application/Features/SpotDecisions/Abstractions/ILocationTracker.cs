@@ -7,8 +7,8 @@ namespace ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 ///              (no permission, no signal source) is an event too, because it can happen at any time after the start.
 ///              Both events can be raised on any thread, so a receiver must not assume the UI thread or take a lock that a
 ///              raiser could hold. An implementation must also deliver periodic fixes while the device stands still (a fused
-///              location request at a time interval, not only after a minimum distance), because the screen reports
-///              "Lost the GPS signal" after 15 seconds without a fix.
+///              location request at a time interval, not only after a minimum distance), because the screen rechecks the place
+///              only while fixes keep coming; without them it keeps the last answer, whose time chip shows its age.
 /// </summary>
 public interface ILocationTracker
 {

@@ -14,6 +14,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Update="Resources\SpotCheckTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SpotCheckTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="SpotCheckTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ParkingTracker.ViewModels.Tests" />
   </ItemGroup>
 

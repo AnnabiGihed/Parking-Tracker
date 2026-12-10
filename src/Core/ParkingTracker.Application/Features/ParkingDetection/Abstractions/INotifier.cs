@@ -33,5 +33,15 @@ public interface INotifier
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task that completes when the notification was handed to the system.</returns>
 	Task NotifyAsync(string title, string body, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Shows the notice that the user drove away from the car: it takes the place of the parking alert of that stop, which is out
+	/// of date now, and carries no "Start timer" action, because there is no car left to time.
+	/// </summary>
+	/// <param name="title">The title.</param>
+	/// <param name="body">The text under the title.</param>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the notification was handed to the system.</returns>
+	Task NotifyDepartureAsync(string title, string body, CancellationToken cancellationToken = default);
 	#endregion
 }

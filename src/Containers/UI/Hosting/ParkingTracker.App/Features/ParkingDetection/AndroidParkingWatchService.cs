@@ -53,6 +53,13 @@ public sealed partial class AndroidParkingWatchService : IParkingWatchService
 	/// <inheritdoc />
 	public Task StartAsync(CancellationToken cancellationToken = default)
 	{
+		// Every activity transition calls this, and each start of the service posted the notice again; a running service
+		// already shows it.
+		if (state.IsRunning)
+		{
+			return Task.CompletedTask;
+		}
+
 		var context = Platform.AppContext;
 		var intent = new Intent(context, typeof(ParkingTrackerLocationService));
 		try
@@ -78,6 +85,7 @@ public sealed partial class AndroidParkingWatchService : IParkingWatchService
 	public Task StopAsync(CancellationToken cancellationToken = default)
 	{
 		var context = Platform.AppContext;
+		state.MarkStopping();
 		context.StopService(new Intent(context, typeof(ParkingTrackerLocationService)));
 		return Task.CompletedTask;
 	}

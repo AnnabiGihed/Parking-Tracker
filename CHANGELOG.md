@@ -296,6 +296,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The main screen no longer says "Lost the GPS signal" or "No GPS position right now" when fixes pause (track T4, rule
+  R2): the answer stays and its time chip shows its age, and before the first fix the screen keeps "Finding your
+  position…". The "Watching where you park" notice alerts only once and is not posted again at each activity change,
+  and "You drove away" no longer has the "Start timer" action.
 - The line under a saved place takes the colour of its chip: green for a nearby free spot, red for "No free spot";
   only a place without an answer keeps the warning colour.
 - The "Retry" chip on Places shows as a coloured pill again, like the other verdict chips; the button style had cleared

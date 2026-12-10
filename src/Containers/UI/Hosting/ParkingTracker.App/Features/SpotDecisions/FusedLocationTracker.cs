@@ -15,7 +15,7 @@ namespace ParkingTracker.App.Features.SpotDecisions;
 /// Date        : 11-2026
 /// Purpose     : The <see cref="ILocationTracker"/> of the phone over the fused location provider of Google Play services (ADR-0002) in
 ///              the foreground: high accuracy, a fix about every 2 seconds and no minimum distance, so that fixes keep coming while the
-///              phone stands still (the screen reports a lost signal after 15 seconds without one). Fixes and interruptions arrive on the
+///              phone stands still (without them the screen keeps the last answer and no longer rechecks the place). Fixes and interruptions arrive on the
 ///              main looper; a failed start is reported on the thread that started. The screen stops it when the app goes off screen and starts it again on the return (ADR-0033); the background service of the parking alerts has its own request.
 ///              When the permission is missing, Play services are unavailable or the request fails, the tracker stops and says why
 ///              through <see cref="ErrorOccurred"/>; a moment without position (<see cref="LocationAvailability.IsLocationAvailable"/>

@@ -87,7 +87,8 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		await setup.Settings.Received(1).ClearCarAsync();
 		await setup.Settings.Received(1).ClearTimerAsync();
 		await setup.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
-		await setup.Notifier.Received(1).NotifyAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyDepartureAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, Arg.Any<CancellationToken>());
+		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 	}
 
 	/// <summary>
@@ -104,6 +105,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		result.Value.Should().Be(DroveAwayOutcome.OnScreen);
 		await setup.Settings.Received(1).ClearCarAsync();
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
+		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}
 
 	/// <summary>
@@ -137,6 +139,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		result.Value.Should().Be(DroveAwayOutcome.StillParked);
 		await setup.Settings.DidNotReceive().ClearCarAsync();
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
+		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}
 
 	/// <summary>
@@ -156,6 +159,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		await setup.Settings.DidNotReceive().ClearTimerAsync();
 		await setup.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
+		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}
 	#endregion
 }
