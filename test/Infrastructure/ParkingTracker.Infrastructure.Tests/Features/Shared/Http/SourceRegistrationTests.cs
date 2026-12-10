@@ -95,6 +95,36 @@ public sealed class SourceRegistrationTests
 	}
 
 	/// <summary>
+	/// Verifies that every client of our own API tells it the language of the app (ADR-0044), and that no upstream client does.
+	/// </summary>
+	/// <param name="clientName">The name of the HTTP client in the factory.</param>
+	/// <param name="expected">Whether the request carries <c>Accept-Language</c>.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("session-api", true)]
+	[InlineData("client-config", true)]
+	[InlineData("ParkingDataApiClient", true)]
+	[InlineData("ISessionClient", true)]
+	[InlineData("IProfileClient", true)]
+	[InlineData("IPreferencesClient", true)]
+	[InlineData("ParkingBrusselsClient", false)]
+	[InlineData("AddressPointsClient", false)]
+	[InlineData("IAddressSuggestions", false)]
+	public async Task Install_ApiClients_ShouldSendTheLanguageHeaderAndUpstreamClientsShouldNot(string clientName, bool expected)
+	{
+		var stub = StubHttpMessageHandler.Always(HttpStatusCode.OK, "{}");
+		using var provider = ProviderWith(stub);
+		using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(clientName);
+		client.BaseAddress ??= new Uri("https://upstream.example.test/");
+
+		using var response = await client.GetAsync(new Uri("probe", UriKind.Relative));
+
+		// Without a session the authentication handler answers 401 itself, and that answer carries the request; otherwise the stub saw it.
+		var headers = response.RequestMessage?.Headers ?? stub.LastHeaders!;
+		(headers.AcceptLanguage.Count > 0).Should().Be(expected);
+	}
+
+	/// <summary>
 	/// Verifies that the client configuration is one instance for the whole app.
 	/// </summary>
 	[Fact]

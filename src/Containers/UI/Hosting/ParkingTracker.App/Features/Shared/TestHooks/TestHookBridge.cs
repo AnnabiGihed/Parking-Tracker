@@ -1,5 +1,7 @@
 #if TEST_HOOKS
 using Microsoft.JSInterop;
+using ParkingTracker.Domain.Features.Accounts.ValueObjects;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
@@ -40,6 +42,11 @@ public sealed class TestHookBridge
 	/// The session and data source hooks.
 	/// </summary>
 	private readonly SessionTestHooks session;
+
+	/// <summary>
+	/// The language of the app, which the language hook changes without the server.
+	/// </summary>
+	private readonly LanguageViewModel language;
 	#endregion
 
 	#region Constructors
@@ -51,9 +58,12 @@ public sealed class TestHookBridge
 	/// <param name="databaseMigration">The move of the card, car and timer into the device database.</param>
 	/// <param name="parking">The parking detection hooks.</param>
 	/// <param name="session">The session and data source hooks.</param>
+	/// <param name="language">The language of the app.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration, ParkingDetectionHooks parking, SessionTestHooks session)
+	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration, ParkingDetectionHooks parking, SessionTestHooks session, LanguageViewModel language)
 	{
+		ArgumentNullException.ThrowIfNull(language);
+		this.language = language;
 		ArgumentNullException.ThrowIfNull(parking);
 		ArgumentNullException.ThrowIfNull(session);
 		this.parking = parking;
@@ -200,6 +210,19 @@ public sealed class TestHookBridge
 	{
 		ArgumentNullException.ThrowIfNull(config);
 		session.SetClientConfig(config.Mode, config.MinimumAppVersion);
+	}
+
+	/// <summary>
+	/// Keeps and applies a language without asking the server, so that the emulator test can change the language of a made-up session.
+	/// </summary>
+	/// <param name="code">The two-letter code: <c>en</c>, <c>fr</c> or <c>nl</c>.</param>
+	/// <returns>A task that completes when the language is kept and applied; the page loads again after it.</returns>
+	/// <exception cref="ArgumentException"><paramref name="code"/> is not an offered language.</exception>
+	[JSInvokable("SetLanguage")]
+	public Task SetLanguage(string code)
+	{
+		var parsed = AppLanguage.Parse(code);
+		return parsed.IsFailure ? throw new ArgumentException("The code is not an offered language.", nameof(code)) : language.ApplyLocallyAsync(parsed.Value);
 	}
 
 	/// <summary>

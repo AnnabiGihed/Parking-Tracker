@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Shared.Features.Shared.Components;
@@ -151,6 +152,28 @@ public sealed class MainLayoutGateTests : UiTestContext
 			StatusBar.Apply(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.Dark);
 			StatusBar.Apply(ParkingTracker.Domain.Features.Appearance.ValueObjects.AppearanceMode.FollowPhone);
 		});
+	}
+	#endregion
+
+	#region Language Tests
+	/// <summary>
+	/// Verifies that the language of the app is put on the page when the shell starts, and that applying another language loads the page again,
+	/// so that every screen reads its texts in the new language.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_WithSavedLanguage_ShouldSetItOnThePage_AndReloadWhenItIsApplied()
+	{
+		LanguageStore.ReadAsync().Returns(ParkingTracker.Domain.Features.Accounts.ValueObjects.AppLanguage.Dutch);
+
+		var cut = RenderLayout();
+
+		await cut.WaitForAssertionAsync(() => Appearance.Invocations["setLang"].Should().ContainSingle().Which.Arguments.Should().Equal("nl"));
+		var navigation = Services.GetRequiredService<NavigationManager>();
+		var reloaded = navigation.Uri;
+		await cut.InvokeAsync(() => Resolve<ParkingTracker.ViewModels.Features.Language.LanguageViewModel>().ApplyLocallyAsync(ParkingTracker.Domain.Features.Accounts.ValueObjects.AppLanguage.French));
+
+		await cut.WaitForAssertionAsync(() => ((Bunit.TestDoubles.BunitNavigationManager)navigation).History.Should().Contain(entry => entry.Options.ForceLoad && entry.Uri == reloaded));
 	}
 	#endregion
 

@@ -34,8 +34,8 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
 - Install with `-g`, launch `be.parkingtracker.app/be.parkingtracker.app.MainActivity`, find the
   `webview_devtools_remote_<pid>` socket and talk to the web view over the Chrome DevTools Protocol.
 - `window.ptTest` (setCard, getCard, decide, freeSpots, officialList, platformStatus, screenState, startTimer,
-  parseCardText, getCar, migration, dbMigration, seedSession, clearSession, setClientConfig, dataSourceLog) reaches
-  the app's own C# code. The answers at Avenue Louise 216 and Place du
+  parseCardText, getCar, migration, dbMigration, seedSession, clearSession, setClientConfig, dataSourceLog,
+  setLanguage) reaches the app's own C# code. The answers at Avenue Louise 216 and Place du
   Châtelain, the official-list check, the permissions and the nearest free spot are compared with the expected values.
 - The card scan (ADR-0003): `ptTest.parseCardText` reads a recognised sample card text (number with a misread `8`,
   validity range with an en dash, plate, sector, tolerance code) with the same parser the scan uses. The camera and the
@@ -50,6 +50,11 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
   returns to the sign-in screen. The test-hooks APK is built with the development Web client ID.
   The session hooks exist only in the test-hooks APK; the real Google sign-in is a manual
   check ([runbook](../../docs/operations/runbook.md), "Check the phone release by hand").
+- The language (ADR-0044, step 4): `ptTest.setLanguage('nl')` keeps and applies Dutch without the server (the session
+  is a dummy one) and the page loads again with `lang="nl"`; the Car tab shows its Dutch label; `dumpsys notification` lists
+  the Dutch name of the alerts channel; after a force-stop and a start in airplane mode the app is still in Dutch; then
+  `setLanguage('en')` brings English back. The scenario runs before the update-required step and needs the test-hooks
+  APK of this branch.
 - The screen (`.hero-title`, `.hero-sub`) shows the answer for the emulator GPS position.
 - Parking alerts (ADR-0002): the foreground service of type location is running with its notice; after a short drive
   above 20 km/h and a stop at Avenue Louise 216 with the app in the background, the notification "Free with your card"

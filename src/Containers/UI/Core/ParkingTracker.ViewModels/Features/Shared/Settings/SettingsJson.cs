@@ -71,6 +71,13 @@ public static class SettingsJson
 	public const string NavigationAppKey = "pt.navigationApp";
 
 	/// <summary>
+	/// The key of the language of the app, a two-letter code (ADR-0044). It is a copy of the language of the account, kept so that a start
+	/// without a network, a notification and an alarm use the language the user chose; the Android host reads it from the same
+	/// preferences file before the app is built.
+	/// </summary>
+	public const string LanguageKey = "pt.language";
+
+	/// <summary>
 	/// The municipality of a card saved before cards could name one.
 	/// </summary>
 	public const string DefaultMunicipality = "bruxelles";

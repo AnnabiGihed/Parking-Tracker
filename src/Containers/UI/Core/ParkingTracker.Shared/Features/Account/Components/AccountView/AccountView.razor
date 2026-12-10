@@ -1,5 +1,6 @@
 @namespace ParkingTracker.Shared.Features.Account.Components
 @inherits ViewModelComponent<AccountViewModel>
+@using ParkingTracker.ViewModels.Resources
 @switch (Tabs.Page)
 {
     case AccountPage.Card:
@@ -37,6 +38,10 @@
                 <ListRow Id="menuNotifications" IconName="bell" Title="Notifications" Subtitle="Parking alerts and reminders" ShowChevron="true" OnClick="OnNotifications" />
                 <ListRow Id="menuNavigation" IconName="directions" Title="Navigation app" Subtitle="@Navigation.ChoiceText" ShowChevron="true" OnClick="OnNavigation" />
                 <ListRow Id="menuAppearance" IconName="contrast" Title="Appearance" Subtitle="@Appearance.ModeText" ShowChevron="true" OnClick="OnAppearance" />
+                @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)
+                {
+                    <ListRow Id="menuLanguage" IconName="language" Title="@LanguageTexts.Title" Subtitle="@LanguageSetting.CurrentName" ShowChevron="true" OnClick="OnLanguage" />
+                }
                 <ListRow Id="menuPrivacy" IconName="shield" Title="Privacy and data" ShowChevron="true" OnClick="OnPrivacyAsync" />
             </ul>
             @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)

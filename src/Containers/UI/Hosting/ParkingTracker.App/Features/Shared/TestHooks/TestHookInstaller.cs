@@ -1,6 +1,7 @@
 #if TEST_HOOKS
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
@@ -59,6 +60,12 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public SessionTestHooks Session { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the language of the app, which the language hook changes.
+	/// </summary>
+	[Inject]
+	public LanguageViewModel Language { get; set; } = null!;
 	#endregion
 
 	#region IDisposable Implementation
@@ -86,7 +93,7 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	{
 #pragma warning disable BL0016 // This runs in the local Android WebView. A registration failure must surface in the emulator test. Gihed Annabi, 2026-12-09.
 		await JS.InvokeVoidAsync("eval", TestHookScript.Build(SessionTestHooks.Hooks)).ConfigureAwait(true);
-		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Migration, DatabaseMigration, Parking, Session));
+		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Migration, DatabaseMigration, Parking, Session, Language));
 		await JS.InvokeVoidAsync(TestHookScript.InstallFunction, bridgeReference).ConfigureAwait(true);
 #pragma warning restore BL0016
 	}

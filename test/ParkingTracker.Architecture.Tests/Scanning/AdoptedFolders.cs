@@ -15,6 +15,8 @@ public static class AdoptedFolders
 	[
 		"src/Containers/API",
 		"src/Core/ParkingTracker.Backend.Application",
+		"src/Containers/UI/Hosting/ParkingTracker.App/Features/ParkingDetection",
+		"src/Containers/UI/Hosting/ParkingTracker.App/Features/Localization",
 	];
 	#endregion
 }

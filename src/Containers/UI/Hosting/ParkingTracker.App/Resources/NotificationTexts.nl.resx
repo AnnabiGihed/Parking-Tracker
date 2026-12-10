@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>Parking Tracker</value>
+    <comment>The title of the permanent notice of the background service: the name of the app, the same in every language.</comment>
+  </data>
+  <data name="TimerTitle" xml:space="preserve">
+    <value>🅿️ Parking Tracker</value>
+    <comment>The title of the timer reminders: a parking sign and the name of the app.</comment>
+  </data>
+  <data name="WatchText" xml:space="preserve">
+    <value>Houdt in de gaten waar je parkeert, om je te zeggen of het gratis of betaald is.</value>
+    <comment>The text of the permanent notice: the app follows the position to tell the user whether the place where the car is parked is free or paid.</comment>
+  </data>
+  <data name="StartTimerLabel" xml:space="preserve">
+    <value>Timer starten</value>
+    <comment>The label of the one action of a parking alert, which opens the app on the timer.</comment>
+  </data>
+  <data name="WatchChannelName" xml:space="preserve">
+    <value>Parkeercontrole op de achtergrond</value>
+    <comment>The name of the notification channel of the permanent notice, as the notification settings of the phone show it.</comment>
+  </data>
+  <data name="AlertsChannelName" xml:space="preserve">
+    <value>Parkeermeldingen</value>
+    <comment>The name of the notification channel of the parking alerts, as the notification settings of the phone show it.</comment>
+  </data>
+  <data name="TimerChannelName" xml:space="preserve">
+    <value>Parkeertimer</value>
+    <comment>The name of the notification channel of the timer reminders, as the notification settings of the phone show it.</comment>
+  </data>
+</root>

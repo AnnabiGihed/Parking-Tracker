@@ -457,6 +457,7 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
   color: var(--fg); font: var(--type-body); text-align: left; cursor: pointer; }
 .choice[aria-checked="true"] { font-weight: 500; }
 .choice .choice-check { color: var(--brand); }
+.choice:disabled { opacity: 0.5; }
 
 /* ---------- controls are not text (a long press or drag must never select a label) ---------- */
 button, .rz-button, [role="button"], [role="tab"], a.btn,

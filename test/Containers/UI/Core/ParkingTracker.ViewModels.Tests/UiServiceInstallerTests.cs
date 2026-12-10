@@ -8,6 +8,7 @@ using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
@@ -88,6 +89,10 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IDeviceOwnerStore>());
 		services.AddSingleton(Substitute.For<IDeviceDataWiper>());
 		services.AddSingleton(Substitute.For<IProfileClient>());
+		services.AddSingleton(Substitute.For<IPreferencesClient>());
+		services.AddSingleton(Substitute.For<ILanguageStore>());
+		services.AddSingleton(Substitute.For<ILanguageApplier>());
+		services.AddSingleton(Substitute.For<IPhoneLocales>());
 		services.AddSingleton(Substitute.For<IProfileLocalStore>());
 		services.AddSingleton(Substitute.For<IProfileChangeTracker>());
 		services.AddSingleton(Substitute.For<IStartupGate>());
@@ -105,6 +110,7 @@ public sealed class UiServiceInstallerTests
 		scope.ServiceProvider.GetRequiredService<OwnerVerification>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<OwnerVerification>());
 		scope.ServiceProvider.GetRequiredService<IScreenReloader>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<LocalDataEraser>());
 		scope.ServiceProvider.GetRequiredService<ShellViewModel>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<ShellViewModel>());
+		scope.ServiceProvider.GetRequiredService<ILanguageSync>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<LanguageViewModel>());
 	}
 
 	/// <summary>

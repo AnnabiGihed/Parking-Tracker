@@ -8,7 +8,7 @@
 // The test APK is the Release build made with -p:EnableTestHooks=true: its web view can be inspected through the Chrome
 // DevTools Protocol, and window.ptTest (setCard, getCard, decide, freeSpots, officialList, platformStatus, screenState, startTimer, parseCardText)
 // calls the app's own C# code. It also checks the mandatory sign-in and the data source mode of architecture 5.9 (seedSession, clearSession,
-// setClientConfig and dataSourceLog; the session is a dummy one, so the API refuses it and the fallback to upstream shows). It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
+// setClientConfig and dataSourceLog; the session is a dummy one, so the API refuses it and the fallback to upstream shows). It also checks the language of ADR-0044 (setLanguage keeps and applies it without the server). It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
 // in the background and a timer reminder. See docs/architecture.md section 6.3.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -354,6 +354,43 @@ async function main() {
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
   await evaluate('ptTest.seedSession().then(() => true)');
   await waitFor('!!document.querySelector(\'.hero-title\')', 60000);
+
+  stepTo('language');
+  // ADR-0044: the language is kept on the phone, applied to the screens and to the notification channels, and survives a start without a network.
+  // ptTest.setLanguage keeps and applies a language without the server (the session here is a dummy one). Applying reloads the page, so the call
+  // is not awaited: its promise ends with the page that made it.
+  const carAreaLabel = async () => {
+    await evaluate(`document.querySelector('#tabCar')?.click(); true`);
+    await sleep(1500);
+    const label = await evaluate(`document.querySelector('#carView')?.getAttribute('aria-label') ?? null`);
+    await evaluate(`document.querySelector('#tabHere')?.click(); true`);
+    return label;
+  };
+  const setLanguage = async (code) => {
+    await evaluate(`(() => { ptTest.setLanguage(${JSON.stringify(code)}).catch(() => {}); return true; })()`);
+    return waitFor(`!!window.ptTest && document.documentElement.lang === ${JSON.stringify(code)} && !!document.querySelector('.hero-title')`, 60000);
+  };
+  check('The Car tab is in English before the language changes', (await carAreaLabel()) === 'Car');
+  check('Choosing Dutch loads the page again with lang nl', !!(await setLanguage('nl')));
+  check('The Car tab shows Dutch', (await carAreaLabel()) === 'Auto');
+  const dutchChannel = await waitForNotification(/mName=Parkeermeldingen/, 20000);
+  check('The notification channels carry their Dutch names', !!dutchChannel, dutchChannel || 'channel name not found in dumpsys notification');
+  screenshot('language-nl');
+  // A start without a network still reads the kept language: the process is stopped, airplane mode is on, and the app is started again.
+  tryAdb(['shell', 'am', 'force-stop', PKG]);
+  tryAdb(['shell', 'cmd', 'connectivity', 'airplane-mode', 'enable']);
+  await sleep(3000);
+  tryAdb(['shell', 'am', 'start', '-n', ACTIVITY]);
+  await sleep(8000);
+  await cdp();
+  const dutchOffline = await waitFor(`!!window.ptTest && document.documentElement.lang === 'nl' && !!document.querySelector('.hero-title')`, 120000);
+  check('After a start without a network the app is still in Dutch', !!dutchOffline && (await carAreaLabel()) === 'Auto');
+  tryAdb(['shell', 'cmd', 'connectivity', 'airplane-mode', 'disable']);
+  await sleep(5000);
+  check('Choosing English loads the page again with lang en', !!(await setLanguage('en')));
+  check('The Car tab shows English again', (await carAreaLabel()) === 'Car');
+  const englishChannel = await waitForNotification(/mName=Parking alerts/, 20000);
+  check('The notification channels carry their English names again', !!englishChannel, englishChannel || 'channel name not found in dumpsys notification');
 
   stepTo('update required');
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '99.0.0' }).then(() => true)`);

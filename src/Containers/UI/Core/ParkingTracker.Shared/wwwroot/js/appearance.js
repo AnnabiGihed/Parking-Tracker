@@ -10,3 +10,8 @@ export function apply(theme) {
     root.removeAttribute('data-theme');
   }
 }
+
+/** Sets the language of the page, so that the screen reader and the hyphenation use it; index.html keeps "en" until the app knows the language. */
+export function setLang(code) {
+  document.documentElement.lang = code;
+}

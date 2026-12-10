@@ -66,6 +66,15 @@
     </ItemGroup>
   </Target>
 
+  <!-- The texts of the notifications, in English with French and Dutch satellites (ADR-0044). The strongly typed class is generated into obj. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\NotificationTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)NotificationTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.App.Resources"
+                      StronglyTypedClassName="NotificationTexts" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\Core\ParkingTracker.Application\ParkingTracker.Application.csproj" />
     <ProjectReference Include="..\..\..\..\Infrastructure\ParkingTracker.Infrastructure\ParkingTracker.Infrastructure.csproj" />

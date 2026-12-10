@@ -349,6 +349,37 @@ public sealed class AccountViewModelTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that a successful sign-in settles the language of the phone against the one of the account once the owner was checked.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignInAsync_Succeeds_ShouldSettleTheLanguage()
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+
+		await account.SignInAsync();
+
+		await ui.LanguageSync.Received(1).SyncAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a sign-in that was undone because the owner could not be read does not change the language of the phone.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignInAsync_OwnerUnreadable_ShouldNotSettleTheLanguage()
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(new Error("x", "x")));
+
+		await account.SignInAsync();
+
+		await ui.LanguageSync.DidNotReceive().SyncAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
 	/// Verifies that each sign-in failure is shown in its own plain words and leaves the user signed out.
 	/// </summary>
 	/// <param name="code">The code of the failure.</param>
@@ -1331,12 +1362,13 @@ public sealed class AccountViewModelTests : IDisposable
 	[Fact]
 	public void Constructor_NullArguments_ShouldThrowArgumentNullException()
 	{
-		var noClient = () => new AccountViewModel(null!, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noGoogle = () => new AccountViewModel(client, null!, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new AccountViewModel(client, google, null!, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noOwner = () => new AccountViewModel(client, google, ui.Toast, null!, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noEraser = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, null!, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noTokens = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, null!); // null on purpose: proves the guard clause rejects it
+		var noClient = () => new AccountViewModel(null!, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noGoogle = () => new AccountViewModel(client, null!, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new AccountViewModel(client, google, null!, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noOwner = () => new AccountViewModel(client, google, ui.Toast, null!, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noEraser = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, null!, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noTokens = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, null!, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noLanguage = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, null!); // null on purpose: proves the guard clause rejects it
 
 		noClient.Should().Throw<ArgumentNullException>();
 		noGoogle.Should().Throw<ArgumentNullException>();
@@ -1344,6 +1376,7 @@ public sealed class AccountViewModelTests : IDisposable
 		noOwner.Should().Throw<ArgumentNullException>();
 		noEraser.Should().Throw<ArgumentNullException>();
 		noTokens.Should().Throw<ArgumentNullException>();
+		noLanguage.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

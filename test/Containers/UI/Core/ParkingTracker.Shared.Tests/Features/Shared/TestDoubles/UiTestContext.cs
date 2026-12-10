@@ -8,6 +8,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
+using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -35,6 +36,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.Appearance.Services;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
@@ -104,6 +106,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(AlertCoordinator);
 		Services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		Services.AddSingleton(StatusBar);
+		AddLanguageServices();
 
 		// The migration of the previous version's data has finished before a screen is shown, unless a test says otherwise.
 		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
@@ -132,6 +135,21 @@ public abstract class UiTestContext : BunitContext
 	/// Gets the substitute for the status bar of the phone, whose <c>Apply</c> calls a test can read.
 	/// </summary>
 	protected IStatusBarStyle StatusBar { get; } = Substitute.For<IStatusBarStyle>();
+
+	/// <summary>
+	/// Gets the substitute for the copy of the language the phone keeps; nothing is kept until a test says otherwise.
+	/// </summary>
+	protected ILanguageStore LanguageStore { get; } = Substitute.For<ILanguageStore>();
+
+	/// <summary>
+	/// Gets the substitute for the preferences endpoint of the account, which holds no language and stores every write.
+	/// </summary>
+	protected IPreferencesClient Preferences { get; } = Substitute.For<IPreferencesClient>();
+
+	/// <summary>
+	/// Gets the substitute for what the phone does when the language changes.
+	/// </summary>
+	protected ILanguageApplier LanguageApplier { get; } = Substitute.For<ILanguageApplier>();
 
 	/// <summary>
 	/// Gets the substitute for the notification settings of the phone, whose <c>Open</c> calls a test can read.
@@ -331,6 +349,22 @@ public abstract class UiTestContext : BunitContext
 	}
 
 	/// <summary>
+	/// Registers the ports of the language: nothing is kept, the account holds no language and accepts every write, the phone offers only
+	/// English, and applying a language does nothing.
+	/// </summary>
+	private void AddLanguageServices()
+	{
+		Preferences.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new PreferencesDocument(null)));
+		Preferences.SaveAsync(Arg.Any<PreferencesDocument>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		var locales = Substitute.For<IPhoneLocales>();
+		locales.PreferredTags().Returns([]);
+		Services.AddSingleton(LanguageStore);
+		Services.AddSingleton(Preferences);
+		Services.AddSingleton(LanguageApplier);
+		Services.AddSingleton(locales);
+	}
+
+	/// <summary>
 	/// Registers the device owner store, which holds no owner, and the wiper, which succeeds, with the notice that tells the stores about a wipe.
 	/// </summary>
 	private void AddAccountDataServices()
@@ -394,6 +428,7 @@ public abstract class UiTestContext : BunitContext
 		// The shell puts the colour scheme on the page through appearance.js; the theme names it was called with are kept for the tests.
 		Appearance = JSInterop.SetupModule(AppearanceScript.ModulePath);
 		Appearance.SetupVoid("apply", _ => true).SetVoidResult();
+		Appearance.SetupVoid("setLang", _ => true).SetVoidResult();
 	}
 
 	/// <summary>

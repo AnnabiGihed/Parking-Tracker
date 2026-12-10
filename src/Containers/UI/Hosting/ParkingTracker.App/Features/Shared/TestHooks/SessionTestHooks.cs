@@ -38,6 +38,7 @@ public sealed class SessionTestHooks
 		("clearSession", "ClearSession"),
 		("setClientConfig", "SetClientConfig"),
 		("dataSourceLog", "DataSourceLog"),
+		("setLanguage", "SetLanguage"),
 	];
 	#endregion
 

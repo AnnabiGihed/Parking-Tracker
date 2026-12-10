@@ -7,7 +7,7 @@ namespace ParkingTracker.Shared.Features.Appearance.Services;
 /// Date        : 12-2026
 /// Purpose     : The typed face of <c>wwwroot/js/appearance.js</c>: sets or removes the <c>data-theme</c> attribute of the page, which
 ///              <c>style.css</c> reads to choose the light or the dark values of the design tokens. It imports the module on first use
-///              and releases it on disposal.
+///              and releases it on disposal. It also sets the <c>lang</c> attribute of the page to the language of the app.
 /// </summary>
 public sealed class AppearanceScript : IAsyncDisposable, IDisposable
 {
@@ -52,6 +52,19 @@ public sealed class AppearanceScript : IAsyncDisposable, IDisposable
 #pragma warning disable BL0016 // MainLayout handles a failed theme update and keeps the device theme. Gihed Annabi, 2026-12-09.
 		module ??= await runtime.InvokeAsync<IJSObjectReference>("import", ModulePath).ConfigureAwait(false);
 		await module.InvokeVoidAsync("apply", themeName).ConfigureAwait(false);
+#pragma warning restore BL0016
+	}
+
+	/// <summary>
+	/// Puts the language on the page.
+	/// </summary>
+	/// <param name="languageCode">The two-letter code: <c>en</c>, <c>fr</c> or <c>nl</c>.</param>
+	/// <returns>A task that completes when the page was changed.</returns>
+	public async ValueTask SetLanguageAsync(string languageCode)
+	{
+#pragma warning disable BL0016 // MainLayout handles a failed update and keeps the attribute as it was. Gihed Annabi, 2026-12-10.
+		module ??= await runtime.InvokeAsync<IJSObjectReference>("import", ModulePath).ConfigureAwait(false);
+		await module.InvokeVoidAsync("setLang", languageCode).ConfigureAwait(false);
 #pragma warning restore BL0016
 	}
 	#endregion

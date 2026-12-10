@@ -7,6 +7,7 @@ using Microsoft.Maui.Storage;
 using ParkingTracker.App.Features.Accounts;
 using ParkingTracker.App.Features.Appearance;
 using ParkingTracker.App.Features.Cards;
+using ParkingTracker.App.Features.Localization;
 using ParkingTracker.App.Features.ParkingDetection;
 using ParkingTracker.App.Features.Shared;
 using ParkingTracker.App.Features.SpotDecisions;
@@ -27,6 +28,7 @@ using ParkingTracker.Persistence.Device;
 using ParkingTracker.Persistence.Device.Features.Shared.Encryption;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
@@ -191,6 +193,11 @@ public sealed class AppServiceInstaller : IServiceInstaller
 
 		// The colours of the status bar follow the colour scheme of the app.
 		services.AddSingleton<IStatusBarStyle, AndroidStatusBarStyle>();
+
+		// The language (ADR-0044): the copy kept in the plain preferences, the languages of the system, and what the phone does when it changes.
+		services.AddSingleton<ILanguageStore>(_ => new LanguageStore(new PreferencesValueStorage()));
+		services.AddSingleton<IPhoneLocales, AndroidPhoneLocales>();
+		services.AddSingleton<ILanguageApplier, AndroidLanguageApplier>();
 
 		// The "Notifications" row of the Account tab opens the notification settings of the phone.
 		services.AddSingleton<INotificationSettings, AndroidNotificationSettings>();

@@ -1,0 +1,27 @@
+@namespace ParkingTracker.Shared.Features.Language.Components
+@inherits ViewModelComponent<LanguageViewModel>
+@using ParkingTracker.Shared.Features.Shared.Dialogs
+@using ParkingTracker.ViewModels.Resources
+<DialogBridge ViewModel="ViewModel" Title="@LanguageTexts.Title">
+    <div id="languageChoices" class="choices" role="radiogroup" aria-label="@LanguageTexts.Title">
+        @foreach (var language in LanguageViewModel.Choices)
+        {
+            var choice = language;
+            <button type="button" class="choice" role="radio" disabled="@(!ViewModel.CanChange)" aria-checked="@(ViewModel.Current == choice ? "true" : "false")" lang="@choice.Code" data-language="@choice.Code" @onclick="() => OnChooseAsync(choice)">
+                <span class="choice-text">@LanguageViewModel.NameOf(choice)</span>
+                @if (ViewModel.Current == choice)
+                {
+                    <Icon Name="check" Class="choice-check" />
+                }
+            </button>
+        }
+    </div>
+    @if (!string.IsNullOrEmpty(ViewModel.Error))
+    {
+        <p id="languageError" class="account-error" role="alert">@ViewModel.Error</p>
+    }
+    else if (!ViewModel.CanChange && !ViewModel.IsBusy)
+    {
+        <p id="languageOffline" class="muted small">@LanguageViewModel.OfflineReason</p>
+    }
+</DialogBridge>

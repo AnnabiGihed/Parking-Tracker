@@ -32,6 +32,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the language row and sheet read the labels directly. -->
+    <EmbeddedResource Update="Resources\LanguageTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)LanguageTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="LanguageTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ParkingTracker.ViewModels.Tests" />
   </ItemGroup>
 

@@ -23,6 +23,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Language setting in the Account tab (rule R10, track T8, step 4 of ADR-0044): a "Language" row, shown when you are
+  signed in, opens a sheet with English, Français and Nederlands. The choice is saved with your account first and then
+  applied, so it needs a connection; the app reloads in the new language. The phone starts in the language of its
+  settings until you choose, follows a language chosen on another phone, keeps the language when it starts without a
+  network, sends it to the server as `Accept-Language`, and shows the names of the notification channels and the
+  permanent notice in it. The Car tab, Places, the spot check and the server's error texts already have the three
+  languages; the other screens and the text of the alerts and reminders stay English until the next steps.
 - `GET` and `PUT /api/v1/me/preferences` keep the account's language (`en`, `fr` or `nl`) on the server, erased with
   the account (rule R10, track T8, step 3 of ADR-0044). The phone does not use it yet; any other language is refused
   with `400` and the problem type `Account.Language.Unsupported`.

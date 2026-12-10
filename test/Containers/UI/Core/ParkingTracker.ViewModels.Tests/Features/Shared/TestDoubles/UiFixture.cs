@@ -37,6 +37,7 @@ using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.Vehicles;
 using ParkingTracker.ViewModels.Features.FirstRun;
+using ParkingTracker.ViewModels.Features.Language;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -279,6 +280,11 @@ internal sealed class UiFixture : IDisposable
 	public IProfileSync Sync { get; } = Substitute.For<IProfileSync>();
 
 	/// <summary>
+	/// Gets the substitute for the language rule, which settles nothing; a test reads its calls.
+	/// </summary>
+	public ILanguageSync LanguageSync { get; } = Substitute.For<ILanguageSync>();
+
+	/// <summary>
 	/// Gets the substitute for the local profile, which holds a home place until a test says otherwise.
 	/// </summary>
 	public IProfileLocalStore LocalProfile { get; } = Substitute.For<IProfileLocalStore>();
@@ -305,7 +311,7 @@ internal sealed class UiFixture : IDisposable
 	/// <param name="client">The session client.</param>
 	/// <param name="google">Tells whether this build can sign in with Google.</param>
 	/// <returns>The account view model.</returns>
-	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock, Tokens);
+	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock, Tokens, LanguageSync);
 
 	/// <summary>
 	/// Makes every spot check answer with a decision.

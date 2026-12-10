@@ -28,7 +28,7 @@ The app keeps one route (`/`) and one Leaflet map (ADR-0030). Over it sits a she
 | Here | `pin` | Verdict banner, map, primary action, nearest free spot |
 | Car | `car` | The parked car, the timer and parking alerts. The label shows the time left while a timer runs |
 | Places | `star` | Home, Work and favourites, each with its live verdict |
-| Account | `person` | Account, residents' card, vehicle, notifications, appearance, privacy, sign-out |
+| Account | `person` | Account, residents' card, vehicle, notifications, appearance, language, privacy, sign-out |
 
 The map stays mounted under every tab. Car, Places and Account cover it with an opaque view. When Here comes back, the
 map is resized (`invalidateSize`) and keeps its position and layers.
@@ -290,9 +290,14 @@ timer runs) and, while a timer runs, the destructive text "Stop the timer" (`#ti
   line, then rows: Residents' card, Vehicle, Notifications (`#menuNotifications`, opens the notification settings of the
   phone), Navigation app (`#menuNavigation`, a small sheet: Waze or Google Maps, kept like the appearance and used by
   "Go there" on the nearest free spot, which shows the chosen app as the primary button and the other as a text button),
-  Appearance (a sheet: follow phone, light, dark), Privacy and data, then "Sign out" (`#signOut`) and "Delete
-  account" (`#deleteAccount`) as destructive text rows. The confirmation of the deletion and of a sign-out with
+  Appearance (a sheet: follow phone, light, dark), Language (`#menuLanguage`, only when signed in, showing the name of the
+  language in use; the sheet `#languageChoices` lists English, Français and Nederlands, each in its own language, with a
+  check on the current one), Privacy and data, then "Sign out" (`#signOut`) and "Delete account" (`#deleteAccount`) as
+  destructive text rows. The confirmation of the deletion and of a sign-out with
   changes that are not saved stay in the account sheet.
+  A choice in the language sheet is written to the account first. Only when that worked does the sheet close and the page
+  load again in the new language; offline the three choices are disabled and `#languageOffline` says a connection is
+  needed, and when the server does not store the language `#languageError` says so and the language stays as it was.
 - **18. Residents' card** (pushed inside the Account tab, `#accountCardView`, back arrow `#pushedBack`; back pops to
   Account, and a save pops too). The content is the `CardForm` component, which the first-run flow can reuse. The
   renewal warning (`#cardWarning`) when the card expires within 30 days, "Scan again", the municipality, the sector, the

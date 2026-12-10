@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 
 namespace ParkingTracker.ViewModels.Tests.Features.ProfileSync;
@@ -31,6 +33,11 @@ public sealed class ProfileSyncTriggerTests
 	private readonly FakeTimeProvider clock = new();
 
 	/// <summary>
+	/// The rule that settles the language, which the immediate triggers ask too.
+	/// </summary>
+	private readonly ILanguageSync language = Substitute.For<ILanguageSync>();
+
+	/// <summary>
 	/// Raises the event of a committed change.
 	/// </summary>
 	private void Change() => tracker.Changed += Raise.Event();
@@ -55,7 +62,7 @@ public sealed class ProfileSyncTriggerTests
 	[Fact]
 	public async Task Change_ShouldStartASyncTwoSecondsLater()
 	{
-		using var trigger = new ProfileSyncTrigger(sync, tracker, clock);
+		using var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
 
 		Change();
 		await AdvanceAsync(TimeSpan.FromMilliseconds(1999));
@@ -72,7 +79,7 @@ public sealed class ProfileSyncTriggerTests
 	[Fact]
 	public async Task Change_Burst_ShouldStartOneSyncAfterTheLastChange()
 	{
-		using var trigger = new ProfileSyncTrigger(sync, tracker, clock);
+		using var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
 
 		Change();
 		await AdvanceAsync(TimeSpan.FromSeconds(1.5));
@@ -93,7 +100,7 @@ public sealed class ProfileSyncTriggerTests
 	[Fact]
 	public async Task Change_AfterASync_ShouldStartAnother()
 	{
-		using var trigger = new ProfileSyncTrigger(sync, tracker, clock);
+		using var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
 
 		Change();
 		await AdvanceAsync(TimeSpan.FromSeconds(2));
@@ -110,7 +117,7 @@ public sealed class ProfileSyncTriggerTests
 	[Fact]
 	public async Task Dispose_ShouldCancelThePendingChangeAndStopListening()
 	{
-		var trigger = new ProfileSyncTrigger(sync, tracker, clock);
+		var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
 		Change();
 
 		trigger.Dispose();
@@ -128,11 +135,60 @@ public sealed class ProfileSyncTriggerTests
 	[Fact]
 	public void RequestNow_ShouldStartASyncAtOnce()
 	{
-		using var trigger = new ProfileSyncTrigger(sync, tracker, clock);
+		using var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
 
 		trigger.RequestNow();
 
 		sync.Received(1).Request();
+	}
+
+	/// <summary>
+	/// Verifies that the same moments settle the language of the phone against the one of the account, and that a change of the user does not.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RequestNow_ShouldAskTheLanguageRule_AndAChangeShouldNot()
+	{
+		using var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
+
+		Change();
+		await AdvanceAsync(TimeSpan.FromSeconds(3));
+		await language.DidNotReceive().SyncAsync(Arg.Any<CancellationToken>());
+		trigger.RequestNow();
+
+		await language.Received(1).SyncAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a language rule that fails or is cancelled, by a faulted task or by an exception thrown at once, is absorbed and the
+	/// profile sync still starts.
+	/// </summary>
+	/// <param name="throwsAtOnce"><see langword="true"/> when the call throws instead of returning a faulted task.</param>
+	/// <param name="cancelled"><see langword="true"/> when the failure is a cancellation.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(true, false)]
+	[InlineData(false, true)]
+	public async Task RequestNow_LanguageRuleFails_ShouldAbsorbItAndStillStartTheSync(bool throwsAtOnce, bool cancelled)
+	{
+		Exception failure = cancelled ? new OperationCanceledException() : new InvalidOperationException("store failed");
+		if (throwsAtOnce)
+		{
+			language.SyncAsync(Arg.Any<CancellationToken>()).Returns<Task>(_ => throw failure);
+		}
+		else
+		{
+			language.SyncAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(failure));
+		}
+
+		using var trigger = new ProfileSyncTrigger(sync, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance);
+
+		var act = () => trigger.RequestNow();
+		act.Should().NotThrow(); // The failures are already-completed tasks or synchronous throws, so the guard has run when RequestNow returns.
+
+		sync.Received(1).Request();
+		await language.Received(1).SyncAsync(Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -141,13 +197,17 @@ public sealed class ProfileSyncTriggerTests
 	[Fact]
 	public void Constructor_NullArguments_ShouldThrowArgumentNullException()
 	{
-		var noSync = () => new ProfileSyncTrigger(null!, tracker, clock); // null on purpose: proves the guard clause rejects it
-		var noTracker = () => new ProfileSyncTrigger(sync, null!, clock); // null on purpose: proves the guard clause rejects it
-		var noClock = () => new ProfileSyncTrigger(sync, tracker, null!); // null on purpose: proves the guard clause rejects it
+		var noSync = () => new ProfileSyncTrigger(null!, tracker, clock, language, NullLogger<ProfileSyncTrigger>.Instance); // null on purpose: proves the guard clause rejects it
+		var noTracker = () => new ProfileSyncTrigger(sync, null!, clock, language, NullLogger<ProfileSyncTrigger>.Instance); // null on purpose: proves the guard clause rejects it
+		var noClock = () => new ProfileSyncTrigger(sync, tracker, null!, language, NullLogger<ProfileSyncTrigger>.Instance); // null on purpose: proves the guard clause rejects it
+		var noLanguage = () => new ProfileSyncTrigger(sync, tracker, clock, null!, NullLogger<ProfileSyncTrigger>.Instance); // null on purpose: proves the guard clause rejects it
+		var noLogger = () => new ProfileSyncTrigger(sync, tracker, clock, language, null!); // null on purpose: proves the guard clause rejects it
 
 		noSync.Should().Throw<ArgumentNullException>();
 		noTracker.Should().Throw<ArgumentNullException>();
 		noClock.Should().Throw<ArgumentNullException>();
+		noLanguage.Should().Throw<ArgumentNullException>();
+		noLogger.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

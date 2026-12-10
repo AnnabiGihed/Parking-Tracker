@@ -1914,6 +1914,39 @@ The API offers English, French and Dutch. The language is chosen per request and
   request, `401` of the bearer challenge and the `500` of Pivot's exception handler. The clients show their own text for
   them. The field messages of the automatic model-binding answer come from the framework and stay English.
 
+### 6.9 The language on the phone (ADR-0044, step 4)
+
+The phone shows English, French or Dutch. The account holds the choice; the phone keeps a copy so that it starts in the
+right language without a network.
+
+- **The copy.** One key of the plain preferences, `pt.language`, holds the bare code. It is written only from the
+  answer of the server (or by the sign-in rule below), and read when the process starts. Android's own per-app
+  language is not used: a choice made in the system settings of the app is not picked up, and the picker in Account is
+  the only way to change the language.
+- **Process start.** `MainApplication.OnCreate` reads the key with the platform `SharedPreferences` (the same file as
+  `PreferencesValueStorage`, because MAUI `Preferences` is not ready yet), falls back to the first language of the phone's
+  locale list that the app offers, else English, and calls `LanguageCulture.Apply` before the host is built. Every way
+  into the app (the activity, the boot, alarm and activity-transition receivers, the location service) starts the
+  process through this class, so each reads its texts in that language.
+- **Cultures.** The UI culture is `en`, `fr` or `nl`; the formatting culture is `en-BE`, `fr-BE` or `nl-BE`, with
+  `en-GB`, `fr-FR` or `nl-NL` when the data of the phone has no Belgian culture (checked at run time). Both are set as
+  the default of every thread, never on one thread, so the main thread follows a change.
+- **`Accept-Language`.** `LanguageHeaderHandler` adds the UI language to every request to our own API: the session,
+  profile, preferences, parking data and client configuration clients. The upstream services get no header from it.
+- **The rules (`LanguageViewModel`).** Before a sign-in: the kept language, else the phone's. At the end of a sign-in,
+  and at start, on return to the front and when the network returns (through `ProfileSyncTrigger`): `GET /me/preferences`;
+  an account without a language receives the phone's, and a different language of the account replaces the phone's
+  (the server wins). A failure leaves the phone as it is. A change in the sheet is `PUT` first; only on success is it kept,
+  applied and the page loaded again. Offline, or when the write fails, nothing changes and the sheet says why.
+- **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the three notification channels again (same
+  ids, new names, which Android renames in place), shows the permanent notice again when the service runs, and plans the
+  timer reminders again. `MainLayout` then loads the page again (`forceLoad`), which draws every screen in the new
+  language, and sets `<html lang>`. The map starts where it starts after a cold launch. The body of a timer reminder
+  still comes from the domain and stays English until the domain texts move to resources.
+- **Texts.** The notification texts are `NotificationTexts.resx` in the host with French and Dutch files; the language
+  row and sheet use `LanguageTexts.resx` of the view models. The scanner holds the notification code of the host to the
+  rule that no user text is written in code.
+
 ## 7. Infrastructure footprint, hosting and deployment
 
 ### 7.1 VPS and operating system

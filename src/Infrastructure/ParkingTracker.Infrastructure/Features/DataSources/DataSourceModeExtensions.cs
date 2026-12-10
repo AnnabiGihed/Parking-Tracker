@@ -8,6 +8,7 @@ using ParkingTracker.Infrastructure.Features.ClientConfig;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Features.Sectors;
+using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Features.Zones;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 
@@ -43,6 +44,7 @@ internal static class DataSourceModeExtensions
 		ArgumentNullException.ThrowIfNull(services);
 		services.TryAddSingleton<IReferenceData, ReferenceDataProvider>();
 		_ = services.AddSingleton(SourceTimeouts.Default);
+		services.TryAddTransient<LanguageHeaderHandler>();
 		InfrastructureServiceInstaller.AddSourceClient<ParkingBrusselsClient>(services);
 		InfrastructureServiceInstaller.AddSourceClient<AddressPointsClient>(services);
 		InfrastructureServiceInstaller.AddSourceClient<ParkingRulesClient>(services);
@@ -51,7 +53,7 @@ internal static class DataSourceModeExtensions
 
 		// Transient, like every typed client: one instance per port that uses it, and no state is kept between calls (the official
 		// documents are read on every call), so that its lifetime does not matter.
-		_ = services.AddHttpClient<ParkingDataApiClient>(InfrastructureServiceInstaller.ConfigureParkingApiClient).AddHttpMessageHandler<AuthenticatedHandler>();
+		_ = services.AddHttpClient<ParkingDataApiClient>(InfrastructureServiceInstaller.ConfigureParkingApiClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 
 		services.AddSingleton<DataSourceRouter>();
 		services.AddTransient<IParkingBrusselsClient>(provider => new ModeSwitchingParkingBrusselsClient(
@@ -68,7 +70,7 @@ internal static class DataSourceModeExtensions
 		// One instance for the whole app: the configuration in force and the load of the kept copy are shared.
 		services.AddSingleton<ClientConfigProvider>();
 		services.AddSingleton<IClientConfigProvider>(provider => provider.GetRequiredService<ClientConfigProvider>());
-		_ = services.AddHttpClient(ClientConfigProvider.ClientName, InfrastructureServiceInstaller.ConfigureAccountClient).AddHttpMessageHandler<AuthenticatedHandler>();
+		_ = services.AddHttpClient(ClientConfigProvider.ClientName, InfrastructureServiceInstaller.ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		return services;
 	}
 	#endregion

@@ -15,7 +15,7 @@ public sealed class PreferencesValueStorage : IKeyValueStorage
 	/// <summary>
 	/// The name of the preferences file; not the default one, which the encrypted storage may share.
 	/// </summary>
-	private const string SharedName = "parkingtracker";
+	public const string SharedName = "parkingtracker";
 	#endregion
 
 	#region IKeyValueStorage Implementation

@@ -335,15 +335,15 @@ internal sealed partial class BackgroundLocationSession : IDisposable
 	{
 		if (mode == ParkingTrackingMode.Idle)
 		{
-			return "no driving evidence in the last 10 minutes, or the stop was reported";
+			return "no driving evidence in the last 10 minutes, or the stop was reported"; // not-user-text: reason for the log only, never shown to a user
 		}
 
 		if (watcher.IsInVehicle)
 		{
-			return "in a vehicle";
+			return "in a vehicle"; // not-user-text: reason for the log only, never shown to a user
 		}
 
-		return ActiveSince is not null ? "low-power wake-up" : "driving evidence in the last 10 minutes";
+		return ActiveSince is not null ? "low-power wake-up" : "driving evidence in the last 10 minutes"; // not-user-text: reason for the log only, never shown to a user
 	}
 
 	/// <summary>

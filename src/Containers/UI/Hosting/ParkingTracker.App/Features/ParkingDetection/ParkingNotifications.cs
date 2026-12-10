@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using Android.App;
 using Android.Content;
 using AndroidX.Core.App;
+using ParkingTracker.App.Resources;
 using AndroidColor = Android.Graphics.Color;
 
 namespace ParkingTracker.App.Features.ParkingDetection;
@@ -46,29 +47,9 @@ internal static class ParkingNotifications
 	public const int AlertId = 4300;
 
 	/// <summary>
-	/// The title of the permanent notice and of the app in the timer reminders.
-	/// </summary>
-	public const string AppTitle = "Parking Tracker";
-
-	/// <summary>
-	/// The title of the timer reminders: a parking sign and the name of the app.
-	/// </summary>
-	public const string TimerTitle = "\U0001F17F️ Parking Tracker";
-
-	/// <summary>
-	/// The text of the permanent notice.
-	/// </summary>
-	public const string WatchText = "Watching where you park, to tell you if it is free or paid.";
-
-	/// <summary>
 	/// The name of the extra of the launch intent that asks the app to open the Car tab with the timer sheet; the tap on "Start timer" sets it.
 	/// </summary>
 	public const string StartTimerExtra = "startTimer";
-
-	/// <summary>
-	/// The label of the one action of a parking alert.
-	/// </summary>
-	public const string StartTimerLabel = "Start timer";
 
 	/// <summary>
 	/// The request code of the pending intent of the "Start timer" action; the tap on the notification itself uses 0.
@@ -83,7 +64,9 @@ internal static class ParkingNotifications
 
 	#region Public Methods
 	/// <summary>
-	/// Creates the three channels; creating an existing channel changes nothing, so it is safe to call each time.
+	/// Creates the three channels, named in the language in use; creating an existing channel changes nothing but its name, so it is safe
+	/// to call each time, and calling it after the language changed renames the channels in place without losing the choices the user
+	/// made for them in the settings of the phone.
 	/// </summary>
 	/// <param name="context">Any context of the app.</param>
 	public static void EnsureChannels(Context context)
@@ -93,13 +76,13 @@ internal static class ParkingNotifications
 			return;
 		}
 
-		var watch = new NotificationChannel(WatchChannelId, "Parking check in the background", NotificationImportance.Low);
+		var watch = new NotificationChannel(WatchChannelId, NotificationTexts.WatchChannelName, NotificationImportance.Low);
 		watch.EnableLights(false);
 		watch.EnableVibration(false);
 		watch.SetSound(null, null);
 		manager.CreateNotificationChannel(watch);
-		manager.CreateNotificationChannel(PrivateChannel(AlertsChannelId, "Parking alerts"));
-		manager.CreateNotificationChannel(PrivateChannel(TimerChannelId, "Parking timer"));
+		manager.CreateNotificationChannel(PrivateChannel(AlertsChannelId, NotificationTexts.AlertsChannelName));
+		manager.CreateNotificationChannel(PrivateChannel(TimerChannelId, NotificationTexts.TimerChannelName));
 	}
 
 	/// <summary>
@@ -109,12 +92,22 @@ internal static class ParkingNotifications
 	/// <returns>The notification; a tap opens the app and it cannot be swiped away.</returns>
 	public static Notification BuildWatchNotice(Context context)
 	{
-		return Compose(context, WatchChannelId, AppTitle, WatchText)
+		return Compose(context, WatchChannelId, NotificationTexts.AppTitle, NotificationTexts.WatchText)
 			.SetOngoing(true)!
 			.SetAutoCancel(false)!
 			.SetPriority(NotificationCompat.PriorityLow)!
 			.SetOnlyAlertOnce(true)!
 			.Build()!;
+	}
+
+	/// <summary>
+	/// Shows the permanent notice again under its own id, so that it carries the text of the language in use; the system replaces the notice
+	/// that is shown without sound or flicker, because it alerts only once.
+	/// </summary>
+	/// <param name="context">Any context of the app.</param>
+	public static void RefreshWatchNotice(Context context)
+	{
+		NotificationManagerCompat.From(context)!.Notify(WatchNotificationId, BuildWatchNotice(context));
 	}
 
 	/// <summary>
@@ -143,7 +136,7 @@ internal static class ParkingNotifications
 	public static void ShowWithStartTimer(Context context, int id, string channelId, string title, string body)
 	{
 		var builder = ComposeDismissible(context, channelId, title, body)
-			.AddAction(Resource.Drawable.ic_stat_parking, StartTimerLabel, StartTimerIntent(context))!;
+			.AddAction(Resource.Drawable.ic_stat_parking, NotificationTexts.StartTimerLabel, StartTimerIntent(context))!;
 		Post(context, id, builder);
 	}
 	#endregion

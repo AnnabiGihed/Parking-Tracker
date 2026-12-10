@@ -126,6 +126,23 @@ public sealed class AccountViewTests : UiTestContext
 	}
 
 	/// <summary>
+	/// Verifies that the Language row is only for a signed-in user, shows the language in use and opens its sheet.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Language_SignedIn_ShouldShowTheLanguageAndOpenTheSheet()
+	{
+		var signedOut = await RenderAsync(signedIn: false);
+		signedOut.FindAll("#menuLanguage").Should().BeEmpty();
+		var cut = await RenderAsync(signedIn: true);
+
+		cut.Find("#menuLanguage .row-sub").TextContent.Should().Be("English");
+		await cut.Find("#menuLanguage").ClickAsync();
+
+		Resolve<ParkingTracker.ViewModels.Features.Language.LanguageViewModel>().IsOpen.Should().BeTrue();
+	}
+
+	/// <summary>
 	/// Verifies that the Notifications row opens the notification settings of the phone.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

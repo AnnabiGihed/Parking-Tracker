@@ -17,6 +17,7 @@ namespace ParkingTracker.Infrastructure.Features.Accounts;
 [JsonSerializable(typeof(SessionResponse))]
 [JsonSerializable(typeof(SignInChallengeResponse))]
 [JsonSerializable(typeof(MeResponse))]
+[JsonSerializable(typeof(PreferencesDocument))]
 internal sealed partial class AccountJsonContext : JsonSerializerContext
 {
 }

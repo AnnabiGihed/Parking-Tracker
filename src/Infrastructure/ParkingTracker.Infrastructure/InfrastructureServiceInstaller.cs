@@ -77,9 +77,14 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 			provider.GetRequiredService<ISessionTokenStore>(),
 			provider.GetRequiredService<TimeProvider>()));
 		services.AddTransient<AuthenticatedHandler>();
-		services.AddHttpClient(SessionApiClient.ClientName, ConfigureAccountClient);
-		services.AddHttpClient<ISessionClient, SessionClient>(ConfigureAccountClient).AddHttpMessageHandler<AuthenticatedHandler>();
-		services.AddHttpClient<IProfileClient, ProfileClient>(ConfigureAccountClient).AddHttpMessageHandler<AuthenticatedHandler>();
+
+		// Every client of our own API says which language the app shows, so that the error texts come in it (ADR-0044). The upstream
+		// services (Nominatim, Photon, the official sources) do not get the header from here.
+		services.AddTransient<LanguageHeaderHandler>();
+		services.AddHttpClient(SessionApiClient.ClientName, ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>();
+		services.AddHttpClient<ISessionClient, SessionClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddHttpClient<IProfileClient, ProfileClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddHttpClient<IPreferencesClient, PreferencesClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 	}
 
 	/// <summary>

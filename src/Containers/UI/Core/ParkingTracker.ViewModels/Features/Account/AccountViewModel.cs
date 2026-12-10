@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared;
 using Pivot.Framework.Domain.Shared;
@@ -159,6 +160,11 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	private readonly TimeProvider clock;
 
 	/// <summary>
+	/// Settles the language of the phone against the one of the account after a sign-in.
+	/// </summary>
+	private readonly ILanguageSync language;
+
+	/// <summary>
 	/// The hash of the account that signed in while the phone held the data of another one; empty when no decision is pending.
 	/// </summary>
 	private string pendingOwnerHash = string.Empty;
@@ -198,8 +204,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// <param name="localProfile">Reads whether the phone holds any place, vehicle or card.</param>
 	/// <param name="clock">The clock of the bounded wait for the sync at sign-out.</param>
 	/// <param name="tokens">The session tokens on the phone, deleted locally when a rejected sign-in cannot be undone on the server.</param>
+	/// <param name="language">Settles the language of the phone against the one of the account after a sign-in.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public AccountViewModel(ISessionClient client, IGoogleSignIn google, ToastViewModel toast, IDeviceOwnerStore owner, LocalDataEraser eraser, OwnerVerification verification, IProfileSync sync, IProfileLocalStore localProfile, TimeProvider clock, ISessionTokenStore tokens)
+	public AccountViewModel(ISessionClient client, IGoogleSignIn google, ToastViewModel toast, IDeviceOwnerStore owner, LocalDataEraser eraser, OwnerVerification verification, IProfileSync sync, IProfileLocalStore localProfile, TimeProvider clock, ISessionTokenStore tokens, ILanguageSync language)
 	{
 		ArgumentNullException.ThrowIfNull(client);
 		ArgumentNullException.ThrowIfNull(google);
@@ -211,6 +218,8 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		ArgumentNullException.ThrowIfNull(localProfile);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(tokens);
+		ArgumentNullException.ThrowIfNull(language);
+		this.language = language;
 		this.client = client;
 		this.google = google;
 		this.toast = toast;
@@ -1059,7 +1068,14 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		IsSignInRejected = false;
 		await LoadAccountAsync(cancellationToken).ConfigureAwait(false);
 		await CheckAccountAsync(freshSignIn: true, cancellationToken).ConfigureAwait(false);
-		return IsSignInRejected ? Result.Failure(AccountErrors.OwnerUnknown()) : Result.Success();
+		if (IsSignInRejected)
+		{
+			return Result.Failure(AccountErrors.OwnerUnknown());
+		}
+
+		// After the owner check, so that a sign-in that was undone does not change the language of the phone (ADR-0044, section 3).
+		await language.SyncAsync(cancellationToken).ConfigureAwait(false);
+		return Result.Success();
 	}
 
 	/// <summary>
