@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Testing.Device;
 using ParkingTracker.ViewModels.Features.Shared.Settings;

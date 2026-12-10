@@ -7,8 +7,11 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 

@@ -1,6 +1,9 @@
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.ApiModeParity;
 

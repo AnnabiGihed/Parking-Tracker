@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.DataSources;

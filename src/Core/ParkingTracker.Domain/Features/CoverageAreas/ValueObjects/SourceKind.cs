@@ -1,3 +1,5 @@
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+
 namespace ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 
 /// <summary>

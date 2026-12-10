@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
 using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;

@@ -1,9 +1,11 @@
 using ParkingTracker.Application.Features.ProfileSync.Services;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using PlaceList = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlaces;
 
 namespace ParkingTracker.Application.Tests.Features.ProfileSync;

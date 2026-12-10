@@ -7,6 +7,9 @@ using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Backend.Application.Features.PublishedData.Services;

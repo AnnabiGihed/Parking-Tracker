@@ -1,5 +1,5 @@
 using FluentValidation;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 
 namespace ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.StartRefreshRun;
 

@@ -1,12 +1,13 @@
 using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Pivot.Framework.Domain.Shared;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Shared.Features.Places.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Places;

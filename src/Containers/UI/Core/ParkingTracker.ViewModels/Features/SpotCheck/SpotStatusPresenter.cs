@@ -1,7 +1,8 @@
 using System.Globalization;
 using ParkingTracker.Domain.Features.PaidHours.Services;
-using ParkingTracker.Domain.Features.SpotDecisions.Services;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.Services.Texts;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.ViewModels.Features.Shared;
 

@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Net;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
 

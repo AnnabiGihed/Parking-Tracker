@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ShadowCompare.Features.Engines;
 using ParkingTracker.ShadowCompare.Features.Points;
 

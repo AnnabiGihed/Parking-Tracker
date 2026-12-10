@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Testing.Device;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Shared.Settings;

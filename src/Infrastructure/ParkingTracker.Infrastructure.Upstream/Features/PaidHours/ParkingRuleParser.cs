@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Parsing;
 using Pivot.Framework.Domain.Shared;

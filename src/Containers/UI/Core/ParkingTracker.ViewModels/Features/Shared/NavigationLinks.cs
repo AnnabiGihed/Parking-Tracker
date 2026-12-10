@@ -1,5 +1,5 @@
 using System.Globalization;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.ViewModels.Features.Shared;
 

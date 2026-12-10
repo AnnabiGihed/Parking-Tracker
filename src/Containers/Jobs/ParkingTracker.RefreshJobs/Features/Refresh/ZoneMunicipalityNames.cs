@@ -1,4 +1,6 @@
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh;
 

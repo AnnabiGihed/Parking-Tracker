@@ -1,5 +1,5 @@
 using ParkingTracker.Domain.Features.VehicleCatalogue.Services;
-using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Infrastructure.Upstream.Features.VehicleCatalogue;
 
 namespace ParkingTracker.Infrastructure.Upstream.Tests.Features.VehicleCatalogue;

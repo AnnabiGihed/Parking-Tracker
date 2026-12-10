@@ -1,7 +1,7 @@
 using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Shared.Features.Car.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Car;

@@ -1,5 +1,5 @@
 using ParkingTracker.Backend.Application.Features.Administration.Models;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 
 namespace ParkingTracker.Backend.Application.Features.Administration.Queries.ListRefreshRuns;

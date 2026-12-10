@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;

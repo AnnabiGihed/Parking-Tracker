@@ -1,8 +1,8 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Radzen.Blazor;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Shared.Features.MapLayers.Components;
 using ParkingTracker.Shared.Features.MapLayers.Services;
 using ParkingTracker.Shared.Features.Shared.Components;

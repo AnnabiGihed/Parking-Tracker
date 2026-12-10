@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.Persistence.Device.Features.Shared.Database;
 

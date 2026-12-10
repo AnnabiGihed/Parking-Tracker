@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 
 namespace ParkingTracker.Application.Features.Sectors.Queries.GetMailles;
 

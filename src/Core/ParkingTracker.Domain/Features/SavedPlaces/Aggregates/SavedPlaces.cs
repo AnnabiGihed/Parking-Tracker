@@ -1,6 +1,6 @@
 using ParkingTracker.Domain.Features.SavedPlaces.Errors;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using Pivot.Framework.Domain.Primitives;
 using Pivot.Framework.Domain.Shared;
 

@@ -4,6 +4,7 @@ using ParkingTracker.Backend.Application.Features.Administration.Commands.Discar
 using ParkingTracker.Backend.Application.Features.Administration.Queries.ListDatasets;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging;
 

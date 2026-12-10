@@ -4,6 +4,7 @@ using System.Text;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 

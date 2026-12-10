@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 
 namespace ParkingTracker.Infrastructure.Upstream.Tests.Features.Shared.Http;

@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 
 namespace ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 

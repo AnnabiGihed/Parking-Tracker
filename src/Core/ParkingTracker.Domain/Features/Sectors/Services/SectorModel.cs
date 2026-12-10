@@ -1,5 +1,8 @@
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.StreetSides;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.Shared.Services.Text;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Domain.Features.Sectors.Services;

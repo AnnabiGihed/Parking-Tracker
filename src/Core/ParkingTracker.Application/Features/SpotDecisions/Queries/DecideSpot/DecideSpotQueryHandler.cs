@@ -1,9 +1,9 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.Services;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
 

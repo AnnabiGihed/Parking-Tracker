@@ -1,6 +1,7 @@
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
 

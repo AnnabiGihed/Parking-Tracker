@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using ParkingTracker.Api.E2E.Tests.Features.Authentication;
 using ParkingTracker.Contracts.Features.ClientConfig;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.ClientConfig;

@@ -3,6 +3,8 @@ using Npgsql;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Errors;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;

@@ -1,5 +1,6 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using Radzen.Blazor;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Shared.Features.Car.Components;
@@ -60,7 +61,7 @@ public sealed class CarViewTests : UiTestContext
 	[Fact]
 	public async Task SaveHere_WithPin_ShouldSaveAndShowTheParkedState()
 	{
-		AnswerChecks(InZone(ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Verdict.Free));
+		AnswerChecks(InZone(ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions.Verdict.Free));
 		await Resolve<ParkingTracker.ViewModels.Features.SpotCheck.SpotCheckViewModel>().HandleMapClickAsync(Here);
 		var cut = Render<CarView>();
 

@@ -8,7 +8,7 @@ using ParkingTracker.Application.Features.DataSources.Abstractions;
 using ParkingTracker.Application.Features.DataSources.Services;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Infrastructure.Features.DataSources;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Tests.Features.Accounts.TestDoubles;

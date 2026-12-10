@@ -1,6 +1,7 @@
+@using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities
+
 @namespace ParkingTracker.Shared.Features.Card.Components
 @inherits ViewModelComponent<CardViewModel>
-@using ParkingTracker.Domain.Features.Sectors.ValueObjects
 <RadzenTemplateForm TItem="CardViewModel" Data="ViewModel" Submit="OnSaveAsync" id="cardForm">
     <RadzenStack Gap="0.75rem">
         @if (ViewModel.Line.DetailIsWarning || ViewModel.Line.RenewalLink is not null)

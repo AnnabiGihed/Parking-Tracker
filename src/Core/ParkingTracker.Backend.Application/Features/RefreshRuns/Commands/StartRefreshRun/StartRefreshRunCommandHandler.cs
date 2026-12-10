@@ -3,6 +3,8 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Errors;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Repositories;

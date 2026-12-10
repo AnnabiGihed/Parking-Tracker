@@ -5,7 +5,8 @@ using Microsoft.Extensions.Options;
 using ParkingTracker.ApiService.Features.Authentication;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Contracts.Features.ClientConfig;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Containers.API.Abstractions;
 

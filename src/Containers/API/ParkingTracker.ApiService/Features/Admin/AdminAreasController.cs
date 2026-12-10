@@ -4,6 +4,8 @@ using ParkingTracker.Backend.Application.Features.Administration.Commands.Reques
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetAdminAreas;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Authentication.Models;
 

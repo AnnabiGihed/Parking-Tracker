@@ -1,6 +1,8 @@
 using ParkingTracker.Api.E2E.Tests.Features.ParkingData;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.ApiModeParity;
 

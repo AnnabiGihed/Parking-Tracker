@@ -2,6 +2,7 @@ using Bunit;
 using NSubstitute;
 using ParkingTracker.Domain.Features.Vehicles.Errors;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Shared.Features.Vehicles.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Shared;

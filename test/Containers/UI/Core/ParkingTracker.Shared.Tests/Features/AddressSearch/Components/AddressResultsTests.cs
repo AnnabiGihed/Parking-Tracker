@@ -1,6 +1,6 @@
 using Bunit;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Shared.Features.AddressSearch.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Shared;

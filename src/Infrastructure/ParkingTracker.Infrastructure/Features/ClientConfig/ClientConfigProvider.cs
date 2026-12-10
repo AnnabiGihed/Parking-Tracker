@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Services;
 using ParkingTracker.Contracts.Features.ClientConfig;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 
 namespace ParkingTracker.Infrastructure.Features.ClientConfig;
 

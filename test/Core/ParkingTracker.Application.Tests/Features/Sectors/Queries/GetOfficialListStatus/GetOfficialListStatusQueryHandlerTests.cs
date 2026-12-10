@@ -2,8 +2,8 @@ using NSubstitute;
 using ParkingTracker.Application.Features.Sectors.Queries.GetOfficialListStatus;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Pivot.Framework.Domain.Shared;
 using static ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles.AreaQueryStubs;
 

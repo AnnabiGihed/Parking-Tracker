@@ -1,6 +1,9 @@
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using RegionArea = ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.AreaCode;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using RegionArea = ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas.AreaCode;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh;
 

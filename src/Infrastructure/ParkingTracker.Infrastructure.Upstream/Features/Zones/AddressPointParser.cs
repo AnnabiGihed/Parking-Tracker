@@ -1,5 +1,5 @@
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Parsing;
 using Pivot.Framework.Domain.Shared;

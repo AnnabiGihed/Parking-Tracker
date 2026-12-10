@@ -5,9 +5,10 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Application.Tests.Features.SpotDecisions.Queries.DecideSpot;

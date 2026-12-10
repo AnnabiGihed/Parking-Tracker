@@ -1,6 +1,6 @@
 using ParkingTracker.Domain.Features.ParkingSessions.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 
 namespace ParkingTracker.ViewModels.Tests.Features.Shared.Settings;

@@ -1,5 +1,5 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 
 namespace ParkingTracker.Application.Features.SpotDecisions.Services;
 

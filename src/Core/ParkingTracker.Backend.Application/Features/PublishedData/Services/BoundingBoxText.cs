@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Backend.Application.Features.PublishedData.Services;

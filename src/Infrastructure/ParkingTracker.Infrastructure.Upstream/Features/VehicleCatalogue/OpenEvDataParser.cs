@@ -2,7 +2,7 @@ using System.Text.Json;
 using ParkingTracker.Domain.Features.VehicleCatalogue.Services;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
-using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Parsing;
 using Pivot.Framework.Domain.Shared;

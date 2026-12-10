@@ -1,5 +1,5 @@
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 
 namespace ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 

@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;
 
 namespace ParkingTracker.Infrastructure.Upstream.Tests.Features.PaidHours;

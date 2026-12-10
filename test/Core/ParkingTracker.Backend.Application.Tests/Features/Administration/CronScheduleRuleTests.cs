@@ -1,5 +1,6 @@
 using ParkingTracker.Backend.Application.Features.Administration.Commands.ChangeAreaSchedule;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 
 namespace ParkingTracker.Backend.Application.Tests.Features.Administration;
 

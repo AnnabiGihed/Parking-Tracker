@@ -1,6 +1,7 @@
 using ParkingTracker.Backend.Application.Features.DataHealth.Queries.GetDataHealth;
 using ParkingTracker.Contracts.Features.Health;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.Health;

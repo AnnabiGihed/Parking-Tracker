@@ -1,3 +1,6 @@
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Makes;
+
 namespace ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 
 /// <summary>

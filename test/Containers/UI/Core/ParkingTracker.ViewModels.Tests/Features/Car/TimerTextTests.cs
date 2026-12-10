@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.ViewModels.Features.Car;
 
 namespace ParkingTracker.ViewModels.Tests.Features.Car;

@@ -1,6 +1,6 @@
 using ParkingTracker.Domain.Features.PaidHours.Services;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Tests.Features.Shared.TestDoubles;
 
 namespace ParkingTracker.Domain.Tests.Features.PaidHours.Services;

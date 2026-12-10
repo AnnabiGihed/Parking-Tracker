@@ -1,6 +1,6 @@
 using Bunit;
 using NSubstitute;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Shared.Features.MapLayers.Components;
 using ParkingTracker.Shared.Features.MapLayers.Services;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;

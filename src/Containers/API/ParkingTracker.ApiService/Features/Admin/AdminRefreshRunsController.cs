@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetRefreshRun;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.ListRefreshRuns;
 using ParkingTracker.Contracts.Features.Admin;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.Admin;

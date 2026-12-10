@@ -4,7 +4,7 @@ using Android.Gms.Location;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
-using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects.Motion;
 
 namespace ParkingTracker.App.Features.ParkingDetection;
 

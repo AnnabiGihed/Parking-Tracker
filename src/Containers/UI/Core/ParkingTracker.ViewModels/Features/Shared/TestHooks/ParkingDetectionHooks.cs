@@ -1,5 +1,5 @@
 using ParkingTracker.Application.Features.ParkingDetection.Services;
-using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects.Motion;
 
 namespace ParkingTracker.ViewModels.Features.Shared.TestHooks;
 

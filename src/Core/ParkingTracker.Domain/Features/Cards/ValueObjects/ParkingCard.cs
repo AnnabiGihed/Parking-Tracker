@@ -1,3 +1,5 @@
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
+
 namespace ParkingTracker.Domain.Features.Cards.ValueObjects;
 
 /// <summary>

@@ -2,6 +2,7 @@
 @inherits ViewModelComponent<VehicleViewModel>
 @using ParkingTracker.Domain.Features.Vehicles.Aggregates
 @using ParkingTracker.Domain.Features.Vehicles.ValueObjects
+@using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging
 <RadzenTemplateForm TItem="VehicleViewModel" Data="ViewModel" Submit="OnSaveAsync" id="vehicleForm" class="vehicle-form">
     <RadzenStack Gap="0.75rem">
         <RadzenStack Gap="0.3rem" class="field">

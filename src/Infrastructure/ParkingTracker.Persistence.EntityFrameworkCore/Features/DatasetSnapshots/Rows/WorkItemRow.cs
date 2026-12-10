@@ -1,5 +1,5 @@
 using NetTopologySuite.Geometries;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using ParkingTracker.Domain.Features.CoverageAreas.Events;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.RefreshJobs.Features.Refresh;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
 using ParkingTracker.RefreshJobs.Tests.Features.Refresh;

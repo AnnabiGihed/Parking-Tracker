@@ -3,7 +3,7 @@ using Android.Content;
 using Android.Provider;
 using Microsoft.Maui.ApplicationModel;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using AndroidUri = Android.Net.Uri;
 
 namespace ParkingTracker.App.Features.ParkingDetection;

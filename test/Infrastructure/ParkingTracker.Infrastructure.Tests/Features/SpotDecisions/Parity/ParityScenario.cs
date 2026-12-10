@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
 

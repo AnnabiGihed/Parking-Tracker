@@ -1,5 +1,7 @@
 using ParkingTracker.Domain.Features.Sectors.Services;
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.StreetSides;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
 
 namespace ParkingTracker.Domain.Tests.Features.Sectors.Services;
 

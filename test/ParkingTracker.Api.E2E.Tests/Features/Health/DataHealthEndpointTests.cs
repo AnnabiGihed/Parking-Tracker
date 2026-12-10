@@ -4,6 +4,8 @@ using ParkingTracker.Api.E2E.Tests.Features.Authentication;
 using ParkingTracker.Api.E2E.Tests.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Health;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.Health;

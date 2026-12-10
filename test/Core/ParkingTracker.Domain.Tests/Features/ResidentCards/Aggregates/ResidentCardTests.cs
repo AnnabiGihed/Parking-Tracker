@@ -1,7 +1,8 @@
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Errors;
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Domain.Tests.Features.ResidentCards.Aggregates;

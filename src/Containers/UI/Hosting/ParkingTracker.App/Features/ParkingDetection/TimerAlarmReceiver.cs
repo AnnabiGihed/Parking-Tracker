@@ -1,6 +1,6 @@
 using Android.App;
 using Android.Content;
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 
 namespace ParkingTracker.App.Features.ParkingDetection;
 
