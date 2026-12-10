@@ -4,7 +4,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Tells whether the background service of the parking alerts exists in this process. The service sets it when
-///              the system creates and destroys it, and <see cref="AndroidParkingWatchService"/> reads it. It is one registered
+///              the system creates and destroys it, and clears it when the service is asked to stop; <see cref="AndroidParkingWatchService"/> reads it. It is one registered
 ///              instance, not a static field, so that the service does not write shared state from an instance method.
 /// </summary>
 public sealed class ParkingServiceState
@@ -36,6 +36,15 @@ public sealed class ParkingServiceState
 	/// Records that the system destroyed the service.
 	/// </summary>
 	public void MarkDestroyed()
+	{
+		running = false;
+	}
+
+	/// <summary>
+	/// Records that the service was asked to stop. The system destroys it later, and a start asked for in between must not be
+	/// skipped as if the service were still running: it would die right after.
+	/// </summary>
+	public void MarkStopping()
 	{
 		running = false;
 	}

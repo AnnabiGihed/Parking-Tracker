@@ -113,6 +113,7 @@ internal static class ParkingNotifications
 			.SetOngoing(true)!
 			.SetAutoCancel(false)!
 			.SetPriority(NotificationCompat.PriorityLow)!
+			.SetOnlyAlertOnce(true)!
 			.Build()!;
 	}
 
@@ -125,21 +126,25 @@ internal static class ParkingNotifications
 	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/> or <see cref="TimerChannelId"/>.</param>
 	/// <param name="title">The title.</param>
 	/// <param name="body">The text under the title, shown in full.</param>
-	/// <param name="withStartTimer">Whether the notification has the action "Start timer", which opens the app on the Car tab with the timer sheet open.</param>
-	public static void Show(Context context, int id, string channelId, string title, string body, bool withStartTimer = false)
+	public static void Show(Context context, int id, string channelId, string title, string body)
 	{
-		EnsureChannels(context);
-		var builder = Compose(context, channelId, title, body)
-			.SetOngoing(false)!
-			.SetAutoCancel(true)!
-			.SetPriority(NotificationCompat.PriorityHigh)!
-			.SetVisibility(NotificationCompat.VisibilityPrivate)!;
-		if (withStartTimer)
-		{
-			builder.AddAction(Resource.Drawable.ic_stat_parking, StartTimerLabel, StartTimerIntent(context));
-		}
+		Post(context, id, ComposeDismissible(context, channelId, title, body));
+	}
 
-		NotificationManagerCompat.From(context)!.Notify(id, builder.Build()!);
+	/// <summary>
+	/// Shows a notification like <see cref="Show"/>, with the action "Start timer", which opens the app on the Car tab with the
+	/// timer sheet open.
+	/// </summary>
+	/// <param name="context">Any context of the app.</param>
+	/// <param name="id">The id; showing the same id again replaces the notification.</param>
+	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/> or <see cref="TimerChannelId"/>.</param>
+	/// <param name="title">The title.</param>
+	/// <param name="body">The text under the title, shown in full.</param>
+	public static void ShowWithStartTimer(Context context, int id, string channelId, string title, string body)
+	{
+		var builder = ComposeDismissible(context, channelId, title, body)
+			.AddAction(Resource.Drawable.ic_stat_parking, StartTimerLabel, StartTimerIntent(context))!;
+		Post(context, id, builder);
 	}
 	#endregion
 
@@ -162,6 +167,35 @@ internal static class ParkingNotifications
 			.SetSmallIcon(Resource.Drawable.ic_stat_parking)!
 			.SetColor(AndroidColor.ParseColor(BrandColour))!
 			.SetContentIntent(OpenAppIntent(context))!;
+	}
+
+	/// <summary>
+	/// Starts a dismissible, high-priority notification whose content is hidden on the lock screen.
+	/// </summary>
+	/// <param name="context">Any context of the app.</param>
+	/// <param name="channelId">The channel.</param>
+	/// <param name="title">The title.</param>
+	/// <param name="body">The text under the title.</param>
+	/// <returns>The builder, ready for an action or for <see cref="Post"/>.</returns>
+	private static NotificationCompat.Builder ComposeDismissible(Context context, string channelId, string title, string body)
+	{
+		EnsureChannels(context);
+		return Compose(context, channelId, title, body)
+			.SetOngoing(false)!
+			.SetAutoCancel(true)!
+			.SetPriority(NotificationCompat.PriorityHigh)!
+			.SetVisibility(NotificationCompat.VisibilityPrivate)!;
+	}
+
+	/// <summary>
+	/// Builds the notification and hands it to the system.
+	/// </summary>
+	/// <param name="context">Any context of the app.</param>
+	/// <param name="id">The id; the same id replaces the notification.</param>
+	/// <param name="builder">The notification to show.</param>
+	private static void Post(Context context, int id, NotificationCompat.Builder builder)
+	{
+		NotificationManagerCompat.From(context)!.Notify(id, builder.Build()!);
 	}
 
 	/// <summary>

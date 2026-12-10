@@ -71,6 +71,7 @@ public sealed partial class ParkingTrackerLocationService : Service
 		// The permanent notice must be up within seconds of the start command, before anything else is done.
 		if (!TryStartForeground())
 		{
+			state?.MarkStopping();
 			StopSelf();
 			return StartCommandResult.NotSticky;
 		}
@@ -141,6 +142,7 @@ public sealed partial class ParkingTrackerLocationService : Service
 		{
 			if (services is null || !await services.GetRequiredService<IParkingAlertCoordinator>().ShouldRunAsync().ConfigureAwait(false))
 			{
+				state?.MarkStopping();
 				StopSelf();
 				return;
 			}
@@ -162,6 +164,7 @@ public sealed partial class ParkingTrackerLocationService : Service
 				LogStartFailed(logger, exception);
 			}
 
+			state?.MarkStopping();
 			StopSelf();
 		}
 	}

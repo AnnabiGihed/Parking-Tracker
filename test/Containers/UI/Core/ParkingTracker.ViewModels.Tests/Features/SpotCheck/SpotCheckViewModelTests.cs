@@ -9,6 +9,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Resources;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using Pivot.Framework.Domain.Shared;
 
@@ -18,7 +19,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.SpotCheck;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="SpotCheckViewModel"/>: stale fixes are ignored, a fix triggers a check by the tracking
-///              rules, the lost signal, a failed location and a lost connection say "can't verify" and cannot be overwritten by a
+///              rules, a pause in the fixes keeps the answer, a failed location and a lost connection say "can't verify" and cannot be overwritten by a
 ///              check that finishes late, a tap on the map drops a pin, a failing background check is told to the user, and the
 ///              nearest-spot search follows an answer that is not free, and the place of a stop found while the app was on screen is
 ///              checked unless the user is already followed.
@@ -175,22 +176,45 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that when the last fix is older than 15 seconds the answer says the signal is lost instead of checking.
+	/// Verifies that the first fix after a pause in the fixes checks the place again, so that the answer kept during the pause
+	/// does not outlive a move.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Tick_LastFixOlderThanFifteenSeconds_ShouldSayTheSignalIsLost()
+	public async Task Fix_FirstFixAfterAPause_ShouldCheckAgain()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
+		await ui.Spot.StartTrackingAsync();
+		ui.RaiseFix(ui.FixNow());
+		ui.Clock.Advance(TimeSpan.FromSeconds(31));
+		await ui.Spot.TickAsync();
+		await ui.Sender.Received(1).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+
+		ui.RaiseFix(ui.FixNow());
+
+		await ui.Sender.Received(2).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that when the last fix is older than 15 seconds the answer stays and nothing is checked (owner rule R2: no
+	/// "lost signal" message when the fixes pause).
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Tick_LastFixOlderThanFifteenSeconds_ShouldKeepTheAnswerAndNotCheck()
 	{
 		using var ui = new UiFixture();
 		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
+		var answer = ui.Spot.Status;
 		ui.Clock.Advance(TimeSpan.FromSeconds(31));
 
 		await ui.Spot.TickAsync();
 
-		ui.Spot.Status.Title.Should().Be("Can't check right now");
-		ui.Spot.Status.Detail.Should().Be("Lost the GPS signal. Waiting for a fresh position…");
+		ui.Spot.Status.Should().Be(answer);
+		ui.Spot.Status.Title.Should().NotBe("Can't check right now");
 		await ui.Sender.Received(1).Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
 	}
 
@@ -238,7 +262,8 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that an interrupted location keeps the following, says it waits for a fix and lets the next fix answer.
+	/// Verifies that an interrupted location keeps the following, keeps the "Finding your position…" busy state and lets the
+	/// next fix answer.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -253,7 +278,8 @@ public sealed class SpotCheckViewModelTests
 
 		ui.Spot.IsTracking.Should().BeTrue();
 		failed.Should().BeFalse();
-		ui.Spot.Status.Detail.Should().Be("No GPS position right now: waiting for a fix.");
+		ui.Spot.Status.Detail.Should().Be(SpotCheckTexts.FindingPosition);
+		ui.Spot.Status.IsBusy.Should().BeTrue();
 
 		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
 		ui.RaiseFix(ui.FixNow());
@@ -298,11 +324,12 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that a second start of the following forgets the fix of the first, so that an interruption says "waiting for a fix" again.
+	/// Verifies that a second start of the following checks the last known position at once, so that an interruption before the
+	/// next fix keeps that answer instead of a "no position" message.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task LocationError_InterruptedAfterARestart_ShouldWaitForAFixAgain()
+	public async Task LocationError_InterruptedAfterARestart_ShouldKeepTheAnswerOfTheKnownPosition()
 	{
 		using var ui = new UiFixture();
 		await ui.Spot.StartTrackingAsync();
@@ -313,15 +340,16 @@ public sealed class SpotCheckViewModelTests
 
 		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
 
-		ui.Spot.Status.Detail.Should().Be("No GPS position right now: waiting for a fix.");
+		ui.Spot.Status.Title.Should().Be("Pay here");
+		ui.Spot.Status.Detail.Should().NotContain("No GPS position");
 	}
 
 	/// <summary>
-	/// Verifies that the watchdog still replaces an answer that an interruption kept, once no fix has come for too long.
+	/// Verifies that an answer that an interruption kept stays when no fix comes for a long time: the watchdog does not replace it.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Tick_AfterAnInterruptionWithoutAFurtherFix_ShouldSayTheSignalIsLost()
+	public async Task Tick_AfterAnInterruptionWithoutAFurtherFix_ShouldKeepTheAnswer()
 	{
 		using var ui = new UiFixture();
 		await ui.Spot.StartTrackingAsync();
@@ -333,7 +361,8 @@ public sealed class SpotCheckViewModelTests
 
 		await ui.Spot.TickAsync();
 
-		ui.Spot.Status.Detail.Should().Be("Lost the GPS signal. Waiting for a fresh position…");
+		ui.Spot.Status.Title.Should().Be("Pay here");
+		ui.Spot.Status.Detail.Should().NotContain("signal");
 	}
 
 	/// <summary>
@@ -453,22 +482,21 @@ public sealed class SpotCheckViewModelTests
 
 	#region Stale Answer Tests
 	/// <summary>
-	/// Verifies that a check that finishes after the lost-signal answer does not bring back an old "free" answer.
+	/// Verifies that a check that finishes after the tracker stopped does not bring back an old "free" answer.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Tick_CheckFinishesAfterLostSignal_ShouldNotOverwriteCantVerify()
+	public async Task LocationError_CheckFinishesAfterStop_ShouldNotOverwriteCantVerify()
 	{
 		using var ui = new UiFixture();
 		var pending = HoldChecks(ui);
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
-		ui.Clock.Advance(TimeSpan.FromSeconds(31));
 
-		await ui.Spot.TickAsync();
+		ui.RaiseLocationError("location not allowed");
 		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "Free here.")));
 
-		ui.Spot.Status.Detail.Should().Be("Lost the GPS signal. Waiting for a fresh position…");
+		ui.Spot.Status.Detail.Should().Contain("No GPS position: location not allowed");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
 
@@ -839,7 +867,7 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that the periodic look stops while the app is off screen: no lost signal and no check in the pocket.
+	/// Verifies that the periodic look stops while the app is off screen: no check in the pocket.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -855,7 +883,6 @@ public sealed class SpotCheckViewModelTests
 		ui.Clock.Advance(TimeSpan.FromMinutes(2));
 
 		await ui.Sender.DidNotReceive().Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
-		ui.Spot.Status.Detail.Should().NotContain("Lost the GPS signal");
 	}
 
 	/// <summary>

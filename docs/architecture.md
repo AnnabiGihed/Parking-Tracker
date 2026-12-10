@@ -147,9 +147,9 @@ the house-number need changed, or the load is two minutes old (the periodic time
 `drawSurfaces` and `drawPoints` skip a layer whose items equal the last ones drawn, polygons and dots share one canvas
 renderer, and the tile layers redraw only when the map stops (`updateWhenZooming: false`, `keepBuffer: 4`).
 
-The position source (`ILocationTracker`) may raise its events on any thread and must keep delivering fixes while the
-device
-stands still, because the main screen reports a lost signal after 15 seconds without a fix.
+The position source (`ILocationTracker`) may raise its events on any thread. When fixes pause (indoors, device at
+rest) the main screen keeps its answer: the periodic look (`FixWatchdog`) checks again only on a fresh fix, and the
+"Checked · time" chip shows the age of the answer. No "lost signal" message exists (owner rule R2).
 
 ### 3.4 Reference data
 
@@ -353,7 +353,7 @@ APIs; the view models and the tests only see the interfaces.
 | `ILocationPermissions` | `Shared/Abstractions` | Reads the foreground and background permission, asks for the foreground one, opens the app's location settings for "Allow all the time" | host |
 | `ILinkLauncher` | `Shared/Abstractions` | Opens an address (Waze, Google Maps, payment app, e-mail) outside the app | host, MAUI `Launcher` |
 | `ISettingsStore` | `Shared/Abstractions` | Card, parked car, parking timer, parking alerts switch, layer switches, welcome seen, location banner postponement | host, `SecureStorage` and `Preferences` |
-| `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+) and shows one parking alert (title, body; a tap opens the app) | host, `NotificationCompat`, channel `parking_alerts` |
+| `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+) and shows one parking alert (title, body; a tap opens the app) or the "You drove away" notice (same id, no "Start timer") | host, `NotificationCompat`, channel `parking_alerts` |
 | `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102), cancels them, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
 | `IParkingWatchService` | `ParkingDetection/Abstractions` | Starts and stops the background service that follows the position for the parking alerts | host, foreground service of type `location` |
 | `ICardTextReader` | `Cards/Abstractions` | Takes or picks a photo of the card and returns the text on it (`Result<string>`); the user leaving the camera is the failure code `CardScan.Cancelled`, a refused camera and picker `CardScan.Unavailable`, a photo that cannot be read `CardScan.Failed` | host, MAUI `MediaPicker` and ML Kit text recognition (Latin, on the device) |

@@ -16,9 +16,4 @@ public enum WatchdogVerdict
 	/// The last check is old and the last fix is fresh: the place should be checked again.
 	/// </summary>
 	Recheck,
-
-	/// <summary>
-	/// The last fix is too old to trust: the answer should say that the signal is lost.
-	/// </summary>
-	SignalLost,
 }

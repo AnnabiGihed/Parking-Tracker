@@ -8,7 +8,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.SpotCheck;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Unit tests for <see cref="FixWatchdog"/>: the judgement of a followed position (quiet, check again, signal lost) and
+/// Purpose     : Unit tests for <see cref="FixWatchdog"/>: the judgement of a followed position (quiet, check again; a stale fix is never a message) and
 ///              the timer that fires every five seconds, starts once and stops for good when the watchdog is disposed.
 /// </summary>
 public sealed class FixWatchdogTests
@@ -54,15 +54,16 @@ public sealed class FixWatchdogTests
 	}
 
 	/// <summary>
-	/// Verifies that an old check with a fix older than 15 seconds says the signal is lost.
+	/// Verifies that an old check with a fix older than 15 seconds stays quiet: an old position is not checked again and the
+	/// answer is not replaced (owner rule R2).
 	/// </summary>
 	[Fact]
-	public void Judge_OldCheckOldFix_ShouldSayTheSignalIsLost()
+	public void Judge_OldCheckOldFix_ShouldBeQuiet()
 	{
 		var check = new CheckRecord(UiFixture.Here, Now.AddSeconds(-40), CheckSource.Me, 10);
 		var fix = new PositionFix(new GpsFix(UiFixture.Here, 10, null, Now.AddSeconds(-16)), Now.AddSeconds(-16));
 
-		FixWatchdog.Judge(true, fix, check, Now).Should().Be(WatchdogVerdict.SignalLost);
+		FixWatchdog.Judge(true, fix, check, Now).Should().Be(WatchdogVerdict.Quiet);
 	}
 	#endregion
 

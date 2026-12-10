@@ -75,7 +75,7 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 			return Result.Success(DroveAwayOutcome.OnScreen);
 		}
 
-		await notifier.NotifyAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, cancellationToken).ConfigureAwait(false);
+		await notifier.NotifyDepartureAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, cancellationToken).ConfigureAwait(false);
 		return Result.Success(DroveAwayOutcome.Notified);
 	}
 	#endregion

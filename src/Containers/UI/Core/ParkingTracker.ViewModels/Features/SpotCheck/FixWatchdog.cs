@@ -4,9 +4,10 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The periodic look of the main screen at the followed position. It owns the timer that fires every five seconds
-///              and judges the staleness: after 30 seconds without a check the place is checked again, and when the last fix is
-///              older than 15 seconds the signal counts as lost. A device that is standing still must therefore keep delivering fixes
-///              (see <c>ILocationTracker</c>), or the screen reports a lost signal.
+///              and judges the staleness: after 30 seconds without a check the place is checked again, but only on a fresh fix.
+///              An old position is not checked again and the answer is not replaced: indoors or standing still the fused provider
+///              delivers fixes rarely, and the answer with its time chip already shows its age (owner rule R2: no flood of
+///              position messages).
 /// </summary>
 public sealed class FixWatchdog : IDisposable
 {
@@ -95,8 +96,9 @@ public sealed class FixWatchdog : IDisposable
 	/// <param name="lastCheck">The last check that started, or <see langword="null"/> when there was none.</param>
 	/// <param name="now">The moment on the clock of the device.</param>
 	/// <returns>
-	/// <see cref="WatchdogVerdict.Quiet"/> unless the position is followed, a fix exists and the last check is 30 seconds old; then
-	/// <see cref="WatchdogVerdict.SignalLost"/> when the fix is older than 15 seconds, otherwise <see cref="WatchdogVerdict.Recheck"/>.
+	/// <see cref="WatchdogVerdict.Recheck"/> when the position is followed, a fix exists, the last check is 30 seconds old and the
+	/// fix is not older than 15 seconds; otherwise <see cref="WatchdogVerdict.Quiet"/>. A stale fix is not rechecked and does not
+	/// replace the answer, which shows when it was checked.
 	/// </returns>
 	public static WatchdogVerdict Judge(bool isTracking, PositionFix? me, CheckRecord? lastCheck, DateTimeOffset now)
 	{
@@ -105,7 +107,7 @@ public sealed class FixWatchdog : IDisposable
 			return WatchdogVerdict.Quiet;
 		}
 
-		return now - me.ReceivedAt > TrackingRules.MaxFixAge ? WatchdogVerdict.SignalLost : WatchdogVerdict.Recheck;
+		return now - me.ReceivedAt > TrackingRules.MaxFixAge ? WatchdogVerdict.Quiet : WatchdogVerdict.Recheck;
 	}
 	#endregion
 
