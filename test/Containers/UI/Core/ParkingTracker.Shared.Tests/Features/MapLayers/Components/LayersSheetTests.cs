@@ -182,7 +182,7 @@ public sealed class LayersSheetTests : UiTestContext
 	{
 		Settings.GetCardAsync().Returns(new ParkingCard("etterbeek", null, new CardPeriod(null, null), [], [], []));
 		Sender.Send(Arg.Any<GetAreaStatusesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success<IReadOnlyList<SurfaceStatus>>([]));
-		Sender.Send(Arg.Any<GetMapLayersQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new GetMapLayersResponse([], [], [], [], [], failures ?? [])));
+		Sender.Send(Arg.Any<GetMapLayersQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new GetMapLayersResponse([], [], [], [], [], failures ?? new(StringComparer.Ordinal))));
 		var layers = Resolve<MapLayersViewModel>();
 		layers.HandleViewChanged(Bounds, zoom);
 

@@ -4,6 +4,9 @@ Status: implemented on branch `chore/maui-migration` (2026-11-16 to 2026-11-17),
 request. The decisions are in [the ADRs](adr/README.md); this page describes the resulting design and how it was
 built.
 
+The app now targets .NET 11 with Pivot.Framework 3.0.0. The .NET 10 references below describe the original MAUI
+migration. See the [current build requirements](../README.md#build-test-and-docs).
+
 A proposed next version (a parking data service, Google sign-in, an admin web app and a local database) is described
 in [architecture-v2.md](architecture-v2.md). Until its ADRs are accepted and built, this page stays the description of
 the running app.
@@ -225,7 +228,7 @@ implement Application ports, Domain depends only on `Pivot.Framework.Domain`. Th
 
 ```mermaid
 flowchart TB
-    subgraph apk[ParkingTracker.App - net10.0-android, thin host]
+    subgraph apk[ParkingTracker.App - Android MAUI host]
         droid[Platforms/Android<br/>location service, notifications,<br/>permissions, OCR, migration]
         prefs[(MAUI SecureStorage: pt.card<br/>Preferences: pt.car, pt.timer,<br/>pt.layers, pt.bgAlerts)]
     end
@@ -260,8 +263,8 @@ with `Features/Shared/` for what several features use); the test tree mirrors `s
 
 ```text
 ParkingTracker.slnx                everything that builds on any PC (the host is not in it)
-global.json                 SDK 10.0.4xx, rollForward latestFeature
-Directory.Build.props       net10.0, nullable, implicit usings, analyzers, StyleCop settings, XML docs
+global.json                 SDK 11.0.101, rollForward latestPatch
+Directory.Build.props       net11.0, nullable, implicit usings, analyzers, StyleCop settings, XML docs
 stylecop.json               documentation and using placement rules
 .editorconfig               organizational analyzer baseline; test/.editorconfig narrows it for tests
 Directory.Packages.props    central versions; Pivot.Framework.* pinned together
@@ -284,7 +287,7 @@ src/
                                    wwwroot/{css,js,lib/leaflet}
         ParkingTracker.ViewModels  Features/{SpotCheck,Card,Car,MapLayers,Welcome,Shared}: view models and the pure UI rules
       Hosting/
-        ParkingTracker.App         thin .NET MAUI Blazor Hybrid host (net10.0-android only): MauiProgram, AppServiceInstaller,
+        ParkingTracker.App         thin .NET MAUI Blazor Hybrid host (net11.0-android only): MauiProgram, AppServiceInstaller,
                                    Features/{Shared,SpotDecisions} (device ports), Platforms/Android, wwwroot/index.html
 test/
   Containers/
@@ -317,19 +320,18 @@ and never stores them. Then build and test everything with `python .agent-kit/ve
 The workflow `.github/workflows/dotnet.yml` does the same in CI: restore with the two variables filled from the
 workflow actor and token, `dotnet format --verify-no-changes`, a Release build and the tests.
 
-The host `src/Containers/UI/Hosting/ParkingTracker.App` builds only where the `maui-android` workload is installed,
-which is the CI workflow `.github/workflows/android.yml` (on pushes to `main`, on pull requests into `main` and
-on demand; only a push to `main` publishes). It is therefore not in `ParkingTracker.slnx`, so
-`verify.py` and `dotnet.yml` stay free of Android tooling; on a machine that has the workload, build the host csproj
-directly (`dotnet publish <csproj> -f net10.0-android -c Release`), because a second solution file at the root would be
-picked up by `verify.py`. The workflow restores with the package token, installs the Android SDK packages
-(`InstallAndroidDependencies`), publishes the Release APK twice, plain and with `-p:EnableTestHooks=true`, the first
-signed with the release key (secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-`ANDROID_KEY_PASSWORD`; only for runs of `main`, pushes and manual runs; every pull request and every other branch
-uses the debug key instead and skips the certificate guard), the second with the debug key, both with
-`ApplicationVersion` = the run number, then runs the version and certificate guards of section 7, and runs
-`test/ParkingTracker.E2E.Tests/emulator-test.mjs` on an API 34 emulator. The host supports Android 7.0 (API 24) and
-later, because .NET MAUI 10 does; the Capacitor app supported API 23.
+The Android host builds separately from `ParkingTracker.slnx`. To publish it locally, install the `maui-android`
+workload, JDK 21 and Android SDK platform 37. Run this command from the repository root.
+
+```bash
+dotnet publish src/Containers/UI/Hosting/ParkingTracker.App/ParkingTracker.App.csproj -f net11.0-android -c Release
+```
+
+The workflow `.github/workflows/android.yml` restores with the package token and installs the SDK packages using
+`InstallAndroidDependencies`. It builds the regular and test-host APKs with the run number as `ApplicationVersion`.
+The regular APK uses the release key on `main` and the debug key on pull requests. The test-host APK uses
+`-p:EnableTestHooks=true` and the debug key. The workflow runs the version and applicable signing certificate checks.
+Run the API 34 emulator tests on a developer PC. The app supports Android 7.0 (API 24) and later.
 
 The live smoke tests (`LiveSourcesSmokeTests`) call each real service once around Avenue Louise 216. They are skipped by
 default, so `verify.py` needs no network beyond the feed. Switch them on with the environment variable
@@ -435,7 +437,7 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
   logs it, stops itself and is not sticky. The session only passes each fix to `ParkingWatcher` (Application,
   `Features/ParkingDetection/Services`), which owns the Domain `ParkingDetector`, looks every 15 seconds whether the
   user has parked and then sends `HandleParkedCommand` from a scope of its own created from the root provider (the
-  service runs outside the scope of the web view). All of that logic is in net10.0 and tested. `ParkingServiceState`, a
+  service runs outside the scope of the web view). The .NET solution tests that logic. `ParkingServiceState`, a
   registered singleton, tells whether the service exists.
 - `ParkingAlertCoordinator` (Application) decides whether the service should run (alerts on, foreground and background
   location granted) and starts or stops `IParkingWatchService`; `PlatformRelay` calls it when the app opens and on every
@@ -633,9 +635,9 @@ ADR-0004):
   thread and not attached to a window, with JavaScript on. `EmptyPageClient.ShouldInterceptRequest` answers
   `https://localhost/` with an empty page, and `EvaluateJavascript` returns `JSON.stringify` of the `pt.*` keys of
   `localStorage` (`ResultCallback`). It is given 10 seconds, destroyed afterwards, and changes nothing in storage. It
-  cannot run in unit tests; the composite is tested in `net10.0`, and the fallback is proven on a device.
-- The host supplies the directory and wires the readers (`AppServiceInstaller`); everything else runs in `net10.0` with
-  unit tests on byte layouts of a log and a table. The real Chromium files are covered by the upgrade job (section 6.3).
+  cannot run in unit tests; the composite is tested in the .NET solution, and the fallback is proven on a device.
+- The host supplies the directory and wires the readers (`AppServiceInstaller`). The .NET solution tests the log and
+  table byte layouts. The upgrade test covers Chromium files (section 6.3).
   The old data is never changed or deleted.
 
 ## 6. Cross-cutting concerns
@@ -739,12 +741,12 @@ No servers. CI on GitHub-hosted Ubuntu runners, same workflow file `.github/work
 
 | Job | Steps | Permissions |
 | --- | --- | --- |
-| build | checkout; `setup-dotnet` from `global.json`; `setup-java` 21; `dotnet workload install maui-android`; Android SDK platform 36 (`InstallAndroidDependencies` target); restore with `nuget.config` whose GitHub Packages credentials read `%GITHUB_TOKEN%`-style environment variables; `dotnet test` on the test projects; `dotnet publish` of the signed APK and of the test-hooks APK | `contents: read`, `packages: read` |
+| build | Check out the repository, install the SDK from `global.json`, JDK 21, the `maui-android` workload and Android SDK platform 37 using `InstallAndroidDependencies`. Restore with the GitHub Packages environment variables and publish the signed APK and test-hooks APK. | `contents: read`, `packages: read` |
 | release | only on `main`, only if the build passed; `gh release create v1.0.<run_number>` | `contents: write` |
 
 No job starts the app: the emulator test and the upgrade test run on a developer PC (ADR-0027).
 
-Signing and version (MSBuild properties of `dotnet publish -f net10.0-android -c Release`). The workflow passes the
+Signing and version (MSBuild properties of `dotnet publish -f net11.0-android -c Release`). The workflow passes the
 signing ones as environment variables of the publish step, which MSBuild reads as properties, so the passwords are never
 on a command line; the keystore is decoded to `$RUNNER_TEMP`:
 
@@ -759,7 +761,7 @@ AndroidSigningKeyStore=$ANDROID_KEYSTORE_PATH
 AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS     # parkingtracker
 AndroidSigningKeyPass=$ANDROID_KEY_PASSWORD
 AndroidSigningStorePass=$ANDROID_KEYSTORE_PASSWORD
-SupportedOSPlatformVersion=24                 # .NET MAUI 10 minimum; the Capacitor app had 23
+SupportedOSPlatformVersion=24                 # Android 7.0
 ```
 
 Guards in the build job (scripts in `tools/ci/`, which find the newest Android build-tools like

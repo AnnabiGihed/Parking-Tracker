@@ -36,7 +36,7 @@ internal static class RefreshScheduleJson
 	/// <exception cref="InvalidOperationException">The document holds a job or a cron expression that is not valid, which only a manual edit of the column can cause.</exception>
 	public static Dictionary<RefreshJob, RefreshSchedule> Read(string json)
 	{
-		var documents = JsonSerializer.Deserialize<Dictionary<string, ScheduleDocument>>(json) ?? [];
+		var documents = JsonSerializer.Deserialize<Dictionary<string, ScheduleDocument>>(json) ?? new(StringComparer.Ordinal);
 		var schedules = new Dictionary<RefreshJob, RefreshSchedule>();
 		foreach (var (name, document) in documents)
 		{

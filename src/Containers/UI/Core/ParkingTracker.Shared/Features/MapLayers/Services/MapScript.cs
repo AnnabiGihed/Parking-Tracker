@@ -63,10 +63,12 @@ public sealed class MapScript : IAsyncDisposable, IDisposable
 	public async Task InitAsync<TCallbacks>(ElementReference element, GeoPoint center, int zoom, TCallbacks target)
 		where TCallbacks : class
 	{
+#pragma warning disable BL0016 // The Android WebView has no server circuit. A failed initialization must reach the caller. Gihed Annabi, 2026-12-09.
 		module = await runtime.InvokeAsync<IJSObjectReference>("import", ModulePath).ConfigureAwait(false);
 		var reference = DotNetObjectReference.Create(target);
 		callbacks = reference;
 		await module.InvokeVoidAsync("init", element, new { lat = center.Latitude, lon = center.Longitude, zoom }, reference).ConfigureAwait(false);
+#pragma warning restore BL0016
 	}
 
 	/// <summary>
@@ -215,7 +217,9 @@ public sealed class MapScript : IAsyncDisposable, IDisposable
 			return;
 		}
 
+#pragma warning disable BL0016 // The map runs in the Android WebView and has no server circuit to disconnect. Gihed Annabi, 2026-12-09.
 		await current.InvokeVoidAsync("dispose").ConfigureAwait(false);
+#pragma warning restore BL0016
 		await current.DisposeAsync().ConfigureAwait(false);
 	}
 	#endregion
@@ -229,7 +233,9 @@ public sealed class MapScript : IAsyncDisposable, IDisposable
 	/// <returns>A task that completes when the call was made; at once when the map does not exist.</returns>
 	private ValueTask Call(string function, params object?[] arguments)
 	{
+#pragma warning disable BL0016 // The Android map caller awaits the interop task and observes any failure. Gihed Annabi, 2026-12-09.
 		return module is null ? ValueTask.CompletedTask : module.InvokeVoidAsync(function, arguments);
+#pragma warning restore BL0016
 	}
 	#endregion
 }

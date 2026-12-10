@@ -49,8 +49,10 @@ public sealed class AppearanceScript : IAsyncDisposable, IDisposable
 	/// <returns>A task that completes when the page was changed.</returns>
 	public async ValueTask ApplyAsync(string? themeName)
 	{
+#pragma warning disable BL0016 // MainLayout handles a failed theme update and keeps the device theme. Gihed Annabi, 2026-12-09.
 		module ??= await runtime.InvokeAsync<IJSObjectReference>("import", ModulePath).ConfigureAwait(false);
 		await module.InvokeVoidAsync("apply", themeName).ConfigureAwait(false);
+#pragma warning restore BL0016
 	}
 	#endregion
 

@@ -155,7 +155,7 @@ public sealed partial class CardForm : ViewModelComponent<CardViewModel>
 	/// <param name="chosen">The codes ticked in the list; <see langword="null"/> when none is.</param>
 	private void ApplySelection(ISet<string> selection, IEnumerable<string>? chosen)
 	{
-		var ticked = chosen?.ToHashSet(StringComparer.Ordinal) ?? [];
+		var ticked = chosen?.ToHashSet(StringComparer.Ordinal) ?? new(StringComparer.Ordinal);
 		foreach (var code in selection.Where(code => !ticked.Contains(code)).ToList())
 		{
 			ViewModel.Toggle(selection, code, false);

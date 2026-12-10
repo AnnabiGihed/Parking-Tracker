@@ -478,7 +478,9 @@ public sealed class DeviceSettingsStoreTests
 		await using (holder.ConfigureAwait(false))
 		{
 			save = store.SaveCarAsync(Car);
-			finishedEarly = await Task.WhenAny(save, Task.Delay(TimeSpan.FromMilliseconds(250))) == save;
+			using var delayCancellation = new CancellationTokenSource();
+			finishedEarly = await Task.WhenAny(save, Task.Delay(TimeSpan.FromMilliseconds(250), delayCancellation.Token)) == save;
+			await delayCancellation.CancelAsync();
 		}
 
 		await save;
@@ -763,7 +765,9 @@ public sealed class DeviceSettingsStoreTests
 		var store = NewStore(db, new InMemoryKeyValueStorage(), gate: gate);
 		var read = store.GetCardAsync();
 
-		var finishedEarly = await Task.WhenAny(read, Task.Delay(TimeSpan.FromMilliseconds(250))) == read;
+		using var delayCancellation = new CancellationTokenSource();
+		var finishedEarly = await Task.WhenAny(read, Task.Delay(TimeSpan.FromMilliseconds(250), delayCancellation.Token)) == read;
+		await delayCancellation.CancelAsync();
 		await db.ApplyAsync(scope => db.Cards.AddAsync(scope, TestData.CityCard()));
 		gate.Finish();
 		var card = await read;

@@ -7,7 +7,8 @@ implemented design of the Android app is described in [architecture.md](architec
 changes on top of it. The two pages are kept apart because one describes a built system and the other a proposal;
 they are merged when stage S10 of section 9 ships.
 
-Framework family: Pivot.Framework 2.1.0, selected by the owner. No Bricks package, type or integration is used.
+The framework selected for this design was Pivot.Framework 2.1.0. The current solution targets .NET 11 and uses
+Pivot.Framework 3.0.0. See the [current build requirements](../README.md#build-test-and-docs).
 
 ## 1. Scope and inputs
 

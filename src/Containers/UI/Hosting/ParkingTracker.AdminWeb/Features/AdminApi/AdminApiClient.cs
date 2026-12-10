@@ -164,7 +164,9 @@ public sealed class AdminApiClient : IAdminApiClient
 	/// <returns>The answer the caller disposes, or the error when there was no answer.</returns>
 	private async Task<(HttpResponseMessage? Response, Error? Error)> SendAsync(HttpMethod method, string route, object? body, CancellationToken cancellationToken)
 	{
+#pragma warning disable BL0013 // Each request reads the current state and holds no authentication state between calls. Gihed Annabi, 2026-12-09.
 		var sessionId = (await authentication.GetAuthenticationStateAsync().ConfigureAwait(false)).User.FindFirst(AdminClaims.SessionId)?.Value;
+#pragma warning restore BL0013
 		if (string.IsNullOrEmpty(sessionId))
 		{
 			return (null, AdminApiErrors.SignedOut());

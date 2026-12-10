@@ -33,7 +33,7 @@ internal sealed class FixtureSources : IParkingBrusselsClient, IAddressPointsCli
 	/// <summary>
 	/// The recorded responses by request.
 	/// </summary>
-	private readonly Dictionary<string, RecordedResponse> responses = [];
+	private readonly Dictionary<string, RecordedResponse> responses = new(StringComparer.Ordinal);
 	#endregion
 
 	#region Constructors
