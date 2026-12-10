@@ -1,4 +1,5 @@
 using System.Globalization;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.Administration.Commands.ChangeAreaSchedule;
 
@@ -56,7 +57,7 @@ public static class CronScheduleRule
 		var fields = (cron ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
 		if (fields.Length != FieldCount)
 		{
-			problem = "The cron expression needs exactly five fields: minute, hour, day of month, month and day of week.";
+			problem = ValidationTexts.CronFieldCount;
 			return false;
 		}
 
@@ -66,7 +67,7 @@ public static class CronScheduleRule
 			var values = new SortedSet<int>();
 			if (!TryExpand(fields[index], Ranges[index].Low, Ranges[index].High, values))
 			{
-				problem = $"Field {index + 1} of the cron expression is not valid: use numbers, ranges, lists and steps inside {Ranges[index].Low}-{Ranges[index].High}.";
+				problem = ResourceTextFormatter.Format(ValidationTexts.CronFieldInvalid, index + 1, Ranges[index].Low, Ranges[index].High);
 				return false;
 			}
 
@@ -78,7 +79,7 @@ public static class CronScheduleRule
 
 		if (SmallestGap(minutes) < MinimumGapMinutes)
 		{
-			problem = $"The cron expression runs more often than once every {MinimumGapMinutes} minutes.";
+			problem = ResourceTextFormatter.Format(ValidationTexts.CronTooFrequent, MinimumGapMinutes);
 			return false;
 		}
 

@@ -16,9 +16,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON SEQUEN
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow, pt_admin_hangfire;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
 
--- API: the accounts, sessions, sign-in challenges, erasure log and encrypted profiles it keeps (ADR-0014, ADR-0032).
+-- API: the accounts, sessions, sign-in challenges, erasure log, encrypted profiles and preferences it keeps (ADR-0014, ADR-0032, ADR-0044).
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles
+	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles, account_preferences
 	TO pt_api;
 
 -- API: the parking data it serves and the history of the runs it lists (ADR-0011).

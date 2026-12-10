@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SchemaVersionUnsupported" xml:space="preserve">
+    <value>De schemaversie wordt niet ondersteund.</value>
+    <comment>Validation message of the profile document: its schema version is not the supported one.</comment>
+  </data>
+  <data name="SectionPresentAndCleared" xml:space="preserve">
+    <value>Een aanwezige sectie kan niet ook gewist zijn.</value>
+    <comment>Validation message of the profile document: a section is both present and marked as cleared.</comment>
+  </data>
+  <data name="TimeTooFarAhead" xml:space="preserve">
+    <value>De tijd ligt meer dan een dag in de toekomst.</value>
+    <comment>Validation message of the profile document: a time set by the phone is more than a day ahead of the server.</comment>
+  </data>
+  <data name="TextAtMost" xml:space="preserve">
+    <value>De tekst heeft hoogstens {0} tekens.</value>
+    <comment>Validation message of the profile document: a text is too long; {0} is the most characters allowed.</comment>
+  </data>
+  <data name="LatitudeOutsideBrussels" xml:space="preserve">
+    <value>De breedtegraad ligt buiten het Brusselse Gewest.</value>
+    <comment>Validation message of the profile document: a latitude lies outside the Brussels box.</comment>
+  </data>
+  <data name="LongitudeOutsideBrussels" xml:space="preserve">
+    <value>De lengtegraad ligt buiten het Brusselse Gewest.</value>
+    <comment>Validation message of the profile document: a longitude lies outside the Brussels box.</comment>
+  </data>
+  <data name="FavouritesAtMost" xml:space="preserve">
+    <value>Er zijn hoogstens {0} favorieten.</value>
+    <comment>Validation message of the profile document: too many favourite places; {0} is the most allowed.</comment>
+  </data>
+  <data name="MakeLength" xml:space="preserve">
+    <value>Het merk heeft 1 tot {0} tekens.</value>
+    <comment>Validation message of the profile document: the vehicle make is empty or too long; {0} is the most characters allowed.</comment>
+  </data>
+  <data name="YearOutsideRange" xml:space="preserve">
+    <value>Het jaar ligt buiten het ondersteunde bereik.</value>
+    <comment>Validation message of the profile document: the model year of the vehicle is out of range.</comment>
+  </data>
+  <data name="FuelUnknown" xml:space="preserve">
+    <value>De brandstof is geen bekend brandstoftype.</value>
+    <comment>Validation message of the profile document: the fuel of the vehicle is not a known type.</comment>
+  </data>
+  <data name="EuroNormUnknown" xml:space="preserve">
+    <value>De emissienorm is geen bekende norm.</value>
+    <comment>Validation message of the profile document: the emission norm of the vehicle is not a known norm.</comment>
+  </data>
+  <data name="ConnectorsAtMost" xml:space="preserve">
+    <value>Er zijn hoogstens {0} stekkers.</value>
+    <comment>Validation message of the profile document: too many charging connectors; {0} is the most allowed.</comment>
+  </data>
+  <data name="ConnectorUnknown" xml:space="preserve">
+    <value>De stekker is geen bekende stekker.</value>
+    <comment>Validation message of the profile document: a charging connector is not a known one.</comment>
+  </data>
+  <data name="BatteryOutsideRange" xml:space="preserve">
+    <value>De accu ligt buiten het ondersteunde bereik.</value>
+    <comment>Validation message of the profile document: the battery capacity is out of range.</comment>
+  </data>
+  <data name="RangeOutsideRange" xml:space="preserve">
+    <value>Het bereik ligt buiten het ondersteunde bereik.</value>
+    <comment>Validation message of the profile document: the driving range of the vehicle is out of range.</comment>
+  </data>
+  <data name="MunicipalityLength" xml:space="preserve">
+    <value>De gemeente heeft 1 tot {0} tekens.</value>
+    <comment>Validation message of the profile document: the municipality of the card is empty or too long; {0} is the most characters allowed.</comment>
+  </data>
+  <data name="CardDatesOrder" xml:space="preserve">
+    <value>De kaart is geldig tot een dag vóór de dag waarop ze geldig wordt.</value>
+    <comment>Validation message of the profile document: the card ends before it starts.</comment>
+  </data>
+  <data name="ListAtMostItems" xml:space="preserve">
+    <value>{0} bevat hoogstens {1} items.</value>
+    <comment>Validation message of the profile document: a list of the card is too long; {0} is the name of the list, {1} the most items allowed.</comment>
+  </data>
+  <data name="ListItemAtMostCharacters" xml:space="preserve">
+    <value>Een item van {0} heeft hoogstens {1} tekens.</value>
+    <comment>Validation message of the profile document: an item of a list of the card is too long; {0} is the name of the list, {1} the most characters allowed.</comment>
+  </data>
+  <data name="AreaCodeInvalid" xml:space="preserve">
+    <value>Het gebied is geen gebiedscode.</value>
+    <comment>Validation message of the admin lists: the area filter is not an area code.</comment>
+  </data>
+  <data name="PeriodOrder" xml:space="preserve">
+    <value>De periode moet eindigen nadat ze begint.</value>
+    <comment>Validation message of the admin run list: the end of the period is not after its start.</comment>
+  </data>
+  <data name="MunicipalityCodeInvalid" xml:space="preserve">
+    <value>De gemeente moet de code van een gemeente zijn, bijvoorbeeld ixelles.</value>
+    <comment>Validation message of the maille options query: the municipality is not a municipality code.</comment>
+  </data>
+  <data name="RetryTriggerRequired" xml:space="preserve">
+    <value>Een nieuwe poging start met de trigger voor een nieuwe poging.</value>
+    <comment>Validation message of a refresh run: a run that retries another one does not have the retry trigger.</comment>
+  </data>
+  <data name="RetryRunRequired" xml:space="preserve">
+    <value>De trigger voor een nieuwe poging heeft de uitvoering nodig die opnieuw moet worden geprobeerd.</value>
+    <comment>Validation message of a refresh run: the retry trigger is used without naming the run to retry.</comment>
+  </data>
+  <data name="MomentInvalid" xml:space="preserve">
+    <value>De waarde at moet een ISO 8601-moment zijn, bijvoorbeeld 2026-12-02T09:30:00+01:00.</value>
+    <comment>Validation message of the parking rules and works queries: the at parameter is not an ISO 8601 moment.</comment>
+  </data>
+  <data name="CronFieldCount" xml:space="preserve">
+    <value>De cron-expressie heeft precies vijf velden nodig: minuut, uur, dag van de maand, maand en dag van de week.</value>
+    <comment>Validation message of the area schedule: the cron expression does not have five fields.</comment>
+  </data>
+  <data name="CronFieldInvalid" xml:space="preserve">
+    <value>Veld {0} van de cron-expressie is niet geldig: gebruik getallen, bereiken, lijsten en stappen binnen {1}-{2}.</value>
+    <comment>Validation message of the area schedule: a field of the cron expression is not valid; {0} is the number of the field, {1} and {2} the lowest and highest value.</comment>
+  </data>
+  <data name="CronTooFrequent" xml:space="preserve">
+    <value>De cron-expressie wordt vaker uitgevoerd dan eens per {0} minuten.</value>
+    <comment>Validation message of the area schedule: the cron expression runs too often; {0} is the shortest gap in minutes.</comment>
+  </data>
+</root>

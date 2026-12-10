@@ -89,11 +89,11 @@ public abstract class ParkingDataController : ApiController
 	{
 		if (string.Equals(result.Error.Code, PublishedDataErrors.StaleCode, StringComparison.Ordinal))
 		{
-			return Problem(result.Error, StatusCodes.Status503ServiceUnavailable, "Parking data is out of date");
+			return Problem(result.Error, StatusCodes.Status503ServiceUnavailable, "Parking data is out of date"); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		return string.Equals(result.Error.Code, PublishedDataErrors.BoxTooLargeCode, StringComparison.Ordinal)
-			? Problem(result.Error, StatusCodes.Status413PayloadTooLarge, "Too many rows in the box")
+			? Problem(result.Error, StatusCodes.Status413PayloadTooLarge, "Too many rows in the box") // not-user-text: placeholder that the problem texts filter replaces from the resources
 			: HandleFailure(result);
 	}
 

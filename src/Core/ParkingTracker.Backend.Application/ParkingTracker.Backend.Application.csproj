@@ -5,6 +5,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The strongly typed classes are generated at build time into obj, so no designer file is checked in (ADR-0044). -->
+    <EmbeddedResource Update="Resources\ValidationTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ValidationTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Backend.Application.Resources"
+                      StronglyTypedClassName="ValidationTexts" />
+    <EmbeddedResource Update="Resources\AlertTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AlertTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Backend.Application.Resources"
+                      StronglyTypedClassName="AlertTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ParkingTracker.Domain\ParkingTracker.Domain.csproj" />
     <!-- The v1 transport records of the API; the profile document is validated and stored from them. -->
     <ProjectReference Include="..\ParkingTracker.Contracts\ParkingTracker.Contracts.csproj" />

@@ -37,13 +37,13 @@ public sealed class AccountOptionsValidator : IValidateOptions<AccountOptions>
 		{
 			return environment.IsDevelopment()
 				? ValidateOptionsResult.Success
-				: ValidateOptionsResult.Fail($"The subject hash key {AccountOptions.SectionName}:SubjectHashKey is not configured: mount it as the file Accounts__SubjectHashKey in the secrets folder.");
+				: ValidateOptionsResult.Fail($"The subject hash key {AccountOptions.SectionName}:SubjectHashKey is not configured: mount it as the file Accounts__SubjectHashKey in the secrets folder."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		var bytes = new byte[AccountOptions.SubjectHashKeyBytes];
 		return Convert.TryFromBase64String(options.SubjectHashKey, bytes, out var written) && written == AccountOptions.SubjectHashKeyBytes
 			? ValidateOptionsResult.Success
-			: ValidateOptionsResult.Fail($"The subject hash key {AccountOptions.SectionName}:SubjectHashKey must be base64 of {AccountOptions.SubjectHashKeyBytes} bytes.");
+			: ValidateOptionsResult.Fail($"The subject hash key {AccountOptions.SectionName}:SubjectHashKey must be base64 of {AccountOptions.SubjectHashKeyBytes} bytes."); // not-user-text: start-up configuration error for the operator, never shown to a user
 	}
 	#endregion
 }

@@ -1,6 +1,7 @@
 using FluentValidation;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Services;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetParkingRules;
 
@@ -31,7 +32,7 @@ public sealed class GetParkingRulesQueryValidator : AbstractValidator<GetParking
 			.When(query => query.Code is not null);
 		_ = RuleFor(query => query.At)
 			.Must(text => BrusselsMoment.TryParse(text, out _))
-			.WithMessage(PublishedDataErrors.MomentMessage);
+			.WithMessage(_ => ValidationTexts.MomentInvalid);
 	}
 	#endregion
 }

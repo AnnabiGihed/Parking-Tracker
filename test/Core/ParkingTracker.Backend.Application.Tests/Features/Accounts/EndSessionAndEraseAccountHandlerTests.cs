@@ -31,6 +31,11 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	private readonly IAccountProfileRepository profiles = Substitute.For<IAccountProfileRepository>();
 
 	/// <summary>
+	/// The preferences.
+	/// </summary>
+	private readonly IAccountPreferencesRepository preferences = Substitute.For<IAccountPreferencesRepository>();
+
+	/// <summary>
 	/// The erasure log.
 	/// </summary>
 	private readonly IErasureLog erasureLog = Substitute.For<IErasureLog>();
@@ -158,6 +163,28 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	}
 
 	/// <summary>
+	/// Verifies that the preferences of the account are deleted in the same save as the account, and that an account without
+	/// preferences deletes none.
+	/// </summary>
+	/// <param name="hasPreferences">Whether the account has preferences.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task Erase_AccountWithOrWithoutPreferences_ShouldDeleteThePreferencesInTheSameSave(bool hasPreferences)
+	{
+		var account = NewAccount();
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.French, new DateOnly(2026, 11, 20));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(hasPreferences ? stored : null);
+
+		var result = await Handler().Handle(new EraseAccountCommand(account.Id.Value), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		await preferences.Received(hasPreferences ? 1 : 0).DeleteAsync(stored, Arg.Any<CancellationToken>());
+		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
 	/// Verifies that erasing an account that is gone succeeds and records and deletes nothing.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -211,7 +238,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	/// Creates the erase handler on the replaced ports.
 	/// </summary>
 	/// <returns>The handler.</returns>
-	private EraseAccountCommandHandler Handler() => new(accounts, profiles, erasureLog, unitOfWork, clock);
+	private EraseAccountCommandHandler Handler() => new(accounts, profiles, preferences, erasureLog, unitOfWork, clock);
 
 	/// <summary>
 	/// Makes an account and lets the repository find it by identifier.

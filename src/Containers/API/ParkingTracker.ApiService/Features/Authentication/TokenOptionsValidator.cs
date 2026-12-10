@@ -38,12 +38,12 @@ public sealed class TokenOptionsValidator : IValidateOptions<TokenOptions>
 		var strict = !environment.IsDevelopment();
 		if (strict && !(Uri.TryCreate(options.Issuer, UriKind.Absolute, out var issuer) && string.Equals(issuer.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
 		{
-			failures.Add($"The issuer {TokenOptions.SectionName}:Issuer must be an https address.");
+			failures.Add($"The issuer {TokenOptions.SectionName}:Issuer must be an https address."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		if (strict && string.IsNullOrWhiteSpace(options.SigningKeys.Current))
 		{
-			failures.Add($"The signing key {TokenOptions.SectionName}:SigningKeys:Current is not configured: mount it as the file Tokens__SigningKeys__Current in the secrets folder.");
+			failures.Add($"The signing key {TokenOptions.SectionName}:SigningKeys:Current is not configured: mount it as the file Tokens__SigningKeys__Current in the secrets folder."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		CheckKey(options.SigningKeys.Current, "Current", failures);
@@ -69,7 +69,7 @@ public sealed class TokenOptionsValidator : IValidateOptions<TokenOptions>
 		var problem = SigningKeyRing.Check(pem);
 		if (problem is not null)
 		{
-			failures.Add($"The signing key {TokenOptions.SectionName}:SigningKeys:{which} is not usable: {problem}");
+			failures.Add($"The signing key {TokenOptions.SectionName}:SigningKeys:{which} is not usable: {problem}"); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 	}
 	#endregion

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using ParkingTracker.ApiService.Resources;
 using ParkingTracker.Backend.Application.Features.Administration.Commands.ChangeAreaSchedule;
 using ParkingTracker.Backend.Application.Features.Administration.Commands.RequestRefresh;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetAdminAreas;
@@ -110,7 +111,7 @@ public sealed class AdminAreasController : AdminController
 	{
 		if (!Enum.TryParse<RefreshJob>(request.Job, ignoreCase: true, out var job) || !Enum.IsDefined(job))
 		{
-			ModelState.AddModelError(nameof(RequestRefreshRequest.Job), "The job is not Daily, Roadworks or CityDocuments.");
+			ModelState.AddModelError(nameof(RequestRefreshRequest.Job), ProblemTexts.RefreshJobInvalid);
 			return ValidationProblem(ModelState);
 		}
 

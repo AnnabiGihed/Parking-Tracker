@@ -23,6 +23,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- `GET` and `PUT /api/v1/me/preferences` keep the account's language (`en`, `fr` or `nl`) on the server, erased with
+  the account (rule R10, track T8, step 3 of ADR-0044). The phone does not use it yet; any other language is refused
+  with `400` and the problem type `Account.Language.Unsupported`.
+- The API answers in French, English or Dutch (rule R10, track T8, step 3 of ADR-0044): the `title` and the `detail` of
+  every problem answer of a controller, and the messages of the validators, follow `Accept-Language`, then the language
+  stored with the account, then English. The `type` (the error code) is unchanged, English answers read as before, and the
+  answers carry `Content-Language`. The rate limiter, the rejected request, the bearer challenge and the exception handler
+  still answer in English. The API host and the server application are now scanned for user texts written in code.
 - French and Dutch texts for the Car tab, the places and the spot check (rules R10 and R11, track T8, step 2 of ADR-0044),
   and a test project that guards the resource files and scans the source for user texts written in code (no folder is
   scanned yet).

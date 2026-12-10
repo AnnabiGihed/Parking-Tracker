@@ -2,6 +2,7 @@ using FluentValidation;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.Administration.Queries.ListRefreshRuns;
 
@@ -22,13 +23,13 @@ public sealed class ListRefreshRunsQueryValidator : AbstractValidator<ListRefres
 		_ = RuleFor(query => query.Area)
 			.Must(area => AreaCode.Create(area).IsSuccess)
 			.When(query => query.Area is not null)
-			.WithMessage("The area is not an area code.");
+			.WithMessage(_ => ValidationTexts.AreaCodeInvalid);
 		_ = RuleFor(query => query.Status).IsInEnum().When(query => query.Status is not null);
 		_ = RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
 		_ = RuleFor(query => query.To)
 			.GreaterThan(query => query.From)
 			.When(query => query.From is not null && query.To is not null)
-			.WithMessage("The period must end after it starts.");
+			.WithMessage(_ => ValidationTexts.PeriodOrder);
 	}
 	#endregion
 }

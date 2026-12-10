@@ -1085,6 +1085,8 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | --- | --- | --- |
 | `GET /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` (token bucket per account) | the decrypted profile document with a strong `ETag` = revision in quotes (`"3"`) and `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match` (weak tags, lists and `*` accepted); `404` when there is none; `500` without a cause when the stored profile cannot be decrypted |
 | `PUT /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` | body: the profile document (32 KB of plain text at most, 40 KB of body: `413` above); `If-Match` with the revision in quotes, or `If-None-Match: *` to create; `428` without either, `400` for a malformed or contradictory header or an invalid document, `412` on a stale revision, on a create over an existing profile or on a lost race (two concurrent creates give one `200` and one `412`); `200` with the new `ETag` and the body `{"revision": n}` |
+| `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists |
+| `PUT /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": "fr"}`; `204`; any other language is `400` with the problem type `Account.Language.Unsupported`; the last write wins (one field, no revision); erased with the account |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
 | `POST /sessions/refresh` | anonymous (holder of a refresh token), rate-limited per IP, a policy of its own: 30 per minute | body: refresh token; answer as `POST /sessions`; one generic `401` for an unknown, revoked, expired or reused token, and a reuse revokes the family |
@@ -1786,7 +1788,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | Network path | Caddy routes `/api/v1/admin/*` nowhere from the internet; the admin app calls the API on the internal network (`http://parking-api:8080`) with the proxy key and the visitor's address in `X-Forwarded-For`; Caddy sends the proxy key to the admin app too |
 | Admin sign-in nonce | The nonce sent to Google is the API's single-use challenge; the OpenID Connect handler's own nonce check is off and the API checks the nonce when it exchanges the ID token |
 | Admin secrets | `admin_subjects`, `proxy_key`, `admin_oidc_client_id`, `admin_oidc_client_secret` and `admin_hangfire_connection`; the `admin` service never receives the subject hash key, the signing keys, the profile keys or `api_connection`; its Data Protection keys sit on the volume `admin-keys` |
-| Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/profile` (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` |
+| Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/profile` and `/me/preferences` (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` |
 | Rate limiting (admin app) | Per IP: 20 per minute on `/signin-oidc` and anonymous requests, 300 per minute for signed-in admins |
 | Security headers | HSTS (one year), `Content-Security-Policy` (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, styles as Radzen needs, checked in a test), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with everything off |
 | Cookies | `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, 8 h absolute, 1 h idle; Data Protection keys on a volume |
@@ -1887,6 +1889,30 @@ the stage that adds them.
 
 The existing stack stays: xUnit, FluentAssertions, NSubstitute, bUnit, `FakeTimeProvider`. Testcontainers is the one
 new test tool, needed because in-memory providers are not used and the spatial query must be proven on PostGIS.
+
+### 6.8 Languages of the answers (ADR-0044, step 3)
+
+The API offers English, French and Dutch. The language is chosen per request and is never a field of the data answers.
+
+- **Stored with the account.** `GET` and `PUT /me/preferences` hold `language` (`en`, `fr`, `nl`); the table
+  `account_preferences` has one row per account, a foreign key to `user_accounts` that cascades, and no revision (the last
+  write wins). `AppLanguage` in the domain reads the code, so a wrong value is `400` with `Account.Language.Unsupported`.
+- **Choosing the culture.** `UseRequestLocalization` runs after authentication with the supported cultures `en`, `fr`
+  and `nl` and English as the default. The providers, in order: the `Accept-Language` header; the language stored with the
+  signed-in account (one lookup by primary key, only when the header gives no offered language); English.
+- **Problem answers.** The result filter `ProblemTextsFilter` rewrites every `ProblemDetails` that a controller returns:
+  `title` from `ProblemTexts.resx` by status (or by the problem type for the two parking data problems), `detail` from
+  `ErrorTexts.resx` by the error code in `type`, and the messages of `validationErrors` whose code has an entry. A
+  code without an entry gets the generic text of its status; the English `Error.Message` is never sent. A problem
+  without a detail stays without one. `type` is not touched. The answer carries `Content-Language` and
+  `Vary: Accept-Language`. The files live in the API host (`Resources/`), read through `IStringLocalizer<T>`; every
+  error code of the domain and of the server application has an `ErrorTexts` entry, which an architecture test checks.
+- **Validation messages.** The messages of the FluentValidation rules are in `ValidationTexts.resx` of the server
+  application, the admin alerts in `AlertTexts.resx`; a rule without a message of its own uses the French and Dutch
+  messages that FluentValidation ships.
+- **Not localized.** The answers that are written outside MVC: `429` of the rate limiter, `413` and `400` of the rejected
+  request, `401` of the bearer challenge and the `500` of Pivot's exception handler. The clients show their own text for
+  them. The field messages of the automatic model-binding answer come from the framework and stay English.
 
 ## 7. Infrastructure footprint, hosting and deployment
 

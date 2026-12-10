@@ -42,48 +42,48 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	/// </summary>
 	private static readonly Dictionary<string, JsonObject> ByStatus = new(StringComparer.Ordinal)
 	{
-		["400"] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["IdToken"] = new JsonArray("The IdToken field is required.") } },
+		["400"] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["IdToken"] = new JsonArray("The IdToken field is required.") } }, // not-user-text: example of the OpenAPI document, English by design
 		["401"] = new JsonObject { ["title"] = "Unauthorized", ["status"] = 401 },
 		["403"] = new JsonObject { ["title"] = "Forbidden", ["status"] = 403 },
-		["404"] = new JsonObject { ["type"] = "Profile.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The account has no profile yet." },
-		["409"] = new JsonObject { ["type"] = "Persistence.Concurrency", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The data changed while it was being saved." },
-		["412"] = new JsonObject { ["type"] = "Profile.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "Read the profile again before writing." },
-		["413"] = new JsonObject { ["title"] = "Request body too large", ["status"] = 413 },
-		["428"] = new JsonObject { ["type"] = "Profile.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." },
-		["429"] = new JsonObject { ["title"] = "Too many requests", ["status"] = 429 },
-		["503"] = new JsonObject { ["type"] = "parking-data-stale", ["title"] = "Parking data is out of date", ["status"] = 503, ["detail"] = "Parking data is out of date: ixelles Zones Stale." },
-		["500"] = new JsonObject { ["type"] = "Profile.Unreadable", ["title"] = "Internal Server Error", ["status"] = 500 },
+		["404"] = new JsonObject { ["type"] = "Profile.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The account has no profile yet." }, // not-user-text: example of the OpenAPI document, English by design
+		["409"] = new JsonObject { ["type"] = "Persistence.Concurrency", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The data changed while it was being saved." }, // not-user-text: example of the OpenAPI document, English by design
+		["412"] = new JsonObject { ["type"] = "Profile.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "Read the profile again before writing." }, // not-user-text: example of the OpenAPI document, English by design
+		["413"] = new JsonObject { ["title"] = "Request body too large", ["status"] = 413 }, // not-user-text: example of the OpenAPI document, English by design
+		["428"] = new JsonObject { ["type"] = "Profile.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." }, // not-user-text: example of the OpenAPI document, English by design
+		["429"] = new JsonObject { ["title"] = "Too many requests", ["status"] = 429 }, // not-user-text: example of the OpenAPI document, English by design
+		["503"] = new JsonObject { ["type"] = "parking-data-stale", ["title"] = "Parking data is out of date", ["status"] = 503, ["detail"] = "Parking data is out of date: ixelles Zones Stale." }, // not-user-text: example of the OpenAPI document, English by design
+		["500"] = new JsonObject { ["type"] = "Profile.Unreadable", ["title"] = "Internal Server Error", ["status"] = 500 }, // not-user-text: example of the OpenAPI document, English by design
 	};
 
 	/// <summary>
 	/// The example of a refused bounding box on the data endpoints.
 	/// </summary>
-	private static readonly JsonObject BoundingBoxRefused = new() { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["BoundingBox"] = new JsonArray("The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude.") } };
+	private static readonly JsonObject BoundingBoxRefused = new() { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["BoundingBox"] = new JsonArray("The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude.") } }; // not-user-text: example of the OpenAPI document, English by design
 
 	/// <summary>
 	/// The example of a box that holds more rows than one answer may carry.
 	/// </summary>
-	private static readonly JsonObject BoxTooLarge = new() { ["type"] = "box-too-large", ["title"] = "Too many rows in the box", ["status"] = 413, ["detail"] = "The bounding box holds more rows than one answer carries. Send a smaller box." };
+	private static readonly JsonObject BoxTooLarge = new() { ["type"] = "box-too-large", ["title"] = "Too many rows in the box", ["status"] = 413, ["detail"] = "The bounding box holds more rows than one answer carries. Send a smaller box." }; // not-user-text: example of the OpenAPI document, English by design
 
 	/// <summary>
 	/// The example of an unknown area on the admin endpoints.
 	/// </summary>
-	private static readonly JsonObject AdminNotFound = new() { ["type"] = "CoverageArea.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The coverage area does not exist." };
+	private static readonly JsonObject AdminNotFound = new() { ["type"] = "CoverageArea.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The coverage area does not exist." }; // not-user-text: example of the OpenAPI document, English by design
 
 	/// <summary>
 	/// The example of a snapshot that cannot be approved or discarded on the admin endpoints.
 	/// </summary>
-	private static readonly JsonObject AdminConflict = new() { ["type"] = "DatasetSnapshot.Status.TransitionNotAllowed", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "A Published snapshot cannot become Published." };
+	private static readonly JsonObject AdminConflict = new() { ["type"] = "DatasetSnapshot.Status.TransitionNotAllowed", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "A Published snapshot cannot become Published." }; // not-user-text: example of the OpenAPI document, English by design
 
 	/// <summary>
 	/// The example of the refused sign-in.
 	/// </summary>
-	private static readonly JsonObject SignInRefused = new() { ["type"] = "Session.SignIn.Failed", ["title"] = "Unauthorized", ["status"] = 401, ["detail"] = "The sign-in could not be completed." };
+	private static readonly JsonObject SignInRefused = new() { ["type"] = "Session.SignIn.Failed", ["title"] = "Unauthorized", ["status"] = 401, ["detail"] = "The sign-in could not be completed." }; // not-user-text: example of the OpenAPI document, English by design
 
 	/// <summary>
 	/// The example of the refused refresh.
 	/// </summary>
-	private static readonly JsonObject RefreshRefused = new() { ["type"] = "Session.Refresh.Failed", ["title"] = "Unauthorized", ["status"] = 401, ["detail"] = "The session could not be refreshed." };
+	private static readonly JsonObject RefreshRefused = new() { ["type"] = "Session.Refresh.Failed", ["title"] = "Unauthorized", ["status"] = 401, ["detail"] = "The session could not be refreshed." }; // not-user-text: example of the OpenAPI document, English by design
 	#endregion
 
 	#region Public Methods
@@ -192,7 +192,7 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		}
 
 		var key = $"{char.ToUpperInvariant(parameter[0])}{parameter[1..]}";
-		return new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { [key] = new JsonArray($"The {parameter} value is not valid.") } };
+		return new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { [key] = new JsonArray($"The {parameter} value is not valid.") } }; // not-user-text: example of the OpenAPI document, English by design
 	}
 	#endregion
 }

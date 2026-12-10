@@ -163,7 +163,7 @@ public sealed class ProfileController : ApiController
 		var ifNoneMatch = Request.Headers.IfNoneMatch;
 		if (ifMatch.Count == 0 && ifNoneMatch.Count == 0)
 		{
-			return Refuse(StatusCodes.Status428PreconditionRequired, "Precondition Required", ProfileRequiredType, "Send If-Match with the revision, or If-None-Match: * to create.");
+			return Refuse(StatusCodes.Status428PreconditionRequired, "Precondition Required", ProfileRequiredType, "Send If-Match with the revision, or If-None-Match: * to create."); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		if (ifMatch.Count > 0 && ifNoneMatch.Count > 0)
@@ -201,13 +201,13 @@ public sealed class ProfileController : ApiController
 		var code = result.Error.Code;
 		if (string.Equals(code, ProfileErrors.PreconditionFailed.Code, StringComparison.Ordinal))
 		{
-			return Refuse(StatusCodes.Status412PreconditionFailed, "Precondition Failed", code, "Read the profile again before writing.");
+			return Refuse(StatusCodes.Status412PreconditionFailed, "Precondition Failed", code, "Read the profile again before writing."); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		if (string.Equals(code, ProfileErrors.Unreadable.Code, StringComparison.Ordinal) || string.Equals(code, ProfileErrors.KeyUnknown.Code, StringComparison.Ordinal))
 		{
 			// One answer for every cause: the cause is in the log, and the key being unknown must not be told to a client.
-			return Refuse(StatusCodes.Status500InternalServerError, "Internal Server Error", ProfileErrors.Unreadable.Code, null);
+			return Refuse(StatusCodes.Status500InternalServerError, "Internal Server Error", ProfileErrors.Unreadable.Code, null); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		return HandleFailure(result);
@@ -219,7 +219,7 @@ public sealed class ProfileController : ApiController
 	/// <returns>The answer.</returns>
 	private ObjectResult BadPrecondition()
 	{
-		return Refuse(StatusCodes.Status400BadRequest, "Bad Request", "Profile.PreconditionInvalid", "Send either If-Match with one revision in quotes, or If-None-Match: *.");
+		return Refuse(StatusCodes.Status400BadRequest, "Bad Request", "Profile.PreconditionInvalid", "Send either If-Match with one revision in quotes, or If-None-Match: *."); // not-user-text: placeholder that the problem texts filter replaces from the resources
 	}
 
 	/// <summary>

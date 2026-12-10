@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TitleBadRequest" xml:space="preserve">
+    <value>Requête incorrecte</value>
+    <comment>The title of a problem answer for a request the server refuses (status 400).</comment>
+  </data>
+  <data name="TitleValidationError" xml:space="preserve">
+    <value>Erreur de validation</value>
+    <comment>The title of a problem answer for a request whose values failed validation (status 400).</comment>
+  </data>
+  <data name="TitleModelValidation" xml:space="preserve">
+    <value>Une ou plusieurs erreurs de validation se sont produites.</value>
+    <comment>The title of the automatic problem answer for a request body that cannot be read (status 400).</comment>
+  </data>
+  <data name="TitleUnauthorized" xml:space="preserve">
+    <value>Non autorisé</value>
+    <comment>The title of a problem answer for a missing or invalid sign-in (status 401).</comment>
+  </data>
+  <data name="TitleForbidden" xml:space="preserve">
+    <value>Interdit</value>
+    <comment>The title of a problem answer for an action that is not allowed (status 403).</comment>
+  </data>
+  <data name="TitleNotFound" xml:space="preserve">
+    <value>Introuvable</value>
+    <comment>The title of a problem answer for something that does not exist (status 404).</comment>
+  </data>
+  <data name="TitleConflict" xml:space="preserve">
+    <value>Conflit</value>
+    <comment>The title of a problem answer for a request that conflicts with the current state (status 409).</comment>
+  </data>
+  <data name="TitlePreconditionFailed" xml:space="preserve">
+    <value>Condition préalable non remplie</value>
+    <comment>The title of a problem answer for a write that is not based on what is stored (status 412).</comment>
+  </data>
+  <data name="TitlePayloadTooLarge" xml:space="preserve">
+    <value>Contenu trop volumineux</value>
+    <comment>The title of a problem answer for a request that is too large (status 413).</comment>
+  </data>
+  <data name="TitlePreconditionRequired" xml:space="preserve">
+    <value>Condition préalable requise</value>
+    <comment>The title of a problem answer for a write that does not say what it is based on (status 428).</comment>
+  </data>
+  <data name="TitleServiceUnavailable" xml:space="preserve">
+    <value>Service indisponible</value>
+    <comment>The title of a problem answer for a service that cannot answer now (status 503).</comment>
+  </data>
+  <data name="TitleInternalServerError" xml:space="preserve">
+    <value>Erreur interne du serveur</value>
+    <comment>The title of a problem answer for a failure on the server (status 500).</comment>
+  </data>
+  <data name="TitleParkingDataStale" xml:space="preserve">
+    <value>Les données de stationnement ne sont pas à jour</value>
+    <comment>The title of the problem answer for parking data that is not fresh (status 503).</comment>
+  </data>
+  <data name="TitleBoxTooLarge" xml:space="preserve">
+    <value>Trop de lignes dans le cadre</value>
+    <comment>The title of the problem answer for a bounding box that holds more rows than one answer carries (status 413).</comment>
+  </data>
+  <data name="TitleOther" xml:space="preserve">
+    <value>Problème</value>
+    <comment>The title of a problem answer for a status that has no title of its own.</comment>
+  </data>
+  <data name="DetailBadRequest" xml:space="preserve">
+    <value>La requête n'est pas valide.</value>
+    <comment>The detail of a problem answer (status 400) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailUnauthorized" xml:space="preserve">
+    <value>Connectez-vous pour continuer.</value>
+    <comment>The detail of a problem answer (status 401) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailForbidden" xml:space="preserve">
+    <value>Vous n'êtes pas autorisé à faire cela.</value>
+    <comment>The detail of a problem answer (status 403) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailNotFound" xml:space="preserve">
+    <value>L'élément est introuvable.</value>
+    <comment>The detail of a problem answer (status 404) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailConflict" xml:space="preserve">
+    <value>La requête entre en conflit avec l'état actuel.</value>
+    <comment>The detail of a problem answer (status 409) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailPreconditionFailed" xml:space="preserve">
+    <value>Les données ont changé. Relisez-les avant d'écrire.</value>
+    <comment>The detail of a problem answer (status 412) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailPayloadTooLarge" xml:space="preserve">
+    <value>La requête est trop volumineuse.</value>
+    <comment>The detail of a problem answer (status 413) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailPreconditionRequired" xml:space="preserve">
+    <value>La requête doit indiquer sur quoi elle est basée.</value>
+    <comment>The detail of a problem answer (status 428) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailInternalServerError" xml:space="preserve">
+    <value>Une erreur s'est produite sur le serveur.</value>
+    <comment>The detail of a problem answer (status 500) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailServiceUnavailable" xml:space="preserve">
+    <value>Le service n'est pas disponible pour le moment. Réessayez plus tard.</value>
+    <comment>The detail of a problem answer (status 503) whose code has no text of its own.</comment>
+  </data>
+  <data name="DetailOther" xml:space="preserve">
+    <value>La requête n'a pas pu être traitée.</value>
+    <comment>The detail of a problem answer whose status and code have no text of their own.</comment>
+  </data>
+  <data name="RefreshJobInvalid" xml:space="preserve">
+    <value>La tâche n'est pas Daily, Roadworks ni CityDocuments.</value>
+    <comment>The message of the admin request to run a refresh job now, when the job is not one of the known jobs.</comment>
+  </data>
+</root>

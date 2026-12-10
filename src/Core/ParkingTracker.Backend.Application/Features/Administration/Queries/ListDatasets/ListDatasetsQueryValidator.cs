@@ -1,6 +1,7 @@
 using FluentValidation;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.Administration.Queries.ListDatasets;
 
@@ -21,7 +22,7 @@ public sealed class ListDatasetsQueryValidator : AbstractValidator<ListDatasetsQ
 		_ = RuleFor(query => query.Area)
 			.Must(area => AreaCode.Create(area).IsSuccess)
 			.When(query => query.Area is not null)
-			.WithMessage("The area is not an area code.");
+			.WithMessage(_ => ValidationTexts.AreaCodeInvalid);
 		_ = RuleFor(query => query.Source).IsInEnum().When(query => query.Source is not null);
 		_ = RuleFor(query => query.Status).IsInEnum().When(query => query.Status is not null);
 	}

@@ -5,6 +5,24 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The strongly typed classes are generated at build time into obj, so no designer file is checked in (ADR-0044). They are public because
+         they are the type arguments of the IStringLocalizer of the problem texts filter, which is public; the localizer reads the resource
+         files by the full name of the class, so the namespace must stay the one of the folder. -->
+    <EmbeddedResource Update="Resources\ProblemTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ProblemTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ApiService.Resources"
+                      StronglyTypedClassName="ProblemTexts"
+                      PublicClass="true" />
+    <EmbeddedResource Update="Resources\ErrorTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ErrorTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ApiService.Resources"
+                      StronglyTypedClassName="ErrorTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Defaults\ParkingTracker.ServiceDefaults\ParkingTracker.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />

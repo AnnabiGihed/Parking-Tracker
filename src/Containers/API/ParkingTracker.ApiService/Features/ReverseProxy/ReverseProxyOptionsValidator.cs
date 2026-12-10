@@ -36,7 +36,7 @@ public sealed class ReverseProxyOptionsValidator : IValidateOptions<ReverseProxy
 		if (environment.IsProduction() && string.IsNullOrWhiteSpace(options.Key))
 		{
 			return ValidateOptionsResult.Fail(
-				$"The proxy key '{ReverseProxyOptions.SectionName}:Key' is not configured: mount it as the file ReverseProxy__Key in the secrets folder.");
+				$"The proxy key '{ReverseProxyOptions.SectionName}:Key' is not configured: mount it as the file ReverseProxy__Key in the secrets folder."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		return ValidateOptionsResult.Success;

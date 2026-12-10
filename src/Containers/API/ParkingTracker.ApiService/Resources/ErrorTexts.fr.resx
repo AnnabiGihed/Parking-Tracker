@@ -1,0 +1,351 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Account.SubjectHash.Invalid" xml:space="preserve">
+    <value>Un hachage de sujet comporte 64 caractères hexadécimaux en minuscules.</value>
+    <comment>The text of the error with the code Account.SubjectHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.RefreshTokenHash.Invalid" xml:space="preserve">
+    <value>Un hachage de jeton de rafraîchissement comporte 64 caractères hexadécimaux en minuscules.</value>
+    <comment>The text of the error with the code Account.RefreshTokenHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Session.NotFound" xml:space="preserve">
+    <value>Le compte n'a aucune session avec ce jeton de rafraîchissement.</value>
+    <comment>The text of the error with the code Account.Session.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Session.Revoked" xml:space="preserve">
+    <value>La session a été révoquée ; connectez-vous à nouveau.</value>
+    <comment>The text of the error with the code Account.Session.Revoked, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Session.Expired" xml:space="preserve">
+    <value>La session a expiré ; connectez-vous à nouveau.</value>
+    <comment>The text of the error with the code Account.Session.Expired, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.RefreshToken.Reused" xml:space="preserve">
+    <value>Le jeton de rafraîchissement a déjà été utilisé ; toutes les sessions de sa famille sont révoquées.</value>
+    <comment>The text of the error with the code Account.RefreshToken.Reused, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Profile.PayloadEmpty" xml:space="preserve">
+    <value>Un profil chiffré contient des données.</value>
+    <comment>The text of the error with the code Account.Profile.PayloadEmpty, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Profile.PayloadTooLarge" xml:space="preserve">
+    <value>Le profil chiffré est plus grand que ne peut l'être un profil de 32 Ko.</value>
+    <comment>The text of the error with the code Account.Profile.PayloadTooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Profile.KeyIdInvalid" xml:space="preserve">
+    <value>L'identifiant d'une clé de profil comporte 8 caractères hexadécimaux en minuscules.</value>
+    <comment>The text of the error with the code Account.Profile.KeyIdInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Profile.SchemaVersionInvalid" xml:space="preserve">
+    <value>La version du schéma d'un profil est 1 ou plus.</value>
+    <comment>The text of the error with the code Account.Profile.SchemaVersionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Language.Unsupported" xml:space="preserve">
+    <value>La langue est l'une de en, fr et nl.</value>
+    <comment>The text of the error with the code Account.Language.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Code.Invalid" xml:space="preserve">
+    <value>Un code de zone est un identifiant en minuscules composé de lettres, de chiffres et de tirets simples, de 40 caractères au maximum.</value>
+    <comment>The text of the error with the code CoverageArea.Code.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Code.KindMismatch" xml:space="preserve">
+    <value>Seule la zone de la région porte le code 'region'.</value>
+    <comment>The text of the error with the code CoverageArea.Code.KindMismatch, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.FailureCode.Invalid" xml:space="preserve">
+    <value>Un code d'échec comporte au moins deux segments séparés par des points qui commencent par une majuscule, 100 caractères au maximum.</value>
+    <comment>The text of the error with the code CoverageArea.FailureCode.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.ContentHash.Invalid" xml:space="preserve">
+    <value>Un hachage de contenu comporte 64 caractères hexadécimaux en minuscules.</value>
+    <comment>The text of the error with the code CoverageArea.ContentHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Schedule.CronInvalid" xml:space="preserve">
+    <value>Une planification est une expression cron de cinq ou six champs.</value>
+    <comment>The text of the error with the code CoverageArea.Schedule.CronInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Guard.DropInvalid" xml:space="preserve">
+    <value>La baisse maximale d'une garde de publication est comprise entre 0 et 100 pour cent.</value>
+    <comment>The text of the error with the code CoverageArea.Guard.DropInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Refresh.GuardRejected" xml:space="preserve">
+    <value>La garde de publication a refusé le jeu de données.</value>
+    <comment>The text of the error with the code Refresh.GuardRejected, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.FreshnessPolicy.Invalid" xml:space="preserve">
+    <value>Une politique de fraîcheur a un âge maximal positif pour chaque source.</value>
+    <comment>The text of the error with the code CoverageArea.FreshnessPolicy.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Dataset.RowCountInvalid" xml:space="preserve">
+    <value>Un nombre de lignes est égal ou supérieur à zéro.</value>
+    <comment>The text of the error with the code CoverageArea.Dataset.RowCountInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Dataset.VerificationMovedBack" xml:space="preserve">
+    <value>Le moment de vérification d'un jeu de données ne fait qu'avancer.</value>
+    <comment>The text of the error with the code CoverageArea.Dataset.VerificationMovedBack, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Dataset.NotFound" xml:space="preserve">
+    <value>La zone n'a aucun jeu de données publié pour cette source.</value>
+    <comment>The text of the error with the code CoverageArea.Dataset.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Code.NationalCodeUnknown" xml:space="preserve">
+    <value>Le code national n'est pas celui de l'une des 19 communes de la Région de Bruxelles-Capitale.</value>
+    <comment>The text of the error with the code CoverageArea.Code.NationalCodeUnknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.Position.Invalid" xml:space="preserve">
+    <value>La position nécessite une latitude entre -90 et 90 et une longitude entre -180 et 180.</value>
+    <comment>The text of the error with the code ParkingSession.Position.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.AlreadyEnded" xml:space="preserve">
+    <value>La session de stationnement est déjà terminée.</value>
+    <comment>The text of the error with the code ParkingSession.AlreadyEnded, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.Timer.LengthOutOfRange" xml:space="preserve">
+    <value>Un minuteur dure entre 5 minutes et un jour (1440 minutes).</value>
+    <comment>The text of the error with the code ParkingSession.Timer.LengthOutOfRange, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.Timer.EndsBeforeParking" xml:space="preserve">
+    <value>Le minuteur doit se terminer après le moment où la voiture a été garée.</value>
+    <comment>The text of the error with the code ParkingSession.Timer.EndsBeforeParking, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.EndedBeforeParked" xml:space="preserve">
+    <value>La session de stationnement ne peut pas se terminer avant que la voiture soit garée.</value>
+    <comment>The text of the error with the code ParkingSession.EndedBeforeParked, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Trigger.RetryMustFollowRun" xml:space="preserve">
+    <value>Une nouvelle tentative démarre à partir de l'exécution échouée ou abandonnée qu'elle relance.</value>
+    <comment>The text of the error with the code RefreshRun.Trigger.RetryMustFollowRun, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Fetch.VolumeInvalid" xml:space="preserve">
+    <value>Les requêtes, lignes et octets d'une récupération sont égaux ou supérieurs à zéro.</value>
+    <comment>The text of the error with the code RefreshRun.Fetch.VolumeInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.RequiredSources.Empty" xml:space="preserve">
+    <value>Une exécution se termine par rapport à une ou plusieurs sources requises.</value>
+    <comment>The text of the error with the code RefreshRun.RequiredSources.Empty, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ResidentCard.Municipality.Required" xml:space="preserve">
+    <value>La carte nécessite une commune.</value>
+    <comment>The text of the error with the code ResidentCard.Municipality.Required, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ResidentCard.Municipality.Mismatch" xml:space="preserve">
+    <value>La carte indique une autre commune que celle par rapport à laquelle elle est vérifiée.</value>
+    <comment>The text of the error with the code ResidentCard.Municipality.Mismatch, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ResidentCard.Period.Reversed" xml:space="preserve">
+    <value>La carte ne peut pas être valable à partir d'un jour postérieur au jour jusqu'auquel elle est valable.</value>
+    <comment>The text of the error with the code ResidentCard.Period.Reversed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ResidentCard.Sector.NotAllowed" xml:space="preserve">
+    <value>Seule une carte d'une commune disposant de listes de rues a un secteur.</value>
+    <comment>The text of the error with the code ResidentCard.Sector.NotAllowed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ResidentCard.Mailles.NotAllowed" xml:space="preserve">
+    <value>Seule une carte d'une commune qui délivre des cartes par zone a des zones.</value>
+    <comment>The text of the error with the code ResidentCard.Mailles.NotAllowed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Label.Required" xml:space="preserve">
+    <value>Un lieu enregistré nécessite un libellé.</value>
+    <comment>The text of the error with the code SavedPlaces.Label.Required, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Label.TooLong" xml:space="preserve">
+    <value>Le libellé d'un lieu enregistré comporte au maximum 40 caractères.</value>
+    <comment>The text of the error with the code SavedPlaces.Label.TooLong, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Point.OutsideBrussels" xml:space="preserve">
+    <value>Un lieu enregistré doit se trouver dans la Région de Bruxelles-Capitale.</value>
+    <comment>The text of the error with the code SavedPlaces.Point.OutsideBrussels, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Favourites.TooMany" xml:space="preserve">
+    <value>Vous pouvez enregistrer au maximum 20 lieux favoris.</value>
+    <comment>The text of the error with the code SavedPlaces.Favourites.TooMany, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Place.NotFound" xml:space="preserve">
+    <value>Le lieu enregistré est introuvable.</value>
+    <comment>The text of the error with the code SavedPlaces.Place.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Place.Duplicated" xml:space="preserve">
+    <value>Les lieux enregistrés répètent un domicile, un lieu de travail ou un identifiant.</value>
+    <comment>The text of the error with the code SavedPlaces.Place.Duplicated, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="SavedPlaces.Kind.Unknown" xml:space="preserve">
+    <value>Un lieu enregistré a un type inconnu.</value>
+    <comment>The text of the error with the code SavedPlaces.Kind.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="VehicleCatalogue.VariantId.Invalid" xml:space="preserve">
+    <value>L'identifiant de la variante du véhicule n'est pas valide.</value>
+    <comment>The text of the error with the code VehicleCatalogue.VariantId.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Make.Unknown" xml:space="preserve">
+    <value>Choisissez la marque dans la liste, ou Autre.</value>
+    <comment>The text of the error with the code Vehicle.Make.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Model.TooLong" xml:space="preserve">
+    <value>Le modèle peut comporter au maximum 60 caractères.</value>
+    <comment>The text of the error with the code Vehicle.Model.TooLong, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Fuel.Unknown" xml:space="preserve">
+    <value>Choisissez dans la liste le carburant du véhicule.</value>
+    <comment>The text of the error with the code Vehicle.Fuel.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.EuroNorm.Unknown" xml:space="preserve">
+    <value>Choisissez la norme d'émission dans la liste.</value>
+    <comment>The text of the error with the code Vehicle.EuroNorm.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Charging.NotAllowed" xml:space="preserve">
+    <value>Seul un véhicule électrique ou un hybride rechargeable a des prises, une batterie et une autonomie.</value>
+    <comment>The text of the error with the code Vehicle.Charging.NotAllowed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Charging.ConnectorUnknown" xml:space="preserve">
+    <value>Choisissez les prises dans la liste.</value>
+    <comment>The text of the error with the code Vehicle.Charging.ConnectorUnknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Charging.BatteryOutOfRange" xml:space="preserve">
+    <value>La batterie contient entre 1 et 250 kWh.</value>
+    <comment>The text of the error with the code Vehicle.Charging.BatteryOutOfRange, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Vehicle.Charging.RangeOutOfRange" xml:space="preserve">
+    <value>L'autonomie est comprise entre 10 et 1000 km.</value>
+    <comment>The text of the error with the code Vehicle.Charging.RangeOutOfRange, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.Unreadable" xml:space="preserve">
+    <value>Le profil enregistré est illisible.</value>
+    <comment>The text of the error with the code Profile.Unreadable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.KeyUnknown" xml:space="preserve">
+    <value>La clé qui a chiffré le profil enregistré n'est pas configurée.</value>
+    <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.NotFound" xml:space="preserve">
+    <value>Le compte n'a pas encore de profil.</value>
+    <comment>The text of the error with the code Profile.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.PreconditionFailed" xml:space="preserve">
+    <value>Le profil enregistré n'est pas celui sur lequel l'écriture est basée.</value>
+    <comment>The text of the error with the code Profile.PreconditionFailed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.TooLarge" xml:space="preserve">
+    <value>Le document de profil est trop volumineux.</value>
+    <comment>The text of the error with the code Profile.TooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Session.SignIn.Failed" xml:space="preserve">
+    <value>La connexion n'a pas pu être effectuée.</value>
+    <comment>The text of the error with the code Session.SignIn.Failed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Session.Refresh.Failed" xml:space="preserve">
+    <value>La session n'a pas pu être rafraîchie.</value>
+    <comment>The text of the error with the code Session.Refresh.Failed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Session.Unknown" xml:space="preserve">
+    <value>Le jeton d'accès ne désigne aucune session.</value>
+    <comment>The text of the error with the code Session.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Unknown" xml:space="preserve">
+    <value>Le compte est inconnu.</value>
+    <comment>The text of the error with the code Account.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="DatasetSnapshot.NotFound" xml:space="preserve">
+    <value>Le cliché du jeu de données n'existe pas.</value>
+    <comment>The text of the error with the code DatasetSnapshot.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="DatasetSnapshot.OlderThanPublished" xml:space="preserve">
+    <value>Le cliché a été récupéré avant le jeu de données publié actuellement et ne peut donc pas le remplacer. Écartez-le.</value>
+    <comment>The text of the error with the code DatasetSnapshot.OlderThanPublished, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Refresh.AreaBusy" xml:space="preserve">
+    <value>Une autre publication de la zone ne s'est pas terminée à temps.</value>
+    <comment>The text of the error with the code Refresh.AreaBusy, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Status.NotRunning" xml:space="preserve">
+    <value>L'exécution n'est pas en cours.</value>
+    <comment>The text of the error with the code RefreshRun.Status.NotRunning, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Retry.Superseded" xml:space="preserve">
+    <value>Une exécution plus récente de la tâche existe ; seule la dernière exécution est relancée.</value>
+    <comment>The text of the error with the code RefreshRun.Retry.Superseded, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.AlreadyRunning" xml:space="preserve">
+    <value>Une exécution de cette tâche est déjà en cours.</value>
+    <comment>The text of the error with the code RefreshRun.AlreadyRunning, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Retry.Mismatch" xml:space="preserve">
+    <value>L'exécution à relancer appartient à une autre zone ou à une autre tâche.</value>
+    <comment>The text of the error with the code RefreshRun.Retry.Mismatch, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.NotFound" xml:space="preserve">
+    <value>La zone de couverture n'existe pas.</value>
+    <comment>The text of the error with the code CoverageArea.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.NotFound" xml:space="preserve">
+    <value>L'exécution d'actualisation n'existe pas.</value>
+    <comment>The text of the error with the code RefreshRun.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="box-too-large" xml:space="preserve">
+    <value>Le cadre englobant contient plus de lignes qu'une réponse ne peut en porter. Envoyez un cadre plus petit.</value>
+    <comment>The text of the error with the code box-too-large, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Moment.Invalid" xml:space="preserve">
+    <value>La valeur at doit être un moment ISO 8601, par exemple 2026-12-02T09:30:00+01:00.</value>
+    <comment>The text of the error with the code Moment.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ValidationError" xml:space="preserve">
+    <value>Un problème de validation s'est produit.</value>
+    <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.PreconditionRequired" xml:space="preserve">
+    <value>Envoyez If-Match avec la révision, ou If-None-Match: * pour créer.</value>
+    <comment>The text of the error with the code Profile.PreconditionRequired, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Profile.PreconditionInvalid" xml:space="preserve">
+    <value>Envoyez soit If-Match avec une seule révision entre guillemets, soit If-None-Match: *.</value>
+    <comment>The text of the error with the code Profile.PreconditionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="parking-data-stale" xml:space="preserve">
+    <value>Les données de stationnement ne sont pas à jour : {0}.</value>
+    <comment>The text of the error with the code parking-data-stale, sent as the detail of a problem answer in the language of the request. {0} is the area, source and status that are out of date, written as the server wrote them.</comment>
+  </data>
+  <data name="BoundingBox.Invalid" xml:space="preserve">
+    <value>Le cadre englobant doit être composé de quatre nombres décimaux, minLon,minLat,maxLon,maxLat, situés dans la Région bruxelloise et ne dépassant pas la limite.</value>
+    <comment>The text of the error with the code BoundingBox.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CoverageArea.Job.NotServed" xml:space="preserve">
+    <value>La zone n'exécute pas cette tâche.</value>
+    <comment>The text of the error with the code CoverageArea.Job.NotServed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="DatasetSnapshot.Status.TransitionNotAllowed" xml:space="preserve">
+    <value>Le cliché ne peut pas passer à ce statut.</value>
+    <comment>The text of the error with the code DatasetSnapshot.Status.TransitionNotAllowed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="DatasetSnapshot.Discard.NotAllowed" xml:space="preserve">
+    <value>Seul un cliché refusé peut être écarté.</value>
+    <comment>The text of the error with the code DatasetSnapshot.Discard.NotAllowed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Status.AlreadyFinished" xml:space="preserve">
+    <value>L'exécution est déjà terminée.</value>
+    <comment>The text of the error with the code RefreshRun.Status.AlreadyFinished, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="RefreshRun.Retry.NotAllowed" xml:space="preserve">
+    <value>Seule une exécution échouée ou abandonnée est relancée.</value>
+    <comment>The text of the error with the code RefreshRun.Retry.NotAllowed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Persistence.Concurrency" xml:space="preserve">
+    <value>Les données ont changé pendant leur enregistrement.</value>
+    <comment>The text of the error with the code Persistence.Concurrency, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Persistence.Database" xml:space="preserve">
+    <value>La base de données a refusé la modification.</value>
+    <comment>The text of the error with the code Persistence.Database, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+</root>

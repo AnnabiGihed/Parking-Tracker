@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using SavedPlaceEntity = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlace;
 using SavedPlacesList = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlaces;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.SaveProfile;
 
@@ -70,7 +71,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 	public ProfileDocumentValidator(TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(clock);
-		_ = RuleFor(document => document.SchemaVersion).Equal(ProfileDocument.SupportedSchemaVersion).WithMessage("The schema version is not supported.");
+		_ = RuleFor(document => document.SchemaVersion).Equal(ProfileDocument.SupportedSchemaVersion).WithMessage(_ => ValidationTexts.SchemaVersionUnsupported);
 		_ = RuleFor(document => document.Home!).SetValidator(new PlaceSectionValidator(clock)).When(document => document.Home is not null);
 		_ = RuleFor(document => document.Work!).SetValidator(new PlaceSectionValidator(clock)).When(document => document.Work is not null);
 		_ = RuleFor(document => document.Favourites).NotNull();
@@ -95,10 +96,10 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 					&& (cleared.Work is null || document.Work is null)
 					&& (cleared.Vehicle is null || document.Vehicle is null)
 					&& (cleared.Card is null || document.Card is null)))
-			.WithMessage("A section that is present cannot also be cleared.");
+			.WithMessage(_ => ValidationTexts.SectionPresentAndCleared);
 		_ = RuleFor(document => document.Cleared)
 			.Must(cleared => cleared is null || new[] { cleared.Home, cleared.Work, cleared.Vehicle, cleared.Card }.All(at => at is null || at.Value <= clock.GetUtcNow().AddDays(MaximumDaysAhead)))
-			.WithMessage("The time is more than a day in the future.");
+			.WithMessage(_ => ValidationTexts.TimeTooFarAhead);
 	}
 
 	/// <summary>
@@ -110,7 +111,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 	/// <returns>The rule builder.</returns>
 	private static IRuleBuilderOptions<T, DateTimeOffset> NotFarAhead<T>(IRuleBuilder<T, DateTimeOffset> rule, TimeProvider clock)
 	{
-		return rule.Must(updatedAt => updatedAt <= clock.GetUtcNow().AddDays(MaximumDaysAhead)).WithMessage("The time is more than a day in the future.");
+		return rule.Must(updatedAt => updatedAt <= clock.GetUtcNow().AddDays(MaximumDaysAhead)).WithMessage(_ => ValidationTexts.TimeTooFarAhead);
 	}
 
 	/// <summary>
@@ -122,7 +123,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 	/// <returns>The rule builder.</returns>
 	private static IRuleBuilderOptions<T, string?> AtMost<T>(IRuleBuilder<T, string?> rule, int maximum)
 	{
-		return rule.MaximumLength(maximum).WithMessage($"The text has at most {maximum} characters.");
+		return rule.MaximumLength(maximum).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.TextAtMost, maximum));
 	}
 
 	/// <summary>
@@ -134,7 +135,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 	private static IRuleBuilderOptions<T, double> InsideLatitudes<T>(IRuleBuilder<T, double> rule)
 	{
 		var box = SavedPlacesList.BrusselsBox;
-		return rule.InclusiveBetween(box.South, box.North).WithMessage("The latitude is outside the Brussels region.");
+		return rule.InclusiveBetween(box.South, box.North).WithMessage(_ => ValidationTexts.LatitudeOutsideBrussels);
 	}
 
 	/// <summary>
@@ -146,7 +147,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 	private static IRuleBuilderOptions<T, double> InsideLongitudes<T>(IRuleBuilder<T, double> rule)
 	{
 		var box = SavedPlacesList.BrusselsBox;
-		return rule.InclusiveBetween(box.West, box.East).WithMessage("The longitude is outside the Brussels region.");
+		return rule.InclusiveBetween(box.West, box.East).WithMessage(_ => ValidationTexts.LongitudeOutsideBrussels);
 	}
 
 	/// <summary>
@@ -222,7 +223,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 		public FavouritesSectionValidator(TimeProvider clock)
 		{
 			_ = NotFarAhead(RuleFor(section => section.UpdatedAt), clock);
-			_ = RuleFor(section => section.Places).NotNull().Must(places => places is null || places.Count <= MaximumFavourites).WithMessage($"There are at most {MaximumFavourites} favourites.");
+			_ = RuleFor(section => section.Places).NotNull().Must(places => places is null || places.Count <= MaximumFavourites).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.FavouritesAtMost, MaximumFavourites));
 			_ = RuleForEach(section => section.Places).NotNull().SetValidator(new FavouritePlaceValidator());
 		}
 		#endregion
@@ -242,17 +243,17 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 		/// <param name="clock">The clock.</param>
 		public VehicleSectionValidator(TimeProvider clock)
 		{
-			_ = RuleFor(vehicle => vehicle.Make).NotEmpty().MaximumLength(MaximumMakeLength).WithMessage($"The make has 1 to {MaximumMakeLength} characters.");
+			_ = RuleFor(vehicle => vehicle.Make).NotEmpty().MaximumLength(MaximumMakeLength).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.MakeLength, MaximumMakeLength));
 			_ = AtMost(RuleFor(vehicle => vehicle.Model), Vehicle.ModelMaximumLength);
 			_ = RuleFor(vehicle => vehicle.Year)
 				.Must(year => year >= Vehicle.EarliestYear && year <= clock.GetUtcNow().Year + 1)
-				.WithMessage("The year is outside the supported range.");
-			_ = RuleFor(vehicle => vehicle.Fuel).Must(IsName<FuelType>).WithMessage("The fuel is not a known fuel type.");
-			_ = RuleFor(vehicle => vehicle.EuroNorm).Must(IsName<EuroNorm>).WithMessage("The emission norm is not a known norm.");
-			_ = RuleFor(vehicle => vehicle.Connectors).NotNull().Must(connectors => connectors is null || connectors.Count <= MaximumListItems).WithMessage($"There are at most {MaximumListItems} connectors.");
-			_ = RuleForEach(vehicle => vehicle.Connectors).Must(IsName<ChargingConnector>).WithMessage("The connector is not a known connector.");
-			_ = RuleFor(vehicle => vehicle.BatteryKwh).InclusiveBetween(0d, Vehicle.MaximumBatteryKwh).WithMessage("The battery is outside the supported range.");
-			_ = RuleFor(vehicle => vehicle.RangeKm).InclusiveBetween(0, Vehicle.MaximumRangeKm).WithMessage("The range is outside the supported range.");
+				.WithMessage(_ => ValidationTexts.YearOutsideRange);
+			_ = RuleFor(vehicle => vehicle.Fuel).Must(IsName<FuelType>).WithMessage(_ => ValidationTexts.FuelUnknown);
+			_ = RuleFor(vehicle => vehicle.EuroNorm).Must(IsName<EuroNorm>).WithMessage(_ => ValidationTexts.EuroNormUnknown);
+			_ = RuleFor(vehicle => vehicle.Connectors).NotNull().Must(connectors => connectors is null || connectors.Count <= MaximumListItems).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.ConnectorsAtMost, MaximumListItems));
+			_ = RuleForEach(vehicle => vehicle.Connectors).Must(IsName<ChargingConnector>).WithMessage(_ => ValidationTexts.ConnectorUnknown);
+			_ = RuleFor(vehicle => vehicle.BatteryKwh).InclusiveBetween(0d, Vehicle.MaximumBatteryKwh).WithMessage(_ => ValidationTexts.BatteryOutsideRange);
+			_ = RuleFor(vehicle => vehicle.RangeKm).InclusiveBetween(0, Vehicle.MaximumRangeKm).WithMessage(_ => ValidationTexts.RangeOutsideRange);
 			_ = AtMost(RuleFor(vehicle => vehicle.Plate), MaximumPlateLength);
 			_ = NotFarAhead(RuleFor(vehicle => vehicle.UpdatedAt), clock);
 		}
@@ -273,13 +274,13 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 		/// <param name="clock">The clock.</param>
 		public CardSectionValidator(TimeProvider clock)
 		{
-			_ = RuleFor(card => card.Municipality).NotEmpty().MaximumLength(MaximumMunicipalityLength).WithMessage($"The municipality has 1 to {MaximumMunicipalityLength} characters.");
+			_ = RuleFor(card => card.Municipality).NotEmpty().MaximumLength(MaximumMunicipalityLength).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.MunicipalityLength, MaximumMunicipalityLength));
 			_ = AtMost(RuleFor(card => card.Sector), MaximumShortTextLength);
 			_ = AtMost(RuleFor(card => card.Number), MaximumShortTextLength);
 			_ = AtMost(RuleFor(card => card.Plate), MaximumPlateLength);
 			_ = RuleFor(card => card.ValidTo)
 				.Must((card, validTo) => card.ValidFrom is null || validTo is null || card.ValidFrom <= validTo)
-				.WithMessage("The card is valid to a day before it is valid from.");
+				.WithMessage(_ => ValidationTexts.CardDatesOrder);
 			AddListRules(card => card.Tolerances, nameof(ProfileCardSection.Tolerances));
 			AddListRules(card => card.Mailles, nameof(ProfileCardSection.Mailles));
 			AddListRules(card => card.Lims, nameof(ProfileCardSection.Lims));
@@ -295,8 +296,8 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 		/// <param name="name">The name of the list, for the messages.</param>
 		private void AddListRules(Expression<Func<ProfileCardSection, IEnumerable<string>>> list, string name)
 		{
-			_ = RuleFor(list).NotNull().Must(items => items is null || items.Count() <= MaximumListItems).WithMessage($"{name} has at most {MaximumListItems} items.");
-			_ = RuleForEach(list).NotNull().MaximumLength(MaximumShortTextLength).WithMessage($"An item of {name} has at most {MaximumShortTextLength} characters.");
+			_ = RuleFor(list).NotNull().Must(items => items is null || items.Count() <= MaximumListItems).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.ListAtMostItems, name, MaximumListItems));
+			_ = RuleForEach(list).NotNull().MaximumLength(MaximumShortTextLength).WithMessage(_ => ResourceTextFormatter.Format(ValidationTexts.ListItemAtMostCharacters, name, MaximumShortTextLength));
 		}
 		#endregion
 	}

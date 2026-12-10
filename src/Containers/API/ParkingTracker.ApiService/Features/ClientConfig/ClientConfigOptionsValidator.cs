@@ -23,7 +23,7 @@ public sealed class ClientConfigOptionsValidator : IValidateOptions<ClientConfig
 		var latestValid = TryParseVersion(options.LatestAppVersion, nameof(ClientConfigOptions.LatestAppVersion), failures, out var latest);
 		if (minimumValid && latestValid && minimum > latest)
 		{
-			failures.Add($"{ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.MinimumAppVersion)} must not be above {ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.LatestAppVersion)}.");
+			failures.Add($"{ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.MinimumAppVersion)} must not be above {ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.LatestAppVersion)}."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
@@ -41,7 +41,7 @@ public sealed class ClientConfigOptionsValidator : IValidateOptions<ClientConfig
 	{
 		if (!ClientConfigOptions.Modes.Contains(mode, StringComparer.Ordinal))
 		{
-			failures.Add($"{ClientConfigOptions.SectionName}:{key} must be one of {string.Join(", ", ClientConfigOptions.Modes)}.");
+			failures.Add($"{ClientConfigOptions.SectionName}:{key} must be one of {string.Join(", ", ClientConfigOptions.Modes)}."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 	}
 
@@ -62,7 +62,7 @@ public sealed class ClientConfigOptionsValidator : IValidateOptions<ClientConfig
 		}
 
 		version = new Version(0, 0, 0);
-		failures.Add($"{ClientConfigOptions.SectionName}:{key} must be a version of the form major.minor.build.");
+		failures.Add($"{ClientConfigOptions.SectionName}:{key} must be a version of the form major.minor.build."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		return false;
 	}
 	#endregion
