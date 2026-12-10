@@ -1934,9 +1934,11 @@ right language without a network.
 - **`Accept-Language`.** `LanguageHeaderHandler` adds the UI language to every request to our own API: the session,
   profile, preferences, parking data and client configuration clients. The upstream services get no header from it.
 - **The rules (`LanguageViewModel`).** Before a sign-in: the kept language, else the phone's. At the end of a sign-in,
-  and at start, on return to the front and when the network returns (through `ProfileSyncTrigger`): `GET /me/preferences`;
-  an account without a language receives the phone's, and a different language of the account replaces the phone's
-  (the server wins). A failure leaves the phone as it is. A change in the sheet is `PUT` first; only on success is it kept,
+  when the owner check of a start or refresh passes (`AccountViewModel`), and on return to the front and when the
+  network returns (through `ProfileSyncTrigger`): `GET /me/preferences`; an account without a language receives the
+  phone's, and a different language of the account replaces the phone's (the server wins). Like the profile sync, the
+  read waits until the signed-in account is verified as the phone's owner, so a session the API refuses is never ended
+  by it. A failure leaves the phone as it is. A change in the sheet is `PUT` first; only on success is it kept,
   applied and the page loaded again. Offline, or when the write fails, nothing changes and the sheet says why.
 - **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the three notification channels again (same
   ids, new names, which Android renames in place), shows the permanent notice again when the service runs, and plans the

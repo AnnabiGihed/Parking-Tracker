@@ -921,8 +921,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 
 	/// <summary>
 	/// Runs wherever the state of the account becomes known: a removal that the server's deletion left unfinished is finished, and a
-	/// signed-in account is compared with the one the data of the phone belongs to. The owner row is the source of truth, so nothing is
-	/// remembered between calls that the next call could not find out again.
+	/// signed-in account is compared with the one the data of the phone belongs to, and a verified owner starts the profile sync and
+	/// settles the language. The owner row is the source of truth, so nothing is remembered between calls that the next call could not find
+	/// out again.
 	/// </summary>
 	/// <param name="freshSignIn">Whether the account signed in a moment ago, as opposed to being read again.</param>
 	/// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -942,9 +943,18 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 			await VerifyOwnerAsync(Account, freshSignIn, cancellationToken).ConfigureAwait(false);
 		}
 
-		if (IsOwnerVerified)
+		if (!IsOwnerVerified)
 		{
-			sync.Request();
+			return;
+		}
+
+		sync.Request();
+		if (!freshSignIn)
+		{
+			// The language sync waits for the owner check, so a start or return that ran before it settles the language here, in the
+			// background so that the account check is neither slowed nor broken by it. A fresh sign-in settles it once the sign-in is known
+			// not to be undone (SignInAndCheckOwnerAsync).
+			language.RequestSync();
 		}
 	}
 

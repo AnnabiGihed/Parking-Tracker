@@ -1,8 +1,10 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
+using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Resources;
@@ -47,6 +49,11 @@ public sealed class LanguageViewModelTests
 	private readonly INetworkStatus network = Substitute.For<INetworkStatus>();
 
 	/// <summary>
+	/// The owner check, verified until a test says otherwise.
+	/// </summary>
+	private readonly OwnerVerification verification = new();
+
+	/// <summary>
 	/// Builds the view model over the substitutes, with a phone that offers only English unless a test says otherwise.
 	/// </summary>
 	/// <returns>The view model.</returns>
@@ -54,7 +61,8 @@ public sealed class LanguageViewModelTests
 	{
 		network.IsOnline.Returns(true);
 		locales.PreferredTags().Returns([]);
-		return new LanguageViewModel(store, client, applier, locales, network);
+		verification.Verify("owner-hash");
+		return new LanguageViewModel(store, client, applier, locales, network, verification, NullLogger<LanguageViewModel>.Instance);
 	}
 
 	/// <summary>
@@ -206,6 +214,38 @@ public sealed class LanguageViewModelTests
 	{
 		var viewModel = Create();
 		network.IsOnline.Returns(false);
+
+		await viewModel.SyncAsync();
+
+		await client.DidNotReceive().GetAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a sync started without waiting absorbs a failure of the server call, so that the caller is not broken by it.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RequestSync_ServerCallThrows_ShouldAbsorbTheFailure()
+	{
+		var viewModel = Create();
+		client.GetAsync(Arg.Any<CancellationToken>()).Returns<Task<Result<PreferencesDocument>>>(_ => throw new InvalidOperationException("transport failed"));
+
+		var act = () => viewModel.RequestSync(); // The failure is a synchronous throw, so the guard has run when RequestSync returns.
+
+		act.Should().NotThrow();
+		await client.Received(1).GetAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the server is not asked before the signed-in account is verified as the phone's owner, so that a session the server
+	/// refuses is not ended by the language sync.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Sync_OwnerNotVerified_ShouldNotCallTheServer()
+	{
+		var viewModel = Create();
+		verification.Clear();
 
 		await viewModel.SyncAsync();
 
@@ -382,17 +422,21 @@ public sealed class LanguageViewModelTests
 	[Fact]
 	public void Constructor_NullArguments_ShouldThrowArgumentNullException()
 	{
-		var noStore = () => new LanguageViewModel(null!, client, applier, locales, network); // null on purpose: proves the guard clause rejects it
-		var noClient = () => new LanguageViewModel(store, null!, applier, locales, network); // null on purpose: proves the guard clause rejects it
-		var noApplier = () => new LanguageViewModel(store, client, null!, locales, network); // null on purpose: proves the guard clause rejects it
-		var noLocales = () => new LanguageViewModel(store, client, applier, null!, network); // null on purpose: proves the guard clause rejects it
-		var noNetwork = () => new LanguageViewModel(store, client, applier, locales, null!); // null on purpose: proves the guard clause rejects it
+		var noStore = () => new LanguageViewModel(null!, client, applier, locales, network, verification, NullLogger<LanguageViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noClient = () => new LanguageViewModel(store, null!, applier, locales, network, verification, NullLogger<LanguageViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noApplier = () => new LanguageViewModel(store, client, null!, locales, network, verification, NullLogger<LanguageViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noLocales = () => new LanguageViewModel(store, client, applier, null!, network, verification, NullLogger<LanguageViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noNetwork = () => new LanguageViewModel(store, client, applier, locales, null!, verification, NullLogger<LanguageViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noVerification = () => new LanguageViewModel(store, client, applier, locales, network, null!, NullLogger<LanguageViewModel>.Instance); // null on purpose: proves the guard clause rejects it
+		var noLogger = () => new LanguageViewModel(store, client, applier, locales, network, verification, null!); // null on purpose: proves the guard clause rejects it
 
 		noStore.Should().Throw<ArgumentNullException>();
 		noClient.Should().Throw<ArgumentNullException>();
 		noApplier.Should().Throw<ArgumentNullException>();
 		noLocales.Should().Throw<ArgumentNullException>();
 		noNetwork.Should().Throw<ArgumentNullException>();
+		noVerification.Should().Throw<ArgumentNullException>();
+		noLogger.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

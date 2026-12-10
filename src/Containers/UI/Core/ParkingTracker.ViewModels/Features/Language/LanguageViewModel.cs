@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
+using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Resources;
@@ -21,7 +23,7 @@ namespace ParkingTracker.ViewModels.Features.Language;
 ///              page again, because the texts of the screens are read once when they are drawn. It drives the sheet through
 ///              <see cref="IDialogViewModel"/>, so this class never references Radzen.
 /// </summary>
-public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILanguageSync, IDisposable
+public sealed partial class LanguageViewModel : ViewModelBase, IDialogViewModel, ILanguageSync, IDisposable
 {
 	#region Static Instances
 	/// <summary>
@@ -57,42 +59,19 @@ public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILangua
 	private readonly INetworkStatus network;
 
 	/// <summary>
+	/// Whether the signed-in account is verified as the phone's owner, which the sync waits for.
+	/// </summary>
+	private readonly OwnerVerification verification;
+
+	/// <summary>
+	/// Records a failure of a sync that nobody waits for.
+	/// </summary>
+	private readonly ILogger<LanguageViewModel> logger;
+
+	/// <summary>
 	/// Lets one read or change run at a time, so that a change in the sheet and a sync cannot cross.
 	/// </summary>
 	private readonly SemaphoreSlim gate = new(1, 1);
-	#endregion
-
-	#region Constructors
-	/// <summary>
-	/// Initializes a new instance of the <see cref="LanguageViewModel"/> class.
-	/// </summary>
-	/// <param name="store">The copy of the language the phone keeps.</param>
-	/// <param name="client">The preferences endpoint of the account.</param>
-	/// <param name="applier">What the phone does when the language changes.</param>
-	/// <param name="locales">The languages of the phone.</param>
-	/// <param name="network">The connection status.</param>
-	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public LanguageViewModel(ILanguageStore store, IPreferencesClient client, ILanguageApplier applier, IPhoneLocales locales, INetworkStatus network)
-	{
-		ArgumentNullException.ThrowIfNull(store);
-		ArgumentNullException.ThrowIfNull(client);
-		ArgumentNullException.ThrowIfNull(applier);
-		ArgumentNullException.ThrowIfNull(locales);
-		ArgumentNullException.ThrowIfNull(network);
-		this.store = store;
-		this.client = client;
-		this.applier = applier;
-		this.locales = locales;
-		this.network = network;
-	}
-	#endregion
-
-	#region Events
-	/// <summary>
-	/// Occurs after a language was kept and applied by the phone, so that the shell loads the page again in it. It is not raised when
-	/// the language is only read at start.
-	/// </summary>
-	public event EventHandler? LanguageApplied;
 	#endregion
 
 	#region Properties
@@ -128,6 +107,45 @@ public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILangua
 	/// Gets the name of the language in use, for the row of the Account tab.
 	/// </summary>
 	public string CurrentName => NameOf(Current);
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="LanguageViewModel"/> class.
+	/// </summary>
+	/// <param name="store">The copy of the language the phone keeps.</param>
+	/// <param name="client">The preferences endpoint of the account.</param>
+	/// <param name="applier">What the phone does when the language changes.</param>
+	/// <param name="locales">The languages of the phone.</param>
+	/// <param name="network">The connection status.</param>
+	/// <param name="verification">Whether the signed-in account is verified as the phone's owner.</param>
+	/// <param name="logger">Records a failure of a sync that nobody waits for.</param>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public LanguageViewModel(ILanguageStore store, IPreferencesClient client, ILanguageApplier applier, IPhoneLocales locales, INetworkStatus network, OwnerVerification verification, ILogger<LanguageViewModel> logger)
+	{
+		ArgumentNullException.ThrowIfNull(store);
+		ArgumentNullException.ThrowIfNull(client);
+		ArgumentNullException.ThrowIfNull(applier);
+		ArgumentNullException.ThrowIfNull(locales);
+		ArgumentNullException.ThrowIfNull(network);
+		ArgumentNullException.ThrowIfNull(verification);
+		ArgumentNullException.ThrowIfNull(logger);
+		this.store = store;
+		this.client = client;
+		this.applier = applier;
+		this.locales = locales;
+		this.network = network;
+		this.verification = verification;
+		this.logger = logger;
+	}
+	#endregion
+
+	#region Events
+	/// <summary>
+	/// Occurs after a language was kept and applied by the phone, so that the shell loads the page again in it. It is not raised when
+	/// the language is only read at start.
+	/// </summary>
+	public event EventHandler? LanguageApplied;
 	#endregion
 
 	#region Public Methods
@@ -234,7 +252,7 @@ public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILangua
 	/// <inheritdoc />
 	public async Task SyncAsync(CancellationToken cancellationToken = default)
 	{
-		if (!network.IsOnline || !await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+		if (!network.IsOnline || !verification.IsVerified || !await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
 		{
 			return;
 		}
@@ -259,6 +277,9 @@ public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILangua
 			LanguageApplied?.Invoke(this, EventArgs.Empty);
 		}
 	}
+
+	/// <inheritdoc />
+	public void RequestSync() => _ = SyncInBackgroundAsync();
 	#endregion
 
 	#region IDisposable Implementation
@@ -270,6 +291,28 @@ public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILangua
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Runs <see cref="SyncAsync"/> for a caller that does not wait for it.
+	/// </summary>
+	/// <returns>A task that completes when the sync ended, whatever its outcome.</returns>
+	private async Task SyncInBackgroundAsync()
+	{
+		try
+		{
+			await SyncAsync(CancellationToken.None).ConfigureAwait(false);
+		}
+		catch (ObjectDisposedException)
+		{
+			// The page was loaded again during the call and this view model went with it; the new page settles the language itself.
+		}
+		catch (Exception problem)
+		{
+			// Background boundary: nobody awaits this task, and the next start, return to the front or return of the network settles the
+			// language again, so the failure is recorded and the caller goes on.
+			LogBackgroundSyncFailed(logger, problem);
+		}
+	}
+
 	/// <summary>
 	/// Writes a language to the server and, when it was stored, keeps and applies it.
 	/// </summary>
@@ -374,5 +417,15 @@ public sealed class LanguageViewModel : ViewModelBase, IDialogViewModel, ILangua
 	{
 		return string.Equals(code, AccountErrors.NetworkCode, StringComparison.Ordinal) ? LanguageTexts.OfflineReason : LanguageTexts.SaveFailed;
 	}
+	#endregion
+
+	#region Logging
+	/// <summary>
+	/// Records that a sync nobody waits for failed.
+	/// </summary>
+	/// <param name="logger">The logger of the view model.</param>
+	/// <param name="problem">What went wrong.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "Settling the language with the account failed; the next start or return to the front tries again")]
+	private static partial void LogBackgroundSyncFailed(ILogger logger, Exception problem);
 	#endregion
 }

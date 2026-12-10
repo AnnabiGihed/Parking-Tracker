@@ -141,6 +141,35 @@ public sealed class AccountViewModelTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that a refresh that verifies the owner settles the language, since the language sync of a start waits for that check.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshStateAsync_OwnerVerified_ShouldSettleTheLanguage()
+	{
+		var account = Create(signedIn: true);
+
+		await account.RefreshStateAsync();
+
+		account.IsOwnerVerified.Should().BeTrue();
+		ui.LanguageSync.Received(1).RequestSync();
+	}
+
+	/// <summary>
+	/// Verifies that a refresh while signed out leaves the language as it is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshStateAsync_SignedOut_ShouldNotSettleTheLanguage()
+	{
+		var account = Create(signedIn: false);
+
+		await account.RefreshStateAsync();
+
+		ui.LanguageSync.DidNotReceive().RequestSync();
+	}
+
+	/// <summary>
 	/// Verifies that refreshing while signed out does not call the API.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
