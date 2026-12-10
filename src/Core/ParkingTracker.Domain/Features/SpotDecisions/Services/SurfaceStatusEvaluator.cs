@@ -58,7 +58,7 @@ public static class SurfaceStatusEvaluator
 			rules?.TryGetValue(surface.ZoneCode, out rule);
 		}
 
-		var color = ZoneNames.Of(surface.ColourCode) ?? "unknown";
+		var color = ZoneNames.Of(surface.ColourCode) ?? "unknown"; // not-user-text: key of the colour for styling and parity data
 		SurfaceStatus Make(SurfaceKind kind) => new(surface, rule, color, kind, null, []);
 		var type = ZoneClassifier.Classify(surface.ColourCode, rule);
 		switch (type)

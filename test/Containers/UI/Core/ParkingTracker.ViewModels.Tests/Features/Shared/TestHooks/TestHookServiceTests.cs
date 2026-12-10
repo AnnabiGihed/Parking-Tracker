@@ -12,9 +12,12 @@ using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
+using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using Pivot.Framework.Domain.Shared;
@@ -140,13 +143,13 @@ public sealed class TestHookServiceTests
 	public async Task DecideAsync_Decision_ShouldReturnItsPlainFields()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(new SpotDecision(Verdict.Pay, "Paid here.", ["Roadworks"], "1 EUR/h", null, null));
+		ui.AnswerChecks(new SpotDecision(Verdict.Pay, DecisionReason.Of(ReasonCode.NoCard), [DecisionReason.Of(ReasonCode.PaidParking)], new ParkingRule(ZoneType.Payable, null, new HashSet<DayOfWeek> { DayOfWeek.Monday }, "09:00:00", "21:00:00", false, 1m, null, null, null), null, null));
 		var hooks = Create(ui);
 
 		var answer = await hooks.DecideAsync(50.8, 4.3, 5);
 
-		answer.Should().Be(answer with { Status = "pay", Title = "PAY", Detail = "Paid here.", Tariff = "1 EUR/h" });
-		answer.Notes.Should().Equal("Roadworks");
+		answer.Should().Be(answer with { Status = "pay", Title = "PAY", Detail = "Add your residents' parking card first (Menu > Account > Parking card).", Tariff = "€1,00/h · Mon 09:00–21:00" });
+		answer.Notes.Should().Equal("paid parking");
 		await ui.Sender.Received(1).Send(Arg.Is<DecideSpotQuery>(q => Math.Abs((q.AccuracyMeters ?? 0) - 5) < 0.001 && Math.Abs(q.Latitude - 50.8) < 0.001), Arg.Any<CancellationToken>());
 	}
 
@@ -265,7 +268,7 @@ public sealed class TestHookServiceTests
 
 		started.Should().BeTrue();
 		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(1), 1));
-		_ = ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 1 && plan[0].Id == ParkingTimer.EndId), Arg.Any<CancellationToken>());
+		_ = ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 1 && plan[0].Id == ParkingTimer.EndId), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -310,7 +313,7 @@ public sealed class TestHookServiceTests
 	public async Task ScreenState_FixWhileFollowing_ShouldReportPositionAgeAndAnswer()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var hooks = Create(ui);
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow(accuracy: 5));
@@ -321,7 +324,7 @@ public sealed class TestHookServiceTests
 		state.Tracking.Should().BeTrue();
 		state.Me.Should().Be(new MyPositionAnswer(UiFixture.Here.Latitude, UiFixture.Here.Longitude, 5, 2));
 		state.Title.Should().Be(ui.Spot.Status.Title);
-		state.Sub.Should().Be("Paid here.");
+		state.Sub.Should().Be("The street list of your sector is not available.");
 		state.Busy.Should().BeFalse();
 	}
 
@@ -340,7 +343,7 @@ public sealed class TestHookServiceTests
 		ui.RaiseFix(ui.FixNow());
 
 		hooks.ScreenState().Busy.Should().BeTrue();
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "x")));
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable))));
 	}
 	#endregion
 

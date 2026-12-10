@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
 using Pivot.Framework.Application.Abstractions.Messaging;
@@ -334,15 +335,15 @@ public sealed class SpotChecker : IDisposable
 	/// <summary>
 	/// Shows "can't verify" and invalidates every running check, so that a check finishing later does not replace it with a stale answer.
 	/// </summary>
-	/// <param name="detail">Why the place cannot be verified.</param>
+	/// <param name="reason">Why the place cannot be verified.</param>
 	/// <param name="source">Whether the place is the user's position or a pin.</param>
-	public void ShowCantVerify(string detail, CheckSource source)
+	public void ShowCantVerify(DecisionReason reason, CheckSource source)
 	{
 		lock (gate)
 		{
 			Interlocked.Increment(ref checkSequence);
 			isChecking = false;
-			Apply(SpotDecision.CantVerify(detail), source, null);
+			Apply(SpotDecision.CantVerify(reason), source, null);
 		}
 
 		changed();
@@ -356,7 +357,7 @@ public sealed class SpotChecker : IDisposable
 	public void ShowUnexpectedFailure(Exception exception, CheckSource source)
 	{
 		ArgumentNullException.ThrowIfNull(exception);
-		ShowCantVerify($"Unexpected error: {exception.Message}", source);
+		ShowCantVerify(DecisionReason.Of(ReasonCode.UnexpectedError), source);
 	}
 
 	/// <summary>
@@ -412,7 +413,7 @@ public sealed class SpotChecker : IDisposable
 	private async Task<SpotDecision> DecideAsync(GeoPoint point, double? accuracyMetres)
 	{
 		var result = await sender.Send(new DecideSpotQuery(point.Latitude, point.Longitude, accuracyMetres), LifetimeToken).ConfigureAwait(false);
-		return result.IsSuccess ? result.Value : SpotDecision.CantVerify($"Unexpected error: {result.Error.Message}");
+		return result.IsSuccess ? result.Value : SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.UnexpectedError));
 	}
 
 	/// <summary>

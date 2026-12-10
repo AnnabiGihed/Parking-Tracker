@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Car;
@@ -166,7 +167,7 @@ public sealed class CarViewModelTimerTests
 		var expected = new ParkingTimer(UiFixture.Start.AddMinutes(120), 120);
 		ui.Car.Timer.Should().Be(expected);
 		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
-		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
 		await ui.Settings.Received(1).SaveTimerAsync(expected);
 		ui.Toast.Message.Should().Be("Timer set: 2 h");
 	}
@@ -214,7 +215,7 @@ public sealed class CarViewModelTimerTests
 	public async Task StartTimer_InexactAlarms_ShouldRunAndOpenTheExactAlarmSettings()
 	{
 		using var ui = new UiFixture();
-		ui.Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<TimerReminder>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Inexact);
+		ui.Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Inexact);
 
 		var started = await ui.Car.StartTimerAsync();
 
@@ -378,7 +379,7 @@ public sealed class CarViewModelTimerTests
 		ui.Car.Timer.Should().Be(timer);
 		await ui.Settings.Received(1).SaveCarAsync(Arg.Is<ParkedCar>(car => car.Point == UiFixture.Here));
 		await ui.Settings.Received(1).SaveTimerAsync(timer!);
-		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
 		ui.Toast.IsVisible.Should().BeFalse();
 		ui.Toast.Message.Should().Be("Car cleared and timer stopped.");
 		await ui.Notifier.Received(1).RequestPermissionAsync(Arg.Any<CancellationToken>());
@@ -442,7 +443,7 @@ public sealed class CarViewModelTimerTests
 		await ui.Car.LoadAsync();
 		await ui.Car.ForgetAsync();
 		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(new GeoPoint(50.9, 4.4));
 		await ui.Car.SaveHereAsync();
 		ui.Settings.ClearReceivedCalls();
@@ -721,7 +722,7 @@ public sealed class CarViewModelTimerTests
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
 		var rule = new ParkingRule(ZoneType.Payable, "rule", new HashSet<DayOfWeek>(), null, null, false, null, null, maximumStay, null);
-		return SpotDecision.Create(Verdict.Pay, "Paid.", new ZoneReading(surface, rule, null));
+		return SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, rule, null));
 	}
 	#endregion
 }

@@ -33,7 +33,7 @@ public sealed class ReferenceDataReaderTests
 		municipality.Kind.Should().Be(MunicipalityKind.Whole);
 		municipality.Prefixes.Should().BeEmpty();
 		municipality.Lims.Should().BeEmpty();
-		municipality.Note.Should().BeNull();
+		municipality.NoteKey.Should().BeNull();
 	}
 
 	/// <summary>

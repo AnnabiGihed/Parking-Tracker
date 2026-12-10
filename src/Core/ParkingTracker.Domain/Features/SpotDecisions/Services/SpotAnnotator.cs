@@ -5,6 +5,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
@@ -83,7 +84,7 @@ public static class SpotAnnotator
 		if (spaces.IsFailure)
 		{
 			var onlyZone = new ZoneReading(zone.Surface, null, null);
-			return new DecisionStep.Decided(SpotDecision.CantVerify($"Could not check reserved parking spaces ({spaces.Error.Message}).", onlyZone));
+			return new DecisionStep.Decided(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.ReservedSpacesUnreachable), onlyZone));
 		}
 
 		var accuracy = question.AccuracyMetres;
@@ -100,7 +101,7 @@ public static class SpotAnnotator
 			return new DecisionStep.Decided(decision with
 			{
 				Verdict = Verdict.Reserved,
-				Detail = $"{(string.IsNullOrEmpty(first.Label) ? "Reserved space" : first.Label)}: you can't park here, whatever your card. {decision.Detail}",
+				Reason = DecisionReason.Of(ReasonCode.ReservedSpace, ReasonArgument.Reservation(first.ReservationType), ReasonArgument.Nested(decision.Reason)),
 				ReservedSpace = first,
 				Notes = [],
 			});
@@ -110,7 +111,7 @@ public static class SpotAnnotator
 		var current = decision;
 		if (near.FirstOrDefault(entry => entry.Space.IsTimeLimited && entry.Metres <= OnSpaceMetres) is { Space: not null } timed)
 		{
-			notes.Insert(0, $"{timed.Space.Label}: parking time is limited here, your card doesn't extend it.");
+			notes.Insert(0, DecisionReason.Of(ReasonCode.TimeLimitedSpace, ReasonArgument.Reservation(timed.Space.ReservationType)));
 			current = decision.Verdict == Verdict.Free ? decision with { Verdict = Verdict.TimeLimited } : decision;
 		}
 
@@ -122,13 +123,13 @@ public static class SpotAnnotator
 	/// </summary>
 	/// <param name="near">Reserved spaces within range, with their distance in metres.</param>
 	/// <returns>The notes, one per kind of reserved space.</returns>
-	private static List<string> SpaceNotes(List<(ReservedSpace Space, double Metres)> near)
+	private static List<DecisionReason> SpaceNotes(List<(ReservedSpace Space, double Metres)> near)
 	{
 		return near
 			.Where(entry => entry.Space.IsReserved && !entry.Space.IsTimeLimited)
 			.GroupBy(entry => entry.Space.ReservationType)
 			.Select(group => group.Last())
-			.Select(entry => $"⚠️ {entry.Space.Label} {JsText.Round(entry.Metres)} m away — don't park on it.")
+			.Select(entry => DecisionReason.Of(ReasonCode.ReservedSpaceNearby, ReasonArgument.Reservation(entry.Space.ReservationType), ReasonArgument.Metres(JsText.Round(entry.Metres))))
 			.ToList();
 	}
 
@@ -140,36 +141,34 @@ public static class SpotAnnotator
 	/// <param name="notes">Notes gathered so far for the decision.</param>
 	/// <param name="works">Roadworks and events found in the area, or the failure.</param>
 	/// <returns>The next step.</returns>
-	private static DecisionStep.Decided OnWorks(SpotQuestion question, SpotDecision decision, List<string> notes, Result<IReadOnlyList<WorkItem>> works)
+	private static DecisionStep.Decided OnWorks(SpotQuestion question, SpotDecision decision, List<DecisionReason> notes, Result<IReadOnlyList<WorkItem>> works)
 	{
 		if (works.IsSuccess)
 		{
 			foreach (var item in works.Value.Where(item => item.IsAt(question.Point)))
 			{
-				var place = string.IsNullOrEmpty(item.Where) ? string.Empty : " — " + item.Where;
-				var until = string.IsNullOrEmpty(item.To) ? string.Empty : $" (until {JsText.FormatDate(item.To)})";
-				notes.Add($"🚧 {item.Title}{place}{until}. Parking may be forbidden: check the signs.");
+				notes.Add(DecisionReason.Of(ReasonCode.Roadworks, ReasonArgument.Raw(item.Title), WorksPlace(item), WorksEnd(item)));
 			}
 		}
 		else
 		{
-			notes.Add($"Could not check roadworks ({works.Error.Message}).");
+			notes.Add(DecisionReason.Of(ReasonCode.RoadworksUnreachable));
 		}
 
 		var zone = decision.Zone!;
 		if (!string.IsNullOrEmpty(zone.RuleError))
 		{
-			notes.Add($"Could not check the paid hours ({zone.RuleError}): the app assumes they apply.");
+			notes.Add(DecisionReason.Of(ReasonCode.PaidHoursUnreachable));
 		}
 
 		var result = decision;
 		if (zone.Rule is { } rule && zone.Surface.ColourCode != 0)
 		{
-			result = decision with { Tariff = TariffText.Describe(rule) };
+			result = decision with { TariffRule = rule };
 			if (NeedsPaying(result.Verdict) && !PaidHoursCalculator.IsPaidAt(rule, question.Now))
 			{
-				notes.Insert(0, $"During paid hours: {result.Detail}");
-				result = result with { Verdict = Verdict.FreeNow, Detail = FreeNowDetail(rule, question.Now) };
+				notes.Insert(0, DecisionReason.Of(ReasonCode.DuringPaidHours, ReasonArgument.Nested(result.Reason)));
+				result = result with { Verdict = Verdict.FreeNow, Reason = FreeNowReason(rule, question.Now) };
 			}
 		}
 
@@ -187,17 +186,46 @@ public static class SpotAnnotator
 	}
 
 	/// <summary>
-	/// Builds the detail shown when parking is free right now but paid later.
+	/// Builds the place part of the roadworks note.
+	/// </summary>
+	/// <param name="item">The roadworks.</param>
+	/// <returns>The place as a part of the sentence, or an empty text when the place is not known.</returns>
+	private static ReasonArgument WorksPlace(WorkItem item)
+	{
+		return string.IsNullOrEmpty(item.Where)
+			? ReasonArgument.Raw(string.Empty)
+			: ReasonArgument.Nested(DecisionReason.Of(ReasonCode.RoadworksPlace, ReasonArgument.Raw(item.Where)));
+	}
+
+	/// <summary>
+	/// Builds the end part of the roadworks note.
+	/// </summary>
+	/// <param name="item">The roadworks.</param>
+	/// <returns>The end date as a part of the sentence, or an empty text when it is not known.</returns>
+	private static ReasonArgument WorksEnd(WorkItem item)
+	{
+		return string.IsNullOrEmpty(item.To)
+			? ReasonArgument.Raw(string.Empty)
+			: ReasonArgument.Nested(DecisionReason.Of(ReasonCode.RoadworksUntil, ReasonArgument.Date(item.To)));
+	}
+
+	/// <summary>
+	/// Builds the reason shown when parking is free right now but paid later.
 	/// </summary>
 	/// <param name="rule">The parking rule.</param>
 	/// <param name="now">The current moment.</param>
-	/// <returns>The detail text.</returns>
-	private static string FreeNowDetail(ParkingRule rule, DateTimeOffset now)
+	/// <returns>The reason.</returns>
+	private static DecisionReason FreeNowReason(ParkingRule rule, DateTimeOffset now)
 	{
 		var next = PaidHoursCalculator.NextPaid(rule, now);
 		var holiday = BelgianHolidays.IsHoliday(BrusselsTime.At(now).Date) && !rule.PaidOnHolidays;
-		var what = rule.Type == ZoneType.Disk ? "the parking disc" : "paid parking";
-		return $"No need to pay right now: here, {what} applies {TariffText.Schedule(rule)}{(holiday ? " (not on public holidays)" : string.Empty)}.{(next is null ? string.Empty : $" It starts again {next}.")}";
+		var what = DecisionReason.Of(rule.Type == ZoneType.Disk ? ReasonCode.TheParkingDisc : ReasonCode.PaidParking);
+		return DecisionReason.Of(
+			ReasonCode.NoNeedToPay,
+			ReasonArgument.Nested(what),
+			ReasonArgument.Rule(rule),
+			holiday ? ReasonArgument.Nested(DecisionReason.Of(ReasonCode.NotOnHolidays)) : ReasonArgument.Raw(string.Empty),
+			next is null ? ReasonArgument.Raw(string.Empty) : ReasonArgument.Nested(DecisionReason.Of(ReasonCode.StartsAgain, ReasonArgument.Moment(next))));
 	}
 	#endregion
 }

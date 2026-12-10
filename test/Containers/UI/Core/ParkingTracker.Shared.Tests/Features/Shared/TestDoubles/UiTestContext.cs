@@ -30,6 +30,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
@@ -95,7 +96,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(ReferenceData);
 		Services.AddSingleton(Network);
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
-		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<TimerReminder>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
+		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		Settings.GetAlertsEnabledAsync().Returns(true);
 		Google.IsAvailable.Returns(false);
 		Services.AddSingleton(Google);
@@ -325,12 +326,12 @@ public abstract class UiTestContext : BunitContext
 	/// Builds a decision for a spot that is in a zone.
 	/// </summary>
 	/// <param name="verdict">The verdict of the decision.</param>
-	/// <param name="detail">The explanation.</param>
+	/// <param name="reason">The explanation; the unavailable street list when omitted.</param>
 	/// <returns>The decision.</returns>
-	protected static SpotDecision InZone(Verdict verdict, string detail = "detail")
+	protected static SpotDecision InZone(Verdict verdict, DecisionReason? reason = null)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		return SpotDecision.Create(verdict, detail, new ZoneReading(surface, null, null));
+		return SpotDecision.Create(verdict, reason ?? DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, null, null));
 	}
 	#endregion
 

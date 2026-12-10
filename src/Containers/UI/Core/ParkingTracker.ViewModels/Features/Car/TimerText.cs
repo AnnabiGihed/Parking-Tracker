@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Resources;
@@ -85,7 +86,7 @@ public static class TimerText
 		ArgumentNullException.ThrowIfNull(localZone);
 		return timer.Remaining(now) > TimeSpan.Zero
 			? string.Format(CultureInfo.InvariantCulture, EndsAtFormat, ClockText.ShortTime(TimeZoneInfo.ConvertTime(timer.End, localZone)))
-			: ParkingTimer.EndText;
+			: TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture);
 	}
 
 	/// <summary>

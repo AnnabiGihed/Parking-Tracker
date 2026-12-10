@@ -373,6 +373,16 @@ async function main() {
   check('The Car tab is in English before the language changes', (await carAreaLabel()) === 'Car');
   check('Choosing Dutch loads the page again with lang nl', !!(await setLanguage('nl')));
   check('The Car tab shows Dutch', (await carAreaLabel()) === 'Auto');
+  // ADR-0044, step 5: the spot answer is written in the language of the phone. The emulator GPS is at Avenue Louise 216, which answers
+  // FREE in English; the Dutch texts are those of DecisionTexts.nl.resx (Banner_Free and InFrontCovered). The street name is left out of the
+  // check because the Dutch name of a street comes from the data. The app checks the position again every 30 s, so the answer is awaited
+  // while fixes are sent, and a timeout of a live source is given the same time to pass.
+  geo(HOME);
+  const dutchAnswerText = `(() => { const t = document.querySelector('.hero-title')?.innerText; return t && /^Gratis met je kaart/.test(t) ? t + ' | ' + (document.querySelector('.hero-sub')?.innerText || '') : null; })()`;
+  const dutchAnswer = await waitFor(dutchAnswerText, 90000, () => geo(HOME), 2000);
+  report.dutchScreen = dutchAnswer || (await evaluate(`(document.querySelector('.hero-title')?.innerText || '') + ' | ' + (document.querySelector('.hero-sub')?.innerText || '')`));
+  check('The spot answer title is Dutch', !!dutchAnswer, report.dutchScreen);
+  check('The spot answer detail is Dutch', !!dutchAnswer && /Je kaart dekt deze kant van de straat\./.test(dutchAnswer) && !/Your card covers/.test(dutchAnswer), report.dutchScreen);
   const dutchChannel = await waitForNotification(/mName=Parkeermeldingen/, 20000);
   check('The notification channels carry their Dutch names', !!dutchChannel, dutchChannel || 'channel name not found in dumpsys notification');
   screenshot('language-nl');

@@ -15,6 +15,20 @@
                       StronglyTypedNamespace="ParkingTracker.Application.Resources"
                       StronglyTypedClassName="CarTexts"
                       PublicClass="true" />
+    <!-- The sentences of the spot answer: the Domain gives codes and arguments, and DecisionTextFormatter writes them from these files. -->
+    <EmbeddedResource Update="Resources\DecisionTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)DecisionTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="DecisionTexts"
+                      PublicClass="true" />
+    <!-- The parking timer reminders, written by TimerTextFormatter when a reminder is scheduled. -->
+    <EmbeddedResource Update="Resources\TimerTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)TimerTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="TimerTexts"
+                      PublicClass="true" />
   </ItemGroup>
 
   <ItemGroup>

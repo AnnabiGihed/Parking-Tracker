@@ -12,6 +12,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Places;
@@ -106,7 +107,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	private static SpotDecision InZone(Verdict verdict)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		return SpotDecision.Create(verdict, "detail", new ZoneReading(surface, null, null));
+		return SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, null, null));
 	}
 
 	/// <summary>
@@ -258,11 +259,11 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	[Fact]
 	public void From_CantVerify_ShouldOfferARetryWithTheDetail()
 	{
-		var chip = PlaceVerdict.From(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		var chip = PlaceVerdict.From(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 
 		chip.Text.Should().Be("Retry");
 		chip.Tone.Should().Be("unknown");
-		chip.Reason.Should().Be(SpotDecision.OfflineDetail);
+		chip.Reason.Should().Be("No internet connection. The app only answers with live data.");
 		chip.IsAction.Should().BeTrue();
 	}
 
@@ -286,7 +287,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	[Fact]
 	public void From_PayWithoutZone_ShouldReadPayWithTheReasonOfTheCard()
 	{
-		var chip = PlaceVerdict.From(SpotDecision.Create(Verdict.Pay, "Your card expired on 01/01/2026."));
+		var chip = PlaceVerdict.From(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.CardExpired, ReasonArgument.Date("2026-01-01"))));
 
 		chip.Text.Should().Be("Pay");
 		chip.Tone.Should().Be("pay");
@@ -414,7 +415,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_OffStreetWithASpot_ShouldShowTheSpot()
 	{
 		var place = Place(1, PlaceKind.Home);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		AnswerSpots(Spot(119.6));
 		var verdicts = Create();
 
@@ -474,7 +475,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_ExpiredCard_ShouldStayPayWithItsReasonAndNotSearch()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.Create(Verdict.Pay, "Your card expired on 01/01/2026."));
+		Answer(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.CardExpired, ReasonArgument.Date("2026-01-01"))));
 		var verdicts = Create();
 
 		await verdicts.RefreshAsync([place]);
@@ -489,16 +490,17 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	/// Verifies that a place that cannot be verified, for example without a card or a network, shows "Retry" with the reason and
 	/// does not search.
 	/// </summary>
-	/// <param name="detail">The reason of the "can't verify".</param>
+	/// <param name="code">The reason of the "can't verify".</param>
+	/// <param name="detail">The English text of the reason.</param>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Theory]
-	[InlineData(SpotDecision.OfflineDetail)]
-	[InlineData("Add your residents' parking card first (Menu > Account > Parking card).")]
-	[InlineData("Could not reach parking.brussels (timeout).")]
-	public async Task Refresh_CantVerify_ShouldShowRetryAndNotSearch(string detail)
+	[InlineData(ReasonCode.Offline, "No internet connection. The app only answers with live data.")]
+	[InlineData(ReasonCode.NoCard, "Add your residents' parking card first (Menu > Account > Parking card).")]
+	[InlineData(ReasonCode.SourceUnreachable, "Could not reach parking.brussels.")]
+	public async Task Refresh_CantVerify_ShouldShowRetryAndNotSearch(ReasonCode code, string detail)
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(detail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(code)));
 		var verdicts = Create();
 
 		await verdicts.RefreshAsync([place]);
@@ -518,7 +520,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_SearchFails_ShouldShowRetryAndLogWithoutPersonalData()
 	{
 		var place = Place(1, PlaceKind.Home);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Spots.Failed", "boom")));
 		var log = new CapturingLogger<PlaceVerdictsViewModel>();
 
@@ -542,7 +544,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_SearchUnavailable_ShouldShowRetryWithTheReasonAndNotCacheOrLog()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(SpotSearchErrors.Unavailable("The street list could not be checked.")));
 		var log = new CapturingLogger<PlaceVerdictsViewModel>();
 		var verdicts = Create(log);
@@ -566,7 +568,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_SearchThrows_ShouldShowRetryAndLogTheException()
 	{
 		var place = Place(1, PlaceKind.Work);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns<Result<IReadOnlyList<FreeSpot>>>(_ => throw new InvalidOperationException("network"));
 		var log = new CapturingLogger<PlaceVerdictsViewModel>();
 		var verdicts = Create(log);
@@ -587,7 +589,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Retry_PlaceWithNoSpot_ShouldSearchAgain()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
 		AnswerSpots(Spot(60));
@@ -707,7 +709,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_CantVerify_ShouldNotBeCached()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify("offline"));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable)));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
 
@@ -724,7 +726,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_NearbySpot_ShouldBeCached()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		AnswerSpots(Spot(80));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
@@ -744,7 +746,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_NoSpot_ShouldBeCachedForTwoMinutes()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
 
@@ -764,7 +766,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Refresh_SearchFailed_ShouldNotBeCached()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Spots.Failed", "boom")));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
@@ -880,7 +882,7 @@ public sealed class PlaceVerdictsViewModelTests : IDisposable
 	public async Task Retry_PlaceWithAProblem_ShouldDecideAgain()
 	{
 		var place = Place(1);
-		Answer(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		Answer(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 		var verdicts = Create();
 		await verdicts.RefreshAsync([place]);
 		Answer(InZone(Verdict.Free));

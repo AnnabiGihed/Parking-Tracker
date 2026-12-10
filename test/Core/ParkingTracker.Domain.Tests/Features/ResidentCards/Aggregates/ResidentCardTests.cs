@@ -30,7 +30,7 @@ public sealed class ResidentCardTests
 	/// <summary>
 	/// A municipality whose card is valid everywhere in it.
 	/// </summary>
-	private static readonly Municipality Whole = new("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "No sectors.");
+	private static readonly Municipality Whole = new("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "Etterbeek");
 
 	/// <summary>
 	/// A period that is valid in 2026.

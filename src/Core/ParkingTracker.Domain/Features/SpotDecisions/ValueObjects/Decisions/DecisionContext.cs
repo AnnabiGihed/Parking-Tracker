@@ -2,6 +2,7 @@ using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.Services;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 
 namespace ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 
@@ -34,9 +35,9 @@ public sealed record DecisionContext(ParkingCard? Card, Municipality Municipalit
 	public IReadOnlySet<string> Lims { get; } = new HashSet<string>(Card?.Lims ?? [], StringComparer.Ordinal);
 
 	/// <summary>
-	/// Gets the sentence that explains why the street lists cannot be used, or <see langword="null"/> when they can (or when
+	/// Gets the reason why the street lists cannot be used, or <see langword="null"/> when they can (or when
 	/// the municipality has no street lists).
 	/// </summary>
-	public string? ListProblem => Sector is null ? null : OfficialList?.Problem;
+	public DecisionReason? ListProblem => Sector is null ? null : OfficialList?.Problem;
 	#endregion
 }

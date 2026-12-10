@@ -5,6 +5,7 @@ using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
@@ -47,7 +48,7 @@ public sealed class PlacesViewModelTests
 	public async Task Show_PlaceSet_ShouldShowItOnTheMap()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var (model, store) = Arrange(ui);
 		store.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place")]);
 		await model.LoadAsync();

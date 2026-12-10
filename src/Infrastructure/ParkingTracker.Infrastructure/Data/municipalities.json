@@ -46,7 +46,7 @@
   "nameNl": "Etterbeek",
   "mu": "ETTERBEEK",
   "kind": "whole",
-  "note": "Etterbeek has no sectors: the residents' card is valid in the green zones of the whole municipality. Border streets with neighbouring municipalities need a specific card."
+  "noteKey": "Etterbeek"
  },
  {
   "id": "evere",
@@ -140,7 +140,7 @@
   "nameNl": "Sint-Joost-ten-Node",
   "mu": "SAINT-JOSSE-TEN-NOODE",
   "kind": "unknown",
-  "note": "Saint-Josse does not publish where its residents' card is valid, so the app can tell you the zone rules but not whether your card covers the spot."
+  "noteKey": "SaintJosse"
  },
  {
   "id": "schaerbeek",
@@ -158,7 +158,7 @@
   "nameNl": "Ukkel",
   "mu": "UCCLE",
   "kind": "unknown",
-  "note": "Uccle's card is valid only in the green and blue zones of the sector assigned to your address, but Uccle does not publish the sector boundaries. The app tells you the zone rules; check your sector on your card."
+  "noteKey": "Uccle"
  },
  {
   "id": "watermael",
@@ -179,7 +179,7 @@
   "nameNl": "Sint-Lambrechts-Woluwe",
   "mu": "WOLUWE-SAINT-LAMBERT",
   "kind": "wsl",
-  "note": "Woluwe-Saint-Lambert's card is valid in all blue zones of the municipality, but in green and grey zones only in the neighbourhood printed on your card, whose boundaries are not published."
+  "noteKey": "WolSaintLambert"
  },
  {
   "id": "woluwe-pierre",

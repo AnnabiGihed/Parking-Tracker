@@ -1,5 +1,6 @@
 using System.Globalization;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 
 namespace ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 
@@ -13,14 +14,14 @@ namespace ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 /// <param name="CheckedAt">When the check was made.</param>
 /// <param name="Document">The address of the changed document, for <see cref="OfficialListState.Changed"/>.</param>
 /// <param name="DocumentDate">The <c>Last-Modified</c> value the City sent for the changed document, or <see langword="null"/>.</param>
-/// <param name="Why">Why the check failed, for <see cref="OfficialListState.Unverified"/>.</param>
+/// <param name="Why">Why the check failed, for <see cref="OfficialListState.Unverified"/>; it is for the log and never shown to the user.</param>
 public sealed record OfficialListStatus(OfficialListState State, DateTimeOffset CheckedAt, string? Document, string? DocumentDate, string? Why)
 {
 	#region Constants
 	/// <summary>
-	/// The reason given when the City answers a document request with something that is not a PDF.
+	/// The reason, for the log, given when the City answers a document request with something that is not a PDF.
 	/// </summary>
-	public const string NotAPdfReason = "the City sent something that is not the PDF";
+	public const string NotAPdfReason = "the City sent something that is not the PDF"; // not-user-text: cause for the log
 
 	/// <summary>
 	/// How long an unchanged result is trusted.
@@ -35,13 +36,15 @@ public sealed record OfficialListStatus(OfficialListState State, DateTimeOffset 
 
 	#region Properties
 	/// <summary>
-	/// Gets the sentence that explains why the street lists cannot be used, or <see langword="null"/> when the documents are unchanged.
+	/// Gets the reason why the street lists cannot be used, or <see langword="null"/> when the documents are unchanged. The cause of a
+	/// failed check (<see cref="Why"/>) is not part of it.
 	/// </summary>
-	public string? Problem => State switch
+	public DecisionReason? Problem => State switch
 	{
 		OfficialListState.Ok => null,
-		OfficialListState.Changed => $"The City of Brussels changed its official sector document{(string.IsNullOrEmpty(DocumentDate) ? string.Empty : " on " + DocumentDate)}. This app's street list may be outdated: update the app before relying on it.",
-		_ => $"Could not confirm that the City's official sector list is unchanged ({(string.IsNullOrEmpty(Why) ? "not checked yet" : Why)}).",
+		OfficialListState.Changed when string.IsNullOrEmpty(DocumentDate) => DecisionReason.Of(ReasonCode.OfficialListChanged),
+		OfficialListState.Changed => DecisionReason.Of(ReasonCode.OfficialListChangedOn, ReasonArgument.Raw(DocumentDate)),
+		_ => DecisionReason.Of(ReasonCode.OfficialListUnverified),
 	};
 	#endregion
 

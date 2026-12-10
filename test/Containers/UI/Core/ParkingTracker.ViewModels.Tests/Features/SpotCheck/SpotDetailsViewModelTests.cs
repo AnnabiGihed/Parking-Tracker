@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
@@ -28,7 +29,7 @@ public sealed class SpotDetailsViewModelTests
 	private static async Task ShowAnAnswerAsync(UiFixture ui)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		var decision = SpotDecision.Create(Verdict.Free, "detail", new ZoneReading(surface, null, null));
+		var decision = SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, null, null));
 		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(decision));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here).ConfigureAwait(false);
 	}
@@ -85,7 +86,7 @@ public sealed class SpotDetailsViewModelTests
 		var check = ui.Spot.HandleMapClickAsync(new GeoPoint(50.83, 4.36));
 
 		details.IsOpen.Should().BeFalse();
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, "detail")));
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable))));
 		await check;
 	}
 	#endregion

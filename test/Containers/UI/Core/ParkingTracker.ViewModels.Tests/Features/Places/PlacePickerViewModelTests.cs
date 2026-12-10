@@ -10,6 +10,7 @@ using ParkingTracker.Domain.Features.SavedPlaces.Errors;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using Pivot.Framework.Domain.Shared;
@@ -188,7 +189,7 @@ public sealed class PlacePickerViewModelTests
 	public async Task Start_WhileFollowing_ShouldSuspendTheMapMovesAndResumeOnCancel()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		var (picker, _, _) = await ArrangeAsync(ui);
 		var requests = 0;
@@ -384,7 +385,7 @@ public sealed class PlacePickerViewModelTests
 	public async Task UseMyPosition_PositionKnown_ShouldGoToConfirming()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var (picker, _, store) = await ArrangeAsync(ui);
 		await ui.Spot.HandleMapClickAsync(Centre);
 		picker.Start(PlaceKind.Home);
@@ -461,7 +462,7 @@ public sealed class PlacePickerViewModelTests
 	public async Task Save_PinOnABuilding_ShouldSaveTheExactPointWithoutAskingTheStreet()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		ui.AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		var (picker, _, store) = await ArrangeAsync(ui);
 		picker.Start(PlaceKind.Home);
 

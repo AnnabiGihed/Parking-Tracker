@@ -65,7 +65,7 @@ public sealed class TimerRestorerTests
 		Received.InOrder(() =>
 		{
 			_ = alarms.CancelAsync(Arg.Any<CancellationToken>());
-			_ = alarms.ScheduleAsync(Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
+			_ = alarms.ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
 		});
 		await settings.DidNotReceive().ClearTimerAsync();
 	}
@@ -82,7 +82,7 @@ public sealed class TimerRestorerTests
 		await restorer.RestoreAsync();
 
 		await alarms.Received(1).ScheduleAsync(
-			Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 1 && plan[0].Id == ParkingTimer.EndId),
+			Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 1 && plan[0].Id == ParkingTimer.EndId),
 			Arg.Any<CancellationToken>());
 	}
 

@@ -2,6 +2,7 @@ using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
@@ -45,14 +46,14 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_PaidAnswer_ShouldFillTheBannerAndTakeItsTone()
 	{
-		AnswerChecks(InZone(Verdict.Pay, "Paid here, until 18:00."));
+		AnswerChecks(InZone(Verdict.Pay));
 		AnswerSearches();
 		var cut = Render<StatusBlock>();
 
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
 
 		cut.Find(".hero-title").TextContent.Should().Be("Pay here");
-		cut.Find(".hero-sub").TextContent.Should().Be("Paid here, until 18:00.");
+		cut.Find(".hero-sub").TextContent.Should().Be("The street list of your sector is not available.");
 		cut.Find(".hero-fresh").TextContent.Should().Be("Live · 10:00");
 		cut.Find("#status").ClassList.Should().Contain("pay");
 		cut.FindAll(".hero-until").Should().BeEmpty("the zone of the test carries no rule, so there are no paid hours to show");
@@ -65,7 +66,7 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_DetailWithMarkup_ShouldEscapeIt()
 	{
-		AnswerChecks(SpotDecision.Create(Verdict.CantVerify, "<img src=x onerror=alert(1)>"));
+		AnswerChecks(SpotDecision.Create(Verdict.CantVerify, DecisionReason.Of(ReasonCode.SavedDataUnreadable, ReasonArgument.Raw("<img src=x onerror=alert(1)>"))));
 		var cut = Render<StatusBlock>();
 
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
@@ -94,14 +95,14 @@ public sealed class StatusBlockTests : UiTestContext
 	[InlineData(Verdict.CantVerify, "unknown")]
 	public async Task Render_Verdict_ShouldShowItsTitleWhyLineAndToneClass(Verdict verdict, string tone)
 	{
-		AnswerChecks(SpotDecision.Create(verdict, "The detail."));
+		AnswerChecks(SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		AnswerSearches();
 		var cut = Render<StatusBlock>();
 
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
 
-		cut.Find(".hero-title").TextContent.Should().Be(SpotStatusPresenter.Present(SpotDecision.Create(verdict, "x")).Title);
-		cut.Find(".hero-sub").TextContent.Should().Be("The detail.");
+		cut.Find(".hero-title").TextContent.Should().Be(SpotStatusPresenter.Present(SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable))).Title);
+		cut.Find(".hero-sub").TextContent.Should().Be("The street list of your sector is not available.");
 		cut.Find("#status").ClassList.Should().Contain(tone);
 		cut.FindAll("#status .hero-icon svg.ic").Should().HaveCount(1);
 	}
@@ -134,7 +135,7 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_Offline_ShouldShowCantCheckAndTryAgainThatChecksAgain()
 	{
-		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 		AnswerSearches();
 		var cut = Render<StatusBlock>();
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
@@ -156,7 +157,7 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_OtherFailure_ShouldNotOfferTryAgain()
 	{
-		AnswerChecks(SpotDecision.CantVerify("Could not read parking.brussels."));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable)));
 		var cut = Render<StatusBlock>();
 
 		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));

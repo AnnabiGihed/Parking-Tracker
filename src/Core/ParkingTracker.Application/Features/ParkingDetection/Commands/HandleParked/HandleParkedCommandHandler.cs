@@ -3,12 +3,13 @@ using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
-using ParkingTracker.Domain.Features.SpotDecisions.Services.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Shared;
@@ -19,7 +20,7 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="HandleParkedCommand"/> as the first version of the app did when it noticed parking: decides the
-///              spot, saves the car with the headline of the answer, and notifies the verdict first, in the words of the banner (<see cref="VerdictWords.AlertTitleOf"/>), with the explanation, the tariff
+///              spot, saves the car with the headline of the answer, and notifies the verdict first, in the words of the banner (<see cref="DecisionTextFormatter.AlertTitle"/>), with the explanation, the tariff
 ///              and, when parking is not free in a known zone, the nearest free spot. With the app on screen it sends no
 ///              notification and reports <see cref="ParkedDelivery.OnScreen"/>, so that the screen shows a message and checks the
 ///              place. A failed search for a free spot only leaves the suggestion out; a failed decision (broken reference data)
@@ -92,15 +93,17 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		var place = new GeoPoint(request.Latitude, request.Longitude);
 		var accuracy = request.AccuracyMeters is > 0 ? Math.Min(request.AccuracyMeters.Value, SpotDecider.MaxGpsAccuracyMetres) : DefaultAccuracyMetres;
 		var decision = await DecideAsync(place, accuracy, cancellationToken).ConfigureAwait(false);
-		await settings.SaveCarAsync(new ParkedCar(place, clock.GetLocalNow(), decision.Headline, string.Empty)).ConfigureAwait(false);
+		var culture = CultureInfo.CurrentUICulture;
+		var headline = DecisionTextFormatter.Headline(decision, culture);
+		await settings.SaveCarAsync(new ParkedCar(place, clock.GetLocalNow(), headline, string.Empty)).ConfigureAwait(false);
 		if (visibility.IsVisible)
 		{
-			return Result.Success(new ParkedOutcome(decision.Headline, ParkedDelivery.OnScreen));
+			return Result.Success(new ParkedOutcome(headline, ParkedDelivery.OnScreen));
 		}
 
-		var body = await BuildBodyAsync(decision, place, cancellationToken).ConfigureAwait(false);
-		await notifier.NotifyAsync(VerdictWords.AlertTitleOf(decision), body, cancellationToken).ConfigureAwait(false);
-		return Result.Success(new ParkedOutcome(decision.Headline, ParkedDelivery.Notified));
+		var body = await BuildBodyAsync(decision, place, culture, cancellationToken).ConfigureAwait(false);
+		await notifier.NotifyAsync(DecisionTextFormatter.AlertTitle(decision, culture), body, cancellationToken).ConfigureAwait(false);
+		return Result.Success(new ParkedOutcome(headline, ParkedDelivery.Notified));
 	}
 	#endregion
 
@@ -116,7 +119,7 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	private async Task<SpotDecision> DecideAsync(GeoPoint place, double accuracy, CancellationToken cancellationToken)
 	{
 		var decided = await sender.Send(new DecideSpotQuery(place.Latitude, place.Longitude, accuracy), cancellationToken).ConfigureAwait(false);
-		return decided.IsSuccess ? decided.Value : SpotDecision.CantVerify($"Unexpected error: {decided.Error.Message}");
+		return decided.IsSuccess ? decided.Value : SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.UnexpectedError));
 	}
 
 	/// <summary>
@@ -124,19 +127,20 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// </summary>
 	/// <param name="decision">The answer for the place.</param>
 	/// <param name="place">Where the car stands.</param>
+	/// <param name="culture">The language to write in.</param>
 	/// <param name="cancellationToken">Cancels the search.</param>
 	/// <returns>A task with the text.</returns>
-	private async Task<string> BuildBodyAsync(SpotDecision decision, GeoPoint place, CancellationToken cancellationToken)
+	private async Task<string> BuildBodyAsync(SpotDecision decision, GeoPoint place, CultureInfo culture, CancellationToken cancellationToken)
 	{
-		var body = decision.Detail;
+		var body = DecisionTextFormatter.Detail(decision, culture);
 		if (decision.Status == SpotStatus.Free)
 		{
 			return body;
 		}
 
-		if (!string.IsNullOrEmpty(decision.Tariff))
+		if (DecisionTextFormatter.Tariff(decision, culture) is { Length: > 0 } tariff)
 		{
-			body += $" · {decision.Tariff}";
+			body += $" · {tariff}";
 		}
 
 		if (decision.Zone is not null && await FindNearestFreeSpotAsync(place, cancellationToken).ConfigureAwait(false) is { } spot)

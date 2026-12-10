@@ -27,7 +27,7 @@ public readonly record struct BrusselsTime(DateOnly Date, DayOfWeek Day, int Min
 	/// <summary>
 	/// Windows identifier of the same time zone, tried when the platform does not know the IANA identifier.
 	/// </summary>
-	private const string WindowsZoneId = "Romance Standard Time";
+	private const string WindowsZoneId = "Romance Standard Time"; // not-user-text: time zone identifier of the platform
 	#endregion
 
 	#region Static Instances

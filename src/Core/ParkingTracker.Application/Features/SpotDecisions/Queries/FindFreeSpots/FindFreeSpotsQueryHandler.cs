@@ -1,4 +1,6 @@
+using System.Globalization;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
@@ -61,7 +63,7 @@ public sealed class FindFreeSpotsQueryHandler : IQueryHandler<FindFreeSpotsQuery
 
 		if (AreaDecider.SearchProblem(context.Value, DateOnly.FromDateTime(now.DateTime)) is { } problem)
 		{
-			return Result.Failure<IReadOnlyList<FreeSpot>>(SpotSearchErrors.Unavailable(problem));
+			return Result.Failure<IReadOnlyList<FreeSpot>>(SpotSearchErrors.Unavailable(DecisionTextFormatter.Reason(problem, CultureInfo.CurrentUICulture)));
 		}
 
 		var origin = new GeoPoint(request.Latitude, request.Longitude);

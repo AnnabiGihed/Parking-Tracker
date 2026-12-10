@@ -2,6 +2,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
@@ -24,7 +25,7 @@ public sealed class ParkedOnScreenResponderTests
 	public async Task Respond_NotFollowing_ShouldShowTheMessageAndCheckThePlace()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot);
 
 		await responder.RespondAsync(new ParkedOnScreenEventArgs("Paid parking", UiFixture.Here, 6));

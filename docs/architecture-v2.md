@@ -1944,10 +1944,38 @@ right language without a network.
   ids, new names, which Android renames in place), shows the permanent notice again when the service runs, and plans the
   timer reminders again. `MainLayout` then loads the page again (`forceLoad`), which draws every screen in the new
   language, and sets `<html lang>`. The map starts where it starts after a cold launch. The body of a timer reminder
-  still comes from the domain and stays English until the domain texts move to resources.
+  is written in the new language when it is planned again (6.10).
 - **Texts.** The notification texts are `NotificationTexts.resx` in the host with French and Dutch files; the language
   row and sheet use `LanguageTexts.resx` of the view models. The scanner holds the notification code of the host to the
   rule that no user text is written in code.
+
+### 6.10 The words of a spot answer (ADR-0044, step 5)
+
+The Domain writes no sentence. It returns a verdict, a `DecisionReason` (a `ReasonCode` and typed `ReasonArgument`s: a
+place with its French and Dutch names, house numbers, a date, a moment, metres, a rule, a colour, source text kept as it
+is, or another reason) and, for a timer, a `ReminderKind` with the time left. The records compare by value, so tests and
+the shadow compare work on codes.
+
+- **One formatter.** `DecisionTextFormatter` and `TimerTextFormatter` in the Application layer write the text for a
+  culture from `DecisionTexts.resx` and `TimerTexts.resx` (English, French and Dutch). An entry is a format string whose
+  numbered placeholders are the arguments, in order. Names are Dutch for `nl` and French for `fr` and `en`; weekday and
+  zone colour names are entries of `DecisionTexts`, not culture data, so they do not vary with the platform. The English
+  entries are the sentences of the first version, so the recorded parity fixtures still match.
+- **Consumers.** The status block, the places, the card lines, the parking notification, the timer reminders (written
+  when they are planned) and the test hooks render with the current UI culture; the test hooks render in English so that
+  the emulator test reads stable text. A parked car keeps the headline in the language of the moment of parking, and a
+  timer reminder that is already scheduled keeps the language of the moment it was planned: the reminders are planned
+  again on a language change, but the stored headline is not rendered again.
+- **Municipality notes.** `municipalities.json` holds a `noteKey` (`Etterbeek`, `SaintJosse`, `Uccle`,
+  `WolSaintLambert`); the reason `MunicipalityNote` carries the key and `DecisionTexts` holds one `MunicipalityNote_<key>`
+  entry per key. A key without an entry, or no key, writes nothing instead of failing a spot answer.
+- **Diagnostics are not shown.** A source failure reads "Could not reach parking.brussels." in all three languages; the
+  technical cause goes to the log through the error code.
+- **Shadow compare.** It renders both decisions in English before it compares and stores them, so the
+  `shadow.comparisons` columns and the classification do not change.
+- **The rule.** The Domain folder is scanned since this step. A text in code that is not for a user (the parking
+  detector's waiting reasons, the brand names of the vehicle makes, a time zone identifier) carries a
+  `// not-user-text: <reason>` marker.
 
 ## 7. Infrastructure footprint, hosting and deployment
 

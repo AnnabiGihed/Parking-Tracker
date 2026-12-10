@@ -41,7 +41,7 @@
   "expected": {
     "status": "unknown",
     "title": "CAN'T VERIFY",
-    "detail": "Could not reach parking.brussels (parking.brussels HTTP 500).",
+    "detail": "Could not reach parking.brussels.",
     "notes": [],
     "tariff": null,
     "zoneId": null,

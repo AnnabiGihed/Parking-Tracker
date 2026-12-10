@@ -31,7 +31,7 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 
 	#region IAlarmScheduler Implementation
 	/// <inheritdoc />
-	public Task<AlarmPrecision> ScheduleAsync(IReadOnlyList<TimerReminder> reminders, CancellationToken cancellationToken = default)
+	public Task<AlarmPrecision> ScheduleAsync(IReadOnlyList<ReminderAlarm> reminders, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(reminders);
 		if (reminders.Count == 0)

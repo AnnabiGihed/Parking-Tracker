@@ -1,6 +1,6 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -514,7 +514,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 			return RecheckAsync();
 		}
 
-		checker.ShowCantVerify(SpotDecision.ConnectionLostDetail, IsTracking ? CheckSource.Me : CheckSource.Pin);
+		checker.ShowCantVerify(DecisionReason.Of(ReasonCode.ConnectionLost), IsTracking ? CheckSource.Me : CheckSource.Pin);
 		Nearest.Hide();
 		return Task.CompletedTask;
 	}
@@ -634,7 +634,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		}
 		else
 		{
-			checker.ShowCantVerify($"No GPS position: {e.Message}. Allow location for this app, or tap the map.", CheckSource.Me);
+			checker.ShowCantVerify(DecisionReason.Of(ReasonCode.NoPosition), CheckSource.Me);
 		}
 
 		NotifyChanged();

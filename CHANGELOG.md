@@ -227,6 +227,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Spot answers, municipality notes, tariffs, card messages and timer reminders follow the chosen language (rule R10, track
+  T8, step 5 of ADR-0044). The answer no longer shows the technical cause of a failed source: it reads "Could not reach
+  parking.brussels." in all three languages and the cause goes to the log.
 - The Car tab was rebuilt: the address is one button that shows the car on the map, the timer has its own card with
   the end time and the reminder time, "+30 min" appears only while a timer exists (it no longer starts a timer by
   surprise), the timer sheet has a stepper of 15 minutes instead of a minutes field, and "I left, clear my car" can be

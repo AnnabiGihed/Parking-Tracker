@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
@@ -28,6 +29,13 @@ namespace ParkingTracker.ViewModels.Features.Shared.TestHooks;
 /// </summary>
 public sealed class TestHookService
 {
+	#region Static Instances
+	/// <summary>
+	/// The language of the answers: the emulator test reads English whatever the language of the phone.
+	/// </summary>
+	private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en");
+	#endregion
+
 	#region Fields
 	/// <summary>
 	/// Sends the queries to the Application.
@@ -179,7 +187,7 @@ public sealed class TestHookService
 		}
 
 		var decision = result.Value;
-		return new DecisionAnswer(decision.Status.ToString().ToLowerInvariant(), decision.Title, decision.Detail, decision.Tariff, decision.Notes);
+		return new DecisionAnswer(decision.Status.ToString().ToLowerInvariant(), DecisionTextFormatter.Title(decision, English), DecisionTextFormatter.Detail(decision, English), DecisionTextFormatter.Tariff(decision, English), DecisionTextFormatter.Notes(decision, English));
 	}
 
 	/// <summary>
@@ -214,9 +222,13 @@ public sealed class TestHookService
 			throw new InvalidOperationException(result.Error.Message);
 		}
 
-		return result.Value.Status is { } status
-			? new OfficialListAnswer(status.State.ToString().ToLowerInvariant(), status.Problem)
-			: new OfficialListAnswer(OfficialListAnswer.NotCheckedState, null);
+		if (result.Value.Status is not { } status)
+		{
+			return new OfficialListAnswer(OfficialListAnswer.NotCheckedState, null);
+		}
+
+		var problem = status.Problem is { } reason ? DecisionTextFormatter.Reason(reason, English) : null;
+		return new OfficialListAnswer(status.State.ToString().ToLowerInvariant(), problem);
 	}
 
 	/// <summary>

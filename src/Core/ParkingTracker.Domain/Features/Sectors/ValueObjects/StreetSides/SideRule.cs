@@ -13,7 +13,7 @@ namespace ParkingTracker.Domain.Features.Sectors.ValueObjects.StreetSides;
 /// </summary>
 /// <param name="Kind">How the side is treated.</param>
 /// <param name="Ranges">The covered ranges; empty unless <paramref name="Kind"/> is <see cref="SideRuleKind.Ranges"/>.</param>
-/// <param name="Text">The rule as shown to the user.</param>
+/// <param name="Text">The rule as the list prints it for <see cref="SideRuleKind.Ranges"/> and <see cref="SideRuleKind.Condition"/>; empty for the other kinds, which the Application layer names in the language of the user.</param>
 public sealed record SideRule(SideRuleKind Kind, IReadOnlyList<HouseRange> Ranges, string Text)
 {
 	#region Constants
@@ -21,11 +21,6 @@ public sealed record SideRule(SideRuleKind Kind, IReadOnlyList<HouseRange> Range
 	/// Failure code for a range or "to the end" part that does not start with a house number.
 	/// </summary>
 	public const string InvalidRangeCode = "SideRule.InvalidRange";
-
-	/// <summary>
-	/// Text of a side that is not covered.
-	/// </summary>
-	private const string NotCoveredText = "not covered";
 
 	/// <summary>
 	/// Prefix that introduces a condition in words.
@@ -72,7 +67,7 @@ public sealed record SideRule(SideRuleKind Kind, IReadOnlyList<HouseRange> Range
 	/// <returns>The rule, or a <see cref="InvalidRangeCode"/> failure when a range does not start with a house number.</returns>
 	public static Result<SideRule> Parse(string? raw, EmptyCellMeaning emptyCell)
 	{
-		var text = emptyCell == EmptyCellMeaning.NotCovered && string.IsNullOrEmpty(raw) ? "hors" : raw ?? string.Empty;
+		var text = emptyCell == EmptyCellMeaning.NotCovered && string.IsNullOrEmpty(raw) ? "hors" : raw ?? string.Empty; // not-user-text: the word the City lists print for a side that is not covered, read from the data
 		var lower = text.Trim().ToLowerInvariant();
 		var special = ParseSpecialCell(text, lower);
 		return special is not null ? Result.Success(special) : ParseRanges(text, lower);
@@ -82,7 +77,7 @@ public sealed record SideRule(SideRuleKind Kind, IReadOnlyList<HouseRange> Range
 	/// Creates the rule of a side that is not covered.
 	/// </summary>
 	/// <returns>A rule of kind <see cref="SideRuleKind.None"/>.</returns>
-	public static SideRule NotCovered() => new(SideRuleKind.None, [], NotCoveredText);
+	public static SideRule NotCovered() => new(SideRuleKind.None, [], string.Empty);
 	#endregion
 
 	#region Public Methods
@@ -115,7 +110,7 @@ public sealed record SideRule(SideRuleKind Kind, IReadOnlyList<HouseRange> Range
 	{
 		if (lower.Length == 0)
 		{
-			return new SideRule(SideRuleKind.All, [], "whole side");
+			return new SideRule(SideRuleKind.All, [], string.Empty);
 		}
 
 		if (lower.StartsWith("hors", StringComparison.Ordinal))
@@ -151,7 +146,7 @@ public sealed record SideRule(SideRuleKind Kind, IReadOnlyList<HouseRange> Range
 			}
 		}
 
-		return Result.Success(new SideRule(SideRuleKind.Ranges, ranges, text.Replace("à fin", "→ end", StringComparison.Ordinal)));
+		return Result.Success(new SideRule(SideRuleKind.Ranges, ranges, text));
 	}
 
 	/// <summary>

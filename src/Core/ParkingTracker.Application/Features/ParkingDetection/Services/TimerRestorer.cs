@@ -1,5 +1,7 @@
+using System.Globalization;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 
 namespace ParkingTracker.Application.Features.ParkingDetection.Services;
 
@@ -71,7 +73,7 @@ public sealed class TimerRestorer
 			return false;
 		}
 
-		await alarms.ScheduleAsync(reminders, cancellationToken).ConfigureAwait(false);
+		await alarms.ScheduleAsync(TimerTextFormatter.Alarms(reminders, CultureInfo.CurrentUICulture), cancellationToken).ConfigureAwait(false);
 		return true;
 	}
 	#endregion

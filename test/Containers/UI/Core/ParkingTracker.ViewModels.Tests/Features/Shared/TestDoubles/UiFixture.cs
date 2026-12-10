@@ -21,6 +21,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
@@ -87,7 +88,7 @@ internal sealed class UiFixture : IDisposable
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Notifier.AreAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(true);
-		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<TimerReminder>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
+		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
@@ -366,7 +367,7 @@ internal sealed class UiFixture : IDisposable
 	public static SpotDecision InZone(Verdict verdict)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		return SpotDecision.Create(verdict, "detail", new ZoneReading(surface, null, null));
+		return SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, null, null));
 	}
 	#endregion
 
@@ -390,7 +391,7 @@ internal sealed class UiFixture : IDisposable
 	{
 		var city = new Municipality("bruxelles", "Bruxelles (Ville)", "Brussel (Stad)", "BRUXELLES", MunicipalityKind.Streets, [], [], null);
 		var ixelles = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, ["IXLR"], ["LIM_X"], null);
-		var etterbeek = new Municipality("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "No sectors.");
+		var etterbeek = new Municipality("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "Etterbeek");
 		var louise = new SectorDefinition("louise", "Louise", "Louiza", null, null, [], [], []);
 		var tolerances = louise with { Tolerances = [new ToleranceAgreement("IXL_LOUISE", "Ixelles - Louise", "ixelles", [])] };
 		return new ReferenceDataSet([city, ixelles, etterbeek], [louise], [tolerances]);

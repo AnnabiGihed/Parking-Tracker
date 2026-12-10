@@ -227,7 +227,7 @@ public sealed class CarViewTests : UiTestContext
 		cut.Find("#timerReminder").TextContent.Should().Be("Less than 15 minutes left.");
 
 		await cut.InvokeAsync(() => car.ApplyTimerAsync(new ParkingTimer(Start.AddMinutes(-5), 60)));
-		cut.Find("#timerEnds").TextContent.Should().Be(ParkingTimer.EndText);
+		cut.Find("#timerEnds").TextContent.Should().Be("Your parking time is over.");
 		cut.Find("#timerReminder").TextContent.Should().Be("The time is over.");
 		cut.Find("#timerRing").ClassList.Should().Contain("over");
 		cut.Find("#timerRing .sr-only").TextContent.Should().Be("over");

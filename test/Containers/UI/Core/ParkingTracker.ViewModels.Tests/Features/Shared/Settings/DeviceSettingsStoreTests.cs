@@ -13,6 +13,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Persistence.Device.Features.Shared.Database;
@@ -622,7 +623,7 @@ public sealed class DeviceSettingsStoreTests
 		answer.IsSuccess.Should().BeTrue();
 		answer.Value.Verdict.Should().Be(Verdict.CantVerify);
 		answer.Value.Status.Should().NotBe(SpotStatus.Free);
-		answer.Value.Detail.Should().Be(SavedDataUnreadableException.CardMessage);
+		answer.Value.Reason.Should().Be(DecisionReason.Of(ReasonCode.SavedDataUnreadable, ReasonArgument.Raw(SavedDataUnreadableException.CardMessage)));
 	}
 
 	/// <summary>

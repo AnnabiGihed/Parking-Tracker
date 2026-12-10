@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Sectors.Queries.GetMailles;
 using ParkingTracker.Application.Features.Sectors.Queries.GetOfficialListStatus;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
@@ -15,6 +16,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Shared;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
@@ -217,6 +219,13 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// Gets the chosen municipality, or <see langword="null"/> when the reference data does not list it.
 	/// </summary>
 	public Municipality? SelectedMunicipality => Municipalities.FirstOrDefault(m => string.Equals(m.Id, MunicipalityId, StringComparison.Ordinal));
+
+	/// <summary>
+	/// Gets the note of the chosen municipality in the language of the screen; empty when it has none.
+	/// </summary>
+	public string SelectedMunicipalityNote => SelectedMunicipality is { NoteKey: not null } municipality
+		? DecisionTextFormatter.Reason(DecisionReason.Of(ReasonCode.MunicipalityNote, ReasonArgument.Raw(municipality.NoteKey)), CultureInfo.CurrentUICulture)
+		: string.Empty;
 
 	/// <summary>
 	/// Gets the tolerance agreements the user can tick for the chosen City sector; empty for other municipalities.

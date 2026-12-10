@@ -57,11 +57,11 @@ public static class ZoneBuilder
 	/// </summary>
 	/// <param name="kind">How its card works.</param>
 	/// <param name="mu">The name as parking.brussels writes it.</param>
-	/// <param name="note">The explanation for kinds that cannot be checked.</param>
+	/// <param name="noteKey">The key of the explanation for kinds that cannot be checked.</param>
 	/// <returns>Municipality of the given kind.</returns>
-	public static Municipality Municipality(MunicipalityKind kind, string mu = "IXELLES", string? note = "Check your card.")
+	public static Municipality Municipality(MunicipalityKind kind, string mu = "IXELLES", string? noteKey = "Uccle")
 	{
-		return new Municipality("test", "Testville", "Teststad", mu, kind, [], [], note);
+		return new Municipality("test", "Testville", "Teststad", mu, kind, [], [], noteKey);
 	}
 
 	/// <summary>

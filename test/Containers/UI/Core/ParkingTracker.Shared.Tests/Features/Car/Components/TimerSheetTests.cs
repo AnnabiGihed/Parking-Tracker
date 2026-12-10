@@ -37,7 +37,7 @@ public sealed class TimerSheetTests : UiTestContext
 		cut.Find("[data-min='120']").ClassList.Should().NotContain("on");
 		await cut.Find("#timerStart").ClickAsync();
 
-		_ = Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
+		_ = Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
 		_ = Settings.Received(1).SaveTimerAsync(new ParkingTimer(Start.AddMinutes(60), 60));
 		await cut.WaitForAssertionAsync(() => cut.FindAll("#timerForm").Should().BeEmpty());
 		Resolve<CarViewModel>().IsOpen.Should().BeFalse();

@@ -3,6 +3,7 @@ using System.Text;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.ViewModels.Features.MapLayers;
@@ -656,7 +657,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	private async Task<AlarmPrecision> RunTimerAsync(ParkingTimer timer)
 	{
 		await alarms.CancelAsync().ConfigureAwait(false);
-		var precision = await alarms.ScheduleAsync(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty)).ConfigureAwait(false);
+		var precision = await alarms.ScheduleAsync(TimerTextFormatter.Alarms(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty), CultureInfo.CurrentUICulture)).ConfigureAwait(false);
 		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
 		Timer = timer;
 		NotifyChanged();

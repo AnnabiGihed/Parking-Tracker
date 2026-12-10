@@ -33,7 +33,14 @@ public sealed class LanguageCultureTests
 		{
 			LanguageCulture.Apply(AppLanguage.Parse(code).Value);
 
-			var (ui, formatting) = await Task.Run(() => (CultureInfo.CurrentUICulture.Name, CultureInfo.CurrentCulture.TwoLetterISOLanguageName));
+			// The test assembly sets the UI culture of its own threads, which would flow into the task: the defaults are what is checked.
+			Task<(string, string)> read;
+			using (ExecutionContext.SuppressFlow())
+			{
+				read = Task.Run(() => (CultureInfo.CurrentUICulture.Name, CultureInfo.CurrentCulture.TwoLetterISOLanguageName));
+			}
+
+			var (ui, formatting) = await read;
 			ui.Should().Be(code);
 			formatting.Should().Be(code);
 			CultureInfo.DefaultThreadCurrentCulture!.Name.Should().BeOneOf($"{code}-BE", nearby);

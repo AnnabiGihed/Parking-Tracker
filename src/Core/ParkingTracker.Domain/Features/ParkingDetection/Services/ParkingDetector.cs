@@ -459,28 +459,28 @@ public sealed class ParkingDetector
 	{
 		if (!confirmed)
 		{
-			return "no confirmed trip yet";
+			return "no confirmed trip yet"; // not-user-text: waiting reason for the log and the test hooks, never shown to a user
 		}
 
 		if (lastDriveEvidence is not { } evidence || now - evidence >= DrivingRecency)
 		{
-			return "driving evidence too old";
+			return "driving evidence too old"; // not-user-text: waiting reason for the log and the test hooks, never shown to a user
 		}
 
 		if (cooldownSeconds > 0)
 		{
-			return "cooldown after the last report";
+			return "cooldown after the last report"; // not-user-text: waiting reason for the log and the test hooks, never shown to a user
 		}
 
 		if (IsInVehicle)
 		{
-			return "in a vehicle: waiting for the exit and walking";
+			return "in a vehicle: waiting for the exit and walking"; // not-user-text: waiting reason for the log and the test hooks, never shown to a user
 		}
 
 		var still = stillAnchor is not null && lastGood is not null ? (lastGood.Time - stillAnchor.Time).TotalSeconds : 0;
 		return lastGood is null || now - lastGood.Time > MaxFixAge
-			? "no fresh fix"
-			: $"still for {still:0} of {StillFor.TotalSeconds:0} s (largest gap {stillMaxGap.TotalSeconds:0} s)";
+			? "no fresh fix" // not-user-text: waiting reason for the log and the test hooks, never shown to a user
+			: $"still for {still:0} of {StillFor.TotalSeconds:0} s (largest gap {stillMaxGap.TotalSeconds:0} s)"; // not-user-text: waiting reason for the log and the test hooks, never shown to a user
 	}
 
 	/// <summary>

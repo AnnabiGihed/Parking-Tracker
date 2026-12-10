@@ -1,0 +1,659 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="NoCard" xml:space="preserve">
+    <value>Voeg eerst je bewonerskaart toe (Menu &gt; Account &gt; Parkeerkaart).</value>
+    <comment>Status block detail and alert body when no card is set up. No placeholders.</comment>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Geen internetverbinding. De app antwoordt alleen met live gegevens.</value>
+    <comment>Status block detail when the phone has no internet connection. No placeholders.</comment>
+  </data>
+  <data name="ConnectionLost" xml:space="preserve">
+    <value>Internetverbinding verbroken. De app antwoordt alleen met live gegevens.</value>
+    <comment>Status block detail when the connection drops during a check. No placeholders.</comment>
+  </data>
+  <data name="OffStreet" xml:space="preserve">
+    <value>Dit punt ligt niet op een straat met parkeerregels. Zet de pin op de straat waar je parkeert.</value>
+    <comment>Status block detail when the pin is not on a street with parking rules. No placeholders.</comment>
+  </data>
+  <data name="GpsNotPrecise" xml:space="preserve">
+    <value>De gps is nog niet nauwkeurig genoeg (±{0} m, nodig ±{1} m). Wachten op een betere positie…</value>
+    <comment>{0} is the accuracy and {1} the accuracy needed, in metres.</comment>
+  </data>
+  <data name="SourceUnreachable" xml:space="preserve">
+    <value>Kon parking.brussels niet bereiken.</value>
+    <comment>Status block detail when parking.brussels cannot be reached. No placeholders.</comment>
+  </data>
+  <data name="SectorMapUnreachable" xml:space="preserve">
+    <value>Kon de sectorkaart van parking.brussels niet ophalen.</value>
+    <comment>Status block detail when the sector map cannot be fetched. No placeholders.</comment>
+  </data>
+  <data name="AddressesUnreachable" xml:space="preserve">
+    <value>Kon de officiële huisnummers niet ophalen. {0}.</value>
+    <comment>{0} is the rules of the street.</comment>
+  </data>
+  <data name="ReservedSpacesUnreachable" xml:space="preserve">
+    <value>Kon de gereserveerde parkeerplaatsen niet controleren.</value>
+    <comment>Note under the verdict when the reserved spaces cannot be checked. No placeholders.</comment>
+  </data>
+  <data name="RoadworksUnreachable" xml:space="preserve">
+    <value>Kon de wegenwerken niet controleren.</value>
+    <comment>Note under the verdict when the roadworks cannot be checked. No placeholders.</comment>
+  </data>
+  <data name="PaidHoursUnreachable" xml:space="preserve">
+    <value>Kon de betalende uren niet controleren: de app gaat ervan uit dat ze gelden.</value>
+    <comment>Note under the verdict when the paid hours cannot be fetched. No placeholders.</comment>
+  </data>
+  <data name="FreeZone" xml:space="preserve">
+    <value>{0} heeft geen parkeerregels: gratis voor iedereen.</value>
+    <comment>{0} is the street.</comment>
+  </data>
+  <data name="EventZone" xml:space="preserve">
+    <value>{0} is een evenementenzone: de gewone regels gelden niet. Volg de borden.</value>
+    <comment>{0} is the street.</comment>
+  </data>
+  <data name="PayZone" xml:space="preserve">
+    <value>{0} is een {1} zone: bewonerskaarten zijn hier niet geldig.</value>
+    <comment>{0} is the street and {1} the colour of the zone.</comment>
+  </data>
+  <data name="ReservedZone" xml:space="preserve">
+    <value>{0}: gereserveerde zone ({1}). Bewonerskaarten zijn hier niet geldig.</value>
+    <comment>{0} is the street and {1} the reserved use.</comment>
+  </data>
+  <data name="ReservedUseDefault" xml:space="preserve">
+    <value>gereserveerd gebruik</value>
+    <comment>Use of a reserved zone that has no name, shown in the reserved-zone text. No placeholders.</comment>
+  </data>
+  <data name="ZoneRulesUnchecked" xml:space="preserve">
+    <value>{0}: de regels van deze {1} zone konden niet worden gecontroleerd. Oranje zones aanvaarden bewonerskaarten enkel in sommige gemeenten: volg de borden.</value>
+    <comment>{0} is the street and {1} the colour of the zone.</comment>
+  </data>
+  <data name="PayHint" xml:space="preserve">
+    <value>Betaal aan de parkeermeter of met een app.</value>
+    <comment>Hint under a pay verdict. No placeholders.</comment>
+  </data>
+  <data name="DiscHint" xml:space="preserve">
+    <value>Blauwe zone: leg je parkeerschijf, de tijd is beperkt.</value>
+    <comment>Hint under a parking disc verdict. No placeholders.</comment>
+  </data>
+  <data name="Then" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two reasons one after the other.</comment>
+  </data>
+  <data name="PlaceWithReason" xml:space="preserve">
+    <value>{0}: {1}.</value>
+    <comment>{0} is the street and {1} the reason.</comment>
+  </data>
+  <data name="NotCoveredByScope" xml:space="preserve">
+    <value>{0} {1}: je kaart dekt dit niet.</value>
+    <comment>{0} is the street and {1} the reason, which starts with a verb.</comment>
+  </data>
+  <data name="BorderZone" xml:space="preserve">
+    <value>grenszone {0} (op je kaart)</value>
+    <comment>Why the card covers the spot: border zone. {0} is the name of the border zone.</comment>
+  </data>
+  <data name="OtherMunicipality" xml:space="preserve">
+    <value>ligt in {0}, niet in {1}</value>
+    <comment>{0} is the municipality of the place and {1} the one of the card.</comment>
+  </data>
+  <data name="WholeMunicipality" xml:space="preserve">
+    <value>je kaart is geldig in deze zone overal in {0}</value>
+    <comment>Why the card covers the spot: the card is valid in the whole municipality. {0} is the municipality.</comment>
+  </data>
+  <data name="BlueZonesOfMunicipality" xml:space="preserve">
+    <value>blauwe zone: je kaart is geldig in alle blauwe zones van {0}</value>
+    <comment>Why the card covers the spot: blue zones of the municipality. {0} is the municipality.</comment>
+  </data>
+  <data name="MunicipalityNote_Etterbeek" xml:space="preserve">
+    <value>Etterbeek heeft geen sectoren: de bewonerskaart is geldig in de groene zones van de hele gemeente. Grensstraten met naburige gemeenten vereisen een specifieke kaart.</value>
+    <comment>The note of the municipality with the note key Etterbeek.</comment>
+  </data>
+  <data name="MunicipalityNote_SaintJosse" xml:space="preserve">
+    <value>Sint-Joost publiceert niet waar zijn bewonerskaart geldig is: de app kan je dus de regels van de zone geven, maar niet zeggen of je kaart de plaats dekt.</value>
+    <comment>The note of the municipality with the note key SaintJosse.</comment>
+  </data>
+  <data name="MunicipalityNote_Uccle" xml:space="preserve">
+    <value>De kaart van Ukkel is enkel geldig in de groene en blauwe zones van de sector die aan je adres is toegewezen, maar Ukkel publiceert de grenzen van de sectoren niet. De app geeft je de regels van de zone; controleer je sector op je kaart.</value>
+    <comment>The note of the municipality with the note key Uccle.</comment>
+  </data>
+  <data name="MunicipalityNote_WolSaintLambert" xml:space="preserve">
+    <value>De kaart van Sint-Lambrechts-Woluwe is geldig in alle blauwe zones van de gemeente, maar in groene en grijze zones enkel in de wijk die op je kaart staat, waarvan de grenzen niet gepubliceerd zijn.</value>
+    <comment>The note of the municipality with the note key WolSaintLambert.</comment>
+  </data>
+  <data name="ChooseMailles" xml:space="preserve">
+    <value>kies in de kaartinstellingen de zones (mailles) die op je kaart staan</value>
+    <comment>Hint when the card has no areas (mailles) chosen. No placeholders.</comment>
+  </data>
+  <data name="UnknownMunicipalityRules" xml:space="preserve">
+    <value>regels van de gemeente onbekend</value>
+    <comment>Why the card cannot be checked: the rules of the municipality are unknown. No placeholders.</comment>
+  </data>
+  <data name="InArea" xml:space="preserve">
+    <value>in je zone {0}</value>
+    <comment>Why the card covers the spot: the spot is inside an area of the card. {0} is the name of the area.</comment>
+  </data>
+  <data name="AtAreaLimit" xml:space="preserve">
+    <value>je zit aan de grens van je zone {0}: controleer de verkeersborden</value>
+    <comment>Why the card needs a check: the spot is at the limit of an area. {0} is the name of the area.</comment>
+  </data>
+  <data name="OutsideAreas" xml:space="preserve">
+    <value>ligt buiten de zones op je kaart</value>
+    <comment>Why the card does not cover the spot: it is outside the areas of the card. No placeholders.</comment>
+  </data>
+  <data name="SectorListUnavailable" xml:space="preserve">
+    <value>De straatlijst van je sector is niet beschikbaar.</value>
+    <comment>Status block detail when the street list of the sector is missing. No placeholders.</comment>
+  </data>
+  <data name="NotInSector" xml:space="preserve">
+    <value>{0} ({1}) ligt niet in je sector {2}.</value>
+    <comment>{0} is the street, {1} its municipality and {2} the sector.</comment>
+  </data>
+  <data name="NotInSectorTolerance" xml:space="preserve">
+    <value>{0} ({1}) ligt niet in je sector {2} (enkel met een tolerantiecode die je kaart niet heeft).</value>
+    <comment>{0} is the street, {1} its municipality and {2} the sector.</comment>
+  </data>
+  <data name="WholeStreet" xml:space="preserve">
+    <value>{0}: je kaart dekt de hele straat.</value>
+    <comment>Status block detail when the card covers the whole street. {0} is the street.</comment>
+  </data>
+  <data name="StreetCondition" xml:space="preserve">
+    <value>{0} ligt enkel onder voorwaarde in je sector: “{1}”.</value>
+    <comment>{0} is the street and {1} the condition as the list prints it.</comment>
+  </data>
+  <data name="PartOfStreet" xml:space="preserve">
+    <value>Je kaart dekt slechts een deel van {0} ({1}). Kijk naar het huisnummer voor je.</value>
+    <comment>{0} is the street and {1} the rules.</comment>
+  </data>
+  <data name="InFrontCondition" xml:space="preserve">
+    <value>Voor {0} {1}: deze kant ligt enkel onder voorwaarde in je sector: “{2}”.</value>
+    <comment>Status block detail for a side covered under a condition. {0} is the street, {1} the house number and {2} the condition.</comment>
+  </data>
+  <data name="InFrontNotCovered" xml:space="preserve">
+    <value>Voor {0} {1}. Je kaart dekt dit nummer niet ({2}).</value>
+    <comment>Status block detail when the card does not cover the house number. {0} is the street, {1} the house number and {2} the rule of the side.</comment>
+  </data>
+  <data name="InFrontCovered" xml:space="preserve">
+    <value>Voor {0} {1}. Je kaart dekt deze kant van de straat.</value>
+    <comment>Status block detail when the card covers the side of the street. {0} is the street and {1} the house number.</comment>
+  </data>
+  <data name="InFrontCoveredBy" xml:space="preserve">
+    <value>Voor {0} {1}. Je kaart dekt deze kant van de straat ({2}).</value>
+    <comment>Status block detail when the card covers the side of the street. {0} is the street, {1} the house number and {2} the rule of the side.</comment>
+  </data>
+  <data name="AtLimit" xml:space="preserve">
+    <value>Je staat aan een grens op {0}: gratis voor {1}, betalend voor {2}.</value>
+    <comment>{0} is the street, {1} the covered numbers and {2} the numbers that are not covered.</comment>
+  </data>
+  <data name="ReservedSpace" xml:space="preserve">
+    <value>{0}: je mag hier niet parkeren, wat je kaart ook is. {1}</value>
+    <comment>{0} is the reservation and {1} the reason of the zone decision.</comment>
+  </data>
+  <data name="TimeLimitedSpace" xml:space="preserve">
+    <value>{0}: de parkeertijd is hier beperkt, je kaart verlengt die niet.</value>
+    <comment>Note under the verdict for a time-limited space. {0} is the reservation.</comment>
+  </data>
+  <data name="ReservedSpaceNearby" xml:space="preserve">
+    <value>⚠️ {0} op {1} m — parkeer er niet op.</value>
+    <comment>{0} is the reservation and {1} the distance in metres.</comment>
+  </data>
+  <data name="Roadworks" xml:space="preserve">
+    <value>🚧 {0}{1}{2}. Parkeren kan verboden zijn: controleer de borden.</value>
+    <comment>{0} is the title, {1} the place part and {2} the end part, which may be empty.</comment>
+  </data>
+  <data name="RoadworksPlace" xml:space="preserve">
+    <value> — {0}</value>
+    <comment>The place part of the roadworks note; it starts with a space.</comment>
+  </data>
+  <data name="RoadworksUntil" xml:space="preserve">
+    <value> (tot {0})</value>
+    <comment>The end part of the roadworks note; it starts with a space.</comment>
+  </data>
+  <data name="DuringPaidHours" xml:space="preserve">
+    <value>Tijdens de betalende uren: {0}</value>
+    <comment>Note under the verdict that applies only during the paid hours. {0} is the note itself.</comment>
+  </data>
+  <data name="NoNeedToPay" xml:space="preserve">
+    <value>Je hoeft nu niet te betalen: hier geldt {0} {1}{2}.{3}</value>
+    <comment>{0} is what applies, {1} the schedule, {2} the holiday part and {3} the part about the next start; the last two may be empty.</comment>
+  </data>
+  <data name="TheParkingDisc" xml:space="preserve">
+    <value>de parkeerschijf</value>
+    <comment>What to use during paid hours, inserted in a note: the parking disc. No placeholders.</comment>
+  </data>
+  <data name="PaidParking" xml:space="preserve">
+    <value>betalend parkeren</value>
+    <comment>What applies during paid hours, inserted in a note: paid parking. No placeholders.</comment>
+  </data>
+  <data name="NotOnHolidays" xml:space="preserve">
+    <value> (niet op feestdagen)</value>
+    <comment>It starts with a space.</comment>
+  </data>
+  <data name="StartsAgain" xml:space="preserve">
+    <value> Het begint opnieuw {0}.</value>
+    <comment>{0} is the moment; the text starts with a space.</comment>
+  </data>
+  <data name="OfficialListChanged" xml:space="preserve">
+    <value>De Stad Brussel heeft haar officiële sectordocument gewijzigd. De straatlijst van deze app is mogelijk verouderd: werk de app bij voordat je erop vertrouwt.</value>
+    <comment>Warning when the City of Brussels changed its official sector document. No placeholders.</comment>
+  </data>
+  <data name="OfficialListChangedOn" xml:space="preserve">
+    <value>De Stad Brussel heeft haar officiële sectordocument gewijzigd op {0}. De straatlijst van deze app is mogelijk verouderd: werk de app bij voordat je erop vertrouwt.</value>
+    <comment>{0} is the date as the City sent it.</comment>
+  </data>
+  <data name="OfficialListUnverified" xml:space="preserve">
+    <value>Kon niet bevestigen dat de officiële sectorlijst van de Stad ongewijzigd is.</value>
+    <comment>Warning when the official sector list could not be confirmed unchanged. No placeholders.</comment>
+  </data>
+  <data name="NoCardYet" xml:space="preserve">
+    <value>Nog geen parkeerkaart ingesteld — tik op 🪪.</value>
+    <comment>Status block text and parking alert when no card is set up yet; the icon is the card button. No placeholders.</comment>
+  </data>
+  <data name="CardNotValidYet" xml:space="preserve">
+    <value>Je kaart is pas geldig vanaf {0}.</value>
+    <comment>{0} is the first day of validity.</comment>
+  </data>
+  <data name="CardExpired" xml:space="preserve">
+    <value>Je kaart is verlopen op {0}.</value>
+    <comment>{0} is the last day of validity.</comment>
+  </data>
+  <data name="NoPosition" xml:space="preserve">
+    <value>Geen gps-positie. Sta locatie toe voor deze app of tik op de kaart.</value>
+    <comment>Status block detail when the phone has no GPS position. No placeholders.</comment>
+  </data>
+  <data name="UnexpectedError" xml:space="preserve">
+    <value>Onverwachte fout.</value>
+    <comment>Status block detail after an unexpected error. No placeholders.</comment>
+  </data>
+  <data name="SavedDataUnreadable" xml:space="preserve">
+    <value>{0}</value>
+    <comment>The message of the failure as the phone wrote it; the phone texts follow the language in a later step.</comment>
+  </data>
+  <data name="Title_Free" xml:space="preserve">
+    <value>GRATIS ✓</value>
+    <comment>The headline of the verdict Free in capitals.</comment>
+  </data>
+  <data name="Title_FreeNow" xml:space="preserve">
+    <value>NU GRATIS</value>
+    <comment>The headline of the verdict FreeNow in capitals.</comment>
+  </data>
+  <data name="Title_Pay" xml:space="preserve">
+    <value>BETALEN</value>
+    <comment>The headline of the verdict Pay in capitals.</comment>
+  </data>
+  <data name="Title_Reserved" xml:space="preserve">
+    <value>GERESERVEERD</value>
+    <comment>The headline of the verdict Reserved in capitals.</comment>
+  </data>
+  <data name="Title_TimeLimited" xml:space="preserve">
+    <value>BEPERKTE TIJD</value>
+    <comment>The headline of the verdict TimeLimited in capitals.</comment>
+  </data>
+  <data name="Title_ParkingDisc" xml:space="preserve">
+    <value>PARKEERSCHIJF</value>
+    <comment>The headline of the verdict ParkingDisc in capitals.</comment>
+  </data>
+  <data name="Title_CheckNumber" xml:space="preserve">
+    <value>CONTROLEER HET NUMMER</value>
+    <comment>The headline of the verdict CheckNumber in capitals.</comment>
+  </data>
+  <data name="Title_CheckCard" xml:space="preserve">
+    <value>CONTROLEER JE KAART</value>
+    <comment>The headline of the verdict CheckCard in capitals.</comment>
+  </data>
+  <data name="Title_CheckSigns" xml:space="preserve">
+    <value>VOLG DE BORDEN</value>
+    <comment>The headline of the verdict CheckSigns in capitals.</comment>
+  </data>
+  <data name="Title_CantVerify" xml:space="preserve">
+    <value>KAN NIET CONTROLEREN</value>
+    <comment>The headline of the verdict CantVerify in capitals.</comment>
+  </data>
+  <data name="Headline_Free" xml:space="preserve">
+    <value>Hier gratis voor jou</value>
+    <comment>The friendly headline of the verdict Free; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_FreeNow" xml:space="preserve">
+    <value>Nu gratis voor iedereen</value>
+    <comment>The friendly headline of the verdict FreeNow; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_Pay" xml:space="preserve">
+    <value>Betalend parkeren</value>
+    <comment>The friendly headline of the verdict Pay; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_Reserved" xml:space="preserve">
+    <value>Gereserveerde plaats</value>
+    <comment>The friendly headline of the verdict Reserved; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_CheckNumber" xml:space="preserve">
+    <value>Controleer het huisnummer</value>
+    <comment>The friendly headline of the verdict CheckNumber; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_TimeLimited" xml:space="preserve">
+    <value>Parkeren met beperkte tijd</value>
+    <comment>The friendly headline of the verdict TimeLimited; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_ParkingDisc" xml:space="preserve">
+    <value>Blauwe zone: gebruik je parkeerschijf</value>
+    <comment>The friendly headline of the verdict ParkingDisc; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Headline_CantVerify" xml:space="preserve">
+    <value>Nu niet te controleren</value>
+    <comment>The friendly headline of the verdict CantVerify; a verdict without one uses its title.</comment>
+  </data>
+  <data name="Banner_Free" xml:space="preserve">
+    <value>Gratis met je kaart</value>
+    <comment>The title of the verdict Free in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_FreeNow" xml:space="preserve">
+    <value>Nu gratis</value>
+    <comment>The title of the verdict FreeNow in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_TimeLimited" xml:space="preserve">
+    <value>Gratis voor beperkte tijd</value>
+    <comment>The title of the verdict TimeLimited in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_Pay" xml:space="preserve">
+    <value>Hier betalen</value>
+    <comment>The title of the verdict Pay in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_Reserved" xml:space="preserve">
+    <value>Parkeer hier niet</value>
+    <comment>The title of the verdict Reserved in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_ParkingDisc" xml:space="preserve">
+    <value>Gebruik je parkeerschijf</value>
+    <comment>The title of the verdict ParkingDisc in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_CheckNumber" xml:space="preserve">
+    <value>Controleer het huisnummer</value>
+    <comment>The title of the verdict CheckNumber in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_CheckCard" xml:space="preserve">
+    <value>Controleer je kaart</value>
+    <comment>The title of the verdict CheckCard in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_CheckSigns" xml:space="preserve">
+    <value>Volg de borden</value>
+    <comment>The title of the verdict CheckSigns in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_CantVerify" xml:space="preserve">
+    <value>Nu niet te controleren</value>
+    <comment>The title of the verdict CantVerify in the verdict banner, in sentence case.</comment>
+  </data>
+  <data name="Banner_TimeLimitedFor" xml:space="preserve">
+    <value>Gratis voor {0}</value>
+    <comment>The banner of a time-limited verdict whose maximum stay is known; {0} is the length of time.</comment>
+  </data>
+  <data name="Alert_Pay" xml:space="preserve">
+    <value>Betalen: je hebt in een betaalzone geparkeerd</value>
+    <comment>The title of the parking alert for a pay zone.</comment>
+  </data>
+  <data name="TariffBlueDisc" xml:space="preserve">
+    <value>Blauwe schijf</value>
+    <comment>Tariff chip of a blue zone with a parking disc. No placeholders.</comment>
+  </data>
+  <data name="TariffFreeMinutes" xml:space="preserve">
+    <value>eerste {0} min gratis</value>
+    <comment>{0} is the number of free minutes.</comment>
+  </data>
+  <data name="TariffMax" xml:space="preserve">
+    <value>max {0}</value>
+    <comment>{0} is the maximum stay.</comment>
+  </data>
+  <data name="TariffFine" xml:space="preserve">
+    <value>boete {0}</value>
+    <comment>{0} is the amount of the fine.</comment>
+  </data>
+  <data name="ScheduleEveryDay" xml:space="preserve">
+    <value>elke dag</value>
+    <comment>Paid days in a schedule when every day of the week is paid. No placeholders.</comment>
+  </data>
+  <data name="DurationHours" xml:space="preserve">
+    <value>{0} u</value>
+    <comment>{0} is a whole number of hours.</comment>
+  </data>
+  <data name="DurationHoursMinutes" xml:space="preserve">
+    <value>{0} u {1}</value>
+    <comment>{0} is the hours and {1} the minutes.</comment>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>{0} is the number of minutes.</comment>
+  </data>
+  <data name="MomentToday" xml:space="preserve">
+    <value>vandaag {0}</value>
+    <comment>{0} is the hour.</comment>
+  </data>
+  <data name="MomentTomorrow" xml:space="preserve">
+    <value>morgen {0}</value>
+    <comment>{0} is the hour.</comment>
+  </data>
+  <data name="MomentWeekday" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>{0} is the name of the day and {1} the hour.</comment>
+  </data>
+  <data name="RuleLine" xml:space="preserve">
+    <value>{0}: oneven {1}, even {2}</value>
+    <comment>{0} is the source of the rules, {1} the odd side and {2} the even side.</comment>
+  </data>
+  <data name="RuleOwnSector" xml:space="preserve">
+    <value>je sector</value>
+    <comment>Label of the rule line for the user's own sector. No placeholders.</comment>
+  </data>
+  <data name="SideWhole" xml:space="preserve">
+    <value>hele kant</value>
+    <comment>Rule of a street side covered completely. No placeholders.</comment>
+  </data>
+  <data name="SideNotCovered" xml:space="preserve">
+    <value>niet gedekt</value>
+    <comment>Rule of a street side that the card does not cover. No placeholders.</comment>
+  </data>
+  <data name="SideToEnd" xml:space="preserve">
+    <value>→ einde</value>
+    <comment>Replaces the words 'à fin' of a range that runs to the end of the street.</comment>
+  </data>
+  <data name="Colour_0" xml:space="preserve">
+    <value>niet-gereglementeerde</value>
+    <comment>The name of the zone colour code 0, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_1" xml:space="preserve">
+    <value>rode</value>
+    <comment>The name of the zone colour code 1, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_2" xml:space="preserve">
+    <value>oranje</value>
+    <comment>The name of the zone colour code 2, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_3" xml:space="preserve">
+    <value>grijze</value>
+    <comment>The name of the zone colour code 3, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_4" xml:space="preserve">
+    <value>groene</value>
+    <comment>The name of the zone colour code 4, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_5" xml:space="preserve">
+    <value>blauwe</value>
+    <comment>The name of the zone colour code 5, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_6" xml:space="preserve">
+    <value>evenementen</value>
+    <comment>The name of the zone colour code 6, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Colour_9" xml:space="preserve">
+    <value>bewoners</value>
+    <comment>The name of the zone colour code 9, written to stand before the word zone (in French after it).</comment>
+  </data>
+  <data name="Reservation_1" xml:space="preserve">
+    <value>🚚 Leveringsplaats</value>
+    <comment>The name of the reservation type 1 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_2" xml:space="preserve">
+    <value>🚛 Enkel vrachtwagens</value>
+    <comment>The name of the reservation type 2 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_3" xml:space="preserve">
+    <value>🚌 Enkel bussen</value>
+    <comment>The name of the reservation type 3 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_5" xml:space="preserve">
+    <value>♿ Plaats voor mindervaliden (PBM)</value>
+    <comment>The name of the reservation type 5 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_6" xml:space="preserve">
+    <value>🚕 Taxistandplaats</value>
+    <comment>The name of the reservation type 6 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_8" xml:space="preserve">
+    <value>🏛️ Diplomatenplaats (CD)</value>
+    <comment>The name of the reservation type 8 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_9" xml:space="preserve">
+    <value>🚓 Enkel politie</value>
+    <comment>The name of the reservation type 9 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_10" xml:space="preserve">
+    <value>🏍️ Enkel motoren</value>
+    <comment>The name of the reservation type 10 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_11" xml:space="preserve">
+    <value>🚲 Enkel fietsen</value>
+    <comment>The name of the reservation type 11 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_12" xml:space="preserve">
+    <value>👋 Kiss &amp; ride</value>
+    <comment>The name of the reservation type 12 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_13" xml:space="preserve">
+    <value>🚚 Leveringszone</value>
+    <comment>The name of the reservation type 13 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_14" xml:space="preserve">
+    <value>👋 Kiss &amp; ride-zone</value>
+    <comment>The name of the reservation type 14 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_16" xml:space="preserve">
+    <value>⏱️ Zone van 30 minuten</value>
+    <comment>The name of the reservation type 16 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_17" xml:space="preserve">
+    <value>⏱️ Zone van 60 minuten</value>
+    <comment>The name of the reservation type 17 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_18" xml:space="preserve">
+    <value>🛍️ Shop &amp; go-zone</value>
+    <comment>The name of the reservation type 18 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_19" xml:space="preserve">
+    <value>⚡ Laadzone voor elektrische voertuigen</value>
+    <comment>The name of the reservation type 19 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_20" xml:space="preserve">
+    <value>🚗 Deelautozone</value>
+    <comment>The name of the reservation type 20 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_21" xml:space="preserve">
+    <value>🚌 Afzetzone voor touringcars</value>
+    <comment>The name of the reservation type 21 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_22" xml:space="preserve">
+    <value>🚌 Wachtzone voor touringcars</value>
+    <comment>The name of the reservation type 22 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_23" xml:space="preserve">
+    <value>🚌 Nachtzone voor touringcars</value>
+    <comment>The name of the reservation type 23 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_24" xml:space="preserve">
+    <value>🚛 Vrachtwagenzone</value>
+    <comment>The name of the reservation type 24 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_25" xml:space="preserve">
+    <value>🚛 Zone E1</value>
+    <comment>The name of the reservation type 25 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="Reservation_26" xml:space="preserve">
+    <value>⛔ Andere gereserveerde plaats</value>
+    <comment>The name of the reservation type 26 of a parking space, with its emoji.</comment>
+  </data>
+  <data name="ReservationUnknown" xml:space="preserve">
+    <value>Gereserveerde plaats</value>
+    <comment>The name of a reservation type that has no text of its own.</comment>
+  </data>
+  <data name="DayShort_0" xml:space="preserve">
+    <value>zo</value>
+    <comment>Short name of day 0 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_0" xml:space="preserve">
+    <value>zondag</value>
+    <comment>Full name of day 0 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="DayShort_1" xml:space="preserve">
+    <value>ma</value>
+    <comment>Short name of day 1 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_1" xml:space="preserve">
+    <value>maandag</value>
+    <comment>Full name of day 1 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="DayShort_2" xml:space="preserve">
+    <value>di</value>
+    <comment>Short name of day 2 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_2" xml:space="preserve">
+    <value>dinsdag</value>
+    <comment>Full name of day 2 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="DayShort_3" xml:space="preserve">
+    <value>wo</value>
+    <comment>Short name of day 3 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_3" xml:space="preserve">
+    <value>woensdag</value>
+    <comment>Full name of day 3 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="DayShort_4" xml:space="preserve">
+    <value>do</value>
+    <comment>Short name of day 4 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_4" xml:space="preserve">
+    <value>donderdag</value>
+    <comment>Full name of day 4 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="DayShort_5" xml:space="preserve">
+    <value>vr</value>
+    <comment>Short name of day 5 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_5" xml:space="preserve">
+    <value>vrijdag</value>
+    <comment>Full name of day 5 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="DayShort_6" xml:space="preserve">
+    <value>za</value>
+    <comment>Short name of day 6 of the week (0 is Sunday), used in the schedule of paid days.</comment>
+  </data>
+  <data name="DayFull_6" xml:space="preserve">
+    <value>zaterdag</value>
+    <comment>Full name of day 6 of the week (0 is Sunday), used in the moment of the next paid hours.</comment>
+  </data>
+  <data name="ZoneName" xml:space="preserve">
+    <value>{0} zone</value>
+    <comment>Zone chip of the status block. {0} is the colour name of the zone.</comment>
+  </data>
+  <data name="Colour_Unknown" xml:space="preserve">
+    <value>onbekende</value>
+    <comment>Zone chip of the status block, in place of the colour name when the colour code of the zone is not known.</comment>
+  </data>
+</root>

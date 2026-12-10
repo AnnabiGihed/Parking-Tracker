@@ -2,6 +2,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
@@ -42,7 +43,7 @@ public sealed class CarViewModelTests
 	public async Task SaveHere_WithPin_ShouldSaveTheCarWithTheHeadline()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		var saved = await ui.Car.SaveHereAsync();

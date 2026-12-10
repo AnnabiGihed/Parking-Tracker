@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Net;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.PaidHours.Services;
 using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
+using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
@@ -210,8 +213,9 @@ public static class MapLayerDrawings
 			return new MapPoint(latitude, longitude, SpaceStyle, null, null);
 		}
 
-		var emoji = FirstWord(space.Label) ?? "⛔";
-		return Marker(space.Point, emoji, $"<b>{Escape(space.Label ?? "Reserved space")}</b><br>You can't park here with your residents' card.");
+		var label = ReservedSpaces.IsKnown(space.ReservationType) ? DecisionTextFormatter.Reservation(space.ReservationType, CultureInfo.CurrentUICulture) : null;
+		var emoji = FirstWord(label) ?? "⛔";
+		return Marker(space.Point, emoji, $"<b>{Escape(label ?? "Reserved space")}</b><br>You can't park here with your residents' card.");
 	}
 
 	/// <summary>

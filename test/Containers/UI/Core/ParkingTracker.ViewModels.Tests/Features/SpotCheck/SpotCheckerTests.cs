@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
@@ -22,7 +23,7 @@ public sealed class SpotCheckerTests
 	public async Task ShowBusy_CheckStartedMeanwhile_ShouldKeepTheChipsOfThatCheck()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, "Free here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		using var checker = new SpotChecker(ui.Sender, ui.Clock, ui.Toast, ui.Nearest, ui.Card, () => { });
 		checker.ForgetHistory();
 		await checker.RunAsync(UiFixture.Here, CheckSource.Me, 5);

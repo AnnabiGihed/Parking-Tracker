@@ -14,11 +14,6 @@ public sealed record ReservedSpace(GeoPoint Point, int ReservationType)
 {
 	#region Properties
 	/// <summary>
-	/// Gets the name of the reservation for the user, or <see langword="null"/> when the type is unknown or ordinary.
-	/// </summary>
-	public string? Label => ReservedSpaces.LabelOf(ReservationType);
-
-	/// <summary>
 	/// Gets a value indicating whether the space is reserved for a use (it is not an ordinary space).
 	/// </summary>
 	public bool IsReserved => ReservationType != 0;

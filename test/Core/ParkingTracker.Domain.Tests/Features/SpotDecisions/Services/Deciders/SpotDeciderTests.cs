@@ -5,6 +5,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
@@ -28,6 +29,40 @@ public sealed class SpotDeciderTests
 	/// A Sunday, when paid parking does not apply.
 	/// </summary>
 	private static readonly DateTimeOffset Sunday = new(2026, 11, 15, 11, 0, 0, TimeSpan.FromHours(1));
+
+	/// <summary>
+	/// The street of most tests, whose Dutch name is its French name.
+	/// </summary>
+	private static readonly ReasonArgument Street = ReasonArgument.Name("Rue Test");
+
+	/// <summary>
+	/// The municipality of the test cards in both languages.
+	/// </summary>
+	private static readonly ReasonArgument Testville = ReasonArgument.Name("Testville", "Teststad");
+
+	/// <summary>
+	/// Creates a reason.
+	/// </summary>
+	/// <param name="code">The code.</param>
+	/// <param name="arguments">The arguments.</param>
+	/// <returns>The reason.</returns>
+	private static DecisionReason Of(ReasonCode code, params ReasonArgument[] arguments) => DecisionReason.Of(code, arguments);
+
+	/// <summary>
+	/// Creates a reason as the argument of another one.
+	/// </summary>
+	/// <param name="code">The code.</param>
+	/// <param name="arguments">The arguments.</param>
+	/// <returns>The nested argument.</returns>
+	private static ReasonArgument Nested(ReasonCode code, params ReasonArgument[] arguments) => ReasonArgument.Nested(DecisionReason.Of(code, arguments));
+
+	/// <summary>
+	/// Puts a hint after a reason.
+	/// </summary>
+	/// <param name="reason">The reason.</param>
+	/// <param name="hint">The code of the hint.</param>
+	/// <returns>The two reasons one after the other.</returns>
+	private static DecisionReason Then(DecisionReason reason, ReasonCode hint) => Of(ReasonCode.Then, ReasonArgument.Nested(reason), Nested(hint));
 
 	/// <summary>
 	/// Runs the decider over the script and returns its decision.
@@ -90,7 +125,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(context));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().Be("Add your residents' parking card first (Menu > Account > Parking card).");
+		decision.Reason.Should().Be(Of(ReasonCode.NoCard));
 		script.Asked.Should().BeEmpty();
 	}
 
@@ -105,7 +140,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality(), now: new DateTimeOffset(2028, 1, 5, 11, 0, 0, TimeSpan.FromHours(1))));
 
 		decision.Verdict.Should().Be(Verdict.Pay);
-		decision.Detail.Should().Be("Your card expired on 31/12/2027.");
+		decision.Reason.Should().Be(Of(ReasonCode.CardExpired, ReasonArgument.Date("2027-12-31")));
 		script.Asked.Should().BeEmpty();
 	}
 
@@ -118,7 +153,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(new DecisionScript(), ZoneBuilder.Question(WholeMunicipality(), isOnline: false));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().Be("No internet connection. The app only answers with live data.");
+		decision.Reason.Should().Be(Of(ReasonCode.Offline));
 	}
 
 	/// <summary>
@@ -131,7 +166,7 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality(), accuracy: 25.5));
 
-		decision.Detail.Should().Be("GPS is not precise enough yet (±26 m, need ±25 m). Waiting for a better fix…");
+		decision.Reason.Should().Be(Of(ReasonCode.GpsNotPrecise, ReasonArgument.Metres(26), ReasonArgument.Metres(25)));
 		script.Asked.Should().BeEmpty();
 	}
 	#endregion
@@ -148,7 +183,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().Be("Could not reach parking.brussels (parking.brussels HTTP 500).");
+		decision.Reason.Should().Be(Of(ReasonCode.SourceUnreachable));
 		decision.Zone.Should().BeNull();
 		script.Asked.Should().Equal("zones");
 	}
@@ -164,7 +199,7 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
-		decision.Detail.Should().Be(SpotDecision.OffStreetDetail);
+		decision.Reason.Should().Be(Of(ReasonCode.OffStreet));
 		decision.IsOffStreet.Should().BeTrue();
 	}
 
@@ -181,8 +216,8 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().Be("Could not check reserved parking spaces (spaces down).");
-		decision.Tariff.Should().BeNull();
+		decision.Reason.Should().Be(Of(ReasonCode.ReservedSpacesUnreachable));
+		decision.TariffRule.Should().BeNull();
 		decision.Zone!.Surface.Should().Be(surface);
 		decision.Zone.Rule.Should().BeNull();
 	}
@@ -200,7 +235,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.Free);
-		decision.Detail.Should().Be("Rue Test has no parking rules: free for everyone.");
+		decision.Reason.Should().Be(Of(ReasonCode.FreeZone, Street));
 		script.Asked.Should().Equal("zones", "spaces", "works");
 	}
 
@@ -217,8 +252,8 @@ public sealed class SpotDeciderTests
 
 		decision.Verdict.Should().Be(Verdict.Pay);
 		decision.Status.Should().Be(SpotStatus.Pay);
-		decision.Detail.Should().Be("Rue Test is a red zone: residents' cards are not valid here. Pay at the meter or with an app.");
-		decision.Tariff.Should().Be(TariffText.Describe(rule));
+		decision.Reason.Should().Be(Then(Of(ReasonCode.PayZone, Street, ReasonArgument.Colour(1)), ReasonCode.PayHint));
+		decision.TariffRule.Should().Be(rule);
 	}
 
 	/// <summary>
@@ -227,14 +262,19 @@ public sealed class SpotDeciderTests
 	[Fact]
 	public void Decide_RedZoneOnSunday_ShouldBeFreeNowAndKeepTheEarlierAnswerAsANote()
 	{
-		var script = ScriptFor(ZoneBuilder.Surface("Rue Test", 1), RuleBuilder.Create(ZoneType.Payable));
+		var rule = RuleBuilder.Create(ZoneType.Payable);
+		var script = ScriptFor(ZoneBuilder.Surface("Rue Test", 1), rule);
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality(), now: Sunday));
 
 		decision.Verdict.Should().Be(Verdict.FreeNow);
-		decision.Title.Should().Be("FREE NOW");
-		decision.Detail.Should().Be("No need to pay right now: here, paid parking applies Mon–Sat 09:00–21:00. It starts again tomorrow 09:00.");
-		decision.Notes.Should().Equal("During paid hours: Rue Test is a red zone: residents' cards are not valid here. Pay at the meter or with an app.");
+		decision.Reason.Should().Be(Of(
+			ReasonCode.NoNeedToPay,
+			Nested(ReasonCode.PaidParking),
+			ReasonArgument.Rule(rule),
+			ReasonArgument.Raw(string.Empty),
+			Nested(ReasonCode.StartsAgain, ReasonArgument.Moment(new PaidMoment(1, DayOfWeek.Monday, "09:00")))));
+		decision.Notes.Should().Equal(Of(ReasonCode.DuringPaidHours, ReasonArgument.Nested(Then(Of(ReasonCode.PayZone, Street, ReasonArgument.Colour(1)), ReasonCode.PayHint))));
 	}
 
 	/// <summary>
@@ -248,7 +288,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().Contain("the rules of this orange zone could not be checked");
+		decision.Reason.Should().Be(Of(ReasonCode.ZoneRulesUnchecked, Street, ReasonArgument.Colour(2)));
 	}
 
 	/// <summary>
@@ -261,7 +301,7 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
-		decision.Detail.Should().Be("Rue Test is an event zone: the normal rules don't apply. Follow the signs.");
+		decision.Reason.Should().Be(Of(ReasonCode.EventZone, Street));
 	}
 
 	/// <summary>
@@ -275,7 +315,7 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
-		decision.Detail.Should().Be("Rue Test: reserved zone (Car-sharing). Residents' cards are not valid here.");
+		decision.Reason.Should().Be(Of(ReasonCode.ReservedZone, Street, ReasonArgument.Raw("Car-sharing")));
 	}
 
 	/// <summary>
@@ -290,7 +330,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality(), now: Sunday));
 
 		decision.Verdict.Should().Be(Verdict.Pay);
-		decision.Notes.Should().Equal("Could not check the paid hours (rules down): the app assumes they apply.");
+		decision.Notes.Should().Equal(Of(ReasonCode.PaidHoursUnreachable));
 	}
 	#endregion
 
@@ -306,7 +346,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.Free);
-		decision.Detail.Should().Be("Rue Test: your card is valid in this zone everywhere in Testville.");
+		decision.Reason.Should().Be(Of(ReasonCode.PlaceWithReason, Street, Nested(ReasonCode.WholeMunicipality, Testville)));
 	}
 
 	/// <summary>
@@ -321,7 +361,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.ParkingDisc);
-		decision.Detail.Should().Be("Rue Test is in Uccle, not in Testville: your card doesn't cover it. Blue zone: put your parking disc, time is limited.");
+		decision.Reason.Should().Be(Then(Of(ReasonCode.NotCoveredByScope, Street, Nested(ReasonCode.OtherMunicipality, ReasonArgument.Name("Uccle"), Testville)), ReasonCode.DiscHint));
 	}
 
 	/// <summary>
@@ -335,7 +375,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(ZoneBuilder.Context(MunicipalityKind.Unknown)));
 
 		decision.Verdict.Should().Be(Verdict.CheckCard);
-		decision.Detail.Should().Be("Rue Test: Check your card..");
+		decision.Reason.Should().Be(Of(ReasonCode.PlaceWithReason, Street, Nested(ReasonCode.MunicipalityNote, ReasonArgument.Raw("Uccle"))));
 	}
 
 	/// <summary>
@@ -350,7 +390,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(ZoneBuilder.Context(MunicipalityKind.Mailles)));
 
 		decision.Verdict.Should().Be(Verdict.CheckCard);
-		decision.Detail.Should().Contain("choose the areas (mailles) printed on your card");
+		decision.Reason.Should().Be(Of(ReasonCode.PlaceWithReason, Street, Nested(ReasonCode.ChooseMailles)));
 		script.Asked.Should().Contain("mailles");
 	}
 
@@ -365,7 +405,7 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(ZoneBuilder.Context(MunicipalityKind.Mailles)));
 
-		decision.Detail.Should().Be("Could not get the sector map from parking.brussels (maille down).");
+		decision.Reason.Should().Be(Of(ReasonCode.SectorMapUnreachable));
 	}
 	#endregion
 
@@ -383,7 +423,7 @@ public sealed class SpotDeciderTests
 
 		decision.Verdict.Should().Be(Verdict.Reserved);
 		decision.Status.Should().Be(SpotStatus.Pay);
-		decision.Detail.Should().Be("🚚 Delivery space: you can't park here, whatever your card. Rue Test: your card is valid in this zone everywhere in Testville.");
+		decision.Reason.Should().Be(Of(ReasonCode.ReservedSpace, ReasonArgument.Reservation(1), Nested(ReasonCode.PlaceWithReason, Street, Nested(ReasonCode.WholeMunicipality, Testville))));
 		decision.ReservedSpace!.ReservationType.Should().Be(1);
 	}
 
@@ -400,7 +440,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.Free);
-		decision.Notes.Should().ContainSingle().Which.Should().Be("⚠️ 🚚 Delivery space 3 m away — don't park on it.");
+		decision.Notes.Should().ContainSingle().Which.Should().Be(Of(ReasonCode.ReservedSpaceNearby, ReasonArgument.Reservation(1), ReasonArgument.Metres(3)));
 	}
 
 	/// <summary>
@@ -416,7 +456,7 @@ public sealed class SpotDeciderTests
 
 		decision.Verdict.Should().Be(Verdict.TimeLimited);
 		decision.Status.Should().Be(SpotStatus.Unknown);
-		decision.Notes.Should().Equal("⏱️ 30-minute zone: parking time is limited here, your card doesn't extend it.");
+		decision.Notes.Should().Equal(Of(ReasonCode.TimeLimitedSpace, ReasonArgument.Reservation(16)));
 	}
 	#endregion
 
@@ -432,7 +472,7 @@ public sealed class SpotDeciderTests
 
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
-		decision.Notes.Should().Equal("🚧 Travaux — Rue Test (until 18/12/2026). Parking may be forbidden: check the signs.");
+		decision.Notes.Should().Equal(Of(ReasonCode.Roadworks, ReasonArgument.Raw("Travaux"), Nested(ReasonCode.RoadworksPlace, ReasonArgument.Raw("Rue Test")), Nested(ReasonCode.RoadworksUntil, ReasonArgument.Date("2026-12-18"))));
 	}
 
 	/// <summary>
@@ -461,7 +501,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
 
 		decision.Verdict.Should().Be(Verdict.Free);
-		decision.Notes.Should().Equal("Could not check roadworks (roadworks HTTP 503).");
+		decision.Notes.Should().Equal(Of(ReasonCode.RoadworksUnreachable));
 	}
 	#endregion
 }

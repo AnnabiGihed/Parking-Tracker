@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.Services;
@@ -54,9 +55,9 @@ public static class SpotDecider
 	public const double ZoneBoxDelta = 0.0007;
 
 	/// <summary>
-	/// The hint shown when the driver has to pay.
+	/// The most house numbers named in an answer for one side of a limit.
 	/// </summary>
-	private const string PayHint = "Pay at the meter or with an app.";
+	private const int MaxListedNumbers = 4;
 	#endregion
 
 	#region Public Methods
@@ -91,22 +92,22 @@ public static class SpotDecider
 		var context = question.Context;
 		if (context.Card is null)
 		{
-			return SpotDecision.CantVerify(SpotDecision.NoCardDetail);
+			return SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.NoCard));
 		}
 
 		var cardState = CardState.Evaluate(context.Card.Period, DateOnly.FromDateTime(question.Now.DateTime));
 		if (!cardState.IsValid)
 		{
-			return SpotDecision.Create(Verdict.Pay, cardState.Reason ?? string.Empty);
+			return SpotDecision.Create(Verdict.Pay, cardState.Reason ?? DecisionReason.Of(ReasonCode.NoCardYet));
 		}
 
 		if (!question.IsOnline)
 		{
-			return SpotDecision.CantVerify(SpotDecision.OfflineDetail);
+			return SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline));
 		}
 
 		return question.AccuracyMetres is { } accuracy && accuracy > MaxGpsAccuracyMetres
-			? SpotDecision.CantVerify($"GPS is not precise enough yet (±{JsText.Round(accuracy)} m, need ±{MaxGpsAccuracyMetres} m). Waiting for a better fix…")
+			? SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.GpsNotPrecise, ReasonArgument.Metres(JsText.Round(accuracy)), ReasonArgument.Metres((long)MaxGpsAccuracyMetres)))
 			: null;
 	}
 
@@ -121,14 +122,14 @@ public static class SpotDecider
 	{
 		if (zones.IsFailure)
 		{
-			return Annotate(question, SpotDecision.CantVerify($"Could not reach parking.brussels ({zones.Error.Message})."));
+			return Annotate(question, SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable)));
 		}
 
 		var accuracy = question.AccuracyMetres ?? 0;
 		var (nearest, metres) = NearestSurface(zones.Value, question.Point);
 		if (nearest is null || metres > ZoneSnapMetres + Math.Min(accuracy, ZoneSnapAccuracyCapMetres))
 		{
-			return Annotate(question, SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+			return Annotate(question, SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		}
 
 		var code = nearest.ZoneCode;
@@ -203,7 +204,7 @@ public static class SpotDecider
 		}
 
 		return new DecisionStep.NeedMailles(box.Pad(), mailles => mailles.IsFailure
-			? Annotate(question, SpotDecision.CantVerify($"Could not get the sector map from parking.brussels ({mailles.Error.Message}).", reading))
+			? Annotate(question, SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SectorMapUnreachable), reading))
 			: DecideScope(new ZoneCase(question, zones, reading, type), box, mailles.Value));
 	}
 
@@ -216,29 +217,23 @@ public static class SpotDecider
 	/// <returns>The decision, or <see langword="null"/> when more data is needed.</returns>
 	private static SpotDecision? DecideByZoneType(ZoneSurface surface, ZoneReading reading, ZoneType? type)
 	{
-		var where = surface.FrenchName;
-		var colourName = ZoneNames.Of(surface.ColourCode) ?? string.Empty;
+		var where = WhereOf(surface);
+		var colour = ReasonArgument.Colour(surface.ColourCode);
 		if (type == ZoneType.Free)
 		{
-			return SpotDecision.Create(Verdict.Free, $"{where} has no parking rules: free for everyone.", reading);
+			return SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.FreeZone, where), reading);
 		}
 
 		if (ZoneClassifier.IsEvent(surface.ColourCode, reading.Rule))
 		{
-			return SpotDecision.CantVerify($"{where} is an event zone: the normal rules don't apply. Follow the signs.", reading);
+			return SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.EventZone, where), reading);
 		}
 
 		return type switch
 		{
-			ZoneType.Payable => SpotDecision.Create(
-				Verdict.Pay,
-				$"{where} is {ZoneLabel(surface.ColourCode, colourName)}: residents' cards are not valid here. {PayHint}",
-				reading),
-			ZoneType.Reserved => SpotDecision.Create(
-				Verdict.Pay,
-				$"{where}: reserved zone ({ReservedName(reading.Rule)}). Residents' cards are not valid here.",
-				reading),
-			null => SpotDecision.CantVerify($"{where}: the rules of this {colourName} zone could not be checked. Orange zones accept residents' cards only in some municipalities: follow the signs.", reading),
+			ZoneType.Payable => SpotDecision.Create(Verdict.Pay, Then(DecisionReason.Of(ReasonCode.PayZone, where, colour), ReasonCode.PayHint), reading),
+			ZoneType.Reserved => SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.ReservedZone, where, ReservedName(reading.Rule)), reading),
+			null => SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.ZoneRulesUnchecked, where, colour), reading),
 			_ => null,
 		};
 	}
@@ -248,29 +243,44 @@ public static class SpotDecider
 	/// </summary>
 	/// <param name="type">Type of the zone, if recognised.</param>
 	/// <param name="reading">Zone surface, its parking rule and any rule error.</param>
-	/// <param name="text">The text to read.</param>
+	/// <param name="reason">Why the card does not cover the place.</param>
 	/// <returns>Decision stating that the card does not cover the zone.</returns>
-	private static SpotDecision NotCovered(ZoneType? type, ZoneReading reading, string text)
+	private static SpotDecision NotCovered(ZoneType? type, ZoneReading reading, DecisionReason reason)
 	{
 		return type == ZoneType.Disk
-			? SpotDecision.Create(Verdict.ParkingDisc, $"{text} Blue zone: put your parking disc, time is limited.", reading)
-			: SpotDecision.Create(Verdict.Pay, $"{text} {PayHint}", reading);
+			? SpotDecision.Create(Verdict.ParkingDisc, Then(reason, ReasonCode.DiscHint), reading)
+			: SpotDecision.Create(Verdict.Pay, Then(reason, ReasonCode.PayHint), reading);
 	}
 
 	/// <summary>
-	/// Names a zone by its colour for a message.
+	/// Puts a hint after a reason.
 	/// </summary>
-	/// <param name="colourCode">The colour code.</param>
-	/// <param name="colourName">Colour name shown to the user.</param>
-	/// <returns>The label of the zone.</returns>
-	private static string ZoneLabel(int? colourCode, string colourName) => colourCode == 1 ? "a red zone" : $"a {colourName} zone";
+	/// <param name="reason">The reason.</param>
+	/// <param name="hint">The code of the hint, which has no argument.</param>
+	/// <returns>The two reasons one after the other.</returns>
+	private static DecisionReason Then(DecisionReason reason, ReasonCode hint)
+	{
+		return DecisionReason.Of(ReasonCode.Then, ReasonArgument.Nested(reason), ReasonArgument.Nested(DecisionReason.Of(hint)));
+	}
+
+	/// <summary>
+	/// Names a street surface in both languages.
+	/// </summary>
+	/// <param name="surface">The zone surface.</param>
+	/// <returns>The name argument.</returns>
+	private static ReasonArgument WhereOf(ZoneSurface surface) => ReasonArgument.Name(surface.FrenchName, surface.DutchName);
 
 	/// <summary>
 	/// Names the reserved use of a rule for a message.
 	/// </summary>
 	/// <param name="rule">The parking rule.</param>
-	/// <returns>The name of the reserved use.</returns>
-	private static string ReservedName(ParkingRule? rule) => string.IsNullOrEmpty(rule?.Name) ? "reserved use" : rule.Name;
+	/// <returns>The name of the reserved use, or the words for a use that has no name.</returns>
+	private static ReasonArgument ReservedName(ParkingRule? rule)
+	{
+		return string.IsNullOrEmpty(rule?.Name)
+			? ReasonArgument.Nested(DecisionReason.Of(ReasonCode.ReservedUseDefault))
+			: ReasonArgument.Raw(rule.Name);
+	}
 
 	/// <summary>
 	/// Decides whether the card covers the area of the zone.
@@ -283,13 +293,14 @@ public static class SpotDecider
 	{
 		var question = zoneCase.Question;
 		var surface = zoneCase.Reading.Surface;
-		var where = surface.FrenchName;
+		var where = WhereOf(surface);
 		var scope = CardScopeEvaluator.Evaluate(question.Context, surface, question.Point, mailles, question.AccuracyMetres ?? 0);
+		var why = scope.Why is { } scopeReason ? ReasonArgument.Nested(scopeReason) : null;
 		return scope.State switch
 		{
-			CardScopeState.Yes => Annotate(question, SpotDecision.Create(Verdict.Free, $"{where}: {scope.Why}.", zoneCase.Reading)),
-			CardScopeState.No => Annotate(question, NotCovered(zoneCase.Type, zoneCase.Reading, $"{where} {scope.Why}: your card doesn't cover it.")),
-			CardScopeState.Check => Annotate(question, SpotDecision.Create(Verdict.CheckCard, $"{where}: {scope.Why}.", zoneCase.Reading)),
+			CardScopeState.Yes => Annotate(question, SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.PlaceWithReason, where, why!), zoneCase.Reading)),
+			CardScopeState.No => Annotate(question, NotCovered(zoneCase.Type, zoneCase.Reading, DecisionReason.Of(ReasonCode.NotCoveredByScope, where, why!))),
+			CardScopeState.Check => Annotate(question, SpotDecision.Create(Verdict.CheckCard, DecisionReason.Of(ReasonCode.PlaceWithReason, where, why!), zoneCase.Reading)),
 			_ => DecideStreetList(zoneCase, box),
 		};
 	}
@@ -306,17 +317,18 @@ public static class SpotDecider
 		var reading = zoneCase.Reading;
 		var context = question.Context;
 		var surface = reading.Surface;
-		var where = surface.FrenchName;
+		var where = WhereOf(surface);
 		if (context.Sector is null)
 		{
-			return Annotate(question, SpotDecision.CantVerify("The street list of your sector is not available.", reading));
+			return Annotate(question, SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SectorListUnavailable), reading));
 		}
 
 		var street = context.Sector.FindStreet(surface.FrenchName, surface.DutchName);
 		IReadOnlyList<RuleSet> sets = street is null ? [] : street.RuleSetsFor(surface.Municipality, context.Tolerances);
 		if (sets.Count == 0)
 		{
-			return Annotate(question, NotCovered(zoneCase.Type, reading, $"{where} ({NameNormalizer.TitleCase(surface.Municipality)}) isn't in your sector {context.Sector.Definition.Name}{ToleranceHint(street, surface)}."));
+			var code = HasToleranceHint(street, surface) ? ReasonCode.NotInSectorTolerance : ReasonCode.NotInSector;
+			return Annotate(question, NotCovered(zoneCase.Type, reading, DecisionReason.Of(code, where, ReasonArgument.Name(NameNormalizer.TitleCase(surface.Municipality)), ReasonArgument.Raw(context.Sector.Definition.Name))));
 		}
 
 		if (context.ListProblem is { } problem)
@@ -324,35 +336,33 @@ public static class SpotDecider
 			return Annotate(question, SpotDecision.CantVerify(problem, reading));
 		}
 
-		var ruleText = string.Join("; ", sets.Select(set => $"{set.Label}: odd {set.Odd.Text}, even {set.Even.Text}"));
+		var rules = ReasonArgument.Rules(sets.Select(set => new RuleLine(set.Label, set.Odd.Kind, set.Odd.Text, set.Even.Kind, set.Even.Text)));
 		if (sets.Any(set => set.Odd.IsAll && set.Even.IsAll))
 		{
-			return Annotate(question, SpotDecision.Create(Verdict.Free, $"{where}: your card covers the whole street.", reading));
+			return Annotate(question, SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.WholeStreet, where), reading));
 		}
 
 		if (RuleSet.FindCondition(sets, StreetSide.Odd) is not null && RuleSet.FindCondition(sets, StreetSide.Even) is { } condition)
 		{
-			return Annotate(question, SpotDecision.Create(Verdict.CheckSigns, $"{where} is in your sector only under a condition: “{condition.Text}”.", reading));
+			return Annotate(question, SpotDecision.Create(Verdict.CheckSigns, DecisionReason.Of(ReasonCode.StreetCondition, where, ReasonArgument.Raw(condition.Text)), reading));
 		}
 
-		var match = new StreetMatch(street!, sets, ruleText);
+		var match = new StreetMatch(street!, sets, rules);
 		return new DecisionStep.NeedAddresses(box, points => points.IsFailure
-			? Annotate(question, SpotDecision.CantVerify($"Could not get the official house numbers ({points.Error.Message}). {ruleText}.", reading))
+			? Annotate(question, SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.AddressesUnreachable, rules), reading))
 			: Annotate(question, DecideByHouseNumber(zoneCase, match, points.Value)));
 	}
 
 	/// <summary>
-	/// Builds the hint about a tolerance agreement on the street.
+	/// Tells whether the street has a tolerance agreement for the municipality of the surface, which the card lacks.
 	/// </summary>
 	/// <param name="street">Matching street rules, if any.</param>
 	/// <param name="surface">Zone surface of the street.</param>
-	/// <returns>The hint, or an empty text when there is no agreement.</returns>
-	private static string ToleranceHint(StreetRules? street, ZoneSurface surface)
+	/// <returns><see langword="true"/> when an agreement of the municipality lists the street.</returns>
+	private static bool HasToleranceHint(StreetRules? street, ZoneSurface surface)
 	{
 		var commune = NameNormalizer.Normalize(surface.Municipality);
-		return street is not null && street.Tolerances.Any(t => string.Equals(NameNormalizer.Normalize(t.Commune), commune, StringComparison.Ordinal))
-			? " (only with a tolerance code your card does not have)"
-			: string.Empty;
+		return street is not null && street.Tolerances.Any(t => string.Equals(NameNormalizer.Normalize(t.Commune), commune, StringComparison.Ordinal));
 	}
 
 	/// <summary>
@@ -374,14 +384,15 @@ public static class SpotDecider
 		var (best, bestMetres) = NearestAddress(mine, question.Point);
 		if (best is null)
 		{
-			return SpotDecision.CantVerify($"Your card covers only part of {surface.FrenchName} ({match.RuleText}). Look at the house number in front of you.", reading);
+			return SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.PartOfStreet, WhereOf(surface), match.Rules), reading);
 		}
 
-		var front = $"In front of {match.Street.FrenchName} {best.Text}";
+		var street = ReasonArgument.Name(match.Street.FrenchName, match.Street.DutchName);
+		var number = ReasonArgument.Raw(best.Text);
 		var condition = RuleSet.FindCondition(match.Sets, best.House.Side);
 		if (condition is not null && RuleSet.FindCovering(match.Sets, best.House) is null)
 		{
-			return SpotDecision.Create(Verdict.CheckSigns, $"{front}: this side is in your sector only under a condition: “{condition.Text}”.", reading);
+			return SpotDecision.Create(Verdict.CheckSigns, DecisionReason.Of(ReasonCode.InFrontCondition, street, number, ReasonArgument.Raw(condition.Text)), reading);
 		}
 
 		var limit = LimitBetweenNumbers(zoneCase, match, mine, bestMetres);
@@ -393,11 +404,13 @@ public static class SpotDecider
 		var covering = RuleSet.FindCovering(match.Sets, best.House);
 		if (covering is null)
 		{
-			return NotCovered(zoneCase.Type, reading, $"{front}. Your card doesn't cover this number ({match.RuleText}).");
+			return NotCovered(zoneCase.Type, reading, DecisionReason.Of(ReasonCode.InFrontNotCovered, street, number, match.Rules));
 		}
 
-		var label = string.Equals(covering.Label, "your sector", StringComparison.Ordinal) ? string.Empty : $" ({covering.Label})";
-		return SpotDecision.Create(Verdict.Free, $"{front}. Your card covers this side of the street{label}.", reading);
+		var covered = covering.Label is null
+			? DecisionReason.Of(ReasonCode.InFrontCovered, street, number)
+			: DecisionReason.Of(ReasonCode.InFrontCoveredBy, street, number, ReasonArgument.Raw(covering.Label));
+		return SpotDecision.Create(Verdict.Free, covered, reading);
 	}
 
 	/// <summary>
@@ -418,7 +431,7 @@ public static class SpotDecider
 		return covered.Count > 0 && notCovered.Count > 0
 			? SpotDecision.Create(
 				Verdict.CheckNumber,
-				$"You're at a limit on {zoneCase.Reading.Surface.FrenchName}: free in front of {NumberList(covered)}, pay in front of {NumberList(notCovered)}.",
+				DecisionReason.Of(ReasonCode.AtLimit, WhereOf(zoneCase.Reading.Surface), NumberList(covered), NumberList(notCovered)),
 				zoneCase.Reading)
 			: null;
 	}
@@ -447,13 +460,13 @@ public static class SpotDecider
 	}
 
 	/// <summary>
-	/// Lists the house numbers of some addresses as text.
+	/// Lists the house numbers of some addresses, the first four without repeats.
 	/// </summary>
 	/// <param name="addresses">Address points assigned to the surface.</param>
-	/// <returns>The numbers, separated by commas.</returns>
-	private static string NumberList(IEnumerable<AssignedAddress> addresses)
+	/// <returns>The numbers as an argument.</returns>
+	private static ReasonArgument NumberList(IEnumerable<AssignedAddress> addresses)
 	{
-		return string.Join(", ", addresses.Select(a => a.Text).Distinct(StringComparer.Ordinal).Take(4));
+		return ReasonArgument.HouseNumbers(addresses.Select(a => a.Text).Distinct(StringComparer.Ordinal).Take(MaxListedNumbers));
 	}
 
 	/// <summary>

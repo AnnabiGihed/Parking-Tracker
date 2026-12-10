@@ -9,10 +9,10 @@ namespace ParkingTracker.Domain.Features.Sectors.ValueObjects;
 /// Purpose     : The rules that apply to one street for one source (the card's sector or a tolerance agreement):
 ///              what the odd side and the even side cover.
 /// </summary>
-/// <param name="Label">Display label of the source, for example <c>your sector</c>.</param>
+/// <param name="Label">The tolerance agreement the rules come from, or <see langword="null"/> for the card's own sector.</param>
 /// <param name="Odd">Rule of the odd side.</param>
 /// <param name="Even">Rule of the even side.</param>
-public sealed record RuleSet(string Label, SideRule Odd, SideRule Even)
+public sealed record RuleSet(string? Label, SideRule Odd, SideRule Even)
 {
 	#region Public Methods
 	/// <summary>

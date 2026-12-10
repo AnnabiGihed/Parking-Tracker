@@ -6,10 +6,12 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using Pivot.Framework.Application.Abstractions.Messaging;
@@ -31,6 +33,16 @@ public sealed class HandleParkedCommandHandlerTests
 	/// Where the car stands in the tests.
 	/// </summary>
 	private static readonly GeoPoint Place = new(50.8265, 4.3650);
+
+	/// <summary>
+	/// The English text of the reason the zone decisions of the tests carry.
+	/// </summary>
+	private const string DetailText = "The street list of your sector is not available.";
+
+	/// <summary>
+	/// A rule that is paid every day, whose tariff reads <c>€1,00/h · every day 09:00–21:00</c>.
+	/// </summary>
+	private static readonly ParkingRule HourlyRule = new(ZoneType.Payable, null, new HashSet<DayOfWeek>(Enum.GetValues<DayOfWeek>()), "09:00", "21:00", false, 1m, null, null, null);
 	#endregion
 
 	#region Test Infrastructure
@@ -66,12 +78,12 @@ public sealed class HandleParkedCommandHandlerTests
 	/// Builds a decision in a known zone, so that the search for a free spot follows a paid answer.
 	/// </summary>
 	/// <param name="verdict">The verdict.</param>
-	/// <param name="tariff">The tariff line, or <see langword="null"/>.</param>
+	/// <param name="tariff">The rule whose tariff is shown, or <see langword="null"/>.</param>
 	/// <returns>The decision.</returns>
-	private static SpotDecision InZone(Verdict verdict, string? tariff)
+	private static SpotDecision InZone(Verdict verdict, ParkingRule? tariff)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		return new SpotDecision(verdict, "Detail.", [], tariff, new ZoneReading(surface, null, null), null);
+		return new SpotDecision(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable), [], tariff, new ZoneReading(surface, null, null), null);
 	}
 	#endregion
 
@@ -83,14 +95,14 @@ public sealed class HandleParkedCommandHandlerTests
 	[Fact]
 	public async Task Handle_FreeSpot_ShouldSaveTheCarAndNotifyWithoutSearching()
 	{
-		var setup = Build(InZone(Verdict.Free, "1 euro per hour"));
+		var setup = Build(InZone(Verdict.Free, HourlyRule));
 
 		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Should().Be(new ParkedOutcome("Free for you here", ParkedDelivery.Notified));
 		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Free for you here", string.Empty));
-		await setup.Notifier.Received(1).NotifyAsync("Free with your card", "Detail.", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Free with your card", DetailText, Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 
@@ -101,7 +113,7 @@ public sealed class HandleParkedCommandHandlerTests
 	[Fact]
 	public async Task Handle_PaidSpotInZone_ShouldAddTariffAndNearestFreeSpot()
 	{
-		var setup = Build(InZone(Verdict.Pay, "1 euro per hour"));
+		var setup = Build(InZone(Verdict.Pay, HourlyRule));
 		setup.Sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>())
 			.Returns(Result.Success<IReadOnlyList<FreeSpot>>([new FreeSpot(Place, 149.5, "Rue X", "IXELLES", "Rue X 12-20")]));
 
@@ -109,7 +121,7 @@ public sealed class HandleParkedCommandHandlerTests
 
 		await setup.Notifier.Received(1).NotifyAsync(
 			"Pay: you parked in a pay zone",
-			"Detail. · 1 euro per hour · Nearest free spot for you: Rue X 12-20, 150 m.",
+			$"{DetailText} · €1,00/h · every day 09:00–21:00 · Nearest free spot for you: Rue X 12-20, 150 m.",
 			Arg.Any<CancellationToken>());
 		await setup.Sender.Received(1).Send(Arg.Is<FindFreeSpotsQuery>(query => query.Count == 1), Arg.Any<CancellationToken>());
 	}
@@ -128,7 +140,7 @@ public sealed class HandleParkedCommandHandlerTests
 		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
-		await setup.Notifier.Received(1).NotifyAsync("Pay: you parked in a pay zone", "Detail.", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Pay: you parked in a pay zone", DetailText, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -138,11 +150,11 @@ public sealed class HandleParkedCommandHandlerTests
 	[Fact]
 	public async Task Handle_CantVerify_ShouldUseInformationIconAndNotSearch()
 	{
-		var setup = Build(SpotDecision.CantVerify("No internet connection."));
+		var setup = Build(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 
 		await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, null), CancellationToken.None);
 
-		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", "No internet connection.", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", "No internet connection. The app only answers with live data.", Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 
@@ -159,7 +171,7 @@ public sealed class HandleParkedCommandHandlerTests
 	[InlineData(null, 10.0)]
 	public async Task Handle_Accuracy_ShouldBeLimitedLikeTheFirstVersion(double? reported, double expected)
 	{
-		var setup = Build(SpotDecision.CantVerify("x"));
+		var setup = Build(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 
 		await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, reported), CancellationToken.None);
 
@@ -174,7 +186,7 @@ public sealed class HandleParkedCommandHandlerTests
 	[Fact]
 	public async Task Handle_DecisionFails_ShouldStillSaveTheCarAndNotifyCantVerify()
 	{
-		var setup = Build(SpotDecision.CantVerify("x"));
+		var setup = Build(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 		setup.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(AreaQueryStubs.Down));
 
 		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
@@ -182,7 +194,7 @@ public sealed class HandleParkedCommandHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Headline.Should().Be("Can't verify right now");
 		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Can't verify right now", string.Empty));
-		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", $"Unexpected error: {AreaQueryStubs.Down.Message}", Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", "Unexpected error.", Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
 
@@ -194,7 +206,7 @@ public sealed class HandleParkedCommandHandlerTests
 	[Fact]
 	public async Task Handle_AppOnScreen_ShouldSaveTheCarAndSendNoNotification()
 	{
-		var setup = Build(InZone(Verdict.Pay, "1 euro per hour"));
+		var setup = Build(InZone(Verdict.Pay, HourlyRule));
 		setup.Visibility.IsVisible.Returns(true);
 
 		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);

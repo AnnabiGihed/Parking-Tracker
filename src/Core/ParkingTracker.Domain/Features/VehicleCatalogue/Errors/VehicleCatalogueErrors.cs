@@ -22,7 +22,7 @@ public static class VehicleCatalogueErrors
 	/// </summary>
 	/// <param name="code">The code that is listed twice.</param>
 	/// <returns>The error, coded <c>VehicleCatalogue.MakeCode.Duplicate</c>.</returns>
-	public static Error MakeCodeDuplicate(string code) => new("VehicleCatalogue.MakeCode.Duplicate", $"The make code '{code}' is listed twice.");
+	public static Error MakeCodeDuplicate(string code) => new("VehicleCatalogue.MakeCode.Duplicate", $"The make code '{code}' is listed twice."); // not-user-text: the message of the error, for the log of the data check; never shown to a user
 
 	/// <summary>
 	/// Builds the error for a make file in which one alias leads to two different make codes.

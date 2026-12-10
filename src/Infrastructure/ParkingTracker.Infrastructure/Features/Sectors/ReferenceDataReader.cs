@@ -103,7 +103,7 @@ internal static class ReferenceDataReader
 			parsedKind,
 			Texts(element, "prefixes"),
 			Texts(element, "lim"),
-			OptionalText(element, "note"));
+			OptionalText(element, "noteKey"));
 	}
 
 	/// <summary>

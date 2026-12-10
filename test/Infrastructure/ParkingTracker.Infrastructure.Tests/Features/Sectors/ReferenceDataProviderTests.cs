@@ -224,17 +224,28 @@ public sealed class ReferenceDataProviderTests
 	}
 
 	/// <summary>
-	/// Verifies the names and the explanatory note of a municipality whose card cannot be checked.
+	/// Verifies the names and the note key of a municipality whose card cannot be checked.
 	/// </summary>
 	[Fact]
-	public void Municipalities_Uccle_ShouldKeepNamesAndNote()
+	public void Municipalities_Uccle_ShouldKeepNamesAndNoteKey()
 	{
 		var uccle = Data().Municipalities.Single(municipality => string.Equals(municipality.Id, "uccle", StringComparison.Ordinal));
 
 		uccle.Name.Should().Be("Uccle");
 		uccle.NameNl.Should().Be("Ukkel");
 		uccle.Mu.Should().Be("UCCLE");
-		uccle.Note.Should().NotBeNullOrWhiteSpace();
+		uccle.NoteKey.Should().Be("Uccle");
+	}
+
+	/// <summary>
+	/// Verifies that the municipalities carry exactly the note keys that the decision texts hold.
+	/// </summary>
+	[Fact]
+	public void Municipalities_NoteKeys_ShouldBeTheFourKeysOfTheDecisionTexts()
+	{
+		var keys = Data().Municipalities.Where(municipality => municipality.NoteKey is not null).Select(municipality => municipality.NoteKey);
+
+		keys.Should().BeEquivalentTo("Etterbeek", "SaintJosse", "Uccle", "WolSaintLambert");
 	}
 
 	/// <summary>

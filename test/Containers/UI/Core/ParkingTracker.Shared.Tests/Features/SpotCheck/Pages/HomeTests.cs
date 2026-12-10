@@ -8,6 +8,7 @@ using ParkingTracker.Shared.Features.MapLayers.Services;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.Shared.Features.SpotCheck.Pages;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -122,14 +123,14 @@ public sealed class HomeTests : UiTestContext
 	public async Task MapClick_Tap_ShouldDropThePinAndShowTheAnswer()
 	{
 		var module = SetUpMap();
-		AnswerChecks(SpotDecision.Create(Verdict.CantVerify, "Could not read parking.brussels."));
+		AnswerChecks(SpotDecision.Create(Verdict.CantVerify, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var cut = Render<Home>();
 		var map = cut.FindComponent<MapView>();
 
 		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(50.83, 4.36));
 
 		await cut.WaitForAssertionAsync(() => cut.Find(".hero-title").TextContent.Should().Be("Can't check right now"));
-		cut.Find(".hero-sub").TextContent.Should().Be("Could not read parking.brussels.");
+		cut.Find(".hero-sub").TextContent.Should().Be("The street list of your sector is not available.");
 		module.Invocations["setPin"].Should().NotBeEmpty();
 		cut.Find("#trackBtn").ClassList.Should().NotContain("active");
 	}
@@ -243,7 +244,7 @@ public sealed class HomeTests : UiTestContext
 	public async Task Sheet_NoContent_ShouldBeHiddenUntilThereIsSomethingToShow()
 	{
 		SetUpMap();
-		AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
+		AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var cut = Render<Home>();
 		cut.Find("#sheet").ClassList.Should().Contain("hidden");
 
@@ -261,7 +262,7 @@ public sealed class HomeTests : UiTestContext
 	public async Task ParkedHere_Tap_ShouldSaveTheCarAndShowTheCarTab()
 	{
 		SetUpMap();
-		AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
+		AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var cut = Render<Home>();
 		var map = cut.FindComponent<MapView>();
 		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(50.83, 4.36));

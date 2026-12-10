@@ -31,11 +31,6 @@ public sealed record StreetRules(
 	/// Normalised name of the City of Brussels as parking.brussels writes the municipality; sector rules apply only there.
 	/// </summary>
 	private const string CityOfBrussels = "bruxelles";
-
-	/// <summary>
-	/// Label of the rule set that comes from the card's own sector.
-	/// </summary>
-	private const string SectorLabel = "your sector";
 	#endregion
 
 	#region Public Methods
@@ -55,7 +50,7 @@ public sealed record StreetRules(
 		var sets = new List<RuleSet>();
 		if (string.Equals(commune, CityOfBrussels, StringComparison.Ordinal) && InSector)
 		{
-			sets.Add(new RuleSet(SectorLabel, Odd, Even));
+			sets.Add(new RuleSet(null, Odd, Even));
 		}
 
 		foreach (var tolerance in Tolerances.Where(t => cardCodes.Contains(t.Code) && string.Equals(commune, NameNormalizer.Normalize(t.Commune), StringComparison.Ordinal)))

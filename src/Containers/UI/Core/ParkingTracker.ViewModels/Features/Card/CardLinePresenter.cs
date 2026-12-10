@@ -1,5 +1,6 @@
 using System.Globalization;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
@@ -75,7 +76,7 @@ public static class CardLinePresenter
 
 		if (!state.IsValid)
 		{
-			return (state.Reason ?? string.Empty, true, null);
+			return (state.Reason is { } reason ? DecisionTextFormatter.Reason(reason, CultureInfo.CurrentUICulture) : string.Empty, true, null);
 		}
 
 		var days = card.Period.ValidTo is { } to ? to.DayNumber - today.DayNumber : (int?)null;

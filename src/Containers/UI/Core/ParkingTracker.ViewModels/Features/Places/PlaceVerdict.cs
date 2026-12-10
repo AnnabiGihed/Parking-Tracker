@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
@@ -68,11 +69,11 @@ public sealed record PlaceVerdict(string Text, string Tone, bool IsLoading = fal
 		ArgumentNullException.ThrowIfNull(decision);
 		if (decision.Verdict == Verdict.CantVerify)
 		{
-			return new PlaceVerdict(PlacesTexts.ChipRetry, SpotStatusView.UnknownTone, false, PlaceProblem.CantVerify, decision.Detail);
+			return new PlaceVerdict(PlacesTexts.ChipRetry, SpotStatusView.UnknownTone, false, PlaceProblem.CantVerify, DecisionTextFormatter.Detail(decision, CultureInfo.CurrentUICulture));
 		}
 
 		var tone = SpotStatusPresenter.ToneOf(decision);
-		return new PlaceVerdict(TextOf(tone), tone, false, PlaceProblem.None, IsCardAnswer(decision) ? decision.Detail : null);
+		return new PlaceVerdict(TextOf(tone), tone, false, PlaceProblem.None, IsCardAnswer(decision) ? DecisionTextFormatter.Detail(decision, CultureInfo.CurrentUICulture) : null);
 	}
 
 	/// <summary>

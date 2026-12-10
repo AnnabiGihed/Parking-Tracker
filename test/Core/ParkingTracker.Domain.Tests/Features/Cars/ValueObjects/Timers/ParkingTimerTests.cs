@@ -40,7 +40,7 @@ public sealed class ParkingTimerTests
 
 	#region Plan Tests
 	/// <summary>
-	/// Verifies that a long timer plans the warning and the end with the ids and texts of the first version.
+	/// Verifies that a long timer plans the warning and the end with the ids of the first version.
 	/// </summary>
 	[Fact]
 	public void Plan_LongTimer_ShouldPlanWarningAndEnd()
@@ -50,23 +50,21 @@ public sealed class ParkingTimerTests
 		var plan = timer.Plan(Now);
 
 		plan.Should().Equal(
-			new TimerReminder(4101, Now.AddMinutes(50), "10 minutes left on your parking"),
-			new TimerReminder(4102, Now.AddMinutes(60), "Your parking time is over."));
+			new TimerReminder(4101, Now.AddMinutes(50), ReminderKind.Warning, TimeSpan.FromMinutes(10), string.Empty),
+			new TimerReminder(4102, Now.AddMinutes(60), ReminderKind.End, TimeSpan.Zero, string.Empty));
 	}
 
 	/// <summary>
-	/// Verifies that the reminders name the street when it is known, so that the user sees which car they are about.
+	/// Verifies that the reminders carry the trimmed street when it is known, so that the user sees which car they are about.
 	/// </summary>
 	[Fact]
-	public void Plan_WithStreet_ShouldWriteTheTimeLeftThenTheStreet()
+	public void Plan_WithStreet_ShouldCarryTheTrimmedStreet()
 	{
 		var timer = ParkingTimer.StartingAt(60, Now);
 
 		var plan = timer.Plan(Now, " Avenue Louise 216 ");
 
-		plan.Select(reminder => reminder.Body).Should().Equal(
-			"10 minutes left on your parking · Avenue Louise 216",
-			"Your parking time is over. · Avenue Louise 216");
+		plan.Select(reminder => reminder.Street).Should().Equal("Avenue Louise 216", "Avenue Louise 216");
 	}
 
 	/// <summary>
