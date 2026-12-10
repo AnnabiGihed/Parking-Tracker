@@ -1,6 +1,6 @@
 using Bunit;
 using NSubstitute;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Shell;

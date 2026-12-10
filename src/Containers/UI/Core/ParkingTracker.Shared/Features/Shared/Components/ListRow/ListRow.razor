@@ -10,7 +10,7 @@
             }
             @if (!string.IsNullOrEmpty(Note))
             {
-                <span class="row-note">@Note</span>
+                <span class="row-note @(string.IsNullOrEmpty(NoteTone) ? string.Empty : "tone-" + NoteTone)">@Note</span>
             }
         </span>
         @if (ShowChevron)

@@ -1,11 +1,21 @@
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.DatasetSnapshots;
 

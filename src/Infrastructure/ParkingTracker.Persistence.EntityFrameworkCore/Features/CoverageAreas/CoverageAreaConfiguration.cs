@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 

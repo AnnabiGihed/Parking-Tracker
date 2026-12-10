@@ -3,7 +3,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 
 namespace ParkingTracker.Application.Tests.Features.ParkingDetection.Services;
 

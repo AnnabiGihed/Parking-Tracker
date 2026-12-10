@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.SavedPlaces.Errors;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Persistence.Device.Features.SavedPlaces;
 using ParkingTracker.Persistence.Device.Features.Shared.Database;
 using ParkingTracker.Persistence.Device.Features.Shared.Encryption;

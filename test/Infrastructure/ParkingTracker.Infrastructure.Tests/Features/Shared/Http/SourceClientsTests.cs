@@ -1,5 +1,5 @@
 using System.Net;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Features.Zones;

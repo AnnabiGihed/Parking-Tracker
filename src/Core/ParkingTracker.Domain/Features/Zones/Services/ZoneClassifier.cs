@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.Services.Text;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 
 namespace ParkingTracker.Domain.Features.Zones.Services;
 

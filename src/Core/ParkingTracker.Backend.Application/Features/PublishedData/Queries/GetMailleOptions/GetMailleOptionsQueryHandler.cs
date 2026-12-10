@@ -3,7 +3,9 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Backend.Application.Features.PublishedData.Services;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
 

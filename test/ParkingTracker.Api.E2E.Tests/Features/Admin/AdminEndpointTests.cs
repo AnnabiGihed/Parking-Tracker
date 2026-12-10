@@ -6,10 +6,12 @@ using ParkingTracker.Api.E2E.Tests.Features.Authentication;
 using ParkingTracker.Api.E2E.Tests.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.Admin;

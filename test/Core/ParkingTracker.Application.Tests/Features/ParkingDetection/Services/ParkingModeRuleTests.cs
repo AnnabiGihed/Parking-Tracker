@@ -1,6 +1,6 @@
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.Application.Tests.Features.ParkingDetection.Services;
 

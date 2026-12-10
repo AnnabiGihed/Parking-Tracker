@@ -3,6 +3,7 @@ using FluentValidation;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using SavedPlaceEntity = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlace;
 using SavedPlacesList = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlaces;
 

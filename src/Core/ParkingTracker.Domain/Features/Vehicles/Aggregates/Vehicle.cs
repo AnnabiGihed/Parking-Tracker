@@ -1,6 +1,8 @@
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Errors;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Makes;
 using Pivot.Framework.Domain.Primitives;
 using Pivot.Framework.Domain.Shared;
 

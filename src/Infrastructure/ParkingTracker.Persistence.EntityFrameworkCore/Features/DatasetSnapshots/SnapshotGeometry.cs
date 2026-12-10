@@ -1,7 +1,9 @@
 using NetTopologySuite.Geometries;
-using ParkingTracker.Domain.Features.Shared.Services;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 

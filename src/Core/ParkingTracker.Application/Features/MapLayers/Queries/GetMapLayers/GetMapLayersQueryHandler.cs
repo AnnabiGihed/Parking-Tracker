@@ -1,8 +1,10 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
 

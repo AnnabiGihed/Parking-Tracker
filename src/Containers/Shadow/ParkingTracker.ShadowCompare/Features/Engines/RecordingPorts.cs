@@ -1,8 +1,12 @@
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ShadowCompare.Features.Engines;

@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ShadowCompare.Features.Engines;
 
 namespace ParkingTracker.ShadowCompare.Features.Comparison;

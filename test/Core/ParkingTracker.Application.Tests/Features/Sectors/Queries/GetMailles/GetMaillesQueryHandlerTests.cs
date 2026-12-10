@@ -3,7 +3,8 @@ using ParkingTracker.Application.Features.Sectors.Queries.GetMailles;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Application.Tests.Features.Sectors.Queries.GetMailles;

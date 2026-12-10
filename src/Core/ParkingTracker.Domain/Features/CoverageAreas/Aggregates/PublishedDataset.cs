@@ -1,4 +1,7 @@
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using Pivot.Framework.Domain.Primitives;
 

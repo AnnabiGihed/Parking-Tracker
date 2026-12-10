@@ -1,5 +1,6 @@
 using System.Text.Json;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 

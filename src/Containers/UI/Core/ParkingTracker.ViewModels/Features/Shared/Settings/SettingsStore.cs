@@ -2,6 +2,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 

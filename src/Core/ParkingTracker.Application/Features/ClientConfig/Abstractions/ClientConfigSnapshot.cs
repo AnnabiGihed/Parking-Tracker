@@ -1,4 +1,6 @@
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 
 namespace ParkingTracker.Application.Features.ClientConfig.Abstractions;
 

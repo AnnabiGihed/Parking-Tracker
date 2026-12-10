@@ -9,7 +9,7 @@ using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using Pivot.Framework.Domain.Shared;
 using PlaceList = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlaces;

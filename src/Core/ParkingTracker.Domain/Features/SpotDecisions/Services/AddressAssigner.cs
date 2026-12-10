@@ -1,6 +1,8 @@
 using ParkingTracker.Domain.Features.Sectors.Services;
-using ParkingTracker.Domain.Features.Shared.Services;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
+using ParkingTracker.Domain.Features.Shared.Services.Text;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 
 namespace ParkingTracker.Domain.Features.SpotDecisions.Services;
 

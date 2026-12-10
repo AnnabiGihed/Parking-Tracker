@@ -1,9 +1,12 @@
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 
 namespace ParkingTracker.Domain.Tests.Features.Shared.TestDoubles;
 

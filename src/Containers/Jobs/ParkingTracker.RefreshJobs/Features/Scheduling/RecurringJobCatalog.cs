@@ -1,5 +1,8 @@
 using Hangfire;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.RefreshJobs.Features.Refresh;
 
 namespace ParkingTracker.RefreshJobs.Features.Scheduling;

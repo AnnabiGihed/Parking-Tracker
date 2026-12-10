@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.RefreshJobs.Tests.Features.Refresh;

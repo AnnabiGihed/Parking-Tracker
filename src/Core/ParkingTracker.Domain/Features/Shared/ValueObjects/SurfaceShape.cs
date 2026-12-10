@@ -1,4 +1,6 @@
-using ParkingTracker.Domain.Features.Shared.Services;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator;
 
 namespace ParkingTracker.Domain.Features.Shared.ValueObjects;
 

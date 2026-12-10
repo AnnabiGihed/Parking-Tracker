@@ -2,6 +2,9 @@ using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.Errors;
 using ParkingTracker.Domain.Features.CoverageAreas.Events;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using Pivot.Framework.Domain.Shared;
 

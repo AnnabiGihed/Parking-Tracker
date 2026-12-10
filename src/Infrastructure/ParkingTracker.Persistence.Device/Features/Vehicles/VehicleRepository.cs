@@ -4,6 +4,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Persistence.Device.Features.Shared.Database;
 using ParkingTracker.Persistence.Device.Features.Shared.Encryption;
 using Pivot.Framework.Domain.Shared;

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Time.Testing;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;

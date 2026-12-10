@@ -1,6 +1,8 @@
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
 using ParkingTracker.RefreshJobs.Features.Startup;
 using ParkingTracker.Testing.PostgreSql;

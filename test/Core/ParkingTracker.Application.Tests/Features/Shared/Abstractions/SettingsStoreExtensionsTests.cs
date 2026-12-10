@@ -1,8 +1,10 @@
 using NSubstitute;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.Application.Tests.Features.Shared.Abstractions;
 

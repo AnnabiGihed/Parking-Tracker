@@ -3,8 +3,6 @@ using ParkingTracker.Application.Features.ParkingSessions.Abstractions;
 using ParkingTracker.Application.Features.ResidentCards.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
-using ParkingTracker.Domain.Features.Cards.ValueObjects;
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingSessions.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
 using Pivot.Framework.Domain.Shared;

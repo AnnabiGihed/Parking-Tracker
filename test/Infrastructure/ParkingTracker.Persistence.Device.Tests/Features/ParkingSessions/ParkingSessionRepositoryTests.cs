@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.ParkingSessions.Errors;
 using ParkingTracker.Persistence.Device.Features.ParkingSessions;
 using ParkingTracker.Persistence.Device.Features.Shared.Database;

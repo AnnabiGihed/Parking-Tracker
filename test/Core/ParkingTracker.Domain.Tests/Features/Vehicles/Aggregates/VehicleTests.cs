@@ -1,6 +1,8 @@
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.Errors;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Makes;
 
 namespace ParkingTracker.Domain.Tests.Features.Vehicles.Aggregates;
 

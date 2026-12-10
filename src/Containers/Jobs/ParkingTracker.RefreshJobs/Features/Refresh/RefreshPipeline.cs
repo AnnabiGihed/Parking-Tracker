@@ -5,7 +5,10 @@ using ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.AbandonRe
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.FinishRefreshRun;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.StartRefreshRun;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
 using ParkingTracker.RefreshJobs.Features.Hosting;
 using Pivot.Framework.Application.Abstractions.Messaging;

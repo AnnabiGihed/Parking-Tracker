@@ -1,6 +1,10 @@
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Domain.Tests.Features.SpotDecisions.TestDoubles;

@@ -1,6 +1,7 @@
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 
 namespace ParkingTracker.Backend.Application.Features.Administration.Services;
 

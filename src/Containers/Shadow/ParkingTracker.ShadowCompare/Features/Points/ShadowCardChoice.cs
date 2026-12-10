@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 
 namespace ParkingTracker.ShadowCompare.Features.Points;
 

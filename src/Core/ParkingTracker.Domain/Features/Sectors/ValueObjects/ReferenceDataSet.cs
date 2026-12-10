@@ -1,3 +1,6 @@
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+
 namespace ParkingTracker.Domain.Features.Sectors.ValueObjects;
 
 /// <summary>

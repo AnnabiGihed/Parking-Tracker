@@ -10,8 +10,8 @@ using ParkingTracker.App.Features.SpotDecisions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using AndroidLocation = Android.Locations.Location;
 
 namespace ParkingTracker.App.Features.ParkingDetection;

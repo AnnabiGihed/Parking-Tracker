@@ -3,6 +3,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Navigation;
@@ -258,7 +259,7 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_SpotFound_GoThereShouldOpenWazeByDefault()
 	{
-		AnswerSearches(new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"));
+		AnswerSearches(new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.Geo.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"));
 		var cut = Render<NearestSpot>();
 
 		await cut.InvokeAsync(() => Resolve<NearestSpotViewModel>().ShowAsync(Here));
@@ -277,8 +278,8 @@ public sealed class StatusBlockTests : UiTestContext
 	public async Task Render_SeveralSpots_ShouldOpenGoogleMapsAndListTheOthers()
 	{
 		AnswerSearches(
-			new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"),
-			new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.GeoPoint(50.8260, 4.3610), 90, "Rue Autre", "Ixelles", "Rue Autre, Ixelles"));
+			new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.Geo.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"),
+			new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.Geo.GeoPoint(50.8260, 4.3610), 90, "Rue Autre", "Ixelles", "Rue Autre, Ixelles"));
 		var cut = Render<NearestSpot>();
 
 		await cut.InvokeAsync(() => Resolve<NearestSpotViewModel>().ShowAsync(Here));
@@ -295,7 +296,7 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_GoogleMapsChosen_GoThereShouldOpenGoogleMapsAndOfferWaze()
 	{
-		AnswerSearches(new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"));
+		AnswerSearches(new FreeSpot(new ParkingTracker.Domain.Features.Shared.ValueObjects.Geo.GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles"));
 		var cut = Render<NearestSpot>();
 		await cut.InvokeAsync(() => Resolve<NavigationAppViewModel>().SetAsync(NavigationApp.GoogleMaps));
 		await cut.InvokeAsync(() => Resolve<NearestSpotViewModel>().ShowAsync(Here));

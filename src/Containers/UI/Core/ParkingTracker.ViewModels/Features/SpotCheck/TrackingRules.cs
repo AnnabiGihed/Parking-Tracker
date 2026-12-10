@@ -1,7 +1,7 @@
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.Services;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.Services;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
 

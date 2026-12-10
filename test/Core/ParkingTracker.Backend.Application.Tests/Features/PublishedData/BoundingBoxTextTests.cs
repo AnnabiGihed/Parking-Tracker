@@ -72,7 +72,7 @@ public sealed class BoundingBoxTextTests
 		var accepted = BoundingBoxText.TryParse(text, out var box, out var problem);
 
 		accepted.Should().BeFalse();
-		box.Should().Be(default(ParkingTracker.Domain.Features.Shared.ValueObjects.GeoBox));
+		box.Should().Be(default(ParkingTracker.Domain.Features.Shared.ValueObjects.Geo.GeoBox));
 		problem.Should().NotBeNullOrWhiteSpace();
 		if (!string.IsNullOrWhiteSpace(text))
 		{

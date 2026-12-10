@@ -1,12 +1,13 @@
 using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Pivot.Framework.Domain.Shared;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Shared.Features.Places.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Places;
@@ -216,6 +217,7 @@ public sealed class PlacesViewTests : UiTestContext
 		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Free · 120 m"));
 		cut.Find("#placeHome ~ .verdict-chip").TagName.Should().Be("SPAN");
 		cut.Find("#placeHome .row-note").TextContent.Should().Be("Free on Rue de la Gare, 120 m away");
+		cut.Find("#placeHome .row-note").ClassList.Should().Contain("tone-free");
 		cut.Markup.Should().NotContain("Set spot");
 	}
 
@@ -234,6 +236,7 @@ public sealed class PlacesViewTests : UiTestContext
 		await cut.WaitForAssertionAsync(() => cut.Find("#placesList .verdict-chip").TextContent.Should().Be("No free spot"));
 		cut.Find("#placesList .verdict-chip").ClassList.Should().Contain("tone-pay");
 		cut.Find("#placesList .row-note").TextContent.Should().Be("No free spot for your card within 400 m.");
+		cut.Find("#placesList .row-note").ClassList.Should().Contain("tone-pay");
 	}
 
 	/// <summary>

@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 
 namespace ParkingTracker.Application.Features.SpotDecisions.Queries.GetAreaStatuses;

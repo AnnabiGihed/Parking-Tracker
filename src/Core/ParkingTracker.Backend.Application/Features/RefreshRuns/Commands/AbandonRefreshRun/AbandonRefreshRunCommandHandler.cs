@@ -1,7 +1,7 @@
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Errors;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Repositories;
 using Pivot.Framework.Domain.Shared;

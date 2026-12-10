@@ -1,5 +1,5 @@
 using ParkingTracker.Domain.Features.Zones.Services;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Tests.Features.Shared.TestDoubles;
 
 namespace ParkingTracker.Domain.Tests.Features.Zones.Services;

@@ -1,4 +1,6 @@
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 
 namespace ParkingTracker.Application.Features.MapLayers.Queries.GetMapLayers;
 

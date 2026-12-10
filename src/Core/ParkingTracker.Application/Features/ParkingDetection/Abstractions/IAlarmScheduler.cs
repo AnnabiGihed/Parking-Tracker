@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 
 namespace ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 

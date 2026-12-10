@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects.Motion;
 
 namespace ParkingTracker.Domain.Tests.Features.ParkingDetection.TestDoubles;
 

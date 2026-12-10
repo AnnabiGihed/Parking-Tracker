@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text;
-using ParkingTracker.Domain.Features.SpotDecisions.Services;
+using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Resources;
 

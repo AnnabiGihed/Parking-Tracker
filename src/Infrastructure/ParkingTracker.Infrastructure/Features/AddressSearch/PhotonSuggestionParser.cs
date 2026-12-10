@@ -1,6 +1,6 @@
 using System.Text.Json;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Parsing;

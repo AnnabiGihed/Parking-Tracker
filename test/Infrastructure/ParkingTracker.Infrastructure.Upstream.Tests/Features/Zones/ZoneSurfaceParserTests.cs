@@ -51,7 +51,7 @@ public sealed class ZoneSurfaceParserTests
 		surface.Municipality.Should().Be("IXELLES");
 		surface.ColourCode.Should().Be(3);
 		surface.ZoneCode.Should().Be("IXE6");
-		surface.Bounds.Should().Be(new ParkingTracker.Domain.Features.Shared.ValueObjects.MercatorBounds(485000, 6590000, 485100, 6590100));
+		surface.Bounds.Should().Be(new ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator.MercatorBounds(485000, 6590000, 485100, 6590100));
 	}
 
 	/// <summary>

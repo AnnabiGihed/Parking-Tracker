@@ -2,7 +2,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Application.Tests.Features.AddressSearch.Queries.SearchAddress;

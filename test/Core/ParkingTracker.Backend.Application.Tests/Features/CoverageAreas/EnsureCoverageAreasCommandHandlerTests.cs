@@ -3,7 +3,9 @@ using NSubstitute;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Commands.EnsureCoverageAreas;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using Pivot.Framework.Domain.Repositories;
 using Pivot.Framework.Domain.Shared;
 

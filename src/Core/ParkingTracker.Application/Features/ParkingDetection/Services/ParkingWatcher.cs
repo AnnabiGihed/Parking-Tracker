@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects.Motion;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.Application.Features.ParkingDetection.Services;

@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 
 namespace ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 

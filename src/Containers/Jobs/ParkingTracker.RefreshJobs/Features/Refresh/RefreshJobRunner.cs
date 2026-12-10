@@ -1,6 +1,6 @@
 using Hangfire.Server;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Errors;
-using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
+using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh;
 

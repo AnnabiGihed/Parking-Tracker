@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 
 namespace ParkingTracker.Application.Features.Sectors.Queries.GetOfficialListStatus;
 

@@ -1,4 +1,4 @@
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 
 namespace ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;

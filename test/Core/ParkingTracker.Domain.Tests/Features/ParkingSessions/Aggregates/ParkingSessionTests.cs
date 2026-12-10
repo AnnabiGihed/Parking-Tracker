@@ -1,7 +1,8 @@
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.ParkingSessions.Aggregates;
 using ParkingTracker.Domain.Features.ParkingSessions.Errors;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Domain.Tests.Features.ParkingSessions.Aggregates;

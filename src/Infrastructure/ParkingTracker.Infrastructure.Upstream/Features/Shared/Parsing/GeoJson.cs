@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Domain.Shared;
 

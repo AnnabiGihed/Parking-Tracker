@@ -1,5 +1,5 @@
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
-using ParkingTracker.Domain.Features.Zones.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 
 namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetWorks;

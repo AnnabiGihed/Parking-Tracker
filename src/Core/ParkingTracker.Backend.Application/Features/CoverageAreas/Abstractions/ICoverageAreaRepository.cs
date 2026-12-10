@@ -1,5 +1,6 @@
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using Pivot.Framework.Domain.Repositories;
 
 namespace ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;

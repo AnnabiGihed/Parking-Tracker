@@ -1,6 +1,8 @@
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Commands.EnsureCoverageAreas;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 
 namespace ParkingTracker.RefreshJobs.Features.Startup;
 

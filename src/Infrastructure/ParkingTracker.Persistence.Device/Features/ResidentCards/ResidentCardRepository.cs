@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.ResidentCards.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Errors;
 using ParkingTracker.Persistence.Device.Features.Shared.Database;

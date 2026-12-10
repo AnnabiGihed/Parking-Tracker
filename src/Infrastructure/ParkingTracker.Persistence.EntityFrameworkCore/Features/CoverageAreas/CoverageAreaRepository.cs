@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
-using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using Pivot.Framework.Infrastructure.Persistence.EntityFrameworkCore.Repositories;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;

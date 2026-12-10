@@ -1,5 +1,6 @@
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Application.Features.SpotDecisions.Services;

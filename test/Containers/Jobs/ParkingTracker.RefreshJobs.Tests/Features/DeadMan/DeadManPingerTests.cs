@@ -348,7 +348,7 @@ public sealed class DeadManPingerTests
 
 		var result = await host.RunRegionAsync();
 
-		result.Value.Status.Should().Be(ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.RunStatus.Succeeded);
+		result.Value.Status.Should().Be(ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs.RunStatus.Succeeded);
 	}
 
 	/// <summary>

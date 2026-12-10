@@ -1,5 +1,5 @@
-using ParkingTracker.Domain.Features.SpotDecisions.Services;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
 

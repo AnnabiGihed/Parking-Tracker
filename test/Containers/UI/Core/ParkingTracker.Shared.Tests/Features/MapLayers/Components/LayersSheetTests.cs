@@ -1,12 +1,12 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using Radzen.Blazor;
 using ParkingTracker.Application.Features.MapLayers.Queries.GetMapLayers;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.GetAreaStatuses;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Shared.Features.MapLayers.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.MapLayers;

@@ -2,8 +2,9 @@ using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.GetAreaStatuses;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using Pivot.Framework.Domain.Shared;
 using static ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles.AreaQueryStubs;
 
