@@ -4,10 +4,12 @@ using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Car;
+using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
 namespace ParkingTracker.ViewModels.Tests.Features.Car;
@@ -15,7 +17,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.Car;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Unit tests for the parking alerts switch and the parking timer of <see cref="CarViewModel"/>: the switch is saved and
+/// Purpose     : Unit tests for the parking alerts switch, the parking timer and "I left" with its "Undo" of <see cref="CarViewModel"/>: the switch is saved and
 ///              starts or stops the service, the timer asks for the notification permission, replaces and schedules the reminders,
 ///              falls back to inexact alarms with a pointer to the system screen, stops and is forgotten with the car, its texts
 ///              follow the clock, and the form starts with the maximum stay of the zone when it is known.
@@ -236,7 +238,8 @@ public sealed class CarViewModelTimerTests
 		await ui.Car.StopTimerAsync();
 
 		ui.Car.Timer.Should().BeNull();
-		ui.Car.UntilText.Should().BeNull();
+		ui.Car.EndsText.Should().BeNull();
+		ui.Car.ReminderText.Should().BeEmpty();
 		ui.Car.TimeLeftText.Should().BeEmpty();
 		await ui.Settings.Received(1).ClearTimerAsync();
 		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
@@ -261,21 +264,40 @@ public sealed class CarViewModelTimerTests
 	}
 
 	/// <summary>
-	/// Verifies that "+30 min" starts a new 30 minute timer when none runs or the time is over.
+	/// Verifies that "+30 min" starts a new 30 minute timer when the time is over.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task AddTime_NoTimerOrOverTimer_ShouldStartThirtyMinutesFromNow()
+	public async Task AddTime_OverTimer_ShouldStartThirtyMinutesFromNow()
 	{
 		using var ui = new UiFixture();
-
-		await ui.Car.AddTimeAsync();
-		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(30), 30));
+		ui.Car.SetMinutes(30);
+		await ui.Car.StartTimerAsync();
 
 		ui.Clock.Advance(TimeSpan.FromMinutes(45));
 		await ui.Car.AddTimeAsync();
 
 		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(75), 30));
+	}
+
+	/// <summary>
+	/// Verifies that "+30 min" is not offered without a timer and starts nothing when called anyway.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddTime_NoTimer_ShouldNotBeOfferedAndStartNothing()
+	{
+		using var ui = new UiFixture();
+		ui.Car.CanAddTime.Should().BeFalse();
+
+		var added = await ui.Car.AddTimeAsync();
+
+		added.Should().BeFalse();
+		ui.Car.Timer.Should().BeNull();
+		await ui.Settings.DidNotReceiveWithAnyArgs().SaveTimerAsync(default!);
+
+		await ui.Car.StartTimerAsync();
+		ui.Car.CanAddTime.Should().BeTrue();
 	}
 
 	/// <summary>
@@ -295,6 +317,264 @@ public sealed class CarViewModelTimerTests
 	}
 	#endregion
 
+	#region Forget And Undo Tests
+	/// <summary>
+	/// Verifies that clearing the car while a timer runs says so in a message with "Undo" that stays for 8 seconds.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_CarAndTimer_ShouldOfferUndoForEightSeconds()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		await ui.Car.StartTimerAsync();
+
+		await ui.Car.ForgetAsync();
+
+		ui.Toast.Message.Should().Be("Car cleared and timer stopped.");
+		ui.Toast.PendingAction.Should().NotBeNull().And.Match<ToastAction>(action => action.Label == "Undo");
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(7999));
+		ui.Toast.IsVisible.Should().BeTrue();
+		ui.Clock.Advance(TimeSpan.FromMilliseconds(1));
+		ui.Toast.IsVisible.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that clearing the car without a timer says only that the car is cleared.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_CarWithoutTimer_ShouldSayCarCleared()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+
+		await ui.Car.ForgetAsync();
+
+		ui.Toast.Message.Should().Be("Car cleared.");
+		ui.Toast.PendingAction.Should().NotBeNull();
+	}
+
+	/// <summary>
+	/// Verifies that "Undo" saves the car back and schedules the alarms of the timer again, without a message.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Undo_TimerStillRunning_ShouldRestoreCarAndTimerQuietly()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		ui.Car.SetMinutes(60);
+		await ui.Car.StartTimerAsync();
+		var timer = ui.Car.Timer;
+		await ui.Car.ForgetAsync();
+		ui.Alarms.ClearReceivedCalls();
+		ui.Settings.ClearReceivedCalls();
+		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
+
+		await ui.Toast.RunActionAsync();
+
+		ui.Car.Car.Should().NotBeNull();
+		ui.Car.Timer.Should().Be(timer);
+		await ui.Settings.Received(1).SaveCarAsync(Arg.Is<ParkedCar>(car => car.Point == UiFixture.Here));
+		await ui.Settings.Received(1).SaveTimerAsync(timer!);
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<TimerReminder>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
+		ui.Toast.IsVisible.Should().BeFalse();
+		ui.Toast.Message.Should().Be("Car cleared and timer stopped.");
+		await ui.Notifier.Received(1).RequestPermissionAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that "Undo" after the time of the timer ended restores only the car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Undo_TimerEnded_ShouldRestoreOnlyTheCar()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		ui.Car.SetMinutes(30);
+		await ui.Car.StartTimerAsync();
+		ui.Clock.Advance(TimeSpan.FromMinutes(31));
+		await ui.Car.ForgetAsync();
+		ui.Alarms.ClearReceivedCalls();
+		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
+
+		await ui.Toast.RunActionAsync();
+
+		ui.Car.Car.Should().NotBeNull();
+		ui.Car.Timer.Should().BeNull();
+		await ui.Alarms.DidNotReceiveWithAnyArgs().ScheduleAsync(default!, default);
+	}
+
+	/// <summary>
+	/// Verifies that "Undo" keeps a car that the background watcher saved during the undo window, and leaves the timer and the alarms alone.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Undo_CarSavedMeanwhile_ShouldKeepTheNewerCarAndLeaveTheTimerAlone()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		await ui.Car.StartTimerAsync();
+		await ui.Car.ForgetAsync();
+		ui.Alarms.ClearReceivedCalls();
+		ui.Settings.ClearReceivedCalls();
+		ui.Settings.GetCarAsync().Returns(new ParkedCar(new GeoPoint(50.9, 4.4), UiFixture.Start, string.Empty, "Newer street"));
+
+		await ui.Toast.RunActionAsync();
+
+		await ui.Settings.DidNotReceiveWithAnyArgs().SaveCarAsync(default!);
+		await ui.Settings.DidNotReceiveWithAnyArgs().SaveTimerAsync(default!);
+		await ui.Alarms.DidNotReceiveWithAnyArgs().ScheduleAsync(default!, default);
+		await ui.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		ui.Car.Timer.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that "Undo" does not replace a car that the view model already holds.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Undo_CarAlreadyShown_ShouldNotSaveTheOldCar()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		await ui.Car.ForgetAsync();
+		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		await ui.Spot.HandleMapClickAsync(new GeoPoint(50.9, 4.4));
+		await ui.Car.SaveHereAsync();
+		ui.Settings.ClearReceivedCalls();
+
+		await ui.Toast.RunActionAsync();
+
+		await ui.Settings.DidNotReceiveWithAnyArgs().SaveCarAsync(default!);
+	}
+
+	/// <summary>
+	/// Verifies that a refused save during "Undo" is told to the user and leaves no car on screen that is not saved.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Undo_StoreRefuses_ShouldTellTheUserAndKeepTheScreenConsistent()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		await ui.Car.ForgetAsync();
+		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
+		ui.Settings.SaveCarAsync(default!).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("refused")));
+
+		await ui.Toast.RunActionAsync();
+
+		ui.Car.Car.Should().BeNull();
+		ui.Toast.Message.Should().Be("The car could not be restored.");
+	}
+
+	/// <summary>
+	/// Verifies that a scheduler that fails during "Undo" is told to the user and leaves no timer that is not scheduled.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Undo_SchedulerFails_ShouldTellTheUserAndNotKeepTheTimer()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		await ui.Car.StartTimerAsync();
+		await ui.Car.ForgetAsync();
+		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
+		ui.Alarms.ScheduleAsync(default!, default).ReturnsForAnyArgs(Task.FromException<AlarmPrecision>(new InvalidOperationException("no alarm service")));
+
+		await ui.Toast.RunActionAsync();
+
+		ui.Car.Timer.Should().BeNull();
+		ui.Toast.Message.Should().Be("The car could not be restored.");
+	}
+
+	/// <summary>
+	/// Verifies that the timer is stopped before the car is cleared, so that a failure cannot leave alarms for a cleared car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_RunningTimer_ShouldCancelTheAlarmsBeforeClearingTheCar()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		await ui.Car.StartTimerAsync();
+		ui.Alarms.ClearReceivedCalls();
+		ui.Settings.ClearReceivedCalls();
+
+		await ui.Car.ForgetAsync();
+
+		Received.InOrder(() =>
+		{
+			_ = ui.Alarms.CancelAsync(Arg.Any<CancellationToken>());
+			_ = ui.Settings.ClearCarAsync();
+		});
+	}
+
+	/// <summary>
+	/// Verifies that clearing when no car is saved offers no "Undo".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_NoCar_ShouldOfferNothing()
+	{
+		using var ui = new UiFixture();
+
+		await ui.Car.ForgetAsync();
+
+		ui.Toast.PendingAction.Should().BeNull();
+	}
+	#endregion
+
+	#region Stepper Tests
+	/// <summary>
+	/// Verifies that the stepper moves the length by 15 minutes and stops at 15 minutes and 24 hours.
+	/// </summary>
+	[Fact]
+	public void Stepper_ShortAndLong_ShouldStepByFifteenWithinTheBounds()
+	{
+		using var ui = new UiFixture();
+		ui.Car.SetMinutes(30);
+
+		ui.Car.Shorten();
+		ui.Car.Minutes.Should().Be(15);
+		ui.Car.CanShorten.Should().BeFalse();
+		ui.Car.Shorten();
+		ui.Car.Minutes.Should().Be(15);
+		ui.Car.Lengthen();
+		ui.Car.Minutes.Should().Be(30);
+
+		ui.Car.SetMinutes(1430);
+		ui.Car.Lengthen();
+		ui.Car.Minutes.Should().Be(1440);
+		ui.Car.CanLengthen.Should().BeFalse();
+		ui.Car.Lengthen();
+		ui.Car.Minutes.Should().Be(1440);
+	}
+
+	/// <summary>
+	/// Verifies the line of the sheet with the end and the reminder of the length it holds, and the texts that follow a running timer.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Sheet_Texts_ShouldFollowTheLengthAndTheRunningTimer()
+	{
+		using var ui = new UiFixture();
+		ui.Car.SetMinutes(60);
+
+		ui.Car.SheetEndsText.Should().Be("Ends at 11:00 \u00B7 reminder at 10:50");
+		ui.Car.SheetTitle.Should().Be("Parking timer");
+		ui.Car.StartLabel.Should().Be("Start timer");
+
+		await ui.Car.StartTimerAsync();
+
+		ui.Car.SheetTitle.Should().Be("Change the timer");
+		ui.Car.StartLabel.Should().Be("Update timer");
+	}
+	#endregion
+
 	#region Text Tests
 	/// <summary>
 	/// Verifies that the texts of the ring and the badge follow the clock, warn under 15 minutes and say the time is over.
@@ -307,7 +587,8 @@ public sealed class CarViewModelTimerTests
 		ui.Car.SetMinutes(60);
 		await ui.Car.StartTimerAsync();
 
-		ui.Car.UntilText.Should().Be("Until 11:00");
+		ui.Car.EndsText.Should().Be("Ends at 11:00");
+		ui.Car.ReminderText.Should().Be("Reminder at 10:50, and at the end.");
 		ui.Car.TimeLeftText.Should().Be("1:00");
 		ui.Car.BadgeText.Should().Be("1:00");
 		ui.Car.BadgeHint.Should().Be("left");
@@ -319,10 +600,12 @@ public sealed class CarViewModelTimerTests
 		ui.Car.TimeLeftText.Should().Be("0:14");
 		ui.Car.TabName.Should().Be("Car, 14 minutes left");
 		ui.Car.Tone.Should().Be(TimerTone.Warn);
+		ui.Car.ReminderText.Should().Be("Less than 15 minutes left.");
 		ui.Car.RingPercent.Should().Be(23);
 
 		ui.Clock.Advance(TimeSpan.FromMinutes(15));
-		ui.Car.UntilText.Should().Be("Your parking time is over.");
+		ui.Car.EndsText.Should().Be("Your parking time is over.");
+		ui.Car.ReminderText.Should().Be("The time is over.");
 		ui.Car.BadgeText.Should().Be("0:00");
 		ui.Car.BadgeHint.Should().Be("over");
 		ui.Car.TabName.Should().Be("Car, time is over");
@@ -420,6 +703,15 @@ public sealed class CarViewModelTimerTests
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Builds the fixture whose settings already hold a parked car at <see cref="UiFixture.Here"/>.
+	/// </summary>
+	/// <returns>The fixture.</returns>
+	private static UiFixture SavedCarFixture()
+	{
+		return new UiFixture(settings => settings.GetCarAsync().Returns(new ParkedCar(UiFixture.Here, UiFixture.Start, string.Empty, "Rue de la Loi 1")));
+	}
+
 	/// <summary>
 	/// Builds a decision in a zone whose rule has the given maximum stay.
 	/// </summary>

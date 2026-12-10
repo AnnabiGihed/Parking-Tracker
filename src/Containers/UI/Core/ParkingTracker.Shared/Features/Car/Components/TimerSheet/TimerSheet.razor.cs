@@ -6,9 +6,10 @@ namespace ParkingTracker.Shared.Features.Car.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The sheet that sets the parking timer: the presets, the minutes field, "Start" and, while a timer runs, "Stop the
-///              timer". It is shown as a bottom sheet through the <c>DialogBridge</c>, which also closes it with the back button of the
-///              phone, and it closes itself once the timer started or stopped.
+/// Purpose     : The sheet that sets the parking timer: the presets, the stepper of 15 minutes, the end and reminder times, "Start timer"
+///              ("Update timer" while a timer runs) and, while a timer runs, "Stop the timer". It is shown as a bottom sheet through the
+///              <c>DialogBridge</c>, which also closes it with the back button of the phone, and it closes itself once the timer
+///              started or stopped.
 /// </summary>
 public sealed partial class TimerSheet : ViewModelComponent<CarViewModel>
 {
@@ -20,10 +21,14 @@ public sealed partial class TimerSheet : ViewModelComponent<CarViewModel>
 	private void OnPreset(int minutes) => ViewModel.SetMinutes(minutes);
 
 	/// <summary>
-	/// Handles an edit of the minutes field; an empty field counts as zero, which the timer raises to its minimum.
+	/// Handles the "−" button: the length gets one step shorter.
 	/// </summary>
-	/// <param name="minutes">The new value of the field, or <see langword="null"/> when it was emptied.</param>
-	private void OnMinutesChanged(int? minutes) => ViewModel.SetMinutes(minutes ?? 0);
+	private void OnLess() => ViewModel.Shorten();
+
+	/// <summary>
+	/// Handles the "+" button: the length gets one step longer.
+	/// </summary>
+	private void OnMore() => ViewModel.Lengthen();
 
 	/// <summary>
 	/// Handles "Start": the sheet closes when the timer started, and stays open when it was refused so that the reason can be read.

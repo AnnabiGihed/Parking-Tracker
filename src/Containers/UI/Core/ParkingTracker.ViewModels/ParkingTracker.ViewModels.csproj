@@ -22,6 +22,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the Car tab read the labels directly. -->
+    <EmbeddedResource Update="Resources\CarTabTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CarTabTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="CarTabTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ParkingTracker.ViewModels.Tests" />
   </ItemGroup>
 

@@ -4,7 +4,8 @@ namespace ParkingTracker.ViewModels.Features.Shared;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The short message that appears at the top of the screen and goes away by itself, shared by every view model that
-///              has something to tell the user. The time it stays comes from the injected clock, so tests do not wait.
+///              has something to tell the user, optionally with one action such as "Undo". The time it stays comes from the injected clock, so
+///              tests do not wait.
 /// </summary>
 public sealed class ToastViewModel : ViewModelBase, IDisposable
 {
@@ -48,6 +49,11 @@ public sealed class ToastViewModel : ViewModelBase, IDisposable
 	/// Gets a value indicating whether the message is on screen.
 	/// </summary>
 	public bool IsVisible { get; private set; }
+
+	/// <summary>
+	/// Gets the action offered next to the message, or <see langword="null"/> when the message has none.
+	/// </summary>
+	public ToastAction? PendingAction { get; private set; }
 	#endregion
 
 	#region Public Methods
@@ -56,9 +62,11 @@ public sealed class ToastViewModel : ViewModelBase, IDisposable
 	/// </summary>
 	/// <param name="message">The text to show.</param>
 	/// <param name="duration">How long it stays, or <see langword="null"/> for <see cref="DefaultDuration"/>.</param>
-	public void Show(string message, TimeSpan? duration = null)
+	/// <param name="action">The action offered next to the message, or <see langword="null"/> for none.</param>
+	public void Show(string message, TimeSpan? duration = null, ToastAction? action = null)
 	{
 		Message = message;
+		PendingAction = action;
 		IsVisible = true;
 		timer?.Dispose();
 		timer = clock.CreateTimer(_ => Hide(), null, duration ?? DefaultDuration, Timeout.InfiniteTimeSpan);
@@ -71,7 +79,24 @@ public sealed class ToastViewModel : ViewModelBase, IDisposable
 	public void Hide()
 	{
 		IsVisible = false;
+		PendingAction = null;
 		NotifyChanged();
+	}
+
+	/// <summary>
+	/// Runs the action of the message and hides the message; nothing happens when the message has no action or is gone, so that a
+	/// late tap cannot undo something after its time ran out.
+	/// </summary>
+	/// <returns>A task that completes when the action has run.</returns>
+	public async Task RunActionAsync()
+	{
+		if (!IsVisible || PendingAction is not { } action)
+		{
+			return;
+		}
+
+		Hide();
+		await action.Callback().ConfigureAwait(false);
 	}
 	#endregion
 

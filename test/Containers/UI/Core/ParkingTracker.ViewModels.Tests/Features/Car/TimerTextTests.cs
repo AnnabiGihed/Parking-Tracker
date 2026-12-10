@@ -54,23 +54,23 @@ public sealed class TimerTextTests
 	}
 	#endregion
 
-	#region Until Tests
+	#region EndsAt Tests
 	/// <summary>
-	/// Verifies the line under the ring while time is left.
+	/// Verifies the line beside the ring while time is left.
 	/// </summary>
 	[Fact]
-	public void Until_TimeLeft_ShouldSayUntilWhen()
+	public void EndsAt_TimeLeft_ShouldSayEndsAtWhen()
 	{
-		TimerText.Until(new ParkingTimer(Now.AddMinutes(90), 90), Now).Should().Be("Until 11:30");
+		TimerText.EndsAt(new ParkingTimer(Now.AddMinutes(90), 90), Now).Should().Be("Ends at 11:30");
 	}
 
 	/// <summary>
-	/// Verifies the line under the ring once the end passed.
+	/// Verifies the line beside the ring once the end passed.
 	/// </summary>
 	[Fact]
-	public void Until_EndPassed_ShouldSayTheTimeIsOver()
+	public void EndsAt_EndPassed_ShouldSayTheTimeIsOver()
 	{
-		TimerText.Until(new ParkingTimer(Now.AddMinutes(-1), 90), Now).Should().Be("Your parking time is over.");
+		TimerText.EndsAt(new ParkingTimer(Now.AddMinutes(-1), 90), Now).Should().Be("Your parking time is over.");
 	}
 	#endregion
 
@@ -96,11 +96,11 @@ public sealed class TimerTextTests
 	/// Verifies that a missing timer is rejected.
 	/// </summary>
 	[Fact]
-	public void Until_NullTimer_ShouldThrowArgumentNullException()
+	public void EndsAt_NullTimer_ShouldThrowArgumentNullException()
 	{
-		var until = () => TimerText.Until(null!, Now); // null on purpose: proves the guard clause rejects it
+		var endsAt = () => TimerText.EndsAt(null!, Now); // null on purpose: proves the guard clause rejects it
 
-		until.Should().Throw<ArgumentNullException>();
+		endsAt.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

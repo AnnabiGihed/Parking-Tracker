@@ -8,16 +8,17 @@ namespace ParkingTracker.Shared.Features.Car.Components;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The Car tab (ui-design.md section 5.3). With a saved car it shows the address, when it was parked, what the app said, the
-///              timer as a ring with the time left (warn colour under 15 minutes, pay colour once over), "Walk to my car", "+30 min",
-///              "I left" and "Show on map", which returns to Here and shows the car on the map. Without a car it invites the user to
-///              save where they park. Both states carry the parking alerts switch. The timer itself is set in a sheet (<see cref="TimerSheet"/>).
+/// Purpose     : The Car tab (ui-design.md section 5.3). With a saved car it shows the address as one button that shows the car on the
+///              map, what the app said, the timer card (the ring with the time left, its end and reminder, "+30 min" and "Change", or an
+///              invitation to set a timer), "Walk to my car" as the one primary button and "I left, clear my car", which can be undone.
+///              Without a car it invites the user to save where they park. Both states carry the parking alerts switch. The timer itself
+///              is set in a sheet (<see cref="TimerSheet"/>).
 /// </summary>
 public sealed partial class CarView : ViewModelComponent<CarViewModel>
 {
 	#region Injected Services
 	/// <summary>
-	/// Gets or sets the tab shell, which "Show on map" returns to Here.
+	/// Gets or sets the tab shell, which the address button returns to Here.
 	/// </summary>
 	[Inject]
 	public ShellViewModel Tabs { get; set; } = null!;
@@ -46,7 +47,7 @@ public sealed partial class CarView : ViewModelComponent<CarViewModel>
 	}
 
 	/// <summary>
-	/// Handles "Show on map": shows the Here tab and asks the map to show the car.
+	/// Handles the address button: shows the Here tab and asks the map to show the car.
 	/// </summary>
 	private void OnShow()
 	{
@@ -55,7 +56,7 @@ public sealed partial class CarView : ViewModelComponent<CarViewModel>
 	}
 
 	/// <summary>
-	/// Handles "I left".
+	/// Handles "I left, clear my car".
 	/// </summary>
 	/// <returns>A task that completes when the car was forgotten.</returns>
 	private Task OnForgetAsync() => ViewModel.ForgetAsync();

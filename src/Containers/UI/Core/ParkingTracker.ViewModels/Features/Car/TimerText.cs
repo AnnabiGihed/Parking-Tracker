@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Car;
 
@@ -12,6 +14,13 @@ namespace ParkingTracker.ViewModels.Features.Car;
 /// </summary>
 public static class TimerText
 {
+	#region Static Instances
+	/// <summary>
+	/// The format of the end of the timer, parsed once because it is written on every refresh.
+	/// </summary>
+	private static readonly CompositeFormat EndsAtFormat = CompositeFormat.Parse(CarTabTexts.EndsAt);
+	#endregion
+
 	#region Public Methods
 	/// <summary>
 	/// Writes a time left in the compact form of the tab badge and the ring, for example <c>0:28</c> or <c>1:05</c>; a time that is up is
@@ -61,15 +70,15 @@ public static class TimerText
 	}
 
 	/// <summary>
-	/// Writes the line under the ring of the Car tab: until when the paid time runs, or that it is over.
+	/// Writes the line beside the ring of the Car tab: when the paid time ends, or that it is over.
 	/// </summary>
 	/// <param name="timer">The running timer.</param>
 	/// <param name="now">The current moment.</param>
-	/// <returns>"Until 11:05", or "Your parking time is over." once the end passed.</returns>
-	public static string Until(ParkingTimer timer, DateTimeOffset now)
+	/// <returns>"Ends at 11:05", or "Your parking time is over." once the end passed.</returns>
+	public static string EndsAt(ParkingTimer timer, DateTimeOffset now)
 	{
 		ArgumentNullException.ThrowIfNull(timer);
-		return timer.Remaining(now) > TimeSpan.Zero ? $"Until {ClockText.ShortTime(timer.End)}" : ParkingTimer.EndText;
+		return timer.Remaining(now) > TimeSpan.Zero ? string.Format(CultureInfo.InvariantCulture, EndsAtFormat, ClockText.ShortTime(timer.End)) : ParkingTimer.EndText;
 	}
 
 	/// <summary>

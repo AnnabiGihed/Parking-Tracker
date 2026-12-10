@@ -9,6 +9,7 @@ using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shell;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Tests.Features.Car.Components;
 
@@ -16,9 +17,10 @@ namespace ParkingTracker.Shared.Tests.Features.Car.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Component tests for the Car tab (ui-design.md section 5.3): the empty state invites the user to save the spot, a saved car
-///              shows its address, time and what the app said with the walk, "+30 min", "I left" and "Show on map" actions, the timer ring
-///              shows the time left in the calm, warn and over tones, "Show on map" returns to Here, and the parking alerts switch (on by
-///              default) saves a change. The tests of the old car dialog moved here.
+///              shows its address button, time and what the app said with the timer card and the walk and "I left" actions, "+30 min" exists
+///              only while a timer exists, the ring shows the time left in the calm, warn and over tones, the address button returns to
+///              Here, "I left" shows a message with "Undo", each state has one primary button, and the parking alerts switch (on by default)
+///              saves a change.
 /// </summary>
 public sealed class CarViewTests : UiTestContext
 {
@@ -33,9 +35,11 @@ public sealed class CarViewTests : UiTestContext
 
 		cut.Find("h1").TextContent.Should().Be("Save where you park");
 		cut.Find("#carHere").TextContent.Should().Contain("My car is here");
-		cut.Find("#carInfo").TextContent.Should().Be(CarViewModel.EmptyText);
-		cut.FindAll("#carWalk, #carAdd, #carClear, #carShow, #timerRing, #timerSet").Should().BeEmpty();
+		cut.Find("#carInfo").TextContent.Should().Be(CarTabTexts.EmptyLine);
+		cut.Find("#carEmpty .action-block p").TextContent.Should().Be("Uses your position now.");
+		cut.FindAll("#carWalk, #carAdd, #carClear, #carShow, #timerRing, #timerSet, #timerCard").Should().BeEmpty();
 		cut.Find("#carHere").ClassList.Should().Contain("rz-primary");
+		cut.FindAll("#carView .rz-button.rz-primary:not(.rz-variant-text)").Should().ContainSingle().Which.Id.Should().Be("carHere");
 		cut.FindAll("h1").Should().ContainSingle();
 	}
 
@@ -74,7 +78,7 @@ public sealed class CarViewTests : UiTestContext
 
 	#region Parked State Tests
 	/// <summary>
-	/// Verifies that a saved car shows its title, address, time, what the app said and its four actions, with "Walk to my car" the only primary button.
+	/// Verifies that a saved car shows its label, the address button, what the app said, the timer card and its actions, with "Walk to my car" the only primary button.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -83,16 +87,16 @@ public sealed class CarViewTests : UiTestContext
 		var cut = await RenderParkedAsync("Free here", "Rue de la Loi 1");
 
 		cut.Find("#carTitle").TextContent.Should().Be("Your car");
-		cut.Find("#carAddress").TextContent.Should().Be("Rue de la Loi 1");
-		cut.Find("#carInfo").TextContent.Should().Be("Parked 17/11/2026 10:00");
+		cut.Find("#carShow #carAddress").TextContent.Should().Be("Rue de la Loi 1");
+		cut.Find("#carShow #carInfo").TextContent.Should().Be("Parked 17/11/2026 10:00");
+		cut.Find("#carShow").TextContent.Should().Contain("Map");
 		cut.Find("#carZone").TextContent.Should().Be("Free here");
 		cut.Find("#carWalk").TextContent.Should().Contain("Walk to my car");
-		cut.Find("#carAdd").TextContent.Should().Be("+30 min");
-		cut.Find("#carClear").TextContent.Should().Be("I left");
-		cut.Find("#carShow").TextContent.Should().Be("Show on map");
+		cut.Find("#carClear").TextContent.Should().Be("I left, clear my car");
 		cut.FindAll("#carView .rz-button.rz-primary:not(.rz-variant-text)").Should().ContainSingle().Which.Id.Should().Be("carWalk");
-		cut.FindAll("#timerRing").Should().BeEmpty();
-		cut.Find("#timerSet").TextContent.Should().Contain("Set a parking timer");
+		cut.FindAll("#timerRing, #carAdd, #timerChange").Should().BeEmpty();
+		cut.Find("#timerCard").TextContent.Should().Contain("No parking timer").And.Contain("Get a reminder 10 minutes before your time runs out.");
+		cut.Find("#timerSet").TextContent.Should().Contain("Set a timer");
 		cut.FindAll("#carEmpty").Should().BeEmpty();
 	}
 
@@ -124,7 +128,7 @@ public sealed class CarViewTests : UiTestContext
 	}
 
 	/// <summary>
-	/// Verifies that "Show on map" returns to Here and asks the map to show the car.
+	/// Verifies that the address button returns to Here and asks the map to show the car.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -142,7 +146,7 @@ public sealed class CarViewTests : UiTestContext
 	}
 
 	/// <summary>
-	/// Verifies that "I left" forgets the car and the tab returns to the empty state.
+	/// Verifies that "I left, clear my car" forgets the car, returns the tab to the empty state and shows the message with "Undo".
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -155,12 +159,33 @@ public sealed class CarViewTests : UiTestContext
 		_ = Settings.Received(1).ClearCarAsync();
 		await cut.WaitForAssertionAsync(() => cut.FindAll("#carEmpty").Should().ContainSingle());
 		cut.FindAll("#carShow, #carClear").Should().BeEmpty();
+		Resolve<ToastViewModel>().Message.Should().Be("Car cleared.");
+		Resolve<ToastViewModel>().PendingAction!.Label.Should().Be("Undo");
+	}
+
+	/// <summary>
+	/// Verifies that the message of "I left" renders an "Undo" button that brings the car back.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_Undo_ShouldBringTheCarBack()
+	{
+		var cut = await RenderParkedAsync(string.Empty, string.Empty);
+		var toast = Render<ParkingTracker.Shared.Features.Shared.Components.Toast>();
+		await cut.Find("#carClear").ClickAsync();
+		await toast.WaitForAssertionAsync(() => toast.FindAll("#toastAction").Should().ContainSingle());
+		Settings.GetCarAsync().Returns((ParkedCar?)null);
+
+		await toast.Find("#toastAction").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#carShow").Should().ContainSingle());
+		_ = Settings.Received(1).SaveCarAsync(Arg.Any<ParkedCar>());
 	}
 	#endregion
 
 	#region Timer Tests
 	/// <summary>
-	/// Verifies that "Set a parking timer" opens the timer sheet, and so does "Change timer" while a timer runs.
+	/// Verifies that "Set a timer" opens the timer sheet, and so does "Change" while a timer runs.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -190,35 +215,41 @@ public sealed class CarViewTests : UiTestContext
 
 		await cut.InvokeAsync(() => car.ApplyTimerAsync(new ParkingTimer(Start.AddMinutes(65), 120)));
 		cut.Find("#timerLeft").TextContent.Should().Be("1:05");
-		cut.Find("#timerUntil").TextContent.Should().Be("Until 11:05");
+		cut.Find("#timerEnds").TextContent.Should().Be("Ends at 11:05");
+		cut.Find("#timerReminder").TextContent.Should().Be("Reminder at 10:55, and at the end.");
+		cut.Find("#timerRing").TextContent.Should().Contain("left");
 		cut.Find("#timerRing").ClassList.Should().Contain("calm");
 		cut.Find("#timerRing").GetAttribute("style").Should().Contain("--p:54");
 
 		await cut.InvokeAsync(() => car.ApplyTimerAsync(new ParkingTimer(Start.AddMinutes(14), 120)));
 		cut.Find("#timerLeft").TextContent.Should().Be("0:14");
 		cut.Find("#timerRing").ClassList.Should().Contain("warn").And.NotContain("calm");
+		cut.Find("#timerReminder").TextContent.Should().Be("Less than 15 minutes left.");
 
 		await cut.InvokeAsync(() => car.ApplyTimerAsync(new ParkingTimer(Start.AddMinutes(-5), 60)));
-		cut.Find("#timerUntil").TextContent.Should().Be(ParkingTimer.EndText);
+		cut.Find("#timerEnds").TextContent.Should().Be(ParkingTimer.EndText);
+		cut.Find("#timerReminder").TextContent.Should().Be("The time is over.");
 		cut.Find("#timerRing").ClassList.Should().Contain("over");
 		cut.Find("#timerRing .sr-only").TextContent.Should().Be("over");
 	}
 
 	/// <summary>
-	/// Verifies that "+30 min" adds half an hour to the running timer, and starts a timer of that length when none runs.
+	/// Verifies that "+30 min" is not drawn without a timer, and adds half an hour to a running timer.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task AddTime_Tap_ShouldExtendOrStartATimer()
+	public async Task AddTime_Tap_ShouldExistOnlyWithATimerAndExtendIt()
 	{
 		var cut = await RenderParkedAsync(string.Empty, string.Empty);
+		cut.FindAll("#carAdd").Should().BeEmpty();
 
+		await cut.InvokeAsync(() => Resolve<CarViewModel>().ApplyTimerAsync(new ParkingTimer(Start.AddMinutes(30), 30)));
 		await cut.Find("#carAdd").ClickAsync();
-		_ = Settings.Received(1).SaveTimerAsync(new ParkingTimer(Start.AddMinutes(30), 30));
 
-		await cut.Find("#carAdd").ClickAsync();
 		_ = Settings.Received(1).SaveTimerAsync(new ParkingTimer(Start.AddMinutes(60), 60));
 		await cut.WaitForAssertionAsync(() => cut.Find("#timerLeft").TextContent.Should().Be("1:00"));
+		cut.FindAll("#carView .rz-button.rz-primary:not(.rz-variant-text)").Should().ContainSingle().Which.Id.Should().Be("carWalk");
+		cut.Find("#timerCard #timerChange").TextContent.Should().Be("Change");
 	}
 	#endregion
 

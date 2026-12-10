@@ -1,7 +1,8 @@
 @namespace ParkingTracker.Shared.Features.Car.Components
 @inherits ViewModelComponent<CarViewModel>
 @using ParkingTracker.Shared.Features.Shared.Dialogs
-<DialogBridge ViewModel="ViewModel" Title="Parking timer">
+@using ParkingTracker.ViewModels.Resources
+<DialogBridge ViewModel="ViewModel" Title="@ViewModel.SheetTitle">
     <RadzenStack Gap="0.75rem" id="timerForm">
         <div class="presets" id="timerPresets">
             @foreach (var preset in CarViewModel.Presets)
@@ -10,17 +11,16 @@
                 <RadzenButton data-min="@minutes" ButtonStyle="ButtonStyle.Primary" Variant="@(ViewModel.Minutes == minutes ? Variant.Filled : Variant.Outlined)" class="@(ViewModel.Minutes == minutes ? "on" : string.Empty)" Click="() => OnPreset(minutes)">@TimerText.Length(minutes)</RadzenButton>
             }
         </div>
-        <div class="grid2">
-            <RadzenStack Gap="0.3rem" class="field">
-                <RadzenLabel Text="Or minutes" Component="timerMinutes" />
-                <RadzenNumeric TValue="int?" Name="timerMinutes" id="timerMinutes" Min="5" Max="1440" Step="5" Style="width:100%" Value="ViewModel.Minutes" ValueChanged="OnMinutesChanged" />
-            </RadzenStack>
-            <div class="field end"><RadzenButton id="timerStart" ButtonStyle="ButtonStyle.Primary" Click="OnStartAsync">Start</RadzenButton></div>
+        <div class="stepper">
+            <RadzenButton id="timerLess" aria-label="@CarTabTexts.StepLess" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Disabled="!ViewModel.CanShorten" Click="OnLess">&minus;</RadzenButton>
+            <span id="timerLength" class="stepper-value">@TimerText.Length(ViewModel.Minutes)</span>
+            <RadzenButton id="timerMore" aria-label="@CarTabTexts.StepMore" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Disabled="!ViewModel.CanLengthen" Click="OnMore">+</RadzenButton>
         </div>
+        <p id="timerEndsAt" class="muted small centered">@ViewModel.SheetEndsText</p>
+        <RadzenButton id="timerStart" ButtonStyle="ButtonStyle.Primary" class="btn-block" Style="width:100%" Click="OnStartAsync">@ViewModel.StartLabel</RadzenButton>
         @if (ViewModel.Timer is not null)
         {
-            <RadzenButton id="timerStop" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnStopAsync">Stop the timer</RadzenButton>
+            <RadzenButton id="timerStop" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnStopAsync">@CarTabTexts.StopTimer</RadzenButton>
         }
-        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P" class="muted small">Reminder 10 minutes before the end, and at the end.</RadzenText>
     </RadzenStack>
 </DialogBridge>

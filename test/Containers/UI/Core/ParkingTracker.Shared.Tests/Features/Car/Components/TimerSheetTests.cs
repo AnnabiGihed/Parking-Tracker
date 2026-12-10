@@ -14,7 +14,7 @@ namespace ParkingTracker.Shared.Tests.Features.Car.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Component tests for the timer sheet of the Car tab, built from Radzen components and shown through the bridge: the presets,
-///              the minutes, Start (which schedules the reminders, saves the timer and closes the sheet) and Stop, which appears only while
+///              the stepper of 15 minutes, Start (which schedules the reminders, saves the timer and closes the sheet) and Stop, which appears only while
 ///              a timer runs, and the closing of the sheet by the view model, the back button and the close button. The timer tests of the
 ///              old car dialog moved here.
 /// </summary>
@@ -30,6 +30,7 @@ public sealed class TimerSheetTests : UiTestContext
 	{
 		var cut = await OpenAsync();
 		cut.FindAll("#timerStop").Should().BeEmpty();
+		cut.Find("#timerStart").TextContent.Should().Be("Start timer");
 
 		await cut.Find("[data-min='60']").ClickAsync();
 		cut.Find("[data-min='60']").ClassList.Should().Contain("on");
@@ -55,33 +56,39 @@ public sealed class TimerSheetTests : UiTestContext
 	}
 
 	/// <summary>
-	/// Verifies that typed minutes are used by the timer.
+	/// Verifies that the stepper moves the length by 15 minutes, shows it, stops at 15 minutes, and that the timer uses it.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Start_TypedMinutes_ShouldUseThem()
+	public async Task Stepper_LessAndMore_ShouldStepByFifteenMinutes()
 	{
 		var cut = await OpenAsync();
+		await cut.Find("[data-min='30']").ClickAsync();
 
-		await cut.InvokeAsync(() => cut.FindComponent<RadzenNumeric<int?>>().Instance.ValueChanged.InvokeAsync(45));
+		await cut.Find("#timerMore").ClickAsync();
+		cut.Find("#timerLength").TextContent.Should().Be("45 min");
+		cut.Find("#timerEndsAt").TextContent.Should().Be("Ends at 10:45 \u00B7 reminder at 10:35");
+		await cut.Find("#timerLess").ClickAsync();
+		await cut.Find("#timerLess").ClickAsync();
+
+		cut.Find("#timerLength").TextContent.Should().Be("15 min");
+		cut.Find("#timerLess").HasAttribute("disabled").Should().BeTrue();
+		await cut.Find("#timerMore").ClickAsync();
 		await cut.Find("#timerStart").ClickAsync();
-
-		_ = Settings.Received(1).SaveTimerAsync(new ParkingTimer(Start.AddMinutes(45), 45));
+		_ = Settings.Received(1).SaveTimerAsync(new ParkingTimer(Start.AddMinutes(30), 30));
 	}
 
 	/// <summary>
-	/// Verifies that an emptied minutes field is raised to the minimum of the timer.
+	/// Verifies that the buttons of the stepper carry accessible names, because their visible text is only a sign.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Start_EmptyMinutes_ShouldUseTheMinimum()
+	public async Task Stepper_Buttons_ShouldBeNamedForReaders()
 	{
 		var cut = await OpenAsync();
 
-		await cut.InvokeAsync(() => cut.FindComponent<RadzenNumeric<int?>>().Instance.ValueChanged.InvokeAsync(null));
-		await cut.Find("#timerStart").ClickAsync();
-
-		_ = Settings.Received(1).SaveTimerAsync(new ParkingTimer(Start.AddMinutes(5), 5));
+		cut.Find("#timerLess").GetAttribute("aria-label").Should().Be("Shorter");
+		cut.Find("#timerMore").GetAttribute("aria-label").Should().Be("Longer");
 	}
 
 	/// <summary>
@@ -114,6 +121,8 @@ public sealed class TimerSheetTests : UiTestContext
 		await host.InvokeAsync(() => Resolve<CarViewModel>().OpenTimerSheet());
 		await host.WaitForAssertionAsync(() => host.FindAll("#timerStop").Should().ContainSingle());
 
+		host.Find("#timerStart").TextContent.Should().Be("Update timer");
+		host.Find(".rz-dialog-title").TextContent.Should().Be("Change the timer");
 		await host.Find("#timerStop").ClickAsync();
 
 		_ = Settings.Received(1).ClearTimerAsync();

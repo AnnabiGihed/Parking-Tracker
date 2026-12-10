@@ -232,14 +232,34 @@ button and "Later" as a text button.
 
 ### 5.3 Car
 
-- **13. Car parked.** The address, when it was parked, and the zone chip. The timer as a ring with the time left, in
-  `--warn` under 15 minutes and `--pay` once over. There is no second map: "Show on map" returns to Here and shows the
-  car on the one kept map (ADR-0030). The zone chip shows what the app said when the car was parked. "Walk to my car"
-  (primary), "+30 min" and "I left" (secondary), "Show on map" (text). Parking alerts as a switch row (`#alertsToggle`).
-- **14. No car saved** (empty state). "Save where you park", one line on the automatic save, "My car is here"
-  (`#carHere`, primary), and the parking alerts row.
+- **13. Car parked.** Top to bottom:
+  - A small label "Your car", then the address as one button (`#carShow`) with the address as its title, when it was
+    parked as its second line, and "Map" with a chevron on the right. It returns to Here and shows the car on the one
+    kept map (ADR-0030); there is no second map and no separate "Show on map" button. The zone chip (`#carZone`) shows
+    what the app said when the car was parked.
+  - The timer card (`#timerCard`, a `--surface-2` card). Without a timer: a timer icon, "No parking timer", "Get a
+    reminder 10 minutes before your time runs out." and the secondary button "Set a timer" (`#timerSet`). With a
+    timer: a ring of about 120 px (`#timerRing`) with the time left and "left", in `--warn` under 15 minutes and
+    `--pay` once over; beside it "Ends at HH:mm" (once over: "Your parking time is over."), the line "Reminder at
+    HH:mm, and at the end." (under 15 minutes: "Less than 15 minutes left."; once over: "The time is over."), and the
+    secondary buttons "+30 min" (`#carAdd`) and "Change" (`#timerChange`). "+30 min" exists only while a timer
+    exists.
+  - "Walk to my car" (`#carWalk`, the only primary button) with "Opens walking directions in Google Maps." under it.
+  - The alerts row (`#alertsToggle`): "Save my car automatically", "Tells you if the spot is free or paid. Needs
+    location “all the time”."
+  - At the bottom, the destructive text button "I left, clear my car" (`#carClear`). It clears the car and stops the
+    timer, then shows "Car cleared and timer stopped." (or "Car cleared." without a timer) with "Undo"
+    (`#toastAction`) for 8 seconds. Undo saves the car back and, when the timer has not ended, schedules its alarms
+    again without a message.
+- **14. No car saved** (empty state). An icon, "Save where you park", "The app saves your car by itself when you stop
+  driving. You can also save it now.", "My car is here" (`#carHere`, primary) with "Uses your position now." under it,
+  and the alerts row.
 
-Setting the timer opens a sheet with the presets (`#timerPresets`) and the minutes field.
+Setting the timer opens a sheet titled "Parking timer" ("Change the timer" while a timer runs) with the presets
+(`#timerPresets`), a stepper with "−" (`#timerLess`) and "+" (`#timerMore`) in 15-minute steps from 15 minutes to 24
+hours, the line "Ends at HH:mm · reminder at HH:mm", the primary "Start timer" (`#timerStart`, "Update timer" while a
+timer runs) and, while a timer runs, the destructive text "Stop the timer" (`#timerStop`). Every target is at least
+44 px. The texts live in `CarTabTexts.resx`.
 
 ### 5.4 Places
 

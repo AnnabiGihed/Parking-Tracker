@@ -356,8 +356,10 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
 .poi-icon { font-size: 15px; line-height: 20px; width: 22px; height: 22px; text-align: center; background: var(--marker-ink); border-radius: 6px; box-shadow: 0 1px 4px var(--marker-shadow); }
 .leaflet-popup-content { font-size: 13.5px; line-height: 1.4; }
 
-.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + var(--space-3)); transform: translateX(-50%); z-index: 2100;
+.toast { display: flex; align-items: center; gap: var(--space-3); position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + var(--space-3)); transform: translateX(-50%); z-index: 2100;
   background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font: var(--type-body); font-weight: 500; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
+.toast-action { flex: none; min-width: var(--touch); min-height: var(--touch); margin: -10px -16px -10px 0; padding: 0 var(--space-4); border: 0; border-radius: 999px; background: transparent;
+  color: inherit; font: inherit; font-weight: 500; text-decoration: underline; cursor: pointer; }
 
 .card-renew { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: 13px; color: var(--pay); font-weight: 600; }
 .card-renew a { color: var(--brand); }
@@ -423,15 +425,31 @@ button.scan { width: 100%; margin-bottom: 8px; background: transparent; text-ali
 .switch-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 
 /* ---------- car tab (ui-design.md 5.3) ---------- */
-.car-address { font: var(--type-heading); overflow-wrap: anywhere; }
+.car-label { margin: 0; font: var(--type-secondary); color: var(--muted); }
+/* The address is one button: title, the parked time under it, and "Map" with a chevron on the right. */
+.car-spot { width: 100%; border-bottom: 1px solid var(--line); }
+.car-spot-map { flex: none; font: var(--type-secondary); font-weight: 500; color: var(--brand); }
+.timer-card { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); background: var(--surface-2); border-radius: var(--radius-card); }
+.timer-card .empty-icon { flex: none; background: var(--surface); }
+.timer-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.timer-card-text .grid2 { width: 100%; }
+.timer-card-text .grid2 > :only-child { grid-column: 1 / -1; }
+.row-sub.over { color: var(--pay); }
+/* A primary button with the line that explains it under it. */
+.action-block { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); width: 100%; text-align: center; }
 /* The ring is a conic gradient: --p is the share of the time left, the colour is the urgency (calm brand, warn under 15 minutes, pay once over). */
-.timer-ring { --ring: var(--brand); align-self: center; width: 168px; height: 168px; border-radius: 50%; display: grid; place-items: center;
-  background: conic-gradient(var(--ring) calc(var(--p) * 1%), var(--surface-2) 0); }
+.timer-ring { --ring: var(--brand); flex: none; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--ring) calc(var(--p) * 1%), var(--line) 0); }
 .timer-ring.warn { --ring: var(--warn); }
 .timer-ring.over { --ring: var(--pay); }
-.timer-ring-inner { width: 140px; height: 140px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.timer-ring-time { font: var(--type-verdict); color: var(--ring); }
+.timer-ring-inner { width: 100px; height: 100px; border-radius: 50%; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.timer-ring-time { font: var(--type-title); color: var(--ring); }
 .timer-ring-until { font: var(--type-secondary); color: var(--muted); }
+/* The length stepper of the timer sheet: two touch-sized buttons around the length. */
+.stepper { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.stepper .rz-button { flex: none; min-width: var(--touch); min-height: var(--touch); padding: 0; font: var(--type-verdict); }
+.stepper-value { min-width: 7ch; text-align: center; font: var(--type-verdict); }
+.centered { text-align: center; }
 
 /* ---------- small sheets: choices ---------- */
 .choices { display: flex; flex-direction: column; }

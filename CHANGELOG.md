@@ -209,6 +209,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The Car tab was rebuilt: the address is one button that shows the car on the map, the timer has its own card with
+  the end time and the reminder time, "+30 min" appears only while a timer exists (it no longer starts a timer by
+  surprise), the timer sheet has a stepper of 15 minutes instead of a minutes field, and "I left, clear my car" can be
+  undone for 8 seconds.
 - Upgrade the Android app, server, and development tooling to .NET 11 and Pivot.Framework 3.0.0. The Android app
   still supports Android 7.0 (API 24) and later.
 - Places suggests where to park near each saved place: when the place itself is not free for your card, the chip shows
