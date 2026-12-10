@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.JSInterop;
 using NSubstitute;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Shared.Features.MapLayers.Components;
@@ -102,6 +103,25 @@ public sealed class MapViewTests : UiTestContext
 		await script.DisposeAsync();
 
 		JSInterop.Invocations.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that disposing the script after the page is gone, as a language reload does, completes without an exception.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task DisposeAsync_PageGone_ShouldCompleteWithoutThrowing()
+	{
+		var module = JSInterop.SetupModule(MapScript.ModulePath);
+		module.SetupVoid("init", _ => true).SetVoidResult();
+		module.SetupVoid("dispose").SetException(new JSDisconnectedException("The page has navigated away."));
+		var script = new MapScript(JSInterop.JSRuntime);
+		await script.InitAsync(default, Here, 16, new object());
+
+		var act = () => script.DisposeAsync().AsTask();
+
+		await act.Should().NotThrowAsync();
+		module.VerifyInvoke("dispose");
 	}
 
 	/// <summary>

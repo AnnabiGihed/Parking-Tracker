@@ -217,10 +217,16 @@ public sealed class MapScript : IAsyncDisposable, IDisposable
 			return;
 		}
 
-#pragma warning disable BL0016 // The map runs in the Android WebView and has no server circuit to disconnect. Gihed Annabi, 2026-12-09.
-		await current.InvokeVoidAsync("dispose").ConfigureAwait(false);
-#pragma warning restore BL0016
-		await current.DisposeAsync().ConfigureAwait(false);
+		try
+		{
+			await current.InvokeVoidAsync("dispose").ConfigureAwait(false);
+			await current.DisposeAsync().ConfigureAwait(false);
+		}
+		catch (JSDisconnectedException)
+		{
+			// A page reload (a language change) disposes the old page's components after the page is gone. The map went with it, and a
+			// failure here would stop the new page from attaching.
+		}
 	}
 	#endregion
 
