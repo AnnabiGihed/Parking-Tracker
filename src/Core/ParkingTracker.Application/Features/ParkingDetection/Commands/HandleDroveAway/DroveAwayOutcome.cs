@@ -1,0 +1,25 @@
+namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : Says what <see cref="HandleDroveAwayCommand"/> did: nothing because the user is still at the car or no car is
+///              saved, or it ended the parked state and told the user by a notification or leaves the telling to the screen.
+/// </summary>
+public enum DroveAwayOutcome
+{
+	/// <summary>
+	/// No car is saved or the user has not left it; nothing changed.
+	/// </summary>
+	StillParked = 0,
+
+	/// <summary>
+	/// The parked state ended and a notification said so; the app was not in front of the user.
+	/// </summary>
+	Notified = 1,
+
+	/// <summary>
+	/// The parked state ended and no notification was sent, because the app is on screen; the screen shows a message instead.
+	/// </summary>
+	OnScreen = 2,
+}

@@ -25,7 +25,8 @@ namespace ParkingTracker.App.Features.Shared;
 ///              (when the app opens and when the user comes back), asks for the notification permission a few seconds after the
 ///              start while the alerts are on, and reads the saved car again on a return, because the service saves it while the
 ///              app is away. A return also asks the server for the client configuration again while signed in. A parking found while the
-///              app is on screen comes here instead of as a notification: it shows a message and checks the place.
+///              app is on screen comes here instead of as a notification: it shows a message and checks the place. So does a departure
+///              from the saved car: it shows a message and reads the saved car, which the handler cleared, again.
 /// </summary>
 public sealed partial class PlatformRelay : ComponentBase, IDisposable
 {
@@ -117,6 +118,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public ParkedOnScreenResponder ParkedResponder { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the reaction of the screen to the user driving away from the saved car while the app is on screen.
+	/// </summary>
+	[Inject]
+	public DroveAwayOnScreenResponder DroveAwayResponder { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the trigger of the profile sync, which the start, the return to the front and the return of the network ask (ADR-0032).
 	/// </summary>
 	[Inject]
@@ -168,6 +175,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		Resume.Resumed += OnResumed;
 		Spot.CoverageChanged += OnCoverageChanged;
 		Watcher.ParkedOnScreen += OnParkedOnScreen;
+		Watcher.DroveAwayOnScreen += OnDroveAwayOnScreen;
 		Visibility.Changed += OnVisibilityChanged;
 		_ = StartAlertsAsync();
 
@@ -184,6 +192,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		Resume.Resumed -= OnResumed;
 		Spot.CoverageChanged -= OnCoverageChanged;
 		Watcher.ParkedOnScreen -= OnParkedOnScreen;
+		Watcher.DroveAwayOnScreen -= OnDroveAwayOnScreen;
 		Visibility.Changed -= OnVisibilityChanged;
 		followGate.Dispose();
 	}
@@ -295,6 +304,23 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			LogParkedOnScreenFailed(Logger, exception);
 		}
 	}
+
+	/// <summary>
+	/// Shows the message that the user drove away from the saved car and reads the saved car again, which the handler cleared.
+	/// </summary>
+	/// <param name="sender">The watcher.</param>
+	/// <param name="e">Nothing.</param>
+	private async void OnDroveAwayOnScreen(object? sender, EventArgs e)
+	{
+		try
+		{
+			await DroveAwayResponder.RespondAsync().ConfigureAwait(false);
+		}
+		catch (Exception exception)
+		{
+			LogDroveAwayOnScreenFailed(Logger, exception);
+		}
+	}
 	#endregion
 
 	#region Private Helpers
@@ -344,6 +370,14 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	#endregion
 
 	#region Logging
+	/// <summary>
+	/// Logs that showing the departure from the saved car while the app is on screen failed.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">What went wrong.</param>
+	[LoggerMessage(Level = LogLevel.Error, Message = "Showing the departure from the car while the app is on screen failed")]
+	private static partial void LogDroveAwayOnScreenFailed(ILogger logger, Exception exception);
+
 	/// <summary>
 	/// Logs that showing a parking found while the app was on screen failed.
 	/// </summary>

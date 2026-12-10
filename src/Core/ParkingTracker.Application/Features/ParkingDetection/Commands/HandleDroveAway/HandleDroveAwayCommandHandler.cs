@@ -1,0 +1,82 @@
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Resources;
+using ParkingTracker.Domain.Features.ParkingDetection.Services;
+using Pivot.Framework.Application.Abstractions.Messaging.Commands;
+using Pivot.Framework.Domain.Shared;
+
+namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : Handles <see cref="HandleDroveAwayCommand"/>: reads the saved car and, when <see cref="CarDeparture.HasLeft"/> says
+///              the user drove away from it, clears the car, its timer and the alarms of the timer, the same three steps as
+///              "I left" on the Car tab. The user hears about it once: the car is gone afterwards, so the rule cannot fire again.
+///              With the app on screen no notification is sent and the outcome is <see cref="DroveAwayOutcome.OnScreen"/>.
+/// </summary>
+public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveAwayCommand, DroveAwayOutcome>
+{
+	#region Fields
+	/// <summary>
+	/// The saved settings, which hold the car and the timer.
+	/// </summary>
+	private readonly ISettingsStore settings;
+
+	/// <summary>
+	/// Cancels the alarms of the timer.
+	/// </summary>
+	private readonly IAlarmScheduler alarms;
+
+	/// <summary>
+	/// Shows the alert.
+	/// </summary>
+	private readonly INotifier notifier;
+
+	/// <summary>
+	/// Tells whether the app is on screen, in which case no notification is sent.
+	/// </summary>
+	private readonly IAppVisibility visibility;
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="HandleDroveAwayCommandHandler"/> class.
+	/// </summary>
+	/// <param name="settings">The saved settings, which hold the car and the timer.</param>
+	/// <param name="alarms">Cancels the alarms of the timer.</param>
+	/// <param name="notifier">Shows the alert.</param>
+	/// <param name="visibility">Tells whether the app is on screen, in which case no notification is sent.</param>
+	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility)
+	{
+		this.settings = settings;
+		this.alarms = alarms;
+		this.notifier = notifier;
+		this.visibility = visibility;
+	}
+	#endregion
+
+	#region Public Methods
+	/// <inheritdoc />
+	public async Task<Result<DroveAwayOutcome>> Handle(HandleDroveAwayCommand request, CancellationToken cancellationToken)
+	{
+		var car = await settings.GetCarAsync().ConfigureAwait(false);
+		if (car is null || !CarDeparture.HasLeft(car, request.VehicleEnteredAt, request.VehicleExitedAt, request.LastGoodFix, request.LastVehicleFix))
+		{
+			return Result.Success(DroveAwayOutcome.StillParked);
+		}
+
+		// The car is cleared last: a failure before it leaves the car saved, so the next fix asks again and the user is still told.
+		await alarms.CancelAsync(cancellationToken).ConfigureAwait(false);
+		await settings.ClearTimerAsync().ConfigureAwait(false);
+		await settings.ClearCarAsync().ConfigureAwait(false);
+		if (visibility.IsVisible)
+		{
+			return Result.Success(DroveAwayOutcome.OnScreen);
+		}
+
+		await notifier.NotifyAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, cancellationToken).ConfigureAwait(false);
+		return Result.Success(DroveAwayOutcome.Notified);
+	}
+	#endregion
+}

@@ -486,6 +486,7 @@ error: ..."), which is saved and notified like any other answer.
 | `DecisionContext`, `SpotQuestion`, `DecisionStep` | records | What a decision knows (card, municipality, street lists, official-list status), the question (place, accuracy, moment, online) and the chain of steps described above |
 | `SurfaceStatus`, `SurfaceKind`, `FreeSpot` | records, enum | Per-surface status for the map layer and the nearest covered spots (`AreaDecider`) |
 | `ParkingDetector` | class | Fed good `GpsFix` values (≤ 25 m) and `MotionTransition` values, asked `GetParkedFix(now)` and told `AcknowledgeParked(now)`; no clock inside. A trip counts when confirmed (30 s at 5.5 m/s and 300 m, or an in-vehicle transition, 15 s and 300 m). After it the user has parked when walking starts after leaving the vehicle, when the phone stays within 25 m for 3 minutes while fixes keep coming, or when it stood still for 20 s and then stayed at walking pace for 3 minutes and got 40 m away; the car's stop is reported, once, with a 10 minute cooldown (ADR-0033) |
+| `CarDeparture` | static class | Pure rule `HasLeft(car, vehicleEnteredAt, vehicleExitedAt, lastGoodFix, lastVehicleFix)`: the user has driven away when an in-vehicle transition came after the car was saved and a fix after it is at vehicle speed (above 2.5 m/s, as `ParkingDetector` decides) or, before any exit from the vehicle, more than 150 m from the car, less its accuracy (a far fix after an exit is a walk). `ParkingDetector` exposes `VehicleEnteredAt`, `VehicleExitedAt`, `LastGoodFix` and `LastVehicleFix` for it |
 | `MotionActivity`, `MotionTransition` | enum, record | The physical activities the detection uses (in a vehicle, on a bicycle, walking, running, still) and one change of them with the moment it happened |
 | `SpotDecision`, `Verdict`, `SpotStatus` | record, enums | Verdict (headline and colour), plain-text detail, notes, tariff, the zone reading (surface, rule, why the rule is missing) and the reserved space; `CantVerify` carries why in its detail |
 | `ParkedCar`, `ParkingTimer`, `LayerSettings` | records | Same JSON as `pt.car`, `pt.timer` and `pt.layers`; `ParkingTimer` plans the two reminders |
@@ -586,6 +587,15 @@ sequenceDiagram
         W-->>PR: ParkedOnScreen, PlatformRelay shows a toast and checks the place
     end
 ```
+
+When the user drives away from the saved car, `ParkingWatcher.CheckAsync` sends `HandleDroveAwayCommand` (own scope, outside
+the lock) at each look while the detector holds an in-vehicle transition and a fix after it that was not asked yet. The
+handler reads the car, applies `CarDeparture.HasLeft` and, when true, clears the car, the timer and the alarms, as "I left"
+does. It notifies "You drove away" (`CarTexts.resx`), or with the app on screen returns `OnScreen`, and the watcher raises
+`DroveAwayOnScreen`: `PlatformRelay` passes it to `DroveAwayOnScreenResponder`, which shows the toast and reads the car
+again. Once the parked state ended for a transition it is not asked again, and the car is gone, so the message comes once.
+Known limit: a bus or another person's car is also "in vehicle", so it ends the parked state too (left to the detection
+accuracy work, T9); with the parking alerts off the service does not run, so nothing is detected and "I left" still works.
 
 The activity transitions (`ActivityTransitionReceiver`) reach `ParkingWatcher.ObserveActivity` the same way; the watcher
 drops a fix older than 30 seconds and the session switches between idle and active by `ParkingWatcher.DecideMode`.

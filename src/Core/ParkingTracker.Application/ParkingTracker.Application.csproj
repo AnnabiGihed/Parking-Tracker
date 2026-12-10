@@ -7,6 +7,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The strongly typed class is generated at build time into obj, so no designer file is checked in; it is public because the
+         notification (this project) and the message on screen (the view models) use the same words. -->
+    <EmbeddedResource Update="Resources\CarTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CarTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="CarTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Pivot.Framework.Application" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Pivot.Framework.Tools.DependencyInjection" />

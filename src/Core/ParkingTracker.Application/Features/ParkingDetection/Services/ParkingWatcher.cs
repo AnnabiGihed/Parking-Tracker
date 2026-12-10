@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
@@ -18,8 +19,11 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Services;
 ///              report holds the next one back for 10 minutes. A fix older than 30 seconds (a cached one) is dropped on arrival.
 ///              It also tells the service how closely to follow the position (<see cref="DecideMode"/>). The service lives outside the scope of the web view,
 ///              so the command is sent from a scope of its own, created from the root provider. When the app is on screen no
-///              notification is sent; <see cref="ParkedOnScreen"/> tells the screen instead. A failure of one look is logged and
-///              the next look goes on.
+///              notification is sent; <see cref="ParkedOnScreen"/> tells the screen instead. Each look also asks, from a scope of its
+///              own and outside the lock, whether the user drove away from the saved car (<see cref="HandleDroveAwayCommand"/>)
+///              while the detector holds an in-vehicle transition and a fix after it; once the parked state ended for that
+///              transition it is not asked again, and <see cref="DroveAwayOnScreen"/> tells the screen when the app is on it.
+///              A failure of one look is logged and the next look goes on.
 /// </summary>
 public sealed partial class ParkingWatcher
 {
@@ -60,6 +64,16 @@ public sealed partial class ParkingWatcher
 	/// The mode that the service reported last.
 	/// </summary>
 	private int appliedMode;
+
+	/// <summary>
+	/// The in-vehicle transition for which the parked state already ended, so that it is not asked about again.
+	/// </summary>
+	private DateTimeOffset? departureHandledFor;
+
+	/// <summary>
+	/// The time of the last good fix that was put to <see cref="HandleDroveAwayCommand"/>, so that the same fix is not asked twice.
+	/// </summary>
+	private DateTimeOffset? departureAskedAt;
 	#endregion
 
 	#region Constructors
@@ -102,6 +116,12 @@ public sealed partial class ParkingWatcher
 	/// and the listener shows a message and checks the place, as the first version did instead of notifying.
 	/// </summary>
 	public event EventHandler<ParkedOnScreenEventArgs>? ParkedOnScreen;
+
+	/// <summary>
+	/// Occurs, on a thread of the background loop, when the user drove away from the saved car while the app was on screen: the
+	/// parked state ended and the listener shows a message and reads the saved car again instead of a notification.
+	/// </summary>
+	public event EventHandler? DroveAwayOnScreen;
 	#endregion
 
 	#region Properties
@@ -225,6 +245,8 @@ public sealed partial class ParkingWatcher
 			// The cooldown survives a restart of the service, so that switching the alerts off and on does not repeat a report.
 			var reported = detector.LastReport;
 			detector = new ParkingDetector();
+			departureHandledFor = null;
+			departureAskedAt = null;
 			if (reported is { } at)
 			{
 				detector.RestoreLastReport(at);
@@ -239,6 +261,7 @@ public sealed partial class ParkingWatcher
 	/// <returns>A task with <see langword="true"/> when parking was found and handled.</returns>
 	public async Task<bool> CheckAsync(CancellationToken cancellationToken = default)
 	{
+		await CheckDepartureSafelyAsync(cancellationToken).ConfigureAwait(false);
 		GpsFix? parked;
 		lock (gate)
 		{
@@ -324,6 +347,89 @@ public sealed partial class ParkingWatcher
 	}
 
 	/// <summary>
+	/// Runs the departure question and logs what goes wrong, so that a failure there never holds back the look for a parking.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the handling.</param>
+	/// <returns>A task that completes when the question was handled or its failure logged.</returns>
+	private async Task CheckDepartureSafelyAsync(CancellationToken cancellationToken)
+	{
+		try
+		{
+			await CheckDepartureAsync(cancellationToken).ConfigureAwait(false);
+		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		{
+			throw;
+		}
+		catch (Exception exception)
+		{
+			LogDepartureCheckFailed(logger, exception);
+		}
+	}
+
+	/// <summary>
+	/// Asks whether the user drove away from the saved car, when the detector holds an in-vehicle transition and a good fix that
+	/// came after it and that fix was not put to the question yet, and tells the screen when the app is on it. The question is
+	/// repeated with each new fix until the parked state ended, because the first fix after the transition is often still at the car.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the handling.</param>
+	/// <returns>A task that completes when the answer was handled.</returns>
+	private async Task CheckDepartureAsync(CancellationToken cancellationToken)
+	{
+		var command = TakeDepartureQuestion();
+		if (command is null)
+		{
+			return;
+		}
+
+		using var scope = scopes.CreateScope();
+		var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+		var result = await sender.Send(command, cancellationToken).ConfigureAwait(false);
+		if (result.IsFailure)
+		{
+			LogDepartureFailed(logger, result.Error.Message);
+			return;
+		}
+
+		if (result.Value == DroveAwayOutcome.StillParked)
+		{
+			return;
+		}
+
+		lock (gate)
+		{
+			departureHandledFor = command.VehicleEnteredAt;
+		}
+
+		if (result.Value == DroveAwayOutcome.OnScreen)
+		{
+			DroveAwayOnScreen?.Invoke(this, EventArgs.Empty);
+		}
+	}
+
+	/// <summary>
+	/// Builds the question whether the user drove away, from what the detector knows, and remembers the fix it puts to it.
+	/// </summary>
+	/// <returns>The command, or <see langword="null"/> when there is nothing new to ask.</returns>
+	private HandleDroveAwayCommand? TakeDepartureQuestion()
+	{
+		lock (gate)
+		{
+			if (detector.VehicleEnteredAt is not { } entered
+				|| entered == departureHandledFor
+				|| detector.LastGoodFix is not { } good
+				|| good.Time <= entered
+				|| good.Time == departureAskedAt)
+			{
+				return null;
+			}
+
+			departureAskedAt = good.Time;
+			return new HandleDroveAwayCommand(entered, detector.VehicleExitedAt, good, detector.LastVehicleFix);
+		}
+	}
+
+	/// <summary>
 	/// Runs one look and logs what goes wrong, so that the loop survives it.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the look.</param>
@@ -389,6 +495,22 @@ public sealed partial class ParkingWatcher
 	/// <param name="message">Why it failed.</param>
 	[LoggerMessage(Level = LogLevel.Warning, Message = "Handling the parking failed: {Message}")]
 	private static partial void LogHandlingFailed(ILogger logger, string message);
+
+	/// <summary>
+	/// Logs that asking whether the user drove away failed.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="message">Why it failed.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "Handling the departure from the parking failed: {Message}")]
+	private static partial void LogDepartureFailed(ILogger logger, string message);
+
+	/// <summary>
+	/// Logs that asking whether the user drove away threw.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">What went wrong.</param>
+	[LoggerMessage(Level = LogLevel.Error, Message = "Asking whether the car was driven away failed")]
+	private static partial void LogDepartureCheckFailed(ILogger logger, Exception exception);
 
 	/// <summary>
 	/// Logs that a look at the detector threw.

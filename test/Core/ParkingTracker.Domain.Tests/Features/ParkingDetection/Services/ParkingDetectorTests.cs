@@ -788,4 +788,80 @@ public sealed class ParkingDetectorTests
 		act.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
+
+	#region Exposed State Tests
+	/// <summary>
+	/// Verifies that the exposed state follows the in-vehicle transition and the fixes, and that a driving fix is the last vehicle fix.
+	/// </summary>
+	[Fact]
+	public void State_AfterEnterAndDriving_ShouldExposeEnterGoodFixAndVehicleFix()
+	{
+		var detector = new ParkingDetector();
+		detector.VehicleEnteredAt.Should().BeNull();
+		detector.LastGoodFix.Should().BeNull();
+		detector.LastVehicleFix.Should().BeNull();
+		var entered = Start.AddSeconds(1);
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, entered));
+		var first = new GpsFix(new GeoPoint(Latitude, Longitude), 8, 10, Start.AddSeconds(2));
+		var second = new GpsFix(new GeoPoint(Latitude + 0.0001, Longitude), 8, 10, Start.AddSeconds(4));
+		detector.Observe(first);
+		detector.Observe(second);
+
+		detector.VehicleEnteredAt.Should().Be(entered);
+		detector.LastGoodFix.Should().Be(second);
+		detector.LastVehicleFix.Should().Be(second);
+	}
+
+	/// <summary>
+	/// Verifies that leaving the vehicle is exposed, so that a far fix after it counts as a walk, and that a report forgets it.
+	/// </summary>
+	[Fact]
+	public void State_VehicleExit_ShouldExposeTheExitUntilAReport()
+	{
+		var detector = new ParkingDetector();
+		var exited = Start.AddMinutes(2);
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, exited));
+		var beforeReport = detector.VehicleExitedAt;
+		detector.AcknowledgeParked(exited.AddMinutes(1));
+
+		beforeReport.Should().Be(exited);
+		detector.VehicleExitedAt.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that a fix at walking pace changes the last good fix but not the last vehicle fix.
+	/// </summary>
+	[Fact]
+	public void State_WalkingFix_ShouldNotChangeTheVehicleFix()
+	{
+		var detector = new ParkingDetector();
+		var walking = new GpsFix(new GeoPoint(Latitude, Longitude), 8, WalkingPace, Start);
+
+		detector.Observe(walking);
+
+		detector.LastGoodFix.Should().Be(walking);
+		detector.LastVehicleFix.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that a report forgets the in-vehicle transition and the vehicle fix, and keeps the last good fix.
+	/// </summary>
+	[Fact]
+	public void State_AfterAcknowledgeParked_ShouldForgetTheEnterAndTheVehicleFix()
+	{
+		var detector = new ParkingDetector();
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+		detector.Observe(new GpsFix(new GeoPoint(Latitude, Longitude), 8, 10, Start.AddSeconds(2)));
+		detector.Observe(new GpsFix(new GeoPoint(Latitude + 0.0001, Longitude), 8, 10, Start.AddSeconds(4)));
+
+		detector.AcknowledgeParked(Start.AddSeconds(10));
+
+		detector.VehicleEnteredAt.Should().BeNull();
+		detector.LastVehicleFix.Should().BeNull();
+		detector.LastGoodFix.Should().NotBeNull();
+	}
+	#endregion
 }
