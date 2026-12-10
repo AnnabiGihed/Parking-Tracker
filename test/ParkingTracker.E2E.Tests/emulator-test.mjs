@@ -78,6 +78,15 @@ const stepTo = (s) => { step = s; console.log(`--- ${s}`); };
 const check = (name, ok, detail) => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 
 // ---------- Chrome DevTools Protocol client (Node 22 has a global WebSocket) ----------
+// Shows the Car tab for a screenshot of its current state, then returns to Here so the next steps read the Here view as before.
+async function screenshotCarTab(name) {
+  await evaluate(`document.querySelector('#tabCar')?.click(); true`);
+  await sleep(1500);
+  screenshot(name);
+  await evaluate(`document.querySelector('#tabHere')?.click(); true`);
+  await sleep(1000);
+}
+
 async function connectWebView() {
   for (let i = 0; i < 60; i++) {
     const pid = tryAdb(['shell', 'pidof', PKG]);
@@ -293,6 +302,7 @@ async function main() {
   await sleep(3000);
   const carChip = await waitFor(`(() => { const c = document.querySelector('#carChip'); return !!c && !c.classList.contains('hidden'); })()`, 30000);
   check('The parked car was saved by the service and shows as the car chip', !!carChip);
+  await screenshotCarTab('car-parked');
 
   stepTo('parking timer');
   // A one-minute timer (the form allows 5 at least, the hook does not): the reminder at the end must come while the app is away.
@@ -300,6 +310,7 @@ async function main() {
   check('Timer started through the app', started === true, String(started));
   const timerChip = await waitFor(`/left|over/.test(document.querySelector('#carChip')?.innerText || '')`, 15000);
   check('The car chip shows the time left', !!timerChip);
+  await screenshotCarTab('car-timer');
   pressHome();
   const reminder = await waitForNotification(/android\.text=.*Your parking time is over/, 150000);
   report.timerReminder = reminder;
@@ -325,6 +336,7 @@ async function main() {
   await sleep(3000);
   check('The car chip is hidden after driving away', !!(await waitFor(`(() => { const c = document.querySelector('#carChip'); return !c || c.classList.contains('hidden'); })()`, 30000)));
   check('The saved car was cleared', (await evaluate('ptTest.getCar()')) === null);
+  await screenshotCarTab('car-empty');
 
   stepTo('data source fallback');
   // Mode ApiWithUpstreamFallback with the dummy session: the API answers 401, the whole check is rerun on upstream, and the answer is the same.

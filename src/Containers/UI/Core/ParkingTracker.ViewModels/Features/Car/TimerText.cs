@@ -74,11 +74,18 @@ public static class TimerText
 	/// </summary>
 	/// <param name="timer">The running timer.</param>
 	/// <param name="now">The current moment.</param>
+	/// <param name="localZone">The phone's time zone. The end is converted into it, because a timer read back from the store is
+	/// in UTC, and a timer of up to a day may end after a change to or from summer time.</param>
 	/// <returns>"Ends at 11:05", or "Your parking time is over." once the end passed.</returns>
-	public static string EndsAt(ParkingTimer timer, DateTimeOffset now)
+	/// <exception cref="ArgumentNullException">Thrown when <paramref name="timer"/> or <paramref name="localZone"/> is
+	/// <see langword="null"/>.</exception>
+	public static string EndsAt(ParkingTimer timer, DateTimeOffset now, TimeZoneInfo localZone)
 	{
 		ArgumentNullException.ThrowIfNull(timer);
-		return timer.Remaining(now) > TimeSpan.Zero ? string.Format(CultureInfo.InvariantCulture, EndsAtFormat, ClockText.ShortTime(timer.End)) : ParkingTimer.EndText;
+		ArgumentNullException.ThrowIfNull(localZone);
+		return timer.Remaining(now) > TimeSpan.Zero
+			? string.Format(CultureInfo.InvariantCulture, EndsAtFormat, ClockText.ShortTime(TimeZoneInfo.ConvertTime(timer.End, localZone)))
+			: ParkingTimer.EndText;
 	}
 
 	/// <summary>

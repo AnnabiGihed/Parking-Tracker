@@ -23,6 +23,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- French and Dutch texts for the Car tab, the places and the spot check (rules R10 and R11, track T8, step 2 of ADR-0044),
+  and a test project that guards the resource files and scans the source for user texts written in code (no folder is
+  scanned yet).
 - The parked car ends by itself when you drive away (rule R7, track T3): after an "in vehicle" transition that came after
   the car was saved, a position at vehicle speed or more than 150 m from the car clears the car, its timer and the timer
   reminders, and the app says "You drove away" once (a notification, or a message when the app is open). A bus or another
@@ -272,6 +275,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Security
 
+- `Microsoft.Bcl.Cryptography` is pinned to 10.0.16 for every project. `Microsoft.Data.SqlClient` 7.1.2 brings 10.0.2,
+  which is open to a denial of service (CVE-2026-128145, GHSA-jhxf-6qff-p2jg), and the build fails on that advisory.
+  The pin goes once SqlClient depends on a patched version.
+
 - A phone sign-in no longer carries the admin role, even for an account on the admin allow-list. Only a sign-in with an
   ID token issued to the admin web client (the new setting `Authentication:Google:AdminAudiences`, empty until the
   admin app exists) starts an admin session, and every refresh of that session keeps it (ADR-0038). Until the setting
@@ -299,6 +306,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   by the move at the next launch.
 
 ### Fixed
+
+- The Car tab shows the time the car was parked, the reminder time and the end of the timer in the phone's time zone
+  (track T5). A car or timer read back from the phone's store showed them in UTC, one hour behind in Brussels in
+  winter; the end of a timer that crosses the change to or from summer time is shown in the new local time too.
 
 - The main screen no longer says "Lost the GPS signal" or "No GPS position right now" when fixes pause (track T4, rule
   R2): the answer stays and its time chip shows its age, and before the first fix the screen keeps "Finding your

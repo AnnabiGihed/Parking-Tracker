@@ -59,5 +59,10 @@ public static class AccountErrors
 	/// The schema version of the profile document is not a positive number.
 	/// </summary>
 	public static readonly Error ProfileSchemaVersionInvalid = new("Account.Profile.SchemaVersionInvalid", "The schema version of a profile is 1 or more.");
+
+	/// <summary>
+	/// The language code is not one of the offered languages (en, fr, nl).
+	/// </summary>
+	public static readonly Error LanguageUnsupported = new("Account.Language.Unsupported", "The language is one of en, fr and nl.");
 	#endregion
 }

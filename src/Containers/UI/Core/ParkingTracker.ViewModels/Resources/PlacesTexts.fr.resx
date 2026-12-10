@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ChipFree" xml:space="preserve">
+    <value>Gratuit</value>
+    <comment>The words of the chip of a place where parking is free for the user.</comment>
+  </data>
+  <data name="ChipPay" xml:space="preserve">
+    <value>Payant</value>
+    <comment>The words of the chip of a place where paid parking applies.</comment>
+  </data>
+  <data name="ChipCheck" xml:space="preserve">
+    <value>À vérifier</value>
+    <comment>The words of the chip of a place that needs a look at the signs, the card or the house number.</comment>
+  </data>
+  <data name="ChipRetry" xml:space="preserve">
+    <value>Réessayer</value>
+    <comment>The words of the chip of a place whose answer could not be read, which decides it again.</comment>
+  </data>
+  <data name="FailedReason" xml:space="preserve">
+    <value>La vérification a échoué. Réessayez.</value>
+    <comment>The line under a place whose check failed.</comment>
+  </data>
+  <data name="ChipFreeNearby" xml:space="preserve">
+    <value>Gratuit · {0} m</value>
+    <comment>The words of the chip of a place that has a free spot nearby; {0} is the distance in whole metres.</comment>
+  </data>
+  <data name="ChipNoSpot" xml:space="preserve">
+    <value>Aucune place gratuite</value>
+    <comment>The words of the chip of a place with no free spot for the card within the search area.</comment>
+  </data>
+  <data name="NearbySpotNote" xml:space="preserve">
+    <value>Gratuit rue {0}, à {1} m</value>
+    <comment>The line under a place that has a free spot nearby; {0} is the street, {1} the distance in whole metres.</comment>
+  </data>
+  <data name="NoSpotNote" xml:space="preserve">
+    <value>Aucune place gratuite pour votre carte dans un rayon de {0} m.</value>
+    <comment>The line under a place with no free spot in the search area; {0} is the radius of the search in metres.</comment>
+  </data>
+</root>

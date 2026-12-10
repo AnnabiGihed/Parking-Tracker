@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EmptyHeading" xml:space="preserve">
+    <value>Enregistrez où vous vous garez</value>
+    <comment>The heading of the Car tab while no car is saved.</comment>
+  </data>
+  <data name="EmptyLine" xml:space="preserve">
+    <value>L’appli enregistre votre voiture toute seule quand vous cessez de rouler. Vous pouvez aussi l’enregistrer maintenant.</value>
+    <comment>The line under the heading of the empty Car tab.</comment>
+  </data>
+  <data name="CarHere" xml:space="preserve">
+    <value>Ma voiture est ici</value>
+    <comment>The primary button that saves the car at the position now.</comment>
+  </data>
+  <data name="CarHereHint" xml:space="preserve">
+    <value>Utilise votre position actuelle.</value>
+    <comment>The line under the button that saves the car.</comment>
+  </data>
+  <data name="YourCar" xml:space="preserve">
+    <value>Votre voiture</value>
+    <comment>The small label above the address of the saved car.</comment>
+  </data>
+  <data name="MapWord" xml:space="preserve">
+    <value>Carte</value>
+    <comment>The trailing word of the address button, which shows the car on the map.</comment>
+  </data>
+  <data name="TimerNoneTitle" xml:space="preserve">
+    <value>Aucun minuteur de stationnement</value>
+    <comment>The title of the timer card while no timer runs.</comment>
+  </data>
+  <data name="TimerNoneLine" xml:space="preserve">
+    <value>Recevez un rappel {0} minutes avant la fin de votre temps.</value>
+    <comment>The line of the timer card while no timer runs; {0} is the number of minutes before the end at which the reminder comes.</comment>
+  </data>
+  <data name="TimerSet" xml:space="preserve">
+    <value>Régler un minuteur</value>
+    <comment>The button that opens the timer sheet while no timer runs.</comment>
+  </data>
+  <data name="TimerLeftWord" xml:space="preserve">
+    <value>restant</value>
+    <comment>The word under the time left in the ring.</comment>
+  </data>
+  <data name="EndsAt" xml:space="preserve">
+    <value>Se termine à {0}</value>
+    <comment>The end of the running timer; {0} is the time of day as HH:mm.</comment>
+  </data>
+  <data name="ReminderCalm" xml:space="preserve">
+    <value>Rappel à {0}, et à la fin.</value>
+    <comment>The reminder line of a timer with plenty of time; {0} is the time of day as HH:mm.</comment>
+  </data>
+  <data name="ReminderWarn" xml:space="preserve">
+    <value>Moins de {0} minutes restantes.</value>
+    <comment>The reminder line of a timer that is close to its end; {0} is the number of minutes below which the timer warns.</comment>
+  </data>
+  <data name="ReminderOver" xml:space="preserve">
+    <value>Le temps est écoulé.</value>
+    <comment>The reminder line of a timer that is over.</comment>
+  </data>
+  <data name="AddThirty" xml:space="preserve">
+    <value>+30 min</value>
+    <comment>The button that adds 30 minutes to the running timer.</comment>
+  </data>
+  <data name="TimerChange" xml:space="preserve">
+    <value>Modifier</value>
+    <comment>The button that opens the timer sheet while a timer runs.</comment>
+  </data>
+  <data name="WalkToCar" xml:space="preserve">
+    <value>Aller à ma voiture</value>
+    <comment>The primary button that opens the walking directions.</comment>
+  </data>
+  <data name="WalkHint" xml:space="preserve">
+    <value>Ouvre l’itinéraire à pied dans Google Maps.</value>
+    <comment>The line under the walking button.</comment>
+  </data>
+  <data name="ClearCar" xml:space="preserve">
+    <value>Je suis parti, effacer ma voiture</value>
+    <comment>The destructive text button that forgets the car.</comment>
+  </data>
+  <data name="CarClearedTimerStopped" xml:space="preserve">
+    <value>Voiture effacée et minuteur arrêté.</value>
+    <comment>The message after the car was cleared while a timer ran.</comment>
+  </data>
+  <data name="CarCleared" xml:space="preserve">
+    <value>Voiture effacée.</value>
+    <comment>The message after the car was cleared without a timer.</comment>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Annuler</value>
+    <comment>The action of the message after the car was cleared.</comment>
+  </data>
+  <data name="AlertsLabel" xml:space="preserve">
+    <value>Enregistrer ma voiture automatiquement</value>
+    <comment>The label of the parking alerts switch.</comment>
+  </data>
+  <data name="AlertsLine" xml:space="preserve">
+    <value>Vous indique si la place est gratuite ou payante. Nécessite la localisation « tout le temps ».</value>
+    <comment>The line under the label of the parking alerts switch.</comment>
+  </data>
+  <data name="SheetTitleNew" xml:space="preserve">
+    <value>Minuteur de stationnement</value>
+    <comment>The title of the timer sheet while no timer runs.</comment>
+  </data>
+  <data name="SheetTitleChange" xml:space="preserve">
+    <value>Modifier le minuteur</value>
+    <comment>The title of the timer sheet while a timer runs.</comment>
+  </data>
+  <data name="StepLess" xml:space="preserve">
+    <value>Plus court</value>
+    <comment>The accessible name of the button that takes 15 minutes off the length.</comment>
+  </data>
+  <data name="StepMore" xml:space="preserve">
+    <value>Plus long</value>
+    <comment>The accessible name of the button that adds 15 minutes to the length.</comment>
+  </data>
+  <data name="SheetEnds" xml:space="preserve">
+    <value>Se termine à {0} · rappel à {1}</value>
+    <comment>The line of the timer sheet; {0} is the end and {1} the reminder, both as HH:mm.</comment>
+  </data>
+  <data name="StartTimer" xml:space="preserve">
+    <value>Démarrer le minuteur</value>
+    <comment>The primary button of the timer sheet while no timer runs.</comment>
+  </data>
+  <data name="UpdateTimer" xml:space="preserve">
+    <value>Mettre à jour le minuteur</value>
+    <comment>The primary button of the timer sheet while a timer runs.</comment>
+  </data>
+  <data name="StopTimer" xml:space="preserve">
+    <value>Arrêter le minuteur</value>
+    <comment>The destructive text button of the timer sheet.</comment>
+  </data>
+  <data name="TimerSetToast" xml:space="preserve">
+    <value>Minuteur réglé : {0}</value>
+    <comment>The message after a timer started; {0} is its length, for example "2 h".</comment>
+  </data>
+  <data name="ParkedLine" xml:space="preserve">
+    <value>Garée {0}</value>
+    <comment>The line under the address of the car; {0} is the date and time the car was parked.</comment>
+  </data>
+  <data name="CarAreaLabel" xml:space="preserve">
+    <value>Voiture</value>
+    <comment>The accessible name of the Car tab content area.</comment>
+  </data>
+  <data name="UndoFailed" xml:space="preserve">
+    <value>La voiture n’a pas pu être restaurée.</value>
+    <comment>The message when "Undo" after clearing the car failed.</comment>
+  </data>
+</root>

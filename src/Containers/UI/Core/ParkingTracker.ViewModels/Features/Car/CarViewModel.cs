@@ -227,7 +227,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets the line beside the ring: when the paid time ends, or that it is over; <see langword="null"/> when no timer runs.
 	/// </summary>
-	public string? EndsText => Timer is null ? null : TimerText.EndsAt(Timer, clock.GetLocalNow());
+	public string? EndsText => Timer is null ? null : TimerText.EndsAt(Timer, clock.GetLocalNow(), clock.LocalTimeZone);
 
 	/// <summary>
 	/// Gets the reminder line beside the ring: when the reminder comes, or that less than 15 minutes are left or that the time is over;
@@ -246,7 +246,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			{
 				TimerTone.Over => CarTabTexts.ReminderOver,
 				TimerTone.Warn => string.Format(CultureInfo.InvariantCulture, ReminderWarnFormat, (int)WarnBelow.TotalMinutes),
-				_ => string.Format(CultureInfo.InvariantCulture, ReminderCalmFormat, ClockText.ShortTime(Timer.End - ParkingTimer.WarningBefore)),
+				_ => string.Format(CultureInfo.InvariantCulture, ReminderCalmFormat, ClockText.ShortTime(ToLocal(Timer.End - ParkingTimer.WarningBefore))),
 			};
 		}
 	}
@@ -400,7 +400,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets when the car was parked, in words; empty when no car is saved.
 	/// </summary>
-	public string ParkedText => Car is null ? string.Empty : string.Format(CultureInfo.InvariantCulture, ParkedFormat, ClockText.DateTime(Car.Time));
+	public string ParkedText => Car is null ? string.Empty : string.Format(CultureInfo.InvariantCulture, ParkedFormat, ClockText.DateTime(ToLocal(Car.Time)));
 
 	/// <summary>
 	/// Gets what the app said when the car was parked; empty when unknown.
@@ -410,7 +410,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets the text of the popup of the car marker on the map, with the HTML escaped; empty when no car is saved.
 	/// </summary>
-	public string PopupHtml => Car is null ? string.Empty : $"<b>My car</b><br>Parked {System.Net.WebUtility.HtmlEncode(ClockText.DateTime(Car.Time))}";
+	public string PopupHtml => Car is null ? string.Empty : $"<b>My car</b><br>Parked {System.Net.WebUtility.HtmlEncode(ClockText.DateTime(ToLocal(Car.Time)))}";
 	#endregion
 
 	#region Events
@@ -640,6 +640,14 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Converts a moment to the phone's time zone. The store gives back the saved car and timer in UTC, and the driver
+	/// reads the times against the phone's clock.
+	/// </summary>
+	/// <param name="moment">The moment, in any offset.</param>
+	/// <returns>The same moment in the phone's local time.</returns>
+	private DateTimeOffset ToLocal(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, clock.LocalTimeZone);
+
 	/// <summary>
 	/// Replaces the scheduled reminders with those of the timer, saves it and makes it the running timer.
 	/// </summary>

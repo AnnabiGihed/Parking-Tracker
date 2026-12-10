@@ -44,3 +44,5 @@
 | 40 | [Answer-first screens with a bottom tab bar over one kept map](0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) | Proposed |
 | 41 | [Suggest addresses while typing with Photon](0041-suggest-addresses-while-typing-with-photon.md) | Accepted |
 | 42 | [Keep the vehicle with the account and pick it from a server catalogue of EEA and Open EV Data](0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) | Proposed |
+| 43 | [Keep the driver's data and the reference data on the server, and run the phone without a database](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md) | Proposed |
+| 44 | [Offer French, English and Dutch from resources, with the language kept with the account](0044-offer-french-english-and-dutch-from-resources-with-the-language-kept-with-the-account.md) | Accepted |
