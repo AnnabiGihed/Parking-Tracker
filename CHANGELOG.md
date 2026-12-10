@@ -23,6 +23,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The parked car ends by itself when you drive away (rule R7, track T3): after an "in vehicle" transition that came after
+  the car was saved, a position at vehicle speed or more than 150 m from the car clears the car, its timer and the timer
+  reminders, and the app says "You drove away" once (a notification, or a message when the app is open). A bus or another
+  person's car counts as a vehicle too; with the parking alerts off nothing is detected, and "I left" still works. New
+  emulator step "drove away".
 - Address suggestions while you type in the search box and in the place picker: from three characters, after a pause of
   300 ms, the app asks the Photon service of komoot and lists the matches. A failed suggestion shows nothing; the search
   you submit still goes to Nominatim (ADR-0041).

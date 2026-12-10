@@ -63,6 +63,7 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<AccountViewModel>();
 		services.AddScoped<SignInViewModel>();
 		services.AddScoped<ParkedOnScreenResponder>();
+		services.AddScoped<DroveAwayOnScreenResponder>();
 		services.AddScoped<MapLayersViewModel>();
 		services.AddScoped<LayersSheetViewModel>();
 		services.AddScoped<SpotDetailsViewModel>();

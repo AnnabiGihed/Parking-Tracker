@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
@@ -20,7 +21,9 @@ namespace ParkingTracker.Application.Tests.Features.ParkingDetection.Services;
 ///              from a scope of its own, the same stop is never sent twice even when two looks race, nothing is sent without a trip,
 ///              a cached fix is dropped, activity transitions reach the detector, a failed command is reported by the result, a
 ///              stop found with the app on screen is passed to the listener of the screen, the mode of the service follows the
-///              trip, and the loop looks by itself and ends when cancelled.
+///              trip, the loop looks by itself and ends when cancelled, and a drive away from the saved car is put to the handler
+///              after an in-vehicle transition and a fix, again with each new fix until it ended the parked state, never twice for
+///              the same transition once it did, and announced to the screen only when the app is on it.
 /// </summary>
 public sealed class ParkingWatcherTests : IDisposable
 {
@@ -87,6 +90,7 @@ public sealed class ParkingWatcherTests : IDisposable
 	public ParkingWatcherTests()
 	{
 		sender.Send(Arg.Any<HandleParkedCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(Notified));
+		sender.Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(DroveAwayOutcome.StillParked));
 		var services = new ServiceCollection();
 		services.AddScoped(_ => sender);
 		provider = services.BuildServiceProvider(validateScopes: true);
@@ -314,6 +318,179 @@ public sealed class ParkingWatcherTests : IDisposable
 
 		Move(300, 0);
 		(await watcher.CheckAsync()).Should().BeTrue();
+	}
+	#endregion
+
+	#region Departure Tests
+	/// <summary>
+	/// Verifies that an in-vehicle transition followed by a fix puts the drive to the handler with what the detector knows.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_VehicleEnterThenFix_ShouldSendTheDepartureCommand()
+	{
+		var entered = clock.GetUtcNow();
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, entered));
+		Move(60, CarSpeed);
+
+		await watcher.CheckAsync();
+
+		await sender.Received(1).Send(
+			Arg.Is<HandleDroveAwayCommand>(command => command.VehicleEnteredAt == entered && command.LastGoodFix != null && command.LastVehicleFix != null),
+			Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the exit from the vehicle reaches the handler, which needs it to tell a walk after the exit from a drive.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_VehicleEnterThenExit_ShouldPassTheExitToTheDepartureCommand()
+	{
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(10, CarSpeed);
+		var exited = clock.GetUtcNow();
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, exited));
+		Move(10, 0);
+
+		await watcher.CheckAsync();
+
+		await sender.Received().Send(Arg.Is<HandleDroveAwayCommand>(command => command.VehicleExitedAt == exited), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that nothing is asked before a fix came after the transition, or without a transition.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_NoVehicleEnterOrNoFixAfterIt_ShouldNotSendTheDepartureCommand()
+	{
+		Move(60, CarSpeed);
+		await watcher.CheckAsync();
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+
+		await watcher.CheckAsync();
+
+		await sender.DidNotReceiveWithAnyArgs().Send(default(HandleDroveAwayCommand)!, default);
+	}
+
+	/// <summary>
+	/// Verifies that the same fix is not put to the handler twice, and that a new fix is while the parked state has not ended.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_NotYetLeft_ShouldAskAgainOnlyWithANewFix()
+	{
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(10, 0);
+		await watcher.CheckAsync();
+		await watcher.CheckAsync();
+		await sender.Received(1).Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>());
+
+		Move(10, CarSpeed);
+		await watcher.CheckAsync();
+
+		await sender.Received(2).Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that once the parked state ended for a transition it is not asked again, even with new fixes.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_ParkedStateEnded_ShouldNotAskAgainForTheSameEnter()
+	{
+		sender.Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(DroveAwayOutcome.Notified));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(20, CarSpeed);
+		await watcher.CheckAsync();
+
+		Move(20, CarSpeed);
+		await watcher.CheckAsync();
+
+		await sender.Received(1).Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a new in-vehicle transition is asked about again after the parked state ended for the previous one.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_NewVehicleEnterAfterAnEndedParkedState_ShouldAskAgain()
+	{
+		sender.Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(DroveAwayOutcome.Notified));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(20, CarSpeed);
+		await watcher.CheckAsync();
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, clock.GetUtcNow()));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow().AddSeconds(1)));
+		Move(20, CarSpeed);
+
+		await watcher.CheckAsync();
+
+		await sender.Received(2).Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the screen is told only when the handler left the telling to it.
+	/// </summary>
+	/// <param name="outcome">What the handler did.</param>
+	/// <param name="expectedRaised">Whether the event of the screen is expected.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(DroveAwayOutcome.OnScreen, true)]
+	[InlineData(DroveAwayOutcome.Notified, false)]
+	[InlineData(DroveAwayOutcome.StillParked, false)]
+	public async Task Check_Departure_ShouldRaiseDroveAwayOnScreenOnlyOnScreen(DroveAwayOutcome outcome, bool expectedRaised)
+	{
+		sender.Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(outcome));
+		var raised = 0;
+		watcher.DroveAwayOnScreen += (_, _) => raised++;
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(20, CarSpeed);
+
+		await watcher.CheckAsync();
+
+		raised.Should().Be(expectedRaised ? 1 : 0);
+	}
+
+	/// <summary>
+	/// Verifies that a failed command is not a reason to stop the look and is asked again with the next fix.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_DepartureCommandFails_ShouldNotThrowAndAskAgainWithANewFix()
+	{
+		sender.Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<DroveAwayOutcome>(new Error("Test.Down", "down")));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(20, CarSpeed);
+		await watcher.CheckAsync();
+
+		Move(20, CarSpeed);
+		await watcher.CheckAsync();
+
+		await sender.Received(2).Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a departure question that throws is logged and the look still finds and sends the parking of the same trip.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_DepartureCommandThrows_ShouldStillSendTheParking()
+	{
+		sender.Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>())
+			.Returns(_ => Task.FromException<Result<DroveAwayOutcome>>(new InvalidOperationException("Settings store down")));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(120, CarSpeed);
+		Move(200, 0);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, clock.GetUtcNow()));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.Walking, true, clock.GetUtcNow()));
+
+		var found = await watcher.CheckAsync();
+
+		found.Should().BeTrue();
+		await sender.Received(1).Send(Arg.Any<HandleParkedCommand>(), Arg.Any<CancellationToken>());
 	}
 	#endregion
 

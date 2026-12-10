@@ -268,6 +268,27 @@ public sealed class ParkingDetector
 	/// Gets when the last report was acknowledged, or <see langword="null"/> when none was.
 	/// </summary>
 	public DateTimeOffset? LastReport => lastReport;
+
+	/// <summary>
+	/// Gets when the latest in-vehicle transition was entered, or <see langword="null"/> when none was or a report forgot it.
+	/// </summary>
+	public DateTimeOffset? VehicleEnteredAt => vehicleEnter;
+
+	/// <summary>
+	/// Gets when the latest in-vehicle transition was left, or <see langword="null"/> when none was or a report forgot it.
+	/// </summary>
+	public DateTimeOffset? VehicleExitedAt => vehicleExit;
+
+	/// <summary>
+	/// Gets the last good fix, or <see langword="null"/> when none arrived.
+	/// </summary>
+	public GpsFix? LastGoodFix => lastGood;
+
+	/// <summary>
+	/// Gets the last good fix that went faster than <see cref="WalkingSpeed"/>, or <see langword="null"/> when there is none or a
+	/// report forgot it.
+	/// </summary>
+	public GpsFix? LastVehicleFix => lastVehicleFix;
 	#endregion
 
 	#region Public Methods

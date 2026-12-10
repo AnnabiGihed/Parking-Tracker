@@ -307,6 +307,25 @@ async function main() {
   tryAdb(['shell', 'am', 'start', '-n', ACTIVITY]);
   await sleep(2000);
 
+  stepTo('drove away');
+  // The car from the steps above is still saved. With the app in the background, an in-vehicle transition after it and a drive away
+  // from number 216 must end the parked state by itself (R7): the car and its timer are cleared and "You drove away" is notified.
+  // The phone stays in the vehicle at the end of the drive, so that the detector does not report a new parking.
+  check('A car is saved before the drive away', (await evaluate('ptTest.getCar()')) !== null);
+  pressHome();
+  await sleep(2000);
+  for (let i = 0; i < 3; i++) { geoMoving(HOME, 0); await sleep(2000); }
+  await evaluate(`ptTest.injectTransition('InVehicle', true)`);
+  await sleep(3000);
+  for (let i = 1; i <= DRIVE_STEPS; i++) { geoMoving({ lat: HOME.lat + i * DRIVE_STEP_DEGREES, lon: HOME.lon }, DRIVE_KNOTS); await sleep(2000); }
+  const droveAway = await waitForNotification(/android\.title=.*You drove away/, 120000, () => geoMoving({ lat: HOME.lat + DRIVE_STEPS * DRIVE_STEP_DEGREES, lon: HOME.lon }, DRIVE_KNOTS));
+  report.droveAwayAlert = droveAway;
+  check('"You drove away" shown while the app is in the background', !!droveAway, droveAway || 'no notification after 2 minutes');
+  tryAdb(['shell', 'am', 'start', '-n', ACTIVITY]);
+  await sleep(3000);
+  check('The car chip is hidden after driving away', !!(await waitFor(`(() => { const c = document.querySelector('#carChip'); return !c || c.classList.contains('hidden'); })()`, 30000)));
+  check('The saved car was cleared', (await evaluate('ptTest.getCar()')) === null);
+
   stepTo('data source fallback');
   // Mode ApiWithUpstreamFallback with the dummy session: the API answers 401, the whole check is rerun on upstream, and the answer is the same.
   await evaluate(`ptTest.setClientConfig({ mode: 'ApiWithUpstreamFallback', minimumAppVersion: '0.0.0' }).then(() => true)`);
