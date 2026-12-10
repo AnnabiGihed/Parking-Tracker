@@ -397,7 +397,11 @@ async function main() {
   check('After a start without a network the app is still in Dutch', !!dutchOffline && (await carAreaLabel()) === 'Auto');
   tryAdb(['shell', 'cmd', 'connectivity', 'airplane-mode', 'disable']);
   await sleep(5000);
-  check('Choosing English loads the page again with lang en', !!(await setLanguage('en')));
+  // When the page does not come back, the detail says what the screen shows instead, so a failure can be told apart from a slow reload.
+  const pageNow = `(() => document.documentElement.lang + ' | ' + location.pathname + ' | ' + [...document.querySelectorAll('[id]')].slice(0, 12).map((e) => e.id).join(','))()`;
+  const englishPage = await setLanguage('en');
+  check('Choosing English loads the page again with lang en', !!englishPage, englishPage ? undefined : await evaluate(pageNow).catch((e) => `page unreadable: ${e.message}`));
+  if (!englishPage) screenshot('language-en');
   check('The Car tab shows English again', (await carAreaLabel()) === 'Car');
   const englishChannel = await waitForNotification(/mName=Parking alerts/, 20000);
   check('The notification channels carry their English names again', !!englishChannel, englishChannel || 'channel name not found in dumpsys notification');
@@ -408,7 +412,9 @@ async function main() {
   check('A minimum version above the app shows the update screen', !!updateScreen);
   screenshot('update-required');
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
-  check('The app opens again when the minimum is no longer above it', !!(await waitFor('!!document.querySelector(\'.hero-title\')', 30000)));
+  const reopened = await waitFor('!!document.querySelector(\'.hero-title\')', 30000);
+  check('The app opens again when the minimum is no longer above it', !!reopened, reopened ? undefined : await evaluate(pageNow).catch((e) => `page unreadable: ${e.message}`));
+  if (!reopened) screenshot('update-reopen');
 
   stepTo('sign out');
   await evaluate('ptTest.clearSession().then(() => true)');
