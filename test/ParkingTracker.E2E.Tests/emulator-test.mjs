@@ -398,6 +398,18 @@ async function main() {
   check('The Places tab title is Dutch', report.dutchPlacesTitle === 'Je plaatsen', report.dutchPlacesTitle);
   const dutchLayersName = await evaluate(`document.querySelector('#layersBtn')?.getAttribute('aria-label') ?? null`);
   check('The map layers button is named in Dutch', dutchLayersName === 'Kaartlagen', dutchLayersName);
+  // The residents' card form (Account tab, Residents' card row) carries the Dutch title of its scan button; the Here tab is restored.
+  const scanTitle = async () => {
+    await evaluate(`document.querySelector('#tabAccount')?.click(); true`);
+    await sleep(1500);
+    await evaluate(`document.querySelector('#menuCard')?.click(); true`);
+    await sleep(1500);
+    const title = await evaluate(`document.querySelector('#scanBtn b')?.innerText ?? null`);
+    await evaluate(`document.querySelector('#tabHere')?.click(); true`);
+    return title;
+  };
+  report.dutchScanTitle = await scanTitle();
+  check('The card form scan button is Dutch', report.dutchScanTitle === 'Scan mijn kaart', report.dutchScanTitle);
   screenshot('language-nl');
   // A start without a network still reads the kept language: the process is stopped, airplane mode is on, and the app is started again.
   tryAdb(['shell', 'am', 'force-stop', PKG]);

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.Card;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.Card.Components;
 
@@ -34,7 +35,7 @@ public sealed partial class CardForm : ViewModelComponent<CardViewModel>
 	/// Gets or sets the label of the save button.
 	/// </summary>
 	[Parameter]
-	public string SaveText { get; set; } = "Save card";
+	public string SaveText { get; set; } = CardTexts.SaveCard;
 
 	/// <summary>
 	/// Gets or sets the line shown between the scan button and the fields, for example "or enter it"; nothing is shown when it is empty.

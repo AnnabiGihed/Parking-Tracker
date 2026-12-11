@@ -57,7 +57,7 @@ internal sealed class RecognitionListener : Java.Lang.Object, IOnSuccessListener
 	/// <inheritdoc />
 	public void OnFailure(Java.Lang.Exception e)
 	{
-		completion.TrySetException(new InvalidOperationException(e?.Message ?? "Text recognition failed."));
+		completion.TrySetException(new InvalidOperationException(e?.Message ?? "Text recognition failed.")); // not-user-text: the failure is logged and the user reads PhotoUnreadable
 	}
 	#endregion
 }

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="NoCardLine" xml:space="preserve">
+    <value>Pas encore de carte</value>
+    <comment>The pill of the card line in the bottom sheet while no card is saved.</comment>
+  </data>
+  <data name="NoCardSummary" xml:space="preserve">
+    <value>Pas encore de carte : ajoutez-la</value>
+    <comment>The text under the card row of the Account tab while no card is saved.</comment>
+  </data>
+  <data name="CardNotReadable" xml:space="preserve">
+    <value>Carte illisible</value>
+    <comment>The pill of the card line when the saved card cannot be read.</comment>
+  </data>
+  <data name="OfficialListChanged" xml:space="preserve">
+    <value>Liste de la Ville modifiée — mettez l’appli à jour</value>
+    <comment>The warning of the card line when the City changed its official list of areas.</comment>
+  </data>
+  <data name="ExpiresInDays" xml:space="preserve">
+    <value>Expire dans {0} jour(s)</value>
+    <comment>The warning of the card line when the card expires soon; {0} is the number of days left.</comment>
+  </data>
+  <data name="ValidUntilDate" xml:space="preserve">
+    <value>Valable jusqu’au {0}</value>
+    <comment>The detail of the card line for a valid card; {0} is the last day of validity.</comment>
+  </data>
+  <data name="IxellesTolerance" xml:space="preserve">
+    <value> + Ixelles</value>
+    <comment>The mark after the place of the card line when the card ticks tolerance codes of Ixelles; it starts with a space.</comment>
+  </data>
+  <data name="ChooseAreas" xml:space="preserve">
+    <value> · choisissez vos zones</value>
+    <comment>The words after the municipality on the card line when no area is ticked; it starts with a space and a dot.</comment>
+  </data>
+  <data name="AreaOne" xml:space="preserve">
+    <value> · {0} zone</value>
+    <comment>The words after the municipality on the card line for exactly one area; {0} is the count, and the text starts with a space and a dot.</comment>
+  </data>
+  <data name="AreasMany" xml:space="preserve">
+    <value> · {0} zones</value>
+    <comment>The words after the municipality on the card line for several areas; {0} is the count, and the text starts with a space and a dot.</comment>
+  </data>
+  <data name="ScanReading" xml:space="preserve">
+    <value>Lecture de la carte…</value>
+    <comment>The line under the scan button while a photo of the card is read.</comment>
+  </data>
+  <data name="ScanFailed" xml:space="preserve">
+    <value>Échec de la lecture : {0}</value>
+    <comment>The line under the scan button when the scan failed; {0} is the reason.</comment>
+  </data>
+  <data name="ScanFailedGeneric" xml:space="preserve">
+    <value>Échec de la lecture. Réessayez, ou saisissez les champs.</value>
+    <comment>The line under the scan button when the scan failed for a reason the user cannot act on; the cause is not shown.</comment>
+  </data>
+  <data name="ScanFilled" xml:space="preserve">
+    <value>Rempli : {0}. Vérifiez bien.</value>
+    <comment>The line under the scan button after a scan; {0} is the list of the fields that were found.</comment>
+  </data>
+  <data name="ScanNothingFound" xml:space="preserve">
+    <value>Lecture de la carte impossible — saisissez les champs.</value>
+    <comment>The line under the scan button when the photo gave no field.</comment>
+  </data>
+  <data name="FieldNumber" xml:space="preserve">
+    <value>numéro</value>
+    <comment>A field name in the list of the fields a scan found, after “Filled:”.</comment>
+  </data>
+  <data name="FieldFrom" xml:space="preserve">
+    <value>début</value>
+    <comment>A field name (first day of validity) in the list of the fields a scan found.</comment>
+  </data>
+  <data name="FieldTo" xml:space="preserve">
+    <value>fin</value>
+    <comment>A field name (last day of validity) in the list of the fields a scan found.</comment>
+  </data>
+  <data name="FieldPlate" xml:space="preserve">
+    <value>plaque</value>
+    <comment>A field name in the list of the fields a scan found.</comment>
+  </data>
+  <data name="FieldMunicipality" xml:space="preserve">
+    <value>commune</value>
+    <comment>A field name in the list of the fields a scan found.</comment>
+  </data>
+  <data name="FieldSector" xml:space="preserve">
+    <value>secteur</value>
+    <comment>A field name in the list of the fields a scan found.</comment>
+  </data>
+  <data name="FieldTolerances" xml:space="preserve">
+    <value>tolérances</value>
+    <comment>A field name in the list of the fields a scan found.</comment>
+  </data>
+  <data name="DatesRequired" xml:space="preserve">
+    <value>Saisissez les dates de début et de fin de validité de la carte.</value>
+    <comment>The error of the card form when a validity date is missing.</comment>
+  </data>
+  <data name="AreasLoadFailed" xml:space="preserve">
+    <value>Impossible de charger les zones. Réessayez avec internet.</value>
+    <comment>The error of the card form when the list of areas cannot be loaded.</comment>
+  </data>
+  <data name="Renew" xml:space="preserve">
+    <value>Renouveler</value>
+    <comment>The link of the card form that opens the e-mail asking the City to renew the card.</comment>
+  </data>
+  <data name="ScanTitle" xml:space="preserve">
+    <value>Scanner ma carte</value>
+    <comment>The bold title of the scan button of the card form.</comment>
+  </data>
+  <data name="ScanHint" xml:space="preserve">
+    <value>Prenez une photo, nous remplissons les champs</value>
+    <comment>The small line of the scan button of the card form.</comment>
+  </data>
+  <data name="MunicipalityLabel" xml:space="preserve">
+    <value>Commune qui a délivré la carte</value>
+    <comment>The label of the municipality list of the card form.</comment>
+  </data>
+  <data name="SectorLabel" xml:space="preserve">
+    <value>Secteur (sur votre carte)</value>
+    <comment>The label of the sector list of the card form.</comment>
+  </data>
+  <data name="LoadingAreas" xml:space="preserve">
+    <value>Chargement des zones depuis parking.brussels…</value>
+    <comment>The line of the card form while the list of areas loads.</comment>
+  </data>
+  <data name="AreasLabel" xml:space="preserve">
+    <value>Zones sur votre carte</value>
+    <comment>The label of the list of areas of the card form.</comment>
+  </data>
+  <data name="AreasHint" xml:space="preserve">
+    <value>Cochez chaque zone (secteur / maille / zone) imprimée sur votre carte.</value>
+    <comment>The hint under the label of the list of areas of the card form.</comment>
+  </data>
+  <data name="BorderZonesLabel" xml:space="preserve">
+    <value>Zones limitrophes</value>
+    <comment>The label of the list of border zones of the card form.</comment>
+  </data>
+  <data name="ValidFromLabel" xml:space="preserve">
+    <value>Valable à partir du</value>
+    <comment>The label of the first day of validity of the card form.</comment>
+  </data>
+  <data name="ValidUntilLabel" xml:space="preserve">
+    <value>Valable jusqu’au</value>
+    <comment>The label of the last day of validity of the card form.</comment>
+  </data>
+  <data name="PlateLabel" xml:space="preserve">
+    <value>Plaque</value>
+    <comment>The label of the plate field of the card form.</comment>
+  </data>
+  <data name="CardNumberLabel" xml:space="preserve">
+    <value>Numéro de carte</value>
+    <comment>The label of the card number field of the card form.</comment>
+  </data>
+  <data name="ToleranceHint" xml:space="preserve">
+    <value>Seulement si votre carte porte le code &lt;b&gt;{0}&lt;/b&gt;. Pas sûr ? Demandez à la Ville (02 279 22 11).</value>
+    <comment>The hint under a tolerance code of the card form; {0} is the code, and the text holds HTML (a bold code) and is written as markup.</comment>
+  </data>
+  <data name="StoredOnPhone" xml:space="preserve">
+    <value>Enregistrée uniquement sur ce téléphone.</value>
+    <comment>The note under the card form.</comment>
+  </data>
+  <data name="SaveCard" xml:space="preserve">
+    <value>Enregistrer la carte</value>
+    <comment>The label of the save button of the card form.</comment>
+  </data>
+</root>

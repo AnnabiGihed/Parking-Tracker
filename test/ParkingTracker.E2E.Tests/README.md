@@ -54,7 +54,8 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
   is a dummy one) and the page loads again with `lang="nl"`; the Car tab shows its Dutch label; `dumpsys notification` lists
   the Dutch name of the alerts channel; the spot answer on the screen at Avenue Louise 216 is Dutch (ADR-0044, step 5:
   title "Gratis met je kaart" and the Dutch detail); the Places tab title ("Je plaatsen") and the map layers button
-  ("Kaartlagen") are Dutch (step 6); after a force-stop and a start in airplane mode the app is still in
+  ("Kaartlagen") and the scan button of the card form in the Account tab ("Scan mijn kaart") are Dutch (step 6);
+  after a force-stop and a start in airplane mode the app is still in
   Dutch; then `setLanguage('en')` brings English back. The scenario runs before the update-required step and needs the test-hooks
   APK of this branch.
 - The screen (`.hero-title`, `.hero-sub`) shows the answer for the emulator GPS position.

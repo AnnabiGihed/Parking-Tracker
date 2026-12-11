@@ -75,6 +75,15 @@
                       StronglyTypedClassName="NotificationTexts" />
   </ItemGroup>
 
+  <!-- The texts of the card scan (the picker title and the reasons it fails), with French and Dutch satellites (ADR-0044). -->
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\CardScanTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CardScanTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.App.Resources"
+                      StronglyTypedClassName="CardScanTexts" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\Core\ParkingTracker.Application\ParkingTracker.Application.csproj" />
     <ProjectReference Include="..\..\..\..\Infrastructure\ParkingTracker.Infrastructure\ParkingTracker.Infrastructure.csproj" />

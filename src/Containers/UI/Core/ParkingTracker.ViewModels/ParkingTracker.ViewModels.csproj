@@ -56,6 +56,36 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the card form read the texts directly. -->
+    <EmbeddedResource Update="Resources\CardTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CardTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="CardTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the vehicle form read the texts directly. -->
+    <EmbeddedResource Update="Resources\VehicleTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)VehicleTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="VehicleTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the first-run flow read the texts directly. -->
+    <EmbeddedResource Update="Resources\WelcomeTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)WelcomeTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="WelcomeTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ParkingTracker.ViewModels.Tests" />
   </ItemGroup>
 

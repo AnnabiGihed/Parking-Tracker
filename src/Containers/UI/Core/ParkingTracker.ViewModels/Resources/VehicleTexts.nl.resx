@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="NotSet" xml:space="preserve">
+    <value>Niet ingesteld</value>
+    <comment>The text under the vehicle row of the Account tab while no vehicle is saved.</comment>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Voertuig bewaard.</value>
+    <comment>The message after the vehicle was saved.</comment>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>Voertuig verwijderd.</value>
+    <comment>The message after the vehicle was removed.</comment>
+  </data>
+  <data name="ReadFailed" xml:space="preserve">
+    <value>Je voertuig kon niet worden gelezen. Probeer het opnieuw.</value>
+    <comment>The message when the saved vehicle cannot be read.</comment>
+  </data>
+  <data name="YearMissing" xml:space="preserve">
+    <value>Vul het modeljaar in.</value>
+    <comment>The error of the vehicle form when the model year is empty.</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Je voertuig kon niet worden bewaard. Probeer het opnieuw.</value>
+    <comment>The error of the vehicle form when the save was refused.</comment>
+  </data>
+  <data name="RemoveFailed" xml:space="preserve">
+    <value>Je voertuig kon niet worden verwijderd. Probeer het opnieuw.</value>
+    <comment>The error of the vehicle form when the removal was refused.</comment>
+  </data>
+  <data name="MakeLabel" xml:space="preserve">
+    <value>Merk</value>
+    <comment>The label of the make list of the vehicle form.</comment>
+  </data>
+  <data name="MakePlaceholder" xml:space="preserve">
+    <value>Kies een merk</value>
+    <comment>The placeholder of the make list of the vehicle form.</comment>
+  </data>
+  <data name="MakeOther" xml:space="preserve">
+    <value>Overig</value>
+    <comment>The last make of the make list of the vehicle form, for a make that is not listed.</comment>
+  </data>
+  <data name="ModelLabel" xml:space="preserve">
+    <value>Model</value>
+    <comment>The label of the model field of the vehicle form.</comment>
+  </data>
+  <data name="ModelPlaceholder" xml:space="preserve">
+    <value>Model (optioneel)</value>
+    <comment>The placeholder of the model field of the vehicle form.</comment>
+  </data>
+  <data name="YearLabel" xml:space="preserve">
+    <value>Jaar</value>
+    <comment>The label of the model year field of the vehicle form.</comment>
+  </data>
+  <data name="YearPlaceholder" xml:space="preserve">
+    <value>Jaar</value>
+    <comment>The placeholder of the model year field of the vehicle form.</comment>
+  </data>
+  <data name="FuelLabel" xml:space="preserve">
+    <value>Brandstof</value>
+    <comment>The label of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="EmissionLabel" xml:space="preserve">
+    <value>Emissienorm</value>
+    <comment>The label of the emission standard list of the vehicle form.</comment>
+  </data>
+  <data name="PlugsLabel" xml:space="preserve">
+    <value>Stekkers</value>
+    <comment>The label of the plugs of the vehicle form.</comment>
+  </data>
+  <data name="BatteryLabel" xml:space="preserve">
+    <value>Batterij (kWh)</value>
+    <comment>The label of the battery field of the vehicle form.</comment>
+  </data>
+  <data name="BatteryPlaceholder" xml:space="preserve">
+    <value>kWh</value>
+    <comment>The placeholder of the battery field of the vehicle form.</comment>
+  </data>
+  <data name="RangeLabel" xml:space="preserve">
+    <value>Actieradius (km)</value>
+    <comment>The label of the range field of the vehicle form.</comment>
+  </data>
+  <data name="RangePlaceholder" xml:space="preserve">
+    <value>km</value>
+    <comment>The placeholder of the range field of the vehicle form.</comment>
+  </data>
+  <data name="PlateLabel" xml:space="preserve">
+    <value>Nummerplaat</value>
+    <comment>The label of the plate field of the vehicle form.</comment>
+  </data>
+  <data name="StoredOnPhone" xml:space="preserve">
+    <value>Alleen op deze telefoon bewaard.</value>
+    <comment>The note under the vehicle form.</comment>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Verwijderen</value>
+    <comment>The label of the remove button of the vehicle form.</comment>
+  </data>
+  <data name="SaveVehicle" xml:space="preserve">
+    <value>Voertuig bewaren</value>
+    <comment>The label of the save button of the vehicle form.</comment>
+  </data>
+  <data name="FuelPetrol" xml:space="preserve">
+    <value>Benzine</value>
+    <comment>A fuel of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="FuelDiesel" xml:space="preserve">
+    <value>Diesel</value>
+    <comment>A fuel of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="FuelHybrid" xml:space="preserve">
+    <value>Hybride</value>
+    <comment>A fuel of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="FuelPlugInHybrid" xml:space="preserve">
+    <value>Plug-inhybride</value>
+    <comment>A fuel of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="FuelElectric" xml:space="preserve">
+    <value>Elektrisch</value>
+    <comment>A fuel of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="FuelGas" xml:space="preserve">
+    <value>LPG / CNG</value>
+    <comment>A fuel of the fuel list of the vehicle form.</comment>
+  </data>
+  <data name="EuroUnknown" xml:space="preserve">
+    <value>Onbekend</value>
+    <comment>The emission standard of the emission standard list of the vehicle form when it is not known.</comment>
+  </data>
+</root>

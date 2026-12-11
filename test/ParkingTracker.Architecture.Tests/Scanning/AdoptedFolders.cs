@@ -29,6 +29,14 @@ public static class AdoptedFolders
 		"src/Containers/UI/Hosting/ParkingTracker.App/Features/SpotDecisions",
 		"src/Containers/UI/Core/ParkingTracker.Shared/wwwroot/js",
 		"src/Core/ParkingTracker.Application/Features/SpotDecisions/Texts",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/Card",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/Card",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/Vehicles",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/Vehicles",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/FirstRun",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/FirstRun",
+		"src/Containers/UI/Hosting/ParkingTracker.App/Features/Cards",
+		"src/Core/ParkingTracker.Application/Features/Cards",
 	];
 	#endregion
 }

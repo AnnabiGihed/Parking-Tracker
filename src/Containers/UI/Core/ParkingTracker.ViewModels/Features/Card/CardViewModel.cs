@@ -18,6 +18,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -45,11 +46,6 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// The City sector chosen first.
 	/// </summary>
 	public const string DefaultSectorId = "louise";
-
-	/// <summary>
-	/// What the card row of the Account tab shows while there is no card.
-	/// </summary>
-	public const string NoCardText = "No card yet: add it";
 
 	/// <summary>
 	/// The format of the value of a date input.
@@ -130,6 +126,11 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets what the card row of the Account tab shows while there is no card.
+	/// </summary>
+	public static string NoCardText => CardTexts.NoCardSummary;
+
 	/// <summary>
 	/// Gets what the card line shows.
 	/// </summary>
@@ -337,7 +338,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		}
 
 		IsScanning = true;
-		ScanStatus = "Reading the card…";
+		ScanStatus = CardTexts.ScanReading;
 		NotifyChanged();
 		try
 		{
@@ -350,7 +351,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 			{
 				ScanStatus = string.Equals(result.Error.Code, CardScanErrors.CancelledCode, StringComparison.Ordinal)
 					? string.Empty
-					: "Scan failed: " + result.Error.Message;
+					: ResourceText.Format(CardTexts.ScanFailed, result.Error.Message);
 			}
 		}
 		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -359,7 +360,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			ScanStatus = "Scan failed: " + exception.Message;
+			ScanStatus = CardTexts.ScanFailedGeneric;
 		}
 		finally
 		{
@@ -425,7 +426,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	{
 		if (!TryReadDate(ValidFrom, out var from) || !TryReadDate(ValidTo, out var to))
 		{
-			FormError = "Enter the dates the card is valid from and until.";
+			FormError = CardTexts.DatesRequired;
 			NotifyChanged();
 			return false;
 		}
@@ -509,6 +510,25 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	}
 	#endregion
 
+	#region Internal Methods
+	/// <summary>
+	/// Names a field of a scan for the line under the scan button.
+	/// </summary>
+	/// <param name="field">The identifier of the field, as <see cref="ParsedCard.FoundFields"/> lists it.</param>
+	/// <returns>The name of the field in the language of the screen; an unknown identifier is returned as it is.</returns>
+	internal static string FieldName(string field) => field switch
+	{
+		"number" => CardTexts.FieldNumber,
+		"from" => CardTexts.FieldFrom,
+		"to" => CardTexts.FieldTo,
+		"plate" => CardTexts.FieldPlate,
+		"municipality" => CardTexts.FieldMunicipality,
+		"sector" => CardTexts.FieldSector,
+		"tolerances" => CardTexts.FieldTolerances,
+		_ => field,
+	};
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Proposes the last day of validity for the current first day when the user has not chosen one.
@@ -557,8 +577,8 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		ValidTo = card.ValidTo?.ToString(DateInputFormat, CultureInfo.InvariantCulture) ?? ValidTo;
 		var found = card.FoundFields;
 		ScanStatus = found.Count > 0
-			? $"Filled: {string.Join(", ", found)}. Please double-check."
-			: "Could not read the card — please type the fields.";
+			? ResourceText.Format(CardTexts.ScanFilled, string.Join(", ", found.Select(FieldName)))
+			: CardTexts.ScanNothingFound;
 		if (card.MunicipalityId is null && card.SectorId is null && card.Tolerances.Count == 0)
 		{
 			NotifyChanged();
@@ -632,7 +652,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 			if (result.IsFailure)
 			{
 				MailleState = MailleLoadState.Failed;
-				MailleError = $"Could not load the areas ({result.Error.Message}). Try again with internet.";
+				MailleError = CardTexts.AreasLoadFailed;
 				NotifyChanged();
 				return;
 			}

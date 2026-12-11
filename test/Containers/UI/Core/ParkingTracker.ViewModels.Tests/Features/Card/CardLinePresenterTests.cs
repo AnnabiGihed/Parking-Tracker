@@ -125,6 +125,7 @@ public sealed class CardLinePresenterTests
 		CardLinePresenter.Present(withTolerance, City, "Louise", null, Today).Pill.Should().Be("Louise + Ixelles · 1ABC234");
 		CardLinePresenter.Present(areas, Ixelles, null, null, Today).Pill.Should().Be("Ixelles · 2 areas");
 		CardLinePresenter.Present(noAreas, Ixelles, null, null, Today).Pill.Should().Be("Ixelles · choose your areas");
+		CardLinePresenter.Present(areas with { Mailles = ["IXLR_1"] }, Ixelles, null, null, Today).Pill.Should().Be("Ixelles · 1 area");
 	}
 
 	/// <summary>

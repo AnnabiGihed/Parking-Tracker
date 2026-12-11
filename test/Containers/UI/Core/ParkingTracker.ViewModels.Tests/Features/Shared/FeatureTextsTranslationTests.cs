@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using ParkingTracker.Application.Resources;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Resources;
 
@@ -70,6 +71,65 @@ public sealed class FeatureTextsTranslationTests
 	{
 		Render(MapTexts.ResourceManager, nameof(MapTexts.LegendRedZone), language).Should().Be(legend);
 		Render(MapTexts.ResourceManager, nameof(MapTexts.StatusCardWorksSpaces), language, "14:05").Should().Be(status);
+	}
+
+	/// <summary>
+	/// Verifies that the card line and the scan status of the card form are written in French and Dutch.
+	/// </summary>
+	/// <param name="language">The language code.</param>
+	/// <param name="expires">The expected warning of a card that expires in 12 days.</param>
+	/// <param name="filled">The expected status after a scan that found the number.</param>
+	[Theory]
+	[InlineData("fr", "Expire dans 12 jour(s)", "Rempli : numéro. Vérifiez bien.")]
+	[InlineData("nl", "Verloopt over 12 dag(en)", "Ingevuld: nummer. Controleer alles goed.")]
+	public void CardTexts_ExpiryAndScanStatus_ShouldBeWrittenInTheLanguage(string language, string expires, string filled)
+	{
+		Render(CardTexts.ResourceManager, nameof(CardTexts.ExpiresInDays), language, 12).Should().Be(expires);
+		var field = Render(CardTexts.ResourceManager, nameof(CardTexts.FieldNumber), language);
+		Render(CardTexts.ResourceManager, nameof(CardTexts.ScanFilled), language, field).Should().Be(filled);
+	}
+
+	/// <summary>
+	/// Verifies that a message and a fuel of the vehicle form are written in French and Dutch.
+	/// </summary>
+	/// <param name="language">The language code.</param>
+	/// <param name="saved">The expected message after a save.</param>
+	/// <param name="fuel">The expected name of the electric fuel.</param>
+	[Theory]
+	[InlineData("fr", "Véhicule enregistré.", "Électrique")]
+	[InlineData("nl", "Voertuig bewaard.", "Elektrisch")]
+	public void VehicleTexts_SavedAndFuel_ShouldBeWrittenInTheLanguage(string language, string saved, string fuel)
+	{
+		Render(VehicleTexts.ResourceManager, nameof(VehicleTexts.Saved), language).Should().Be(saved);
+		Render(VehicleTexts.ResourceManager, nameof(VehicleTexts.FuelElectric), language).Should().Be(fuel);
+	}
+
+	/// <summary>
+	/// Verifies that the step indicator and the title of the Welcome step are written in French and Dutch.
+	/// </summary>
+	/// <param name="language">The language code.</param>
+	/// <param name="step">The expected accessible name of the second of three steps.</param>
+	/// <param name="title">The expected title of the Welcome step.</param>
+	[Theory]
+	[InlineData("fr", "Étape 2 sur 3", "Stationnez gratuitement avec votre carte riverain")]
+	[InlineData("nl", "Stap 2 van 3", "Parkeer gratis met je bewonerskaart")]
+	public void WelcomeTexts_StepAndTitle_ShouldBeWrittenInTheLanguage(string language, string step, string title)
+	{
+		Render(WelcomeTexts.ResourceManager, nameof(WelcomeTexts.StepOfCount), language, 2, 3).Should().Be(step);
+		Render(WelcomeTexts.ResourceManager, nameof(WelcomeTexts.WelcomeTitle), language).Should().Be(title);
+	}
+
+	/// <summary>
+	/// Verifies that the reasons of a failed card scan of the Application are written in French and Dutch.
+	/// </summary>
+	/// <param name="language">The language code.</param>
+	/// <param name="cancelled">The expected reason of a scan left without a photo.</param>
+	[Theory]
+	[InlineData("fr", "Aucune photo n’a été prise.")]
+	[InlineData("nl", "Er is geen foto genomen.")]
+	public void CardScanReasonTexts_Cancelled_ShouldBeWrittenInTheLanguage(string language, string cancelled)
+	{
+		Render(CardScanReasonTexts.ResourceManager, nameof(CardScanReasonTexts.ScanCancelled), language).Should().Be(cancelled);
 	}
 	#endregion
 

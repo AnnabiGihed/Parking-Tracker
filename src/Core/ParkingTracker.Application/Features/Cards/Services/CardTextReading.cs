@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using ParkingTracker.Application.Features.Cards.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Application.Resources;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using Pivot.Framework.Domain.Shared;
 
@@ -50,7 +51,7 @@ public static class CardTextReading
 		}
 		catch (RegexMatchTimeoutException)
 		{
-			return Result.Failure<ParsedCard>(CardScanErrors.Failed("The text of the card could not be read."));
+			return Result.Failure<ParsedCard>(CardScanErrors.Failed(CardScanReasonTexts.TextUnreadable));
 		}
 	}
 	#endregion

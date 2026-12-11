@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Makes;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Vehicles;
 
@@ -26,41 +27,6 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// The earliest model year, from the domain.
 	/// </summary>
 	public const int MinimumYear = Vehicle.EarliestYear;
-
-	/// <summary>
-	/// What the side menu shows while no vehicle is saved.
-	/// </summary>
-	public const string NotSetText = "Not set";
-
-	/// <summary>
-	/// The toast after a vehicle was saved.
-	/// </summary>
-	public const string SavedText = "Vehicle saved.";
-
-	/// <summary>
-	/// The toast after the vehicle was removed.
-	/// </summary>
-	public const string RemovedText = "Vehicle removed.";
-
-	/// <summary>
-	/// What the user is told when the saved vehicle could not be read for a reason other than unreadable data.
-	/// </summary>
-	public const string ReadFailedText = "Your vehicle could not be read. Please try again.";
-
-	/// <summary>
-	/// What the form shows when the model year was left empty; a year outside the range gets the message of the domain instead.
-	/// </summary>
-	public const string YearMissingText = "Enter the model year.";
-
-	/// <summary>
-	/// What the form shows when the database refused the save.
-	/// </summary>
-	public const string SaveFailedText = "Your vehicle could not be saved. Please try again.";
-
-	/// <summary>
-	/// What the form shows when the database refused the removal.
-	/// </summary>
-	public const string RemoveFailedText = "Your vehicle could not be removed. Please try again.";
 	#endregion
 
 	#region Fields
@@ -111,6 +77,41 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets what the side menu shows while no vehicle is saved.
+	/// </summary>
+	public static string NotSetText => VehicleTexts.NotSet;
+
+	/// <summary>
+	/// Gets the toast after a vehicle was saved.
+	/// </summary>
+	public static string SavedText => VehicleTexts.Saved;
+
+	/// <summary>
+	/// Gets the toast after the vehicle was removed.
+	/// </summary>
+	public static string RemovedText => VehicleTexts.Removed;
+
+	/// <summary>
+	/// Gets what the user is told when the saved vehicle could not be read for a reason other than unreadable data.
+	/// </summary>
+	public static string ReadFailedText => VehicleTexts.ReadFailed;
+
+	/// <summary>
+	/// Gets what the form shows when the model year was left empty; a year outside the range gets the message of the domain instead.
+	/// </summary>
+	public static string YearMissingText => VehicleTexts.YearMissing;
+
+	/// <summary>
+	/// Gets what the form shows when the database refused the save.
+	/// </summary>
+	public static string SaveFailedText => VehicleTexts.SaveFailed;
+
+	/// <summary>
+	/// Gets what the form shows when the database refused the removal.
+	/// </summary>
+	public static string RemoveFailedText => VehicleTexts.RemoveFailed;
+
 	/// <inheritdoc />
 	public bool IsOpen { get; private set; }
 

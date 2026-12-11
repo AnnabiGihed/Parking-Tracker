@@ -1,3 +1,4 @@
+using ParkingTracker.Application.Resources;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Application.Features.Cards.Abstractions;
@@ -32,7 +33,7 @@ public static class CardScanErrors
 	/// Builds the failure for a user who left without a photo.
 	/// </summary>
 	/// <returns>The error with the code <see cref="CancelledCode"/>.</returns>
-	public static Error Cancelled() => new(CancelledCode, "No photo was taken.");
+	public static Error Cancelled() => new(CancelledCode, CardScanReasonTexts.ScanCancelled);
 
 	/// <summary>
 	/// Builds the failure for a camera and picker that cannot be used.

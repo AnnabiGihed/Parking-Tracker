@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Card;
 
@@ -38,7 +39,7 @@ public static class CardLinePresenter
 	{
 		if (card is null || municipality is null)
 		{
-			return new CardLineView(CardDot.None, "No card yet", string.Empty, false, null, true);
+			return new CardLineView(CardDot.None, CardTexts.NoCardLine, string.Empty, false, null, true);
 		}
 
 		var state = CardState.Evaluate(card.Period, today);
@@ -54,7 +55,7 @@ public static class CardLinePresenter
 	/// <returns>The view of the card line, with the link that adds a card.</returns>
 	public static CardLineView Unreadable()
 	{
-		return new CardLineView(CardDot.Bad, "Card not readable", SavedDataUnreadableException.CardMessage, true, null, true);
+		return new CardLineView(CardDot.Bad, CardTexts.CardNotReadable, SavedDataUnreadableException.CardMessage, true, null, true);
 	}
 	#endregion
 
@@ -71,7 +72,7 @@ public static class CardLinePresenter
 	{
 		if (listChanged)
 		{
-			return ("City list changed — update the app", true, null);
+			return (CardTexts.OfficialListChanged, true, null);
 		}
 
 		if (!state.IsValid)
@@ -81,8 +82,8 @@ public static class CardLinePresenter
 
 		var days = card.Period.ValidTo is { } to ? to.DayNumber - today.DayNumber : (int?)null;
 		return days is { } left && left <= ExpiryWarningDays
-			? (string.Create(CultureInfo.InvariantCulture, $"Expires in {left} day(s)"), true, NavigationLinks.Renewal(card.Number))
-			: ($"Valid until {ClockText.Date(card.Period.ValidTo)}", false, null);
+			? (ResourceText.Format(CardTexts.ExpiresInDays, left), true, NavigationLinks.Renewal(card.Number))
+			: (ResourceText.Format(CardTexts.ValidUntilDate, ClockText.Date(card.Period.ValidTo)), false, null);
 	}
 
 	/// <summary>
@@ -100,7 +101,7 @@ public static class CardLinePresenter
 			MunicipalityKind.Mailles => municipality.Name + Areas(card.Mailles.Count),
 			_ => municipality.Name,
 		};
-		var tolerances = card.Tolerances.Count > 0 ? " + Ixelles" : string.Empty;
+		var tolerances = card.Tolerances.Count > 0 ? CardTexts.IxellesTolerance : string.Empty;
 		var plate = string.IsNullOrEmpty(card.Plate) ? string.Empty : " · " + card.Plate;
 		return where + tolerances + plate;
 	}
@@ -114,11 +115,10 @@ public static class CardLinePresenter
 	{
 		if (count == 0)
 		{
-			return " · choose your areas";
+			return CardTexts.ChooseAreas;
 		}
 
-		var plural = count > 1 ? "s" : string.Empty;
-		return string.Create(CultureInfo.InvariantCulture, $" · {count} area{plural}");
+		return ResourceText.Format(count > 1 ? CardTexts.AreasMany : CardTexts.AreaOne, count);
 	}
 	#endregion
 }
