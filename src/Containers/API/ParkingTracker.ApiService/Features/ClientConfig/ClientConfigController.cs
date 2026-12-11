@@ -15,8 +15,8 @@ namespace ParkingTracker.ApiService.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The configuration of the phone (architecture 3.15, ADR-0039): the data source mode, the minimum app version and the
-///              maximum age of each source. It needs a valid access token (the fallback policy of the host) and is limited per account.
+/// Purpose     : The configuration of the phone (architecture 3.15, ADR-0039): the data source mode, the minimum app version, the
+///              maximum age of each source and the capability flag <c>accountResources</c> (ADR-0043). It needs a valid access token (the fallback policy of the host) and is limited per account.
 ///              An account on the admin allow-list gets the owner mode; an unknown account or a <c>sub</c> that is no account identifier
 ///              gets the ordinary mode, never an error. The answer is never cached and varies with the token.
 /// </summary>
@@ -65,7 +65,7 @@ public sealed class ClientConfigController : ApiController
 	[HttpGet]
 	[EndpointName("getClientConfig")]
 	[EndpointSummary("Get the configuration of the phone")]
-	[EndpointDescription("Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version and the maximum age in seconds of each source. The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version, the maximum age in seconds of each source and accountResources, which is true because this server holds the card, places, parking session and preferences of the account (ADR-0043). The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<ClientConfigResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
@@ -75,7 +75,7 @@ public sealed class ClientConfigController : ApiController
 		var maximumAges = FreshnessPolicy.Default.MaximumAges.ToDictionary(pair => pair.Key.ToString(), pair => (int)pair.Value.TotalSeconds, StringComparer.Ordinal);
 		Response.Headers.CacheControl = "private, no-cache";
 		Response.Headers.Vary = "Authorization";
-		return Ok(new ClientConfigResponse(owner ? options.OwnerDataSourceMode : options.DataSourceMode, options.MinimumAppVersion, maximumAges));
+		return Ok(new ClientConfigResponse(owner ? options.OwnerDataSourceMode : options.DataSourceMode, options.MinimumAppVersion, maximumAges, AccountResources: true));
 	}
 	#endregion
 }

@@ -17,7 +17,9 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.SaveProf
 ///              The write must be based on what is stored: a create over an existing profile, and a replacement at a revision that is
 ///              not the stored one or finds no profile, are <see cref="ProfileErrors.PreconditionFailed"/>. A save that loses a race, the
 ///              revision being the concurrency token of a replacement and the account being the key of a create, fails the unit of
-///              work with a conflict, which is the same precondition failure and not a server error; the caller reads again.
+///              work with a conflict, which is the same precondition failure and not a server error; the caller reads again. A profile that
+///              was split into the account resources (ADR-0043) is refused with <see cref="ProfileErrors.Moved"/>, a conflict that the API
+///              answers with 409 and the problem type <c>profile-moved</c>, so the old app keeps the edit and shows it as not saved.
 /// </summary>
 public sealed class SaveProfileCommandHandler : ICommandHandler<SaveProfileCommand, SaveProfileResponse>
 {
@@ -95,6 +97,11 @@ public sealed class SaveProfileCommandHandler : ICommandHandler<SaveProfileComma
 		}
 
 		var existing = await profiles.FindByIdAsync(account.Id, cancellationToken).ConfigureAwait(false);
+		if (existing is { IsMoved: true })
+		{
+			return Result.Failure<SaveProfileResponse>(ProfileErrors.Moved, ResultExceptionType.Conflict);
+		}
+
 		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 		var staged = request.Condition.IsCreateOnly
 			? await CreateAsync(account.Id, existing, request.Document.SchemaVersion, plain, today, cancellationToken).ConfigureAwait(false)

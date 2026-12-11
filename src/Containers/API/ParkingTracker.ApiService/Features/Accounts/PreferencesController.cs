@@ -52,11 +52,11 @@ public sealed class PreferencesController : ApiController
 	/// Reads the preferences of the own account.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>200 with the preferences, the language being null when none is stored; 401 without a valid access token or when the account no longer exists.</returns>
+	/// <returns>200 with the preferences, each field being null when none is stored; 401 without a valid access token or when the account no longer exists.</returns>
 	[HttpGet]
 	[EndpointName("getPreferences")]
 	[EndpointSummary("Get the own preferences")]
-	[EndpointDescription("Returns the preferences of the account: the language (en, fr or nl), or null when the account never chose one. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Returns the preferences of the account: the language (en, fr or nl), the appearance (FollowPhone, Light or Dark), the navigation app (Waze or GoogleMaps) and the five map layer switches; each is null when the account never chose it. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<PreferencesDocument>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
@@ -68,19 +68,19 @@ public sealed class PreferencesController : ApiController
 		}
 
 		var result = await Sender.Send(new GetPreferencesQuery(accountId), cancellationToken).ConfigureAwait(false);
-		return HandleResult(result.Map(preferences => new PreferencesDocument(preferences.Language)));
+		return HandleResult(result.Map(preferences => new PreferencesDocument(preferences.Language, preferences.Appearance, preferences.NavigationApp, preferences.MapLayers)));
 	}
 
 	/// <summary>
-	/// Stores the preferences of the own account, replacing what is stored.
+	/// Stores the preferences of the own account, field by field.
 	/// </summary>
 	/// <param name="document">The preferences.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>204 when stored; 400 for a language that is not offered; 401 without a valid access token.</returns>
+	/// <returns>204 when stored; 400 for a value that is not offered; 401 without a valid access token.</returns>
 	[HttpPut]
 	[EndpointName("putPreferences")]
 	[EndpointSummary("Store the own preferences")]
-	[EndpointDescription("Stores the language (en, fr or nl) of the account. Any other value is 400 with the code Account.Language.Unsupported. The write replaces what is stored and the last write wins. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Stores the preferences of the account field by field: a field that is sent replaces the stored value and a field that is null stays as it is. The language is en, fr or nl (Account.Language.Unsupported otherwise), the appearance FollowPhone, Light or Dark (Account.Appearance.Unsupported), the navigation app Waze or GoogleMaps (Account.NavigationApp.Unsupported); a body without any field is 400 with Account.Language.Unsupported. The last write wins. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType(StatusCodes.Status204NoContent)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
@@ -92,7 +92,7 @@ public sealed class PreferencesController : ApiController
 			return Unauthorized();
 		}
 
-		var result = await Sender.Send(new SavePreferencesCommand(accountId, document.Language), cancellationToken).ConfigureAwait(false);
+		var result = await Sender.Send(new SavePreferencesCommand(accountId, document.Language, document.Appearance, document.NavigationApp, document.MapLayers), cancellationToken).ConfigureAwait(false);
 		return result.IsSuccess ? NoContent() : HandleFailure(result);
 	}
 	#endregion

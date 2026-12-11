@@ -56,6 +56,23 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	};
 
 	/// <summary>
+	/// The routes of the account resources.
+	/// </summary>
+	private static readonly string[] ResourceRoutes = ["api/v1/me/card", "api/v1/me/places", "api/v1/me/parking-session", "api/v1/me/vehicle"];
+
+	/// <summary>
+	/// The example of the problem of a status on the account resource endpoints (card, places, parking session and vehicle), which speak of a resource and not of a profile.
+	/// </summary>
+	private static readonly Dictionary<string, JsonObject> ResourceByStatus = new(StringComparer.Ordinal)
+	{
+		["400"] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["Municipality"] = new JsonArray("The Municipality field is required.") } }, // not-user-text: example of the OpenAPI document, English by design
+		["404"] = new JsonObject { ["type"] = "AccountResource.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The account has no such resource yet." }, // not-user-text: example of the OpenAPI document, English by design
+		["412"] = new JsonObject { ["type"] = "AccountResource.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "The stored resource is not the one the write is based on." }, // not-user-text: example of the OpenAPI document, English by design
+		["428"] = new JsonObject { ["type"] = "AccountResource.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." }, // not-user-text: example of the OpenAPI document, English by design
+		["500"] = new JsonObject { ["type"] = "AccountResource.Unreadable", ["title"] = "Internal Server Error", ["status"] = 500 }, // not-user-text: example of the OpenAPI document, English by design
+	};
+
+	/// <summary>
 	/// The example of a refused bounding box on the data endpoints.
 	/// </summary>
 	private static readonly JsonObject BoundingBoxRefused = new() { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["BoundingBox"] = new JsonArray("The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude.") } }; // not-user-text: example of the OpenAPI document, English by design
@@ -142,6 +159,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 			return string.Equals(status, "409", StringComparison.Ordinal) ? AdminConflict : ByStatus.GetValueOrDefault(status);
 		}
 
+		if (IsResourceOperation(context) && ResourceByStatus.GetValueOrDefault(status) is { } resourceExample)
+		{
+			return resourceExample;
+		}
+
 		if (DataParameterOf(operation) is { } parameter)
 		{
 			if (string.Equals(status, "400", StringComparison.Ordinal))
@@ -166,6 +188,17 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	private static bool IsAdminOperation(OperationFilterContext context)
 	{
 		return context.ApiDescription.RelativePath?.StartsWith("api/v1/admin", StringComparison.Ordinal) == true;
+	}
+
+	/// <summary>
+	/// Tells whether an operation is one of the account resource endpoints, whose answers are about a resource and not about the profile.
+	/// </summary>
+	/// <param name="context">The context of the operation.</param>
+	/// <returns><see langword="true"/> when the route is the card, the places, the parking session or the vehicle.</returns>
+	private static bool IsResourceOperation(OperationFilterContext context)
+	{
+		var path = context.ApiDescription.RelativePath;
+		return path is not null && ResourceRoutes.Any(route => path.StartsWith(route, StringComparison.Ordinal));
 	}
 
 	/// <summary>

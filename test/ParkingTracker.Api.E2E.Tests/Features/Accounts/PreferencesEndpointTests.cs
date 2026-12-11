@@ -139,6 +139,35 @@ public sealed class PreferencesEndpointTests
 		await using var context = harness.OpenContext();
 		(await context.Set<AccountPreferences>().CountAsync()).Should().Be(1);
 	}
+
+	/// <summary>
+	/// Verifies that the appearance, the navigation app and the map layers are stored field by field: a field that is null stays as it
+	/// is, a field that is sent replaces the stored one, and a value that is not offered is 400 with its own code.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Put_WithTheOtherPreferences_ShouldMergeFieldByField()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		var device = await harness.SignInAsync(Subject);
+		var layers = new MapLayersDocument(true, false, true, false, true);
+
+		_ = (await SendAsync(harness, HttpMethod.Put, device.AccessToken, new PreferencesDocument("fr", "Dark", "Waze", layers))).EnsureSuccessStatusCode();
+		_ = (await SendAsync(harness, HttpMethod.Put, device.AccessToken, new PreferencesDocument(null, "Light"))).EnsureSuccessStatusCode();
+		var read = await SendAsync(harness, HttpMethod.Get, device.AccessToken);
+		var badAppearance = await SendAsync(harness, HttpMethod.Put, device.AccessToken, new PreferencesDocument(null, "Purple"));
+		var badNavigation = await SendAsync(harness, HttpMethod.Put, device.AccessToken, new PreferencesDocument(null, null, "Paper"));
+
+		var stored = (await read.Content.ReadFromJsonAsync<PreferencesDocument>())!;
+		stored.Language.Should().Be("fr");
+		stored.Appearance.Should().Be("Light");
+		stored.NavigationApp.Should().Be("Waze");
+		stored.MapLayers.Should().Be(layers);
+		badAppearance.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		badNavigation.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		using var problem = JsonDocument.Parse(await badAppearance.Content.ReadAsStringAsync());
+		problem.RootElement.GetProperty("type").GetString().Should().Be("Account.Appearance.Unsupported");
+	}
 	#endregion
 
 	#region Validation Tests

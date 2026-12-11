@@ -1065,11 +1065,14 @@ Hangfire's tables live in the schema `hangfire` and are managed by `Hangfire.Pos
 schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs. Since
 S6 pull request 6 those rights are per table: `deploy/sql/grants.sql` revokes and grants them again after every
 migration, in one transaction, and `pt_shadow` (the shadow comparison, pull request 9) has a login with `CONNECTION
-LIMIT 2`, SELECT on the published-data tables and
-SELECT and INSERT on `shadow.comparisons` (migration `AddShadowComparisons`), nothing else. Since pull request 7
+LIMIT 2`, SELECT on the published-data tables and SELECT and INSERT on `shadow.comparisons` (migration
+`AddShadowComparisons`), nothing else. Since pull request 7
 `pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
-and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into `parking_rules`,
-`works`, `car_parks`, `charging_points` and `area_outlines`. The reference data tables (`reference_municipalities`,
+and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into
+`parking_rules`, `works`,
+`car_parks`, `charging_points` and `area_outlines`. The account resource tables (`account_cards`,
+`account_places`, `account_parking_sessions`, migration
+`AddAccountResources`, 5.11) are read and written by `pt_api` only. The reference data tables (`reference_municipalities`,
 `reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043) are read by `pt_api` and
 `pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors`, because the City
 documents check reads its list of documents there. Each row table has a deferrable snapshot key like the others; the
@@ -1090,8 +1093,13 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | --- | --- | --- |
 | `GET /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` (token bucket per account) | the decrypted profile document with a strong `ETag` = revision in quotes (`"3"`) and `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match` (weak tags, lists and `*` accepted); `404` when there is none; `500` without a cause when the stored profile cannot be decrypted |
 | `PUT /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` | body: the profile document (32 KB of plain text at most, 40 KB of body: `413` above); `If-Match` with the revision in quotes, or `If-None-Match: *` to create; `428` without either, `400` for a malformed or contradictory header or an invalid document, `412` on a stale revision, on a create over an existing profile or on a lost race (two concurrent creates give one `200` and one `412`); `200` with the new `ETag` and the body `{"revision": n}`; `409` with the problem type `profile-moved` once the profile has been split into the account resources ([ADR-0043](adr/0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md), accepted): the old app keeps the edit and shows "Not saved"; `GET` then composes the document from the new rows |
-| `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists |
-| `PUT /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": "fr"}`; `204`; any other language is `400` with the problem type `Account.Language.Unsupported`; the last write wins (one field, no revision); erased with the account |
+| `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists. From T7 the body also holds `appearance` (`FollowPhone`, `Light`, `Dark`), `navigationApp` (`Waze`, `GoogleMaps`) and `mapLayers` (five booleans), each `null` until chosen. |
+| `PUT /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": "fr"}`; `204`; any other language is `400` with the problem type `Account.Language.Unsupported`; the last write wins (one field, no revision); erased with the account. From T7 the write is field by field: a field that is sent replaces the stored one and a field that is `null` stays; a body without any field is still `400` `Account.Language.Unsupported`; `Account.Appearance.Unsupported` and `Account.NavigationApp.Unsupported` are `400`. |
+| `GET /me/card` and `PUT`, `DELETE /me/card` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the decrypted card with a strong `ETag` (revision in quotes), `304` for a matching `If-None-Match`, `404` without a card. `PUT`: `If-Match` or `If-None-Match: *` (`428` without, `400` malformed, `412` stale, `413` above 40 KB). `DELETE`: `If-Match`, `204`. The first access splits an unsplit profile (5.8) |
+| `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
+| `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
+| `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session |
+| `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of the kept profile payload with a strong `ETag` (the revision of the profile), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`). `DELETE`: `If-Match`, `204`, and the moment of the clear stays in the payload (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
 | `POST /sessions/refresh` | anonymous (holder of a refresh token), rate-limited per IP, a policy of its own: 30 per minute | body: refresh token; answer as `POST /sessions`; one generic `401` for an unknown, revoked, expired or reused token, and a reuse revokes the family |
@@ -1724,6 +1732,60 @@ raised only after the release is published.
 | 5 | Account vehicle API | `account_vehicles`, cipher purpose, `/me/vehicle`, legacy migration, erasure |
 | 6 | Phone | API store and catalogue client, the new Vehicle flow, the one-time move, profile sync without the vehicle |
 | 7 | Cleanup | After the release and the raised `minimumAppVersion`: drop the `vehicles` table and the old make list |
+
+### 5.11 Account resources: card, places, parking session (T7, ADR-0043)
+
+The profile document is split into resources the phone reads and writes on their own. Each resource is one row per
+account in its own table (`account_cards`, `account_places`, `account_parking_sessions`, migration
+`AddAccountResources`), encrypted with the profile key under its own purpose: the associated data is
+`pt-{purpose}|v1|{account}|{revision}|{schemaVersion}` with the purposes `card`, `places` and `parking-session`, so a
+payload cannot be moved to another resource, account or revision. The columns are those of `account_profiles`
+(`Revision` as the concurrency token, `SchemaVersion`, `KeyId`, `Payload`, `UpdatedOn`); the foreign key to
+`user_accounts` cascades, so erasing an account removes the rows (6.1). `pt_api` has `SELECT`, `INSERT`, `UPDATE` and
+`DELETE` on the three tables in `deploy/sql/grants.sql`; `pt_jobs` has no right on them.
+
+- **The split.** `account_profiles` gains `MovedRevision` and `MovedOn`. A profile is split when `MovedRevision` is
+  empty or lower than its `Revision`. The split decrypts the profile and writes the card and the places; a part is
+  overwritten only when the section of the profile is newer than the stored one (`UpdatedAt`), so a second split never
+  replaces what the new app wrote; an empty favourites list that is newer replaces the stored favourites too. A payload
+  that is damaged for good (the authentication tag does not match) marks the profile moved without rows. A key that is
+  not configured (`Profile.KeyUnknown`) or any other failure leaves the profile unsplit and answers `500` without a
+  cause, because the key can be back with the next deploy and the document would be lost. The profile, the card and the
+  places are saved in one unit of work, so a split is all or nothing.
+- **Lazy and eager.** The first `GET` of the card or of the places splits an unsplit profile. A maintenance pass in the
+  API host (`AccountMaintenanceService`, one hour after the start and then every day; `AccountMaintenance` settings)
+  splits the others, one account per scope, and then cleans up. It runs in the API host because only that host has the
+  profile key and the rights on the account tables; the jobs host stays without account access (ADR-0043 names the jobs
+  host, see the delivery notes of the ADR). One instance at a time runs a pass: it holds a PostgreSQL advisory lock
+  (`pg_try_advisory_lock`) on the connection of its scope, and an instance that does not get the lock skips the pass.
+  A profile that fails to split or to reduce gets `MaintenanceFailedOn` set to today; the lists of that day leave it
+  out and put the profiles that failed on an earlier day after the ones that never failed, so one broken profile does
+  not use up the pass.
+- **Revisions never restart.** A deleted card or a cleared parking session stays as a tombstone row (empty payload,
+  revision raised by one). A read treats it as absent, and a create over it gets a revision above the deleted one, so an
+  old `ETag` never matches a new resource.
+- **The old route.** `PUT /me/profile` of a moved profile is `409` with the problem type `profile-moved`; `GET
+  /me/profile` is composed from the rows, with a hash of the revisions of the profile, the card and the places as its
+  `ETag` (a sum would give the same value for 1 + 2 and 2 + 1). A kept payload that cannot be read only leaves the
+  vehicle out of the composed profile.
+- **The vehicle.** `/me/vehicle` (`GET`, `PUT`, `DELETE`, rate limit `profile`) reads and writes only the vehicle inside
+  the kept payload of `account_profiles`, encrypted with the `profile` purpose, until the account vehicle of 5.10
+  exists. Its `ETag` is the revision of the profile row. `PUT` needs `If-Match` or `If-None-Match: *` (`428`, `400`,
+  `412` like the other resources), `DELETE` needs `If-Match`. A write splits the profile first, keeps the rest of the
+  payload for the reduction, and leaves the profile split (`MovedRevision` equals `Revision`), so the old route stays
+  `409`. An account without a profile gets one that holds the vehicle only. `DELETE` records the moment of the clear in
+  `Cleared.Vehicle` of the payload, which the reduction keeps and a new vehicle drops.
+- **Clean-up.** The pass reduces the kept payload of a profile split more than 30 days ago (`PayloadReducedOn` records
+  it) to the vehicle and the moment the vehicle was cleared: it decrypts, drops the home, work place, favourites and
+  card, and encrypts the rest again under the same revision; the vehicle is never dropped, and a profile with neither
+  ends with an empty payload. A key that is not configured leaves the payload and tries again; a payload that is damaged
+  for good is left as it is and marked reduced, so the pass stops trying it. The pass also clears the parking sessions
+  last written more than 30 days ago (the age is the day of the last write, because the park time is encrypted); the row
+  stays as a tombstone. The log carries counts only.
+- **Preferences.** `account_preferences` gains `Appearance`, `NavigationApp` and the five `MapLayers*` flags, all
+  nullable, and `Language` becomes nullable. A previous release cannot read a row without a language; roll back only
+  after the rows were checked.
+- **Capability.** `GET /client-config` answers `accountResources: true`, so a phone knows the routes exist.
 
 ## 6. Cross-cutting concerns
 

@@ -22,7 +22,7 @@ public sealed class ServerGrantsTests
 	/// <summary>
 	/// The tables that hold accounts and are written by the API.
 	/// </summary>
-	private static readonly string[] AccountTables = ["user_accounts", "device_sessions", "sign_in_challenges", "erasure_log", "account_profiles", "account_preferences"];
+	private static readonly string[] AccountTables = ["user_accounts", "device_sessions", "sign_in_challenges", "erasure_log", "account_profiles", "account_preferences", "account_cards", "account_places", "account_parking_sessions"];
 
 	/// <summary>
 	/// The tables that hold parking data and are only read by the API.

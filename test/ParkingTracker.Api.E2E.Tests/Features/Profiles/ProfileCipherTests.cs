@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using ParkingTracker.ApiService.Features.Profiles;
+using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
@@ -215,6 +216,56 @@ public sealed class ProfileCipherTests
 		empty.Should().Throw<ArgumentException>();
 		large.Should().Throw<ArgumentException>();
 		revision.Should().Throw<ArgumentOutOfRangeException>();
+	}
+	#endregion
+
+	#region Purpose Tests
+	/// <summary>
+	/// Verifies that each account resource round trips under its own purpose.
+	/// </summary>
+	/// <param name="purpose">The purpose.</param>
+	[Theory]
+	[InlineData("card")]
+	[InlineData("places")]
+	[InlineData("parking-session")]
+	public void Decrypt_AfterEncryptUnderAPurpose_ShouldReturnTheDocument(string purpose)
+	{
+		var cipher = Cipher(CurrentKey, null);
+		var account = UserAccountId.New();
+
+		var result = cipher.Decrypt(purpose, account, 2, 1, cipher.Encrypt(purpose, account, 2, 1, Document));
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.Should().Equal(Document);
+	}
+
+	/// <summary>
+	/// Verifies that a payload copied to another resource of the same account, row or revision is unreadable, so a row cannot be swapped.
+	/// </summary>
+	[Fact]
+	public void Decrypt_UnderAnotherPurpose_ShouldBeUnreadable()
+	{
+		var cipher = Cipher(CurrentKey, null);
+		var account = UserAccountId.New();
+		var card = ((IAccountResourceCipher)cipher).Encrypt("card", account, 1, 1, Document);
+
+		((IAccountResourceCipher)cipher).Decrypt("places", account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
+		cipher.Decrypt(account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
+		((IAccountResourceCipher)cipher).Decrypt("card", UserAccountId.New(), 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
+		((IAccountResourceCipher)cipher).Decrypt("card", account, 2, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
+	}
+
+	/// <summary>
+	/// Verifies that a purpose the cipher does not know is refused.
+	/// </summary>
+	[Fact]
+	public void Encrypt_UnderAnUnknownPurpose_ShouldThrow()
+	{
+		var cipher = Cipher(CurrentKey, null);
+
+		var act = () => cipher.Encrypt("vehicle", UserAccountId.New(), 1, 1, Document);
+
+		act.Should().Throw<ArgumentException>();
 	}
 	#endregion
 

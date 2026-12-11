@@ -190,6 +190,30 @@ sha-<12>`, and `pt-deploy-root` then:
 Deploying the release that already runs is refused, except as a drill. Exit codes: 0 deployed, 1 failed, 2 refused,
 3 rolled back after the health gate or the jobs gate.
 
+The release with the account resources (ADR-0043, migration `AddAccountResources`) needs no manual step: the migrator
+adds the three tables and the columns, then `grants.sql` gives `pt_api` the rights on them. About one hour after the API
+starts, its maintenance pass splits the profiles that were not split, later reduces the kept payloads to the vehicle and
+clears the sessions that were not written for 30 days; the log line `Account maintenance: ...` carries counts only. One
+instance at a time runs a pass, and a profile that fails is skipped for the rest of that day and tried again the next
+day.
+
+A kept payload that cannot be read (its key is missing for good, or the bytes are damaged) does not stop the profile:
+`GET /me/profile` leaves the vehicle out and still returns the card and the places. The reduction leaves a damaged
+payload as it is and stops retrying it; a payload whose key is not configured is retried until the key is back.
+
+Deploy the old and the new API together, never as a rolling deploy: `Language` is nullable from this release, and the
+previous release cannot read a row without one. The maintenance lock (`AccountMaintenanceLock`) relies on the
+connection reset of Npgsql, which drops the advisory lock when the connection returns to the pool. Do not put
+PgBouncer in transaction pooling mode between the API and PostgreSQL, and do not add `No Reset On Close` to the
+connection string.
+
+Before you roll the API back past this release, fill the rows without a language, because the previous release cannot
+read them (run it as the owner role, for example with `psql`):
+
+```sql
+UPDATE account_preferences SET "Language" = 'en' WHERE "Language" IS NULL;
+```
+
 A failed migration is not undone: migrations follow expand and contract, so the previous release runs on the new
 schema; a schema rollback is a restore of the pre-deploy dump (see "Restore").
 

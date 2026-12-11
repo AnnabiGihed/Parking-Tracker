@@ -64,5 +64,15 @@ public static class AccountErrors
 	/// The language code is not one of the offered languages (en, fr, nl).
 	/// </summary>
 	public static readonly Error LanguageUnsupported = new("Account.Language.Unsupported", "The language is one of en, fr and nl.");
+
+	/// <summary>
+	/// The colour scheme is not one the app offers.
+	/// </summary>
+	public static readonly Error AppearanceUnsupported = new("Account.Appearance.Unsupported", "The appearance is one of FollowPhone, Light and Dark.");
+
+	/// <summary>
+	/// The navigation app is not one the app offers.
+	/// </summary>
+	public static readonly Error NavigationAppUnsupported = new("Account.NavigationApp.Unsupported", "The navigation app is one of Waze and GoogleMaps.");
 	#endregion
 }

@@ -124,4 +124,28 @@
     <value>De cron-expressie wordt vaker uitgevoerd dan eens per {0} minuten.</value>
     <comment>Validation message of the area schedule: the cron expression runs too often; {0} is the shortest gap in minutes.</comment>
   </data>
+  <data name="PositionOutsideEarth" xml:space="preserve">
+    <value>De positie is geen plaats op aarde.</value>
+    <comment>Validation message of the parking session: a latitude or longitude is out of range.</comment>
+  </data>
+  <data name="AccuracyOutsideRange" xml:space="preserve">
+    <value>De nauwkeurigheid ligt buiten het ondersteunde bereik.</value>
+    <comment>Validation message of the parking session: the accuracy of the fix is out of range.</comment>
+  </data>
+  <data name="TimerMinutesOutsideRange" xml:space="preserve">
+    <value>De timer duurt {0} tot {1} minuten.</value>
+    <comment>Validation message of the parking session: the minutes of the timer are out of range; {0} and {1} are the shortest and the longest.</comment>
+  </data>
+  <data name="TimerEndNotAfterParked" xml:space="preserve">
+    <value>De timer moet eindigen nadat de auto is geparkeerd.</value>
+    <comment>Validation message of the parking session: the timer ends before the parking moment.</comment>
+  </data>
+  <data name="DecisionCodeInvalid" xml:space="preserve">
+    <value>De beslissing bevat een ongeldige code.</value>
+    <comment>Validation message of the parking session: the verdict, the reason key or an argument of the decision is not a valid code.</comment>
+  </data>
+  <data name="DecisionArgumentsAtMost" xml:space="preserve">
+    <value>De beslissing heeft hoogstens {0} argumenten.</value>
+    <comment>Validation message of the parking session: too many arguments in the decision; {0} is the most allowed.</comment>
+  </data>
 </root>

@@ -23,6 +23,18 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The server holds the card, the saved places and the parked car with its timer (ADR-0043, steps 3 and 4). New routes
+  `/api/v1/me/card`, `/me/places` (home, work and favourites one change at a time), `/me/parking-session` with its
+  timer and `/me/vehicle`, each encrypted (the card, the places and the session in their own table, migration
+  `AddAccountResources`; the vehicle in the kept payload of the profile) with a strong `ETag` and conditional writes.
+  A deleted card or a cleared session keeps its row as a tombstone, so a revision never repeats. `/me/preferences` also
+  keeps the appearance, the navigation app and the map layers, field by field. The old profile is split into the card
+  and the places on first access and by a daily maintenance pass in the API host, which runs on one instance at a time
+  and skips a profile that failed today. The pass also reduces the kept payload to the vehicle after 30 days (the
+  vehicle is never dropped) and clears parking sessions not written for 30 days. A key that is not configured leaves
+  the profile unsplit to be tried again. `PUT /me/profile` of a split profile is `409` with the problem type
+  `profile-moved`, and `GET /me/profile` takes a hash of the revisions as its `ETag`. `GET /client-config` answers
+  `accountResources: true`.
 - The admin app is in English, French and Dutch (rule R10, track T8, step 7 of ADR-0044). It reads the language stored
   with the account at sign-in, then the browser's `Accept-Language`, then English. A language menu in the header saves the
   choice with the account and reloads the page in it; when the API does not accept the language, the page stays as it

@@ -348,4 +348,60 @@
     <value>De database heeft de wijziging geweigerd.</value>
     <comment>The text of the error with the code Persistence.Database, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Profile.Moved" xml:space="preserve">
+    <value>Het profiel is verplaatst naar de kaart en de plaatsen van het account.</value>
+    <comment>The text of the error with the code Profile.Moved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="profile-moved" xml:space="preserve">
+    <value>Het profiel is verplaatst naar de kaart en de plaatsen van het account. Schrijf ze via hun eigen routes.</value>
+    <comment>The text of the error with the code profile-moved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.Unreadable" xml:space="preserve">
+    <value>De opgeslagen bron kan niet worden gelezen.</value>
+    <comment>The text of the error with the code AccountResource.Unreadable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.NotFound" xml:space="preserve">
+    <value>Het account heeft deze bron nog niet.</value>
+    <comment>The text of the error with the code AccountResource.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.PreconditionFailed" xml:space="preserve">
+    <value>De opgeslagen bron is niet degene waarop de schrijfactie is gebaseerd.</value>
+    <comment>The text of the error with the code AccountResource.PreconditionFailed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.PreconditionRequired" xml:space="preserve">
+    <value>Stuur If-Match met de revisie, of If-None-Match: * om aan te maken.</value>
+    <comment>The text of the error with the code AccountResource.PreconditionRequired, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.PreconditionInvalid" xml:space="preserve">
+    <value>Stuur If-Match met één revisie tussen aanhalingstekens, of If-None-Match: *.</value>
+    <comment>The text of the error with the code AccountResource.PreconditionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.TooLarge" xml:space="preserve">
+    <value>Het document is te groot.</value>
+    <comment>The text of the error with the code AccountResource.TooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Places.Favourite.NotFound" xml:space="preserve">
+    <value>De favoriete plaats is niet gevonden.</value>
+    <comment>The text of the error with the code Places.Favourite.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Places.Favourites.TooMany" xml:space="preserve">
+    <value>U kunt hoogstens 50 favoriete plaatsen opslaan.</value>
+    <comment>The text of the error with the code Places.Favourites.TooMany, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.NotFound" xml:space="preserve">
+    <value>Het account heeft geen parkeersessie.</value>
+    <comment>The text of the error with the code ParkingSession.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.Timer.NotAfterParked" xml:space="preserve">
+    <value>De timer moet eindigen nadat de auto is geparkeerd.</value>
+    <comment>The text of the error with the code ParkingSession.Timer.NotAfterParked, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Appearance.Unsupported" xml:space="preserve">
+    <value>Het uiterlijk is FollowPhone, Light of Dark.</value>
+    <comment>The text of the error with the code Account.Appearance.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.NavigationApp.Unsupported" xml:space="preserve">
+    <value>De navigatie-app is Waze of GoogleMaps.</value>
+    <comment>The text of the error with the code Account.NavigationApp.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

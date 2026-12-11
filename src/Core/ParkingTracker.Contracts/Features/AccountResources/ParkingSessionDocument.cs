@@ -1,0 +1,15 @@
+namespace ParkingTracker.Contracts.Features.AccountResources;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : The parked car of the account (ADR-0043): where and when it was parked, the place label, the decision as codes and the running timer. An account has at most one; ending it deletes it.
+/// </summary>
+/// <param name="ParkedAt">When the position was saved.</param>
+/// <param name="Latitude">The latitude in degrees.</param>
+/// <param name="Longitude">The longitude in degrees.</param>
+/// <param name="AccuracyMeters">The accuracy of the fix in metres, or <see langword="null"/> when unknown.</param>
+/// <param name="PlaceLabel">Where the car is in words, or <see langword="null"/>.</param>
+/// <param name="Decision">What the app said then, as codes, or <see langword="null"/> when no decision was taken.</param>
+/// <param name="Timer">The running timer, or <see langword="null"/> when there is none.</param>
+public sealed record ParkingSessionDocument(DateTimeOffset ParkedAt, double Latitude, double Longitude, double? AccuracyMeters, string? PlaceLabel, DecisionCodeDocument? Decision, TimerDocument? Timer);

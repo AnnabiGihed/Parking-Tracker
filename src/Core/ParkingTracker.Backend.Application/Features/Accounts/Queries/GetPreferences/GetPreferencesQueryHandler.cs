@@ -1,5 +1,6 @@
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
+using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
@@ -9,10 +10,11 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Queries.GetPrefer
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetPreferencesQuery"/> (ADR-0044): reads the stored preferences of the account. An account without
-///              preferences answers a response with no language, not a not-found, because that is the normal state of an account
-///              that never chose. An account that no longer exists is an authentication failure, like in <c>GetMe</c>, so the old
-///              access token of an erased account stops working.
+/// Purpose     : Handles <see cref="GetPreferencesQuery"/> (ADR-0044): reads the stored preferences of the account (the language,
+///              the colour scheme, the navigation app and the map layers). An account without preferences answers a response with
+///              no language, not a not-found, because that is the normal state of an account that never chose. An account that no
+///              longer exists is an authentication failure, like in <c>GetMe</c>, so the old access token of an erased account
+///              stops working.
 /// </summary>
 public sealed class GetPreferencesQueryHandler : IQueryHandler<GetPreferencesQuery, GetPreferencesResponse>
 {
@@ -60,7 +62,14 @@ public sealed class GetPreferencesQueryHandler : IQueryHandler<GetPreferencesQue
 		}
 
 		var stored = await preferences.FindByIdAsync(account.Id, cancellationToken).ConfigureAwait(false);
-		return new GetPreferencesResponse(stored?.Language.Code);
+		if (stored is null)
+		{
+			return new GetPreferencesResponse(null);
+		}
+
+		var layers = stored.MapLayers;
+		var layersDocument = layers is null ? null : new MapLayersDocument(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers);
+		return new GetPreferencesResponse(stored.Language?.Code, stored.Appearance?.ToString(), stored.NavigationApp?.ToString(), layersDocument);
 	}
 	#endregion
 }

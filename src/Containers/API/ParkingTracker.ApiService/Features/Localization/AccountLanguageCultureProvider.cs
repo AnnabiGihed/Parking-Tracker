@@ -34,7 +34,7 @@ public sealed partial class AccountLanguageCultureProvider : RequestCultureProvi
 		try
 		{
 			var stored = await preferences.FindByIdAsync(new UserAccountId(accountId), httpContext.RequestAborted).ConfigureAwait(false);
-			return stored is null ? null : new ProviderCultureResult(stored.Language.Code);
+			return stored?.Language is null ? null : new ProviderCultureResult(stored.Language.Code);
 		}
 		catch (Exception problem) when (problem is DbException or InvalidOperationException or TimeoutException)
 		{

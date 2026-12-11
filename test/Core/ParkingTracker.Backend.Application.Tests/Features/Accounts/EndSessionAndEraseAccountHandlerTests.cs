@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.EndSession;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.EraseAccount;
@@ -34,6 +35,21 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	/// The preferences.
 	/// </summary>
 	private readonly IAccountPreferencesRepository preferences = Substitute.For<IAccountPreferencesRepository>();
+
+	/// <summary>
+	/// The encrypted cards.
+	/// </summary>
+	private readonly IAccountResourceRepository<AccountCard> cards = Substitute.For<IAccountResourceRepository<AccountCard>>();
+
+	/// <summary>
+	/// The encrypted places.
+	/// </summary>
+	private readonly IAccountResourceRepository<AccountPlaces> places = Substitute.For<IAccountResourceRepository<AccountPlaces>>();
+
+	/// <summary>
+	/// The encrypted parking sessions.
+	/// </summary>
+	private readonly IAccountResourceRepository<AccountParkingSession> sessions = Substitute.For<IAccountResourceRepository<AccountParkingSession>>();
 
 	/// <summary>
 	/// The erasure log.
@@ -238,7 +254,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	/// Creates the erase handler on the replaced ports.
 	/// </summary>
 	/// <returns>The handler.</returns>
-	private EraseAccountCommandHandler Handler() => new(accounts, profiles, preferences, erasureLog, unitOfWork, clock);
+	private EraseAccountCommandHandler Handler() => new(accounts, profiles, preferences, cards, places, sessions, erasureLog, unitOfWork, clock);
 
 	/// <summary>
 	/// Makes an account and lets the repository find it by identifier.

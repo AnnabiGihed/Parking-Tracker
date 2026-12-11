@@ -124,4 +124,28 @@
     <value>The cron expression runs more often than once every {0} minutes.</value>
     <comment>Validation message of the area schedule: the cron expression runs too often; {0} is the shortest gap in minutes.</comment>
   </data>
+  <data name="PositionOutsideEarth" xml:space="preserve">
+    <value>The position is not a place on Earth.</value>
+    <comment>Validation message of the parking session: a latitude or longitude is out of range.</comment>
+  </data>
+  <data name="AccuracyOutsideRange" xml:space="preserve">
+    <value>The accuracy is outside the supported range.</value>
+    <comment>Validation message of the parking session: the accuracy of the fix is out of range.</comment>
+  </data>
+  <data name="TimerMinutesOutsideRange" xml:space="preserve">
+    <value>The timer lasts {0} to {1} minutes.</value>
+    <comment>Validation message of the parking session: the minutes of the timer are out of range; {0} and {1} are the shortest and the longest.</comment>
+  </data>
+  <data name="TimerEndNotAfterParked" xml:space="preserve">
+    <value>The timer must end after the car was parked.</value>
+    <comment>Validation message of the parking session: the timer ends before the parking moment.</comment>
+  </data>
+  <data name="DecisionCodeInvalid" xml:space="preserve">
+    <value>The decision holds a code that is not valid.</value>
+    <comment>Validation message of the parking session: the verdict, the reason key or an argument of the decision is not a valid code.</comment>
+  </data>
+  <data name="DecisionArgumentsAtMost" xml:space="preserve">
+    <value>The decision has at most {0} arguments.</value>
+    <comment>Validation message of the parking session: too many arguments in the decision; {0} is the most allowed.</comment>
+  </data>
 </root>

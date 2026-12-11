@@ -348,4 +348,60 @@
     <value>The database refused the change.</value>
     <comment>The text of the error with the code Persistence.Database, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Profile.Moved" xml:space="preserve">
+    <value>The profile was moved to the card and the places of the account.</value>
+    <comment>The text of the error with the code Profile.Moved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="profile-moved" xml:space="preserve">
+    <value>The profile was moved to the card and the places of the account. Write them through their own routes.</value>
+    <comment>The text of the error with the code profile-moved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.Unreadable" xml:space="preserve">
+    <value>The stored resource cannot be read.</value>
+    <comment>The text of the error with the code AccountResource.Unreadable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.NotFound" xml:space="preserve">
+    <value>The account has no such resource yet.</value>
+    <comment>The text of the error with the code AccountResource.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.PreconditionFailed" xml:space="preserve">
+    <value>The stored resource is not the one the write is based on.</value>
+    <comment>The text of the error with the code AccountResource.PreconditionFailed, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.PreconditionRequired" xml:space="preserve">
+    <value>Send If-Match with the revision, or If-None-Match: * to create.</value>
+    <comment>The text of the error with the code AccountResource.PreconditionRequired, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.PreconditionInvalid" xml:space="preserve">
+    <value>Send either If-Match with one revision in quotes, or If-None-Match: *.</value>
+    <comment>The text of the error with the code AccountResource.PreconditionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="AccountResource.TooLarge" xml:space="preserve">
+    <value>The document is too large.</value>
+    <comment>The text of the error with the code AccountResource.TooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Places.Favourite.NotFound" xml:space="preserve">
+    <value>The favourite place was not found.</value>
+    <comment>The text of the error with the code Places.Favourite.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Places.Favourites.TooMany" xml:space="preserve">
+    <value>You can save at most 50 favourite places.</value>
+    <comment>The text of the error with the code Places.Favourites.TooMany, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.NotFound" xml:space="preserve">
+    <value>The account has no parking session.</value>
+    <comment>The text of the error with the code ParkingSession.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="ParkingSession.Timer.NotAfterParked" xml:space="preserve">
+    <value>The timer must end after the car was parked.</value>
+    <comment>The text of the error with the code ParkingSession.Timer.NotAfterParked, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.Appearance.Unsupported" xml:space="preserve">
+    <value>The appearance is one of FollowPhone, Light and Dark.</value>
+    <comment>The text of the error with the code Account.Appearance.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Account.NavigationApp.Unsupported" xml:space="preserve">
+    <value>The navigation app is one of Waze and GoogleMaps.</value>
+    <comment>The text of the error with the code Account.NavigationApp.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

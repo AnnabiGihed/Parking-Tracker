@@ -97,6 +97,7 @@ public sealed class ClientConfigEndpointTests
 		var config = (await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!;
 		config.DataSourceMode.Should().Be(OrdinaryMode);
 		config.MinimumAppVersion.Should().Be("1.0.5");
+		config.AccountResources.Should().BeTrue("this server holds the card, the places and the parking session");
 	}
 
 	/// <summary>

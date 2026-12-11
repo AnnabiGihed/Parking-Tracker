@@ -234,7 +234,7 @@ public sealed class ProfileDocumentValidator : AbstractValidator<ProfileDocument
 	/// Date        : 11-2026
 	/// Purpose     : Checks the vehicle section against the limits of the vehicle of the domain.
 	/// </summary>
-	private sealed class VehicleSectionValidator : AbstractValidator<ProfileVehicleSection>
+	internal sealed class VehicleSectionValidator : AbstractValidator<ProfileVehicleSection>
 	{
 		#region Constructors
 		/// <summary>

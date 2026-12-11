@@ -282,6 +282,27 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 | F-A | Follow-up A: reader-code removal and the "no sqlite-net in the Release APK" test; size and cold start measured as in ADR-0026 | As described in section 7 |
 | F-B | Follow-up B: drop `account_profiles`, remove `/me/profile` | Migration refusal test; OpenAPI snapshot; erasure tests |
 
+### Delivery notes (steps 3, 4 and 9, server side)
+
+- The eager split and the 30-day clean-up run as a hosted service in the API host (`AccountMaintenanceService`), not in
+  the jobs host: only the API host has the profile key and the rights on the account tables, and the jobs host
+  deliberately has neither. Moving the work to the jobs host would give it the key and those rights.
+- The vehicle stays in `account_profiles` until ADR-0042 gives it a resource: the split moves only the card and the
+  places, and the 30-day clean-up reduces the kept payload to the vehicle (home, work place, favourites and card are
+  dropped, the vehicle is re-encrypted under the same revision), so the vehicle is never lost. A profile without a vehicle
+  ends with an empty payload. `/me/vehicle` reads and writes the vehicle in that payload meanwhile, because `PUT
+  /me/profile` is refused for a split profile; a delete keeps the moment of the clear (`Cleared.Vehicle`) through the
+  reduction.
+- A deleted card and a cleared parking session stay as tombstone rows (empty payload, revision raised), so revisions never
+  restart. The `ETag` of the composed `GET /me/profile` is a hash of the three revisions, not their sum.
+- The split leaves a profile unsplit when its key is not configured (it is retried), and marks it moved without rows only
+  when the payload is damaged for good. A maintenance pass runs on one instance at a time (an advisory lock) and skips
+  a profile that failed today (`MaintenanceFailedOn`).
+- The parking session clean-up measures the age from the day of the last write, because the park time is encrypted.
+- The app version per account (step 4) is not stored yet: the header that carries it is not settled.
+- `PUT /me/preferences` merges field by field and `Language` is nullable; the previous release cannot read a row
+  without a language.
+
 ## Owner's answers (2026-12-11)
 
 1. Q1 is answered: the upstream data may be served by the API, so `Api` is the mode for everyone (section 3).

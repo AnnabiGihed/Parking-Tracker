@@ -50,6 +50,11 @@ public sealed class ProfileController : ApiController
 	/// The error code of a write without a precondition header.
 	/// </summary>
 	private const string ProfileRequiredType = "Profile.PreconditionRequired";
+
+	/// <summary>
+	/// The problem type of a write to a profile that was split into the account resources (ADR-0043).
+	/// </summary>
+	public const string ProfileMovedType = "profile-moved";
 	#endregion
 
 	#region Fields
@@ -118,10 +123,11 @@ public sealed class ProfileController : ApiController
 	[RequestSizeLimit(MaximumBodyBytes)]
 	[EndpointName("putProfile")]
 	[EndpointSummary("Store the own profile")]
-	[EndpointDescription("Validates and stores the profile document, encrypted. The write must say what it is based on: If-Match with the revision in quotes (for example \"3\") to replace that revision, or If-None-Match: * to create the first profile; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing profile or a write that lost a race is 412 (read the profile again, merge, write again). The document has at most 32 KB of plain text and the body at most 40 KB (413 above), the schema version is 1, coordinates lie in the Brussels region, at most 50 favourite places. The answer carries the new revision in the body and in the ETag header. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Validates and stores the profile document, encrypted. The write must say what it is based on: If-Match with the revision in quotes (for example \"3\") to replace that revision, or If-None-Match: * to create the first profile; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing profile or a write that lost a race is 412 (read the profile again, merge, write again). The document has at most 32 KB of plain text and the body at most 40 KB (413 above), the schema version is 1, coordinates lie in the Brussels region, at most 50 favourite places. A profile that was split into the card and the places of the account (ADR-0043) cannot be written any more: 409 with the problem type profile-moved, and the app keeps the edit. The answer carries the new revision in the body and in the ETag header. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<ProfileRevisionResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status412PreconditionFailed, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status413PayloadTooLarge, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status428PreconditionRequired, "application/problem+json")]
@@ -192,7 +198,7 @@ public sealed class ProfileController : ApiController
 	}
 
 	/// <summary>
-	/// Answers a failed result: 412 for a failed precondition, 500 without a cause for a profile that cannot be read, the usual mapping otherwise.
+	/// Answers a failed result: 412 for a failed precondition, 409 <c>profile-moved</c> for a profile that was split, 500 without a cause for a profile that cannot be read, the usual mapping otherwise.
 	/// </summary>
 	/// <param name="result">The failed result.</param>
 	/// <returns>The answer.</returns>
@@ -202,6 +208,11 @@ public sealed class ProfileController : ApiController
 		if (string.Equals(code, ProfileErrors.PreconditionFailed.Code, StringComparison.Ordinal))
 		{
 			return Refuse(StatusCodes.Status412PreconditionFailed, "Precondition Failed", code, "Read the profile again before writing."); // not-user-text: placeholder that the problem texts filter replaces from the resources
+		}
+
+		if (string.Equals(code, ProfileErrors.Moved.Code, StringComparison.Ordinal))
+		{
+			return Refuse(StatusCodes.Status409Conflict, "Conflict", ProfileMovedType, "Write the card and the places through their own routes."); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		if (string.Equals(code, ProfileErrors.Unreadable.Code, StringComparison.Ordinal) || string.Equals(code, ProfileErrors.KeyUnknown.Code, StringComparison.Ordinal))

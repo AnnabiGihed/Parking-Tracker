@@ -1,7 +1,11 @@
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
+using ParkingTracker.Domain.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
+using ParkingTracker.Domain.Features.Appearance.ValueObjects;
+using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Repositories;
 using Pivot.Framework.Domain.Shared;
@@ -11,12 +15,14 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.SavePref
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="SavePreferencesCommand"/> (ADR-0044): reads the language with <see cref="AppLanguage.Parse"/> and
-///              stores it, creating the preferences of the account or replacing the stored language; the last write wins. The
-///              language is checked here and not in a FluentValidation validator because the validation pipeline names its failures
-///              after the property, and the answer must carry the code of <c>AccountErrors.LanguageUnsupported</c>. An unknown
-///              account is an authentication failure. Two first writes that race both create the row; the loser fails the save with a
-///              conflict, and the caller writes again.
+/// Purpose     : Handles <see cref="SavePreferencesCommand"/> (ADR-0043, ADR-0044): reads each field that is present (the language
+///              with <see cref="AppLanguage.Parse"/>, the colour scheme and the navigation app by the exact name of a member) and
+///              stores it, creating the preferences of the account or replacing only the fields that were sent; the last write
+///              wins. A write that sends nothing is refused with the language error, as a write without a language always was.
+///              The values are checked here and not in a FluentValidation validator because the validation pipeline names its
+///              failures after the property, and the answer must carry the code of <c>AccountErrors.LanguageUnsupported</c>. An
+///              unknown account is an authentication failure. Two first writes that race both create the row; the loser fails the
+///              save with a conflict, and the caller writes again.
 /// </summary>
 public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferencesCommand>
 {
@@ -73,10 +79,10 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 			return Result.Failure(SessionErrors.AccountUnknown, ResultExceptionType.AuthenticationRequired);
 		}
 
-		var language = AppLanguage.Parse(request.Language);
-		if (language.IsFailure)
+		var parsed = Parse(request);
+		if (parsed.IsFailure)
 		{
-			return Result.Failure(language.Error, ResultExceptionType.ValidationError);
+			return Result.Failure(parsed.Error, ResultExceptionType.ValidationError);
 		}
 
 		var account = await accounts.FindByIdAsync(new UserAccountId(request.AccountId), cancellationToken).ConfigureAwait(false);
@@ -86,31 +92,160 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 		}
 
 		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-		await StageAsync(account.Id, language.Value, today, cancellationToken).ConfigureAwait(false);
+		await StageAsync(account.Id, parsed.Value, today, cancellationToken).ConfigureAwait(false);
 		return await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 
 	#region Private Helpers
 	/// <summary>
-	/// Stages the new language: a replacement of the stored preferences, or the first preferences of the account.
+	/// Reads the fields of the command.
+	/// </summary>
+	/// <param name="request">The command.</param>
+	/// <returns>The values that were sent, or the failure of the first one that is not offered.</returns>
+	private static Result<ParsedPreferences> Parse(SavePreferencesCommand request)
+	{
+		var language = ParseLanguage(request);
+		if (language.IsFailure)
+		{
+			return Result.Failure<ParsedPreferences>(language.Error);
+		}
+
+		var appearance = ParseName<AppearanceMode>(request.Appearance, AccountErrors.AppearanceUnsupported);
+		if (appearance.IsFailure)
+		{
+			return Result.Failure<ParsedPreferences>(appearance.Error);
+		}
+
+		var navigationApp = ParseName<NavigationApp>(request.NavigationApp, AccountErrors.NavigationAppUnsupported);
+		if (navigationApp.IsFailure)
+		{
+			return Result.Failure<ParsedPreferences>(navigationApp.Error);
+		}
+
+		var layers = request.MapLayers is { } sent ? new LayerSettings(sent.Streets, sent.Spaces, sent.Works, sent.CarParks, sent.Chargers) : null;
+		return new ParsedPreferences(language.Value.Value, appearance.Value.Value, navigationApp.Value.Value, layers);
+	}
+
+	/// <summary>
+	/// Reads the language. A write that sends nothing at all is read as a language that is missing, so it is refused like before.
+	/// </summary>
+	/// <param name="request">The command.</param>
+	/// <returns>The language, or <see langword="null"/> inside the success when none was sent next to other fields; the failure of a language that is not offered.</returns>
+	private static Result<SentLanguage> ParseLanguage(SavePreferencesCommand request)
+	{
+		var nothingElse = request.Appearance is null && request.NavigationApp is null && request.MapLayers is null;
+		if (request.Language is null && !nothingElse)
+		{
+			return new SentLanguage(null);
+		}
+
+		var parsed = AppLanguage.Parse(request.Language);
+		return parsed.IsFailure ? Result.Failure<SentLanguage>(parsed.Error) : new SentLanguage(parsed.Value);
+	}
+
+	/// <summary>
+	/// Reads a field that names a member of an enumeration, once.
+	/// </summary>
+	/// <typeparam name="TEnum">The enumeration.</typeparam>
+	/// <param name="text">The text that was sent, or <see langword="null"/> when the field was not sent.</param>
+	/// <param name="unsupported">The error of a name that is not a member.</param>
+	/// <returns>The member, or <see langword="null"/> inside the success when the field was not sent; the error otherwise.</returns>
+	private static Result<Sent<TEnum>> ParseName<TEnum>(string? text, Error unsupported)
+		where TEnum : struct, Enum
+	{
+		if (text is null)
+		{
+			return new Sent<TEnum>(null);
+		}
+
+		return TryParseName(text, out TEnum value) ? new Sent<TEnum>(value) : Result.Failure<Sent<TEnum>>(unsupported);
+	}
+
+	/// <summary>
+	/// Reads the exact name of a member of an enumeration; a number or another spelling is refused.
+	/// </summary>
+	/// <typeparam name="TEnum">The enumeration.</typeparam>
+	/// <param name="text">The text.</param>
+	/// <param name="value">The member that the text names.</param>
+	/// <returns><see langword="true"/> when the text is exactly the name of a member.</returns>
+	private static bool TryParseName<TEnum>(string text, out TEnum value)
+		where TEnum : struct, Enum
+	{
+		value = default;
+		return Array.Exists(Enum.GetNames<TEnum>(), name => string.Equals(name, text, StringComparison.Ordinal)) && Enum.TryParse(text, out value);
+	}
+
+	/// <summary>
+	/// Stages the preferences that were sent: a replacement of the stored fields, or the first preferences of the account.
 	/// </summary>
 	/// <param name="accountId">The account.</param>
-	/// <param name="language">The language to store.</param>
+	/// <param name="parsed">The values that were sent.</param>
 	/// <param name="today">The day of the write.</param>
 	/// <param name="cancellationToken">Cancels the write.</param>
 	/// <returns>A task that completes when the change is staged.</returns>
-	private async Task StageAsync(UserAccountId accountId, AppLanguage language, DateOnly today, CancellationToken cancellationToken)
+	private async Task StageAsync(UserAccountId accountId, ParsedPreferences parsed, DateOnly today, CancellationToken cancellationToken)
 	{
 		var existing = await preferences.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
+		var row = existing ?? AccountPreferences.CreateEmpty(accountId, today);
+		if (parsed.Language is not null)
+		{
+			row.ChangeLanguage(parsed.Language, today);
+		}
+
+		if (parsed.Appearance is { } appearance)
+		{
+			row.ChangeAppearance(appearance, today);
+		}
+
+		if (parsed.NavigationApp is { } navigationApp)
+		{
+			row.ChangeNavigationApp(navigationApp, today);
+		}
+
+		if (parsed.MapLayers is not null)
+		{
+			row.ChangeMapLayers(parsed.MapLayers, today);
+		}
+
 		if (existing is null)
 		{
-			await preferences.AddAsync(AccountPreferences.Create(accountId, language, today), cancellationToken).ConfigureAwait(false);
+			await preferences.AddAsync(row, cancellationToken).ConfigureAwait(false);
 			return;
 		}
 
-		existing.ChangeLanguage(language, today);
-		await preferences.UpdateAsync(existing, cancellationToken).ConfigureAwait(false);
+		await preferences.UpdateAsync(row, cancellationToken).ConfigureAwait(false);
 	}
+	#endregion
+
+	#region Nested Types
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The preference values of a write after they were read: each is <see langword="null"/> when it was not sent.
+	/// </summary>
+	/// <param name="Language">The language.</param>
+	/// <param name="Appearance">The colour scheme.</param>
+	/// <param name="NavigationApp">The navigation app.</param>
+	/// <param name="MapLayers">The map layers.</param>
+	private sealed record ParsedPreferences(AppLanguage? Language, AppearanceMode? Appearance, NavigationApp? NavigationApp, LayerSettings? MapLayers);
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : An enumeration value that was sent, or nothing when the field was not sent (a <see cref="Result"/> cannot carry
+	///              <see langword="null"/>).
+	/// </summary>
+	/// <typeparam name="TValue">The enumeration.</typeparam>
+	/// <param name="Value">The value, or <see langword="null"/> when the field was not sent.</param>
+	private sealed record Sent<TValue>(TValue? Value)
+		where TValue : struct;
+
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The language that was sent, or nothing when the field was not sent (a <see cref="Result"/> cannot carry <see langword="null"/>).
+	/// </summary>
+	/// <param name="Value">The language, or <see langword="null"/> when the field was not sent.</param>
+	private sealed record SentLanguage(AppLanguage? Value);
 	#endregion
 }

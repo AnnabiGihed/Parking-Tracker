@@ -1202,13 +1202,354 @@
         ]
       }
     },
+    "/api/v1/me/card": {
+      "get": {
+        "tags": [
+          "Card"
+        ],
+        "summary": "Get the own residents' card",
+        "description": "Returns the residents' card of the account, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when the account has no card. A stored card that cannot be decrypted answers 500 without a cause. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getCard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.Unreadable",
+                  "title": "Internal Server Error",
+                  "status": 500
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Card"
+        ],
+        "summary": "Store the own residents' card",
+        "description": "Validates and stores the card, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the card; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing card or a write that lost a race is 412 (read the card again, write again). The answer carries the new revision in the body and in the ETag header. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putCard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Request body too large",
+                  "status": 413
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Card"
+        ],
+        "summary": "Delete the own residents' card",
+        "description": "Deletes the card when it is at the revision in If-Match. Without If-Match it is 428, a malformed value is 400, a card that does not exist is 404 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteCard",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/client-config": {
       "get": {
         "tags": [
           "Client configuration"
         ],
         "summary": "Get the configuration of the phone",
-        "description": "Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version and the maximum age in seconds of each source. The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version, the maximum age in seconds of each source and accountResources, which is true because this server holds the card, places, parking session and preferences of the account (ADR-0043). The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getClientConfig",
         "responses": {
           "200": {
@@ -2439,13 +2780,1563 @@
         ]
       }
     },
+    "/api/v1/me/parking-session": {
+      "get": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "Get the own parking session",
+        "description": "Returns the parked car of the account with its decision as codes and its timer, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getParkingSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkingSessionDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.Unreadable",
+                  "title": "Internal Server Error",
+                  "status": 500
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "Store the own parking session",
+        "description": "Validates and stores the parked car, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the session; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing session or a write that lost a race is 412. After a 412 read the session again and write only when your parkedAt is newer. The decision holds codes, never a sentence. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putParkingSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkingSessionDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkingSessionDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkingSessionDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Request body too large",
+                  "status": 413
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "End the own parking session",
+        "description": "Deletes the parked car and its timer when it is at the revision in If-Match. No history is kept. Without If-Match it is 428, a malformed value is 400, a session that does not exist is 404 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteParkingSession",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/parking-session/timer": {
+      "put": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "Start the timer of the own parking session",
+        "description": "Sets the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. The timer lasts 5 to 1440 minutes and ends after the parking moment. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putParkingTimer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "Stop the timer of the own parking session",
+        "description": "Removes the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteParkingTimer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/places": {
+      "get": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Get the own saved places",
+        "description": "Returns the home, the work place and the favourites of the account, decrypted. The ETag header is the revision of the document in quotes; an account without a row has empty places at revision 0. An If-None-Match that names the current revision (or *) answers 304 without a body. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getPlaces",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.Unreadable",
+                  "title": "Internal Server Error",
+                  "status": 500
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/places/home": {
+      "put": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Set the own home",
+        "description": "Sets the home on the current places when the document is at the revision in If-Match (0 for an account without a row). Coordinates lie in the Brussels region. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putHome",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Remove the own home",
+        "description": "Removes the home from the current places when the document is at the revision in If-Match. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteHome",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/places/work": {
+      "put": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Set the own work place",
+        "description": "Sets the work place on the current places when the document is at the revision in If-Match (0 for an account without a row). Coordinates lie in the Brussels region. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putWork",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Remove the own work place",
+        "description": "Removes the work place from the current places when the document is at the revision in If-Match. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteWork",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/places/favourites": {
+      "post": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Add a favourite place",
+        "description": "Adds a favourite to the current places when the document is at the revision in If-Match (0 for an account without a row); the server creates its identifier. At most 50 favourites: more is 400 with the code Places.Favourites.TooMany. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "addFavourite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/places/favourites/{id}": {
+      "put": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Replace a favourite place",
+        "description": "Replaces one favourite on the current places when the document is at the revision in If-Match; it keeps its identifier and position. 404 for a favourite that is not there. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putFavourite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Remove a favourite place",
+        "description": "Removes one favourite from the current places when the document is at the revision in If-Match. 404 for a favourite that is not there. Without If-Match it is 428, a malformed value is 400 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteFavourite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/preferences": {
       "get": {
         "tags": [
           "Preferences"
         ],
         "summary": "Get the own preferences",
-        "description": "Returns the preferences of the account: the language (en, fr or nl), or null when the account never chose one. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Returns the preferences of the account: the language (en, fr or nl), the appearance (FollowPhone, Light or Dark), the navigation app (Waze or GoogleMaps) and the five map layer switches; each is null when the account never chose it. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "getPreferences",
         "responses": {
           "200": {
@@ -2498,7 +4389,7 @@
           "Preferences"
         ],
         "summary": "Store the own preferences",
-        "description": "Stores the language (en, fr or nl) of the account. Any other value is 400 with the code Account.Language.Unsupported. The write replaces what is stored and the last write wins. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Stores the preferences of the account field by field: a field that is sent replaces the stored value and a field that is null stays as it is. The language is en, fr or nl (Account.Language.Unsupported otherwise), the appearance FollowPhone, Light or Dark (Account.Appearance.Unsupported), the navigation app Waze or GoogleMaps (Account.NavigationApp.Unsupported); a body without any field is 400 with Account.Language.Unsupported. The last write wins. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "putPreferences",
         "requestBody": {
           "content": {
@@ -2585,7 +4476,7 @@
           "Profile"
         ],
         "summary": "Get the own profile",
-        "description": "Returns the profile document of the account (places, vehicle and residents' card), decrypted. The ETag header is the revision in quotes, for example \"3\". An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when the account has no profile yet. A stored profile that cannot be decrypted answers 500 without a cause. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Returns the profile document of the account (places, vehicle and residents' card), decrypted. The ETag header is the revision in quotes, for example \u00223\u0022. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when the account has no profile yet. A stored profile that cannot be decrypted answers 500 without a cause. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "getProfile",
         "responses": {
           "200": {
@@ -2672,7 +4563,7 @@
           "Profile"
         ],
         "summary": "Store the own profile",
-        "description": "Validates and stores the profile document, encrypted. The write must say what it is based on: If-Match with the revision in quotes (for example \"3\") to replace that revision, or If-None-Match: * to create the first profile; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing profile or a write that lost a race is 412 (read the profile again, merge, write again). The document has at most 32 KB of plain text and the body at most 40 KB (413 above), the schema version is 1, coordinates lie in the Brussels region, at most 50 favourite places. The answer carries the new revision in the body and in the ETag header. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Validates and stores the profile document, encrypted. The write must say what it is based on: If-Match with the revision in quotes (for example \u00223\u0022) to replace that revision, or If-None-Match: * to create the first profile; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing profile or a write that lost a race is 412 (read the profile again, merge, write again). The document has at most 32 KB of plain text and the body at most 40 KB (413 above), the schema version is 1, coordinates lie in the Brussels region, at most 50 favourite places. A profile that was split into the card and the places of the account (ADR-0043) cannot be written any more: 409 with the problem type profile-moved, and the app keeps the edit. The answer carries the new revision in the body and in the ETag header. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "putProfile",
         "requestBody": {
           "content": {
@@ -2734,6 +4625,22 @@
                 "example": {
                   "title": "Unauthorized",
                   "status": 401
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "Persistence.Concurrency",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The data changed while it was being saved."
                 }
               }
             }
@@ -3189,6 +5096,347 @@
           }
         }
       }
+    },
+    "/api/v1/me/vehicle": {
+      "get": {
+        "tags": [
+          "Vehicle"
+        ],
+        "summary": "Get the own vehicle",
+        "description": "Returns the vehicle of the account, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when the account has no vehicle. A stored profile that cannot be decrypted answers 500 without a cause. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getVehicle",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileVehicleSection"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.Unreadable",
+                  "title": "Internal Server Error",
+                  "status": 500
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Vehicle"
+        ],
+        "summary": "Store the own vehicle",
+        "description": "Validates and stores the vehicle, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the vehicle; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing vehicle or a write that lost a race is 412 (read the vehicle again, write again). The answer carries the new revision in the body and in the ETag header. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "putVehicle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileVehicleSection"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileVehicleSection"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileVehicleSection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Request body too large",
+                  "status": 413
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Vehicle"
+        ],
+        "summary": "Delete the own vehicle",
+        "description": "Deletes the vehicle when it is at the revision in If-Match. Without If-Match it is 428, a malformed value is 400, a vehicle that does not exist is 404 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteVehicle",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Municipality": [
+                      "The Municipality field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.NotFound",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The account has no such resource yet."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionFailed",
+                  "title": "Precondition Failed",
+                  "status": 412,
+                  "detail": "The stored resource is not the one the write is based on."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.PreconditionRequired",
+                  "title": "Precondition Required",
+                  "status": 428,
+                  "detail": "Send If-Match with the revision, or If-None-Match: * to create."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3549,6 +5797,74 @@
           ]
         }
       },
+      "CardDocument": {
+        "required": [
+          "lims",
+          "mailles",
+          "municipality",
+          "tolerances"
+        ],
+        "type": "object",
+        "properties": {
+          "municipality": {
+            "type": "string"
+          },
+          "sector": {
+            "type": "string",
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "tolerances": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mailles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "municipality": "ixelles",
+          "sector": "A",
+          "validFrom": "2026-01-01",
+          "validTo": "2026-12-31",
+          "tolerances": [],
+          "mailles": [
+            "A1"
+          ],
+          "lims": [],
+          "number": "123456",
+          "plate": null
+        }
+      },
       "ChangeScheduleRequest": {
         "required": [
           "cron",
@@ -3658,6 +5974,7 @@
       },
       "ClientConfigResponse": {
         "required": [
+          "accountResources",
           "dataSourceMode",
           "maximumAges",
           "minimumAppVersion"
@@ -3676,6 +5993,9 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "accountResources": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -3769,6 +6089,99 @@
               "rejectionCode": "Refresh.GuardRejected"
             }
           ]
+        }
+      },
+      "DecisionCodeDocument": {
+        "required": [
+          "arguments",
+          "reasonKey",
+          "verdict"
+        ],
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "type": "string"
+          },
+          "reasonKey": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonArgumentDocument"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "verdict": "Allowed",
+          "reasonKey": "PaidUntil",
+          "arguments": [
+            {
+              "kind": "Hours",
+              "value": "2"
+            }
+          ]
+        }
+      },
+      "FavouriteCreatedResponse": {
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "id": "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33",
+          "revision": 4
+        }
+      },
+      "FavouriteDocument": {
+        "required": [
+          "id",
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "addressText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "id": "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33",
+          "label": "Gym",
+          "latitude": 50.8503,
+          "longitude": 4.3517,
+          "addressText": null
         }
       },
       "FreshnessEntryResponse": {
@@ -3980,6 +6393,34 @@
           ]
         }
       },
+      "MapLayersDocument": {
+        "required": [
+          "carParks",
+          "chargers",
+          "spaces",
+          "streets",
+          "works"
+        ],
+        "type": "object",
+        "properties": {
+          "streets": {
+            "type": "boolean"
+          },
+          "spaces": {
+            "type": "boolean"
+          },
+          "works": {
+            "type": "boolean"
+          },
+          "carParks": {
+            "type": "boolean"
+          },
+          "chargers": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "MeResponse": {
         "required": [
           "accountId",
@@ -4073,7 +6514,7 @@
           "documents": [
             {
               "url": "https://www.bruxelles.be/sector-list.pdf",
-              "eTag": "\"abc\"",
+              "eTag": "\u0022abc\u0022",
               "length": 123456,
               "lastModified": "Tue, 01 Dec 2026 08:00:00 GMT",
               "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
@@ -4208,6 +6649,136 @@
           ]
         }
       },
+      "ParkingSessionDocument": {
+        "required": [
+          "latitude",
+          "longitude",
+          "parkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "parkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyMeters": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "placeLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecisionCodeDocument"
+          },
+          "timer": {
+            "$ref": "#/components/schemas/TimerDocument"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "parkedAt": "2026-12-11T10:00:00+00:00",
+          "latitude": 50.8467,
+          "longitude": 4.3525,
+          "accuracyMeters": 12.5,
+          "placeLabel": null,
+          "decision": {
+            "verdict": "Allowed",
+            "reasonKey": "PaidUntil",
+            "arguments": [
+              {
+                "kind": "Hours",
+                "value": "2"
+              }
+            ]
+          },
+          "timer": {
+            "end": "2026-12-11T12:00:00+00:00",
+            "minutes": 120
+          }
+        }
+      },
+      "PlaceDocument": {
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "addressText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "label": "Home",
+          "latitude": 50.8467,
+          "longitude": 4.3525,
+          "addressText": "Rue de la Loi 16, 1000 Bruxelles"
+        }
+      },
+      "PlacesDocument": {
+        "required": [
+          "favourites"
+        ],
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "#/components/schemas/PlaceDocument"
+          },
+          "work": {
+            "$ref": "#/components/schemas/PlaceDocument"
+          },
+          "favourites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FavouriteDocument"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "home": {
+            "label": "Home",
+            "latitude": 50.8467,
+            "longitude": 4.3525,
+            "addressText": null
+          },
+          "work": null,
+          "favourites": [
+            {
+              "id": "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33",
+              "label": "Gym",
+              "latitude": 50.8503,
+              "longitude": 4.3517,
+              "addressText": null
+            }
+          ]
+        }
+      },
       "PointResponse": {
         "required": [
           "latitude",
@@ -4232,9 +6803,32 @@
           "language": {
             "type": "string",
             "nullable": true
+          },
+          "appearance": {
+            "type": "string",
+            "nullable": true
+          },
+          "navigationApp": {
+            "type": "string",
+            "nullable": true
+          },
+          "mapLayers": {
+            "$ref": "#/components/schemas/MapLayersDocument"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "example": {
+          "language": "fr",
+          "appearance": "Dark",
+          "navigationApp": "Waze",
+          "mapLayers": {
+            "streets": true,
+            "spaces": true,
+            "works": false,
+            "carParks": true,
+            "chargers": false
+          }
+        }
       },
       "ProblemDetails": {
         "type": "object",
@@ -4576,6 +7170,26 @@
         },
         "additionalProperties": false
       },
+      "ReasonArgumentDocument": {
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "kind": "Hours",
+          "value": "2"
+        }
+      },
       "ReferenceDataAsOfResponse": {
         "required": [
           "citySectors",
@@ -4659,7 +7273,7 @@
               "sources": [
                 {
                   "url": "https://www.bruxelles.be/sites/default/files/bxl/PENTAGONE.pdf",
-                  "eTag": "\"6989b778-10cbd\"",
+                  "eTag": "\u00226989b778-10cbd\u0022",
                   "length": 68797,
                   "lastModified": "Mon, 09 Feb 2026 10:31:20 GMT",
                   "sha256": "a1ebcd91e7dcd6585a7670398a9de59f4a491021774e39ca38f3f4c95ecccbb9"
@@ -5129,6 +7743,22 @@
           ]
         }
       },
+      "ResourceRevisionResponse": {
+        "required": [
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "revision": 3
+        }
+      },
       "RunStatus": {
         "enum": [
           1,
@@ -5339,6 +7969,28 @@
         ],
         "type": "integer",
         "format": "int32"
+      },
+      "TimerDocument": {
+        "required": [
+          "end",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "end": "2026-12-11T12:00:00+00:00",
+          "minutes": 120
+        }
       },
       "ValidationProblemDetails": {
         "type": "object",
@@ -5624,10 +8276,19 @@
       "name": "Admin"
     },
     {
+      "name": "Card"
+    },
+    {
       "name": "Client configuration"
     },
     {
       "name": "Parking data"
+    },
+    {
+      "name": "Parking session"
+    },
+    {
+      "name": "Places"
     },
     {
       "name": "Preferences"
@@ -5640,6 +8301,9 @@
     },
     {
       "name": "Sessions"
+    },
+    {
+      "name": "Vehicle"
     }
   ]
 }

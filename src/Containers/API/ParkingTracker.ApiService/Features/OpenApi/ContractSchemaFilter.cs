@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
+using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.ParkingData;
@@ -64,6 +65,48 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			},
 			["card"] = null,
 			["cleared"] = new JsonObject { ["work"] = "2026-11-20T09:00:00+00:00" },
+		},
+		[typeof(PreferencesDocument)] = new JsonObject
+		{
+			["language"] = "fr",
+			["appearance"] = "Dark",
+			["navigationApp"] = "Waze",
+			["mapLayers"] = new JsonObject { ["streets"] = true, ["spaces"] = true, ["works"] = false, ["carParks"] = true, ["chargers"] = false },
+		},
+		[typeof(ResourceRevisionResponse)] = new JsonObject { ["revision"] = 3 },
+		[typeof(FavouriteCreatedResponse)] = new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["revision"] = 4 },
+		[typeof(CardDocument)] = new JsonObject
+		{
+			["municipality"] = "ixelles",
+			["sector"] = "A",
+			["validFrom"] = "2026-01-01",
+			["validTo"] = "2026-12-31",
+			["tolerances"] = new JsonArray(),
+			["mailles"] = new JsonArray("A1"),
+			["lims"] = new JsonArray(),
+			["number"] = "123456",
+			["plate"] = null,
+		},
+		[typeof(PlaceDocument)] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = "Rue de la Loi 16, 1000 Bruxelles" }, // not-user-text: example value of the OpenAPI document, English by design
+		[typeof(FavouriteDocument)] = new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["label"] = "Gym", ["latitude"] = 50.8503, ["longitude"] = 4.3517, ["addressText"] = null }, // not-user-text: example value of the OpenAPI document, English by design
+		[typeof(PlacesDocument)] = new JsonObject
+		{
+			["home"] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = null }, // not-user-text: example value of the OpenAPI document, English by design
+			["work"] = null,
+			["favourites"] = new JsonArray(new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["label"] = "Gym", ["latitude"] = 50.8503, ["longitude"] = 4.3517, ["addressText"] = null }), // not-user-text: example value of the OpenAPI document, English by design
+		},
+		[typeof(TimerDocument)] = new JsonObject { ["end"] = "2026-12-11T12:00:00+00:00", ["minutes"] = 120 },
+		[typeof(ReasonArgumentDocument)] = new JsonObject { ["kind"] = "Hours", ["value"] = "2" },
+		[typeof(DecisionCodeDocument)] = new JsonObject { ["verdict"] = "Allowed", ["reasonKey"] = "PaidUntil", ["arguments"] = new JsonArray(new JsonObject { ["kind"] = "Hours", ["value"] = "2" }) },
+		[typeof(ParkingSessionDocument)] = new JsonObject
+		{
+			["parkedAt"] = "2026-12-11T10:00:00+00:00",
+			["latitude"] = 50.8467,
+			["longitude"] = 4.3525,
+			["accuracyMeters"] = 12.5,
+			["placeLabel"] = null,
+			["decision"] = new JsonObject { ["verdict"] = "Allowed", ["reasonKey"] = "PaidUntil", ["arguments"] = new JsonArray(new JsonObject { ["kind"] = "Hours", ["value"] = "2" }) },
+			["timer"] = new JsonObject { ["end"] = "2026-12-11T12:00:00+00:00", ["minutes"] = 120 },
 		},
 		[typeof(FreshnessEntryResponse)] = FreshnessEntry("ixelles", "Zones"),
 		[typeof(FreshnessReportResponse)] = new JsonObject { ["entries"] = new JsonArray(FreshnessEntry("ixelles", "Zones"), FreshnessEntry("region", "Works")) },
