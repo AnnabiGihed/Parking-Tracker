@@ -28,6 +28,9 @@ GRANT SELECT ON TABLE
 	official_documents, area_outlines
 	TO pt_api;
 
+-- API: the reference data it serves to the phone (ADR-0043).
+GRANT SELECT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors TO pt_api;
+
 -- API: the admin endpoints (S6 PR 9): change a schedule, approve a rejected snapshot (the area publishes it) or discard one, and
 -- raise the events that the jobs host drains. Never a DELETE on the published rows or the runs, never a change to the outbox
 -- messages. The delete of a snapshot cascades to its rows as the owner of the row tables, so the API needs no right on them.
@@ -48,6 +51,11 @@ GRANT SELECT, INSERT ON TABLE source_fetches TO pt_jobs;
 -- role needs no DELETE or SELECT on the row tables.
 GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_outlines, sector_mailles,
 	zone_surfaces, reserved_spaces, address_points, official_documents TO pt_jobs;
+
+-- Jobs host, reference data (ADR-0043): the seeder copies the municipalities and the two sector sets, and the City documents
+-- check reads the addresses of the documents from the published City sectors, the one row table the jobs role may read.
+GRANT INSERT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors TO pt_jobs;
+GRANT SELECT ON TABLE reference_city_sectors TO pt_jobs;
 
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;

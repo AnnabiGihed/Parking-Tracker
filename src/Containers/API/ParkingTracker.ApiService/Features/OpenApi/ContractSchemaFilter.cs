@@ -6,6 +6,7 @@ using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Profiles;
+using ParkingTracker.Contracts.Features.ReferenceData;
 using ParkingTracker.Contracts.Features.Sessions;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -137,6 +138,23 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["documents"] = new JsonArray(new JsonObject { ["url"] = "https://www.bruxelles.be/sector-list.pdf", ["eTag"] = "\"abc\"", ["length"] = 123456, ["lastModified"] = "Tue, 01 Dec 2026 08:00:00 GMT", ["sha256"] = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }),
 			["checkedAt"] = "2026-12-02T06:00:00+00:00",
 			["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "CityDocuments")),
+		},
+		[typeof(ReferenceDataResponse)] = new JsonObject
+		{
+			["municipalities"] = new JsonArray(new JsonObject { ["id"] = "auderghem", ["name"] = "Auderghem", ["nameNl"] = "Oudergem", ["mu"] = "AUDERGHEM", ["kind"] = "Mailles", ["prefixes"] = new JsonArray("AUDR", "OUDR"), ["lims"] = new JsonArray("LIM_AUD_WABO"), ["noteKey"] = null }), // not-user-text: example value of the OpenAPI document, English by design
+			["citySectors"] = new JsonArray(new JsonObject
+			{
+				["id"] = "pentagone",
+				["name"] = "Pentagone",
+				["nameNl"] = "Vijfhoek",
+				["municipality"] = "bruxelles",
+				["area"] = null,
+				["sources"] = new JsonArray(new JsonObject { ["url"] = "https://www.bruxelles.be/sites/default/files/bxl/PENTAGONE.pdf", ["eTag"] = "\"6989b778-10cbd\"", ["length"] = 68797, ["lastModified"] = "Mon, 09 Feb 2026 10:31:20 GMT", ["sha256"] = "a1ebcd91e7dcd6585a7670398a9de59f4a491021774e39ca38f3f4c95ecccbb9" }),
+				["streets"] = new JsonArray(new JsonObject { ["frenchName"] = "Avenue de la Toison d'Or", ["dutchName"] = "Gulden Vlieslaan", ["odd"] = "hors", ["even"] = "46-50", ["postcode"] = null }), // not-user-text: example value of the OpenAPI document, English by design
+				["tolerances"] = new JsonArray(),
+			}),
+			["toleranceSectors"] = new JsonArray(),
+			["asOf"] = new JsonObject { ["municipalities"] = "2026-12-11T03:00:00+00:00", ["citySectors"] = "2026-12-11T03:00:00+00:00", ["toleranceSectors"] = "2026-12-11T03:00:00+00:00" },
 		},
 		[typeof(AdminScheduleResponse)] = ScheduleExample(),
 		[typeof(AdminAreaResponse)] = AreaExample(),

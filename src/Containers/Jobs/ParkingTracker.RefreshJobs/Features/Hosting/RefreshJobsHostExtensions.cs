@@ -144,6 +144,8 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddUpstreamClients();
 		_ = services.AddSingleton<UpstreamHostGate>();
 		_ = services.AddSingleton<UpstreamPageReader>();
+		_ = services.AddSingleton<ReferenceDataSeeder>();
+		_ = services.AddSingleton<CityDocumentSources>();
 		_ = services.AddSingleton<SourceDownloads>();
 		_ = services.AddSingleton<DeadManPinger>();
 		_ = services.AddSingleton<RefreshPipeline>();

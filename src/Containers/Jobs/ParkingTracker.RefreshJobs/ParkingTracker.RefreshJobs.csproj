@@ -5,11 +5,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The City documents the check fingerprints are the ones of the phone's own list: one file, linked, never copied. -->
-    <EmbeddedResource Include="..\..\..\Infrastructure\ParkingTracker.Infrastructure\Data\city-sectors.json" LogicalName="ParkingTracker.RefreshJobs.Data.city-sectors.json" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Defaults\ParkingTracker.ServiceDefaults\ParkingTracker.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />

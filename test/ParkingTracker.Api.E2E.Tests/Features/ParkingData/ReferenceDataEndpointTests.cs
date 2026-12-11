@@ -1,0 +1,224 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using ParkingTracker.Api.E2E.Tests.Features.Authentication;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Testing.PostgreSql;
+
+namespace ParkingTracker.Api.E2E.Tests.Features.ParkingData;
+
+/// <summary>
+/// Author      : Gihed Annabi
+/// Date        : 12-2026
+/// Purpose     : End-to-end tests of <c>GET /api/v1/reference-data</c> (ADR-0043) on the real host and a real PostGIS server: the three sets
+///              in one body with <c>asOf</c> per source, the strong entity tag, the 304 for a matching tag, <c>private, no-cache</c>,
+///              the 401 without a token, and the 503 only when a set was never published, never because of age.
+/// </summary>
+[Collection(PostgisServerGroup.Name)]
+public sealed class ReferenceDataEndpointTests
+{
+	#region Constants
+	/// <summary>
+	/// The route under test.
+	/// </summary>
+	private const string Route = "/api/v1/reference-data";
+
+	/// <summary>
+	/// The account that signs in.
+	/// </summary>
+	private const string Subject = "google-subject-reference";
+	#endregion
+
+	#region Fields
+	/// <summary>
+	/// The shared server.
+	/// </summary>
+	private readonly PostgisServer server;
+	#endregion
+
+	#region Constructors
+	/// <summary>
+	/// Initializes a new instance of the <see cref="ReferenceDataEndpointTests"/> class.
+	/// </summary>
+	/// <param name="server">The shared server.</param>
+	public ReferenceDataEndpointTests(PostgisServer server)
+	{
+		this.server = server;
+	}
+	#endregion
+
+	#region Tests
+	/// <summary>
+	/// Verifies that the endpoint is for signed-in accounts only.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithoutAccessToken_ShouldAnswer401()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+
+		var response = await GetAsync(harness, null, null);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+		response.Headers.ETag.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that nothing published is the 503 with the stale problem type, and that the answer is never stored.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithNothingPublished_ShouldAnswer503Stale()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		var device = await harness.SignInAsync(Subject);
+
+		var response = await GetAsync(harness, device.AccessToken, null);
+
+		response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+		using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		problem.RootElement.GetProperty("type").GetString().Should().Be("parking-data-stale");
+		response.Headers.CacheControl?.NoStore.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies the body, the strong entity tag and <c>private, no-cache</c> of a published answer, and that a published set stays
+	/// answerable however old it is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithThePublishedSets_ShouldAnswerThreeSetsWithAsOfAndAStrongTag()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		var published = DateTimeOffset.UtcNow.AddDays(-400);
+		await PublishAllAsync(seeder, published);
+
+		var response = await GetAsync(harness, device.AccessToken, null);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		response.Headers.ETag.Should().NotBeNull();
+		response.Headers.ETag.IsWeak.Should().BeFalse();
+		response.Headers.ETag.Tag.Should().MatchRegex("^\"[0-9a-f]{32}\"$");
+		response.Headers.CacheControl!.Private.Should().BeTrue();
+		response.Headers.CacheControl.NoCache.Should().BeTrue();
+		response.Headers.CacheControl.MaxAge.Should().BeNull();
+		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		body.RootElement.GetProperty("municipalities").EnumerateArray().Should().ContainSingle().Which.GetProperty("id").GetString().Should().Be("ixelles");
+		body.RootElement.GetProperty("citySectors").EnumerateArray().Should().ContainSingle().Which.GetProperty("id").GetString().Should().Be("louise");
+		body.RootElement.GetProperty("toleranceSectors").EnumerateArray().Should().ContainSingle();
+		var asOf = body.RootElement.GetProperty("asOf");
+		foreach (var source in new[] { "municipalities", "citySectors", "toleranceSectors" })
+		{
+			asOf.GetProperty(source).GetDateTimeOffset().Should().BeCloseTo(published, TimeSpan.FromSeconds(1), source);
+		}
+	}
+
+	/// <summary>
+	/// Verifies that the entity tag of the answer gives a 304 without a body, and that a set published again changes the tag.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithTheTagOfTheAnswer_ShouldAnswer304UntilASetIsPublishedAgain()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await PublishAllAsync(seeder, DateTimeOffset.UtcNow.AddHours(-1));
+		var first = await GetAsync(harness, device.AccessToken, null);
+		var tag = first.Headers.ETag!.ToString();
+
+		var revalidated = await GetAsync(harness, device.AccessToken, tag);
+		await PublishCitySectorsAsync(seeder, DateTimeOffset.UtcNow, "louise-edited");
+		var afterChange = await GetAsync(harness, device.AccessToken, tag);
+
+		revalidated.StatusCode.Should().Be(HttpStatusCode.NotModified);
+		revalidated.Headers.ETag!.ToString().Should().Be(tag);
+		revalidated.Headers.CacheControl!.NoCache.Should().BeTrue();
+		(await revalidated.Content.ReadAsStringAsync()).Should().BeEmpty();
+		afterChange.StatusCode.Should().Be(HttpStatusCode.OK);
+		afterChange.Headers.ETag!.ToString().Should().NotBe(tag);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Publishes the three sets on the region.
+	/// </summary>
+	/// <param name="seeder">The seeder.</param>
+	/// <param name="verifiedAt">When they were verified.</param>
+	/// <returns>A task that completes when the sets are published.</returns>
+	private static async Task PublishAllAsync(ParkingDataSeeder seeder, DateTimeOffset verifiedAt)
+	{
+		var municipality = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, ["IXEL"], [], null);
+		await seeder.PublishAsync(AreaCode.RegionValue, SourceKind.Municipalities, verifiedAt, (stager, id) => stager.StageMunicipalitiesAsync(id, Stream(municipality))).ConfigureAwait(false);
+		await PublishCitySectorsAsync(seeder, verifiedAt, "louise").ConfigureAwait(false);
+		await seeder.PublishAsync(AreaCode.RegionValue, SourceKind.ToleranceSectors, verifiedAt, (stager, id) => stager.StageToleranceSectorsAsync(id, Stream(Sector("louise")))).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Publishes a City sectors set of one sector on the region.
+	/// </summary>
+	/// <param name="seeder">The seeder.</param>
+	/// <param name="verifiedAt">When it was verified.</param>
+	/// <param name="name">The name of the sector, which makes the content differ.</param>
+	/// <returns>A task that completes when the set is published.</returns>
+	private static Task PublishCitySectorsAsync(ParkingDataSeeder seeder, DateTimeOffset verifiedAt, string name)
+	{
+		return seeder.PublishAsync(AreaCode.RegionValue, SourceKind.CitySectors, verifiedAt, (stager, id) => stager.StageCitySectorsAsync(id, Stream(Sector("louise") with { Name = name })));
+	}
+
+	/// <summary>
+	/// Builds a sector with one street and one document.
+	/// </summary>
+	/// <param name="id">The identifier.</param>
+	/// <returns>The sector.</returns>
+	private static SectorDefinition Sector(string id)
+	{
+		return new SectorDefinition(id, "Louise", "Louiza", "bruxelles", null, [new SourceFingerprint("https://example.test/louise.pdf", null, 10, null, new string('a', 64))], [new SectorStreet("Avenue Louise", "Louizalaan", string.Empty, "2-10", null, true)], []);
+	}
+
+	/// <summary>
+	/// Streams the items, as an upstream would.
+	/// </summary>
+	/// <typeparam name="T">The item type.</typeparam>
+	/// <param name="items">The items.</param>
+	/// <returns>The stream.</returns>
+	private static async IAsyncEnumerable<T> Stream<T>(params T[] items)
+	{
+		foreach (var item in items)
+		{
+			await Task.Yield();
+			yield return item;
+		}
+	}
+
+	/// <summary>
+	/// Reads the reference data.
+	/// </summary>
+	/// <param name="harness">The signed-in host.</param>
+	/// <param name="accessToken">The access token; <see langword="null"/> for none.</param>
+	/// <param name="ifNoneMatch">The raw If-None-Match value; <see langword="null"/> for none.</param>
+	/// <returns>The answer.</returns>
+	private static async Task<HttpResponseMessage> GetAsync(SignInHarness harness, string? accessToken, string? ifNoneMatch)
+	{
+		using var request = new HttpRequestMessage(HttpMethod.Get, Route);
+		if (accessToken is not null)
+		{
+			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+		}
+
+		if (ifNoneMatch is not null)
+		{
+			_ = request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
+		}
+
+		return await harness.Client.SendAsync(request).ConfigureAwait(false);
+	}
+	#endregion
+}

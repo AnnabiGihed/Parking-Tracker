@@ -144,6 +144,17 @@ const waitFor = async (expr, ms = 60000, each = null, everyMs = 2000) => {
   }
   return null;
 };
+// Seeds the dummy session again until it holds. A server call that was made with the dummy token can still be refused seconds later and
+// end the session again (a 401 that a refresh cannot fix), so the main screen must stay for `holdMs` before the test goes on.
+const reseedSession = async (holdMs = 15000) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await evaluate('ptTest.seedSession().then(() => true)');
+    if (!(await waitFor('!!document.querySelector(\'.hero-title\')', 60000))) continue;
+    const ended = await waitFor('!!document.querySelector(\'#signInScreen\')', holdMs);
+    if (!ended) return true;
+  }
+  return false;
+};
 // What the main screen holds (tracking, last fix and its age, headline, busy), for the detail of a failed check.
 const screenState = async () => { try { return JSON.stringify(await evaluate('ptTest.screenState()')); } catch (e) { return `screenState failed: ${e.message}`; } };
 const blazorErrorUiHidden = `(() => { const e = document.querySelector('#blazor-error-ui'); return !!e && getComputedStyle(e).display === 'none'; })()`;
@@ -398,28 +409,24 @@ async function main() {
   check('The Places tab title is Dutch', report.dutchPlacesTitle === 'Je plaatsen', report.dutchPlacesTitle);
   const dutchLayersName = await evaluate(`document.querySelector('#layersBtn')?.getAttribute('aria-label') ?? null`);
   check('The map layers button is named in Dutch', dutchLayersName === 'Kaartlagen', dutchLayersName);
-  // The residents' card form (Account tab, Residents' card row) carries the Dutch title of its scan button; the Here tab is restored.
-  const scanTitle = async () => {
-    await evaluate(`document.querySelector('#tabAccount')?.click(); true`);
-    await sleep(1500);
-    await evaluate(`document.querySelector('#menuCard')?.click(); true`);
-    await sleep(1500);
-    const title = await evaluate(`document.querySelector('#scanBtn b')?.innerText ?? null`);
-    await evaluate(`document.querySelector('#tabHere')?.click(); true`);
-    return title;
-  };
-  report.dutchScanTitle = await scanTitle();
+  // The Account tab and the residents' card form (ADR-0044, step 6). Opening Account asks the server about the account, which refuses the dummy
+  // session and ends it within seconds, so the texts are read inside the page as soon as they appear, and a session is seeded again afterwards.
+  // The Account heading is "Account" in Dutch as well, so the check reads the Dutch titles of its rows.
+  const accountTexts = await evaluate(`(async () => {
+    const until = async (selector) => { for (let i = 0; i < 60 && !document.querySelector(selector); i++) await new Promise((r) => setTimeout(r, 50)); return document.querySelector(selector); };
+    document.querySelector('#tabAccount')?.click();
+    await until('#menuPrivacy');
+    const rows = ['#menuNotifications', '#menuNavigation', '#menuPrivacy'].map((id) => document.querySelector(id + ' .row-title')?.innerText ?? null).join(' | ');
+    document.querySelector('#menuCard')?.click();
+    const scan = (await until('#scanBtn b'))?.innerText ?? null;
+    document.querySelector('#tabHere')?.click();
+    return { rows, scan };
+  })()`);
+  report.dutchScanTitle = accountTexts?.scan ?? null;
+  report.dutchAccountRows = accountTexts?.rows ?? null;
   check('The card form scan button is Dutch', report.dutchScanTitle === 'Scan mijn kaart', report.dutchScanTitle);
-  // The Account tab (ADR-0044, step 6): its heading is "Account" in Dutch as well, so the check reads the Dutch titles of its rows; the Here tab is restored.
-  const accountRowTitles = async () => {
-    await evaluate(`document.querySelector('#tabAccount')?.click(); true`);
-    await sleep(1500);
-    const titles = await evaluate(`(() => ['#menuNotifications', '#menuNavigation', '#menuPrivacy'].map((id) => document.querySelector(id + ' .row-title')?.innerText ?? null).join(' | '))()`);
-    await evaluate(`document.querySelector('#tabHere')?.click(); true`);
-    return titles;
-  };
-  report.dutchAccountRows = await accountRowTitles();
   check('The Account tab rows are Dutch', report.dutchAccountRows === 'Meldingen | Navigatie-app | Privacy en gegevens', report.dutchAccountRows);
+  check('The session holds after the language test', await reseedSession());
   screenshot('language-nl');
   // A start without a network still reads the kept language: the process is stopped, airplane mode is on, and the app is started again.
   tryAdb(['shell', 'am', 'force-stop', PKG]);
@@ -442,13 +449,18 @@ async function main() {
   check('The notification channels carry their English names again', !!englishChannel, englishChannel || 'channel name not found in dumpsys notification');
 
   stepTo('update required');
+  // The network came back after airplane mode and the language changed, so the app settled with the server, which may have refused the dummy
+  // session and ended it a few seconds later. A session is seeded again whatever happened, so the reopened app shows its main screen.
+  check('The session holds before the update screen test', await reseedSession());
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '99.0.0' }).then(() => true)`);
   const updateScreen = await waitFor(`!!document.querySelector('#updateRequiredScreen #updateRequiredButton') && !document.querySelector('.hero-title')`, 30000);
   check('A minimum version above the app shows the update screen', !!updateScreen);
   screenshot('update-required');
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
-  const reopened = await waitFor('!!document.querySelector(\'.hero-title\')', 30000);
-  check('The app opens again when the minimum is no longer above it', !!reopened, reopened ? undefined : await evaluate(pageNow).catch((e) => `page unreadable: ${e.message}`));
+  // The check is about the update gate: once it lifts, the app shows its main screen, or the sign-in screen when a call made after the
+  // language steps reached the server, which refuses the dummy session and so ends it (a real session would be accepted).
+  const reopened = await waitFor(`!document.querySelector('#updateRequiredScreen') && (document.querySelector('.hero-title') ? 'main screen' : document.querySelector('#signInScreen') ? 'sign-in screen' : '')`, 30000);
+  check('The app opens again when the minimum is no longer above it', !!reopened, reopened || await evaluate(pageNow).catch((e) => `page unreadable: ${e.message}`));
   if (!reopened) screenshot('update-reopen');
 
   stepTo('sign out');

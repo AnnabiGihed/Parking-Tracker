@@ -2806,6 +2806,80 @@
         ]
       }
     },
+    "/api/v1/reference-data": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "Get the reference data",
+        "description": "Returns the municipalities, the residents' sectors of the City of Brussels and the sectors that carry tolerance agreements in one answer, with the moment each list was published (asOf). Reference data does not go stale: no age makes it 503, and the answer says how old it is. It is 503 with the problem type parking-data-stale only when a list was never published. The strong ETag is the hash of the published snapshots and changes only when a list is published again; the answer is private, no-cache, so send If-None-Match to revalidate (304 with no body). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getReferenceData",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceDataResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/sessions/current": {
       "delete": {
         "tags": [
@@ -4502,6 +4576,292 @@
         },
         "additionalProperties": false
       },
+      "ReferenceDataAsOfResponse": {
+        "required": [
+          "citySectors",
+          "municipalities",
+          "toleranceSectors"
+        ],
+        "type": "object",
+        "properties": {
+          "municipalities": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "citySectors": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "toleranceSectors": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceDataResponse": {
+        "required": [
+          "asOf",
+          "citySectors",
+          "municipalities",
+          "toleranceSectors"
+        ],
+        "type": "object",
+        "properties": {
+          "municipalities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceMunicipalityResponse"
+            }
+          },
+          "citySectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceSectorResponse"
+            }
+          },
+          "toleranceSectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceSectorResponse"
+            }
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/ReferenceDataAsOfResponse"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "municipalities": [
+            {
+              "id": "auderghem",
+              "name": "Auderghem",
+              "nameNl": "Oudergem",
+              "mu": "AUDERGHEM",
+              "kind": "Mailles",
+              "prefixes": [
+                "AUDR",
+                "OUDR"
+              ],
+              "lims": [
+                "LIM_AUD_WABO"
+              ],
+              "noteKey": null
+            }
+          ],
+          "citySectors": [
+            {
+              "id": "pentagone",
+              "name": "Pentagone",
+              "nameNl": "Vijfhoek",
+              "municipality": "bruxelles",
+              "area": null,
+              "sources": [
+                {
+                  "url": "https://www.bruxelles.be/sites/default/files/bxl/PENTAGONE.pdf",
+                  "eTag": "\"6989b778-10cbd\"",
+                  "length": 68797,
+                  "lastModified": "Mon, 09 Feb 2026 10:31:20 GMT",
+                  "sha256": "a1ebcd91e7dcd6585a7670398a9de59f4a491021774e39ca38f3f4c95ecccbb9"
+                }
+              ],
+              "streets": [
+                {
+                  "frenchName": "Avenue de la Toison d'Or",
+                  "dutchName": "Gulden Vlieslaan",
+                  "odd": "hors",
+                  "even": "46-50",
+                  "postcode": null
+                }
+              ],
+              "tolerances": []
+            }
+          ],
+          "toleranceSectors": [],
+          "asOf": {
+            "municipalities": "2026-12-11T03:00:00+00:00",
+            "citySectors": "2026-12-11T03:00:00+00:00",
+            "toleranceSectors": "2026-12-11T03:00:00+00:00"
+          }
+        }
+      },
+      "ReferenceMunicipalityResponse": {
+        "required": [
+          "id",
+          "kind",
+          "lims",
+          "mu",
+          "name",
+          "nameNl",
+          "prefixes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameNl": {
+            "type": "string"
+          },
+          "mu": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lims": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "noteKey": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceSectorAreaResponse": {
+        "required": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": "object",
+        "properties": {
+          "south": {
+            "type": "number",
+            "format": "double"
+          },
+          "west": {
+            "type": "number",
+            "format": "double"
+          },
+          "north": {
+            "type": "number",
+            "format": "double"
+          },
+          "east": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceSectorResponse": {
+        "required": [
+          "id",
+          "name",
+          "nameNl",
+          "sources",
+          "streets",
+          "tolerances"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameNl": {
+            "type": "string"
+          },
+          "municipality": {
+            "type": "string",
+            "nullable": true
+          },
+          "area": {
+            "$ref": "#/components/schemas/ReferenceSectorAreaResponse"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficialDocumentResponse"
+            }
+          },
+          "streets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceStreetResponse"
+            }
+          },
+          "tolerances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceToleranceResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceStreetResponse": {
+        "required": [
+          "dutchName",
+          "even",
+          "frenchName",
+          "odd"
+        ],
+        "type": "object",
+        "properties": {
+          "frenchName": {
+            "type": "string"
+          },
+          "dutchName": {
+            "type": "string"
+          },
+          "odd": {
+            "type": "string"
+          },
+          "even": {
+            "type": "string"
+          },
+          "postcode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceToleranceResponse": {
+        "required": [
+          "code",
+          "commune",
+          "label",
+          "streets"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "commune": {
+            "type": "string"
+          },
+          "streets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceStreetResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "RefreshJob": {
         "enum": [
           1,
@@ -4972,7 +5332,10 @@
           7,
           8,
           9,
-          10
+          10,
+          11,
+          12,
+          13
         ],
         "type": "integer",
         "format": "int32"
@@ -5271,6 +5634,9 @@
     },
     {
       "name": "Profile"
+    },
+    {
+      "name": "Reference data"
     },
     {
       "name": "Sessions"

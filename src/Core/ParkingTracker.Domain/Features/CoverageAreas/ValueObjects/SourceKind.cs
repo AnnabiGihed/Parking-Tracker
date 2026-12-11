@@ -59,4 +59,19 @@ public enum SourceKind
 	/// The outlines of the municipalities, which tell what areas a bounding box touches.
 	/// </summary>
 	AreaOutlines = 10,
+
+	/// <summary>
+	/// The municipalities of the region and how the resident card works in each (reference data, ADR-0043).
+	/// </summary>
+	Municipalities = 11,
+
+	/// <summary>
+	/// The sectors of the City of Brussels with their streets and the fingerprints of their documents (reference data, ADR-0043).
+	/// </summary>
+	CitySectors = 12,
+
+	/// <summary>
+	/// The sectors that carry tolerance agreements with neighbouring municipalities (reference data, ADR-0043).
+	/// </summary>
+	ToleranceSectors = 13,
 }

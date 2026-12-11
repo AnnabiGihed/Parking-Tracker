@@ -33,6 +33,7 @@ public sealed class PublicationTransactionsTests
 	private static readonly string[] RowTables =
 	[
 		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
+		"reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors",
 	];
 	#endregion
 

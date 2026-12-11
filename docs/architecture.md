@@ -159,9 +159,9 @@ Python tools emit C#, and (c) adds a new hosting need and a new failure mode.
 
 | Before (deleted at cut-over, see tag `v1.0.11`) | After | Written by |
 | --- | --- | --- |
-| `city-sectors.js` | `src/Infrastructure/ParkingTracker.Infrastructure/Data/city-sectors.json` | `tools/build_city_sectors.py` (same `--check` mode) |
-| `sectors.js` | `.../Data/tolerance-sectors.json` | by hand, checked by `tools/verify_sectors.py` |
-| `municipalities.js` | `.../Data/municipalities.json` | by hand |
+| `city-sectors.js` | `src/Infrastructure/ParkingTracker.Persistence.EntityFrameworkCore/Seeding/city-sectors.json` | `tools/build_city_sectors.py` (same `--check` mode) |
+| `sectors.js` | `.../Persistence.EntityFrameworkCore/Seeding/tolerance-sectors.json` | by hand, checked by `tools/verify_sectors.py` |
+| `municipalities.js` | `.../Persistence.EntityFrameworkCore/Seeding/municipalities.json` | by hand |
 
 The JSON keeps today's shapes (`[fr, nl, odd, even, postcode]` rows, `sources` with url, etag, length, lastModified,
 sha256). A `ReferenceDataProvider` loads them once as embedded resources; tests check that every file loads, that each

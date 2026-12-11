@@ -181,9 +181,9 @@ python tools/build_city_sectors.py --check
 They download the official City of Brussels PDFs (needs network and `pdftotext`, which comes with Git for Windows) and
 compare every street and number range with `tolerance-sectors.json` and `city-sectors.json`. `verify_sectors.py` prints
 `ALL MATCH ✓` when everything is identical, and tells you which document fingerprints to put in
-`src/Infrastructure/ParkingTracker.Infrastructure/Data/tolerance-sectors.json` when the City publishes a new version.
-To add another sector, copy the `louise` block in that file, fill in the streets and set `area` to a box that
-contains them all.
+`src/Infrastructure/ParkingTracker.Persistence.EntityFrameworkCore/Seeding/tolerance-sectors.json` when the
+City publishes a new version. To add another sector, copy the `louise` block in that file, fill in the streets
+and set `area` to a box that contains them all.
 
 ## Signing key
 

@@ -17,7 +17,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210135846_AddAccountPreferences";
+    public override string LastMigrationId => "20261211093015_AddReferenceData";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -536,6 +536,102 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("charging_points");
             });
 
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectorRow", b =>
+            {
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer");
+
+                b.Property<decimal?>("East")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Municipality")
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NameNl")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<decimal?>("North")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("SectorId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Sources")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<decimal?>("South")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Streets")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Tolerances")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<decimal?>("West")
+                    .HasColumnType("numeric");
+
+                b.HasKey("SnapshotId", "Ordinal");
+
+                b.ToTable("reference_city_sectors");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.MunicipalityRow", b =>
+            {
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Lims")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Mu")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("MunicipalityId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NameNl")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NoteKey")
+                    .HasColumnType("text");
+
+                b.Property<string>("Prefixes")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("SnapshotId", "Ordinal");
+
+                b.ToTable("reference_municipalities");
+            });
+
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocumentRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
@@ -672,6 +768,58 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gist");
 
                 b.ToTable("sector_mailles");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectorRow", b =>
+            {
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer");
+
+                b.Property<decimal?>("East")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Municipality")
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NameNl")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<decimal?>("North")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("SectorId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Sources")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<decimal?>("South")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Streets")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Tolerances")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<decimal?>("West")
+                    .HasColumnType("numeric");
+
+                b.HasKey("SnapshotId", "Ordinal");
+
+                b.ToTable("reference_tolerance_sectors");
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItemRow", b =>
@@ -1081,6 +1229,24 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectorRow", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("SnapshotId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.MunicipalityRow", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("SnapshotId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocumentRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
@@ -1109,6 +1275,15 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailleRow", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("SnapshotId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectorRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()

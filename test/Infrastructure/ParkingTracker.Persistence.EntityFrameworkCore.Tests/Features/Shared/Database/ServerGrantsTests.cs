@@ -31,6 +31,7 @@ public sealed class ServerGrantsTests
 	[
 		"refresh_runs", "source_fetches",
 		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
+		"reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors",
 	];
 
 	/// <summary>
@@ -74,6 +75,9 @@ public sealed class ServerGrantsTests
 		["reserved_spaces"] = "INSERT",
 		["address_points"] = "INSERT",
 		["official_documents"] = "INSERT",
+		["reference_municipalities"] = "INSERT",
+		["reference_city_sectors"] = "INSERT,SELECT",
+		["reference_tolerance_sectors"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};

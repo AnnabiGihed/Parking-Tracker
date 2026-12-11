@@ -197,7 +197,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <returns>The same handler.</returns>
 	public RecordedUpstreamHandler WithDocuments()
 	{
-		foreach (var url in CityDocumentSources.Urls)
+		foreach (var url in TodaysCityDocuments.Urls)
 		{
 			_ = Document(FileOf(new Uri(url)), "%PDF-1.7 original");
 		}

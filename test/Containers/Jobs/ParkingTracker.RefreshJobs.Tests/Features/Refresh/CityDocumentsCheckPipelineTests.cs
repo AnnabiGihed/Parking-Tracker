@@ -64,7 +64,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		(await host.CountAsync(PublishedCount)).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(10);
 		(await host.CountAsync("SELECT count(DISTINCT \"Url\") FROM official_documents WHERE \"ETag\" LIKE '\"tag-%' AND \"LastModified\" IS NOT NULL AND length(\"Sha256\") = 64 AND \"Length\" = 17")).Should().Be(10);
-		upstream.Requested.Select(address => address.AbsoluteUri).Should().Equal(CityDocumentSources.Urls.Select(url => new Uri(url).AbsoluteUri));
+		upstream.Requested.Select(address => address.AbsoluteUri).Should().Equal(TodaysCityDocuments.Urls.Select(url => new Uri(url).AbsoluteUri));
 	}
 
 	/// <summary>
@@ -80,7 +80,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		var second = await host.RunCityDocumentsAsync();
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(1);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(10);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(1);
 		(await host.OutboxAsync("OfficialListChanged")).Should().Be(0);
@@ -96,12 +96,12 @@ public sealed class CityDocumentsCheckPipelineTests
 		var upstream = new RecordedUpstreamHandler().WithDocuments();
 		await using var host = await PipelineHost.StartAsync(server, upstream);
 		_ = await host.RunCityDocumentsAsync();
-		_ = upstream.Document(new Uri(CityDocumentSources.Urls[0]).Segments[^1], "%PDF-1.7 revised by the City");
+		_ = upstream.Document(new Uri(TodaysCityDocuments.Urls[0]).Segments[^1], "%PDF-1.7 revised by the City");
 
 		var second = await host.RunCityDocumentsAsync();
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(2);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(2);
 		(await host.CountAsync("SELECT count(DISTINCT \"Sha256\") FROM official_documents")).Should().Be(2);
 		(await host.OutboxAsync("OfficialListChanged")).Should().Be(1);
 	}
@@ -118,7 +118,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		var upstream = new RecordedUpstreamHandler().WithDocuments();
 		await using var host = await PipelineHost.StartAsync(server, upstream);
 		_ = await host.RunCityDocumentsAsync();
-		_ = upstream.Document(new Uri(CityDocumentSources.Urls[3]).Segments[^1], "<html>Page not found</html>");
+		_ = upstream.Document(new Uri(TodaysCityDocuments.Urls[3]).Segments[^1], "<html>Page not found</html>");
 
 		var second = await host.RunCityDocumentsAsync();
 
@@ -136,7 +136,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		var upstream = new RecordedUpstreamHandler().WithDocuments();
 		await using var host = await PipelineHost.StartAsync(server, upstream);
 		_ = await host.RunCityDocumentsAsync();
-		_ = upstream.Document(new Uri(CityDocumentSources.Urls[2]).Segments[^1], "%PDF-1.7 " + new string('x', 1_048_576));
+		_ = upstream.Document(new Uri(TodaysCityDocuments.Urls[2]).Segments[^1], "%PDF-1.7 " + new string('x', 1_048_576));
 
 		var second = await host.RunCityDocumentsAsync();
 
@@ -162,7 +162,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		var upstream = new RecordedUpstreamHandler().WithDocuments();
 		await using var host = await PipelineHost.StartAsync(server, upstream);
 		_ = await host.RunCityDocumentsAsync();
-		_ = upstream.DocumentStatus(new Uri(CityDocumentSources.Urls[^1]).Segments[^1], status);
+		_ = upstream.DocumentStatus(new Uri(TodaysCityDocuments.Urls[^1]).Segments[^1], status);
 
 		var second = await host.RunCityDocumentsAsync();
 
@@ -179,7 +179,7 @@ public sealed class CityDocumentsCheckPipelineTests
 	[Fact]
 	public async Task Run_WhenADocumentIsMissingOnTheFirstRun_ShouldPublishNothing()
 	{
-		var upstream = new RecordedUpstreamHandler().WithDocuments().DocumentStatus(new Uri(CityDocumentSources.Urls[5]).Segments[^1], HttpStatusCode.NotFound);
+		var upstream = new RecordedUpstreamHandler().WithDocuments().DocumentStatus(new Uri(TodaysCityDocuments.Urls[5]).Segments[^1], HttpStatusCode.NotFound);
 		await using var host = await PipelineHost.StartAsync(server, upstream);
 
 		var result = await host.RunCityDocumentsAsync();
@@ -192,13 +192,34 @@ public sealed class CityDocumentsCheckPipelineTests
 
 	#region Wiring Tests
 	/// <summary>
-	/// Verifies that the City documents of the City of Brussels are listed once each, in order, from the phone's reference file.
+	/// Verifies that the document list the check reads from the seeded City sectors is today's list: the same ten documents, once each,
+	/// in address order.
 	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public void Urls_ShouldListTheTenDistinctDocumentsInOrder()
+	public async Task ReadUrlsAsync_FromTheSeededCitySectors_ShouldBeTodaysTenDocumentsInOrder()
 	{
-		CityDocumentSources.Urls.Should().HaveCount(10).And.OnlyHaveUniqueItems().And.BeInAscendingOrder(StringComparer.Ordinal);
-		CityDocumentSources.Urls.Should().OnlyContain(url => url.StartsWith("https://www.bruxelles.be/", StringComparison.Ordinal) && url.EndsWith(".pdf", StringComparison.Ordinal));
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler());
+
+		var urls = await host.Services.GetRequiredService<CityDocumentSources>().ReadUrlsAsync(CancellationToken.None);
+
+		urls.Should().Equal(TodaysCityDocuments.Urls);
+		urls.Should().OnlyHaveUniqueItems().And.BeInAscendingOrder(StringComparer.Ordinal);
+	}
+
+	/// <summary>
+	/// Verifies that the check refuses to run, instead of checking no document, when the City sectors are not published.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadUrlsAsync_WithoutPublishedCitySectors_ShouldThrow()
+	{
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler());
+		await host.Harness.ExecuteAsync("DELETE FROM published_datasets WHERE \"Source\" = 'CitySectors'");
+
+		var read = () => host.Services.GetRequiredService<CityDocumentSources>().ReadUrlsAsync(CancellationToken.None);
+
+		_ = await read.Should().ThrowAsync<InvalidOperationException>();
 	}
 
 	/// <summary>
@@ -222,10 +243,10 @@ public sealed class CityDocumentsCheckPipelineTests
 		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler());
 		var downloads = host.Services.GetRequiredService<SourceDownloads>();
 
-		var region = () => downloads.Create("region", SourceKind.CityDocuments);
+		var region = () => downloads.CreateAsync("region", SourceKind.CityDocuments, CancellationToken.None);
 
-		region.Should().Throw<ArgumentOutOfRangeException>();
-		downloads.Create("bruxelles", SourceKind.CityDocuments).Source.Should().Be(SourceKind.CityDocuments);
+		_ = await region.Should().ThrowAsync<ArgumentOutOfRangeException>();
+		(await downloads.CreateAsync("bruxelles", SourceKind.CityDocuments, CancellationToken.None)).Source.Should().Be(SourceKind.CityDocuments);
 	}
 	#endregion
 
@@ -238,7 +259,7 @@ public sealed class CityDocumentsCheckPipelineTests
 	private static async Task AssertPreviousDatasetKeptAsync(PipelineHost host)
 	{
 		(await host.CountAsync(PublishedCount).ConfigureAwait(false)).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots").ConfigureAwait(false)).Should().Be(1);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')").ConfigureAwait(false)).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM official_documents").ConfigureAwait(false)).Should().Be(10);
 		(await host.CountAsync("SELECT count(DISTINCT \"Sha256\") FROM official_documents").ConfigureAwait(false)).Should().Be(1);
 		(await host.OutboxAsync("OfficialListChanged").ConfigureAwait(false)).Should().Be(0);

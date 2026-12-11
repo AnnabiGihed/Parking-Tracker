@@ -51,11 +51,11 @@ public sealed class MunicipalityRefreshPipelineTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Status.Should().Be(RunStatus.Succeeded);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" IN ('Zones', 'Spaces', 'AddressPoints')")).Should().Be(3);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM zone_surfaces")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM reserved_spaces")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM address_points")).Should().Be(3);
-		(await host.OutboxAsync("DatasetPublished")).Should().Be(3);
+		(await host.OutboxAsync("DatasetPublished")).Should().Be(3 + 3, "three datasets of the area and the three reference sets the start seeded");
 	}
 
 	/// <summary>
@@ -91,7 +91,7 @@ public sealed class MunicipalityRefreshPipelineTests
 		var result = await host.RunBruxellesAsync();
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(2);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'Spaces'")).Should().Be(0);
 		(await host.CountAsync("SELECT count(*) FROM zone_surfaces")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM address_points")).Should().Be(3);
@@ -108,13 +108,13 @@ public sealed class MunicipalityRefreshPipelineTests
 		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler());
 		var downloads = host.Services.GetRequiredService<SourceDownloads>();
 
-		var regionWithZones = () => downloads.Create("region", SourceKind.Zones);
-		var cityWithRules = () => downloads.Create("bruxelles", SourceKind.Rules);
-		var unknownArea = () => downloads.Create("atlantis", SourceKind.Zones);
+		var regionWithZones = () => downloads.CreateAsync("region", SourceKind.Zones, CancellationToken.None);
+		var cityWithRules = () => downloads.CreateAsync("bruxelles", SourceKind.Rules, CancellationToken.None);
+		var unknownArea = () => downloads.CreateAsync("atlantis", SourceKind.Zones, CancellationToken.None);
 
-		regionWithZones.Should().Throw<ArgumentOutOfRangeException>();
-		cityWithRules.Should().Throw<ArgumentOutOfRangeException>();
-		unknownArea.Should().Throw<ArgumentOutOfRangeException>();
+		_ = await regionWithZones.Should().ThrowAsync<ArgumentOutOfRangeException>();
+		_ = await cityWithRules.Should().ThrowAsync<ArgumentOutOfRangeException>();
+		_ = await unknownArea.Should().ThrowAsync<ArgumentOutOfRangeException>();
 	}
 	#endregion
 }

@@ -902,7 +902,7 @@ parity tests touch is renamed or reshaped.
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | every 6 h | 7 h | `OfficialListStatus.Unverified`; City answers stop, as today |
-| City street lists, tolerance lists, municipalities | Embedded JSON in the app (as today); served with a version from stage S11 | on change (Python tools) | n/a | n/a |
+| City street lists, tolerance lists, municipalities (ADR-0043, step 2) | API, region: the sources `Municipalities`, `CitySectors` and `ToleranceSectors`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when a source was never published |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
@@ -1069,7 +1069,12 @@ LIMIT 2`, SELECT on the published-data tables and
 SELECT and INSERT on `shadow.comparisons` (migration `AddShadowComparisons`), nothing else. Since pull request 7
 `pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
 and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into `parking_rules`,
-`works`, `car_parks`, `charging_points` and `area_outlines`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION
+`works`, `car_parks`, `charging_points` and `area_outlines`. The reference data tables (`reference_municipalities`,
+`reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043) are read by `pt_api` and
+`pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors`, because the City
+documents check reads its list of documents there. Each row table has a deferrable snapshot key like the others; the
+nested lists (documents, streets, tolerance agreements, prefixes) are `jsonb` columns of their row. `pt_jobs` owns the
+empty `hangfire` schema, has `CONNECTION
 LIMIT 10`, and no `CREATE` right on the database or
 on `public`.
 
@@ -1084,7 +1089,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | Method and route | Who | Answer |
 | --- | --- | --- |
 | `GET /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` (token bucket per account) | the decrypted profile document with a strong `ETag` = revision in quotes (`"3"`) and `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match` (weak tags, lists and `*` accepted); `404` when there is none; `500` without a cause when the stored profile cannot be decrypted |
-| `PUT /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` | body: the profile document (32 KB of plain text at most, 40 KB of body: `413` above); `If-Match` with the revision in quotes, or `If-None-Match: *` to create; `428` without either, `400` for a malformed or contradictory header or an invalid document, `412` on a stale revision, on a create over an existing profile or on a lost race (two concurrent creates give one `200` and one `412`); `200` with the new `ETag` and the body `{"revision": n}` |
+| `PUT /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` | body: the profile document (32 KB of plain text at most, 40 KB of body: `413` above); `If-Match` with the revision in quotes, or `If-None-Match: *` to create; `428` without either, `400` for a malformed or contradictory header or an invalid document, `412` on a stale revision, on a create over an existing profile or on a lost race (two concurrent creates give one `200` and one `412`); `200` with the new `ETag` and the body `{"revision": n}`; `409` with the problem type `profile-moved` once the profile has been split into the account resources ([ADR-0043](adr/0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md), accepted): the old app keeps the edit and shows "Not saved"; `GET` then composes the document from the new rows |
 | `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists |
 | `PUT /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": "fr"}`; `204`; any other language is `400` with the problem type `Account.Language.Unsupported`; the last write wins (one field, no revision); erased with the account |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
@@ -1093,7 +1098,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
-| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges}`: the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version, and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization` |
+| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `accountResources` is `true` once the server holds the account resources of ADR-0043 (the new app starts its move and uses its API stores only when it sees it); the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version, and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization` |
 | `GET /zones?bbox=` | signed-in user | street surfaces and `freshness`; `503` `parking-data-stale` |
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
@@ -1102,6 +1107,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /works?bbox=&at=` | signed-in user | roadworks and events active at `at` |
 | `GET /car-parks?bbox=`, `GET /charging-points?bbox=` | signed-in user | map markers and `asOf` |
 | `GET /official-lists/status` | signed-in user | City document status (Ok, Changed, Unverified) and checked at |
+| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, asOf}`: the 19 municipalities and the sectors of the City and of the tolerance agreements as the phone reads them today, with `asOf` (when each source was published). Strong `ETag` = hash of the three snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when a source was never published, never because of age |
 | `GET /freshness` | signed-in user | every area by source |
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
@@ -1303,11 +1309,14 @@ As built in S6 pull request 8c (the City documents check):
 - **Job.** `check:city-documents` runs the `CityDocuments` schedule of `bruxelles` (every 6 hours at :20 by default, in
   Brussels time) through the same pipeline as the other jobs: one source, `CityDocuments`, fresh for 7 hours. It is
   retried twice, after 5 and 15 minutes, and only on a transient failure; one run at a time.
-- **What it reads.** The ten distinct PDF addresses of `city-sectors.json`, in address order. The jobs project links
-  the phone's own file as an embedded resource (one file, no copy), so the phone and the server check the same
-  documents. Each document is one GET through the shared upstream client, with the 2-per-host gate, the 30 s limit of a
-  document and the `MaxResponseBytes` limit enforced while the body is read. The fingerprint logic (SHA-256, size and
-  the `%PDF` signature) lives in the shared `DocumentFingerprint` of the Upstream project (ADR-0034); the phone's
+- **What it reads.** The ten distinct PDF addresses of the published `CitySectors` source (the table
+  `reference_city_sectors`, ADR-0043), in address order. The jobs host seeds that source at its start from
+  `city-sectors.json` in `Persistence.EntityFrameworkCore/Seeding/` when it has none (the seed never overwrites a
+  published source and records no run), and the check fails with a clear message when none is published. The phone
+  still embeds the same file until the phone step of ADR-0043, so the phone and the server check the same documents.
+  Each document is one GET through the shared upstream client, with the 2-per-host gate, the 30 s limit of a document
+  and the `MaxResponseBytes` limit enforced while the body is read. The fingerprint logic (SHA-256, size and the `%PDF`
+  signature) lives in the shared `DocumentFingerprint` of the Upstream project (ADR-0034); the phone's
   document client calls the same code.
 - **What it publishes.** Ten `SourceFingerprint` rows (`Url`, `ETag`, `Length`, `LastModified`, `Sha256`; the headers
   of the GET) in `official_documents`, under the area `bruxelles`, read by `GET /official-documents`. An unchanged
@@ -1353,6 +1362,20 @@ sequenceDiagram
 ```
 
 ### 5.8 Mobile local database
+
+> **Retirement (ADR-0043, accepted).** One release replaces this database with account resources on the server. On
+> start-up, inside the gate (about 15 s, then in the background), and only when the signed-in account hash equals
+> `device_owner`, the phone uploads the dirty card, places and vehicle sections with `If-Match`, re-reads and
+> de-duplicates the favourites (label and coordinates, about 1 m), and writes the parking session and timer with
+> `If-None-Match: *` (the newer `parkedAt` wins on `412`). Only when every write answered `2xx` with an `ETag` and a
+> read-back matches does it store `pt.accountMove = <ownerHash>:moved` in `Preferences`. A separate idempotent step,
+> run only when the marker hash equals the current owner, then deletes the database and journal files, `pt.dbKey`,
+> `pt.card`, `pt.car`, `pt.timer`, the migration markers and the Capacitor storage, and writes `:deleted`. Transient
+> failures (network, `5xx`, `429`, `404` from an old server, key unavailable) retry and never delete; `400` and `413`
+> get three tries, then "Saved data not moved, retry", and the database stays. A phone bound to another account
+> uploads nothing and keeps its data until "Remove from this phone" or the bound account signs in. The code of this
+> section (`Persistence.Device`, sync, merge) is removed by a follow-up pull request, once the app versions the server
+> records show no account on a build that has it.
 
 - One `SQLiteAsyncConnection` (sqlite-net-pcl, ADR-0026) on the SQLite file `parkingtracker.db` in the app's private
   data directory. `DeviceDatabaseInitializer` brings the schema up to date inside the existing start-up gate, after
@@ -1601,9 +1624,12 @@ sequenceDiagram
 | Refresh token rejected (`401` from `POST /sessions/refresh`) | Sign-in screen; local data kept |
 | City documents changed or unverified | City answers stop, as today |
 
-The mode starts at `Upstream` in the first release with sign-in, moves to `ApiWithUpstreamFallback` for the owner
-only, then for everyone once the licence question Q1 is answered. There are no offline answers from cached data
-(decided by default, 10.2).
+The mode starts at `Upstream` in the first release with sign-in and moves to `ApiWithUpstreamFallback` for the owner
+only. With ADR-0043 (accepted) the licence question Q1 is answered and `DataSourceMode` and `OwnerDataSourceMode` are
+both `Api` for everyone. The upstream fallback code stays in the app, dormant, behind `dataSourceMode` as a
+configuration kill switch, and leaves with the reader-code follow-up. While `Api` is set, a VPS outage gives CAN'T
+VERIFY for everyone; the phone tells "Server unavailable" (the API answered with a failure) apart from "No
+connection". There are no offline answers from cached data (decided by default, 10.2).
 
 How the phone applies this (S9, pull request 2):
 

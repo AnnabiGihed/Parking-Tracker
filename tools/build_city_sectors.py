@@ -1,6 +1,6 @@
 """Build city-sectors.json from the City of Brussels official sector PDFs (one per sector).
 
-Usage:  python tools/build_city_sectors.py          # writes the JSON that ParkingTracker.Infrastructure embeds
+Usage:  python tools/build_city_sectors.py          # writes the JSON that ParkingTracker.Persistence.EntityFrameworkCore embeds
         python tools/build_city_sectors.py --check  # exit 1 if the JSON differs from the PDFs
 
 Needs:  pdftotext (Git for Windows / poppler / xpdf) on the PATH.
@@ -20,7 +20,7 @@ import tempfile
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_JSON = os.path.join(ROOT, "src", "Infrastructure", "ParkingTracker.Infrastructure", "Data", "city-sectors.json")
+OUT_JSON = os.path.join(ROOT, "src", "Infrastructure", "ParkingTracker.Persistence.EntityFrameworkCore", "Seeding", "city-sectors.json")
 BASE = "https://www.bruxelles.be/sites/default/files/bxl/"
 SECTORS = [  # id, name FR, name NL, PDF file (street list) — from bruxelles.be/ou-stationner-avec-sa-carte-de-stationnement
     ("pentagone", "Pentagone", "Vijfhoek", "PENTAGONE.pdf"),

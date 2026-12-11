@@ -42,6 +42,12 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	/// and the mailles, whose codes cross the borders of the municipalities.
 	/// </summary>
 	private static readonly SourceKind[] RegionDailySources = [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles];
+
+	/// <summary>
+	/// The reference data the region publishes outside any refresh job: seeded once, then changed by a reviewed seed version or a
+	/// job of its own (ADR-0043). No daily run requires them, so a run never waits for them and the freshness reports skip them.
+	/// </summary>
+	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.CitySectors, SourceKind.ToleranceSectors];
 	#endregion
 
 	#region Fields
@@ -311,7 +317,7 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	{
 		ArgumentNullException.ThrowIfNull(snapshotId);
 		ArgumentNullException.ThrowIfNull(contentHash);
-		if (!Jobs.SelectMany(SourcesOfJob).Contains(source))
+		if (!IsServed(source))
 		{
 			return Result.Failure(CoverageAreaErrors.SourceNotServed(source, Kind));
 		}
@@ -372,6 +378,16 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 			RefreshJob.CityDocuments => [SourceKind.CityDocuments],
 			_ => Kind == AreaKind.Region ? RegionDailySources : MunicipalityDailySources,
 		};
+	}
+
+	/// <summary>
+	/// Determines whether the area publishes a source: through one of its jobs, or, for the region, as reference data.
+	/// </summary>
+	/// <param name="source">The source.</param>
+	/// <returns><see langword="true"/> when the area may be offered a dataset of the source.</returns>
+	private bool IsServed(SourceKind source)
+	{
+		return Jobs.SelectMany(SourcesOfJob).Contains(source) || (Kind == AreaKind.Region && RegionReferenceSources.Contains(source));
 	}
 
 	/// <summary>

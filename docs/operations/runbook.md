@@ -293,7 +293,8 @@ next run.
 ### The City documents check
 
 `check:city-documents` (every 6 hours at :20, Brussels time) downloads the ten official PDF documents of the City of
-Brussels listed in `city-sectors.json` and publishes their fingerprints (address, `ETag`, size, `Last-Modified` and
+Brussels listed in the published City sectors (the table `reference_city_sectors`, seeded from `city-sectors.json` at the
+jobs host's start) and publishes their fingerprints (address, `ETag`, size, `Last-Modified` and
 SHA-256) as the `CityDocuments` source of `bruxelles`; `GET /official-documents` reads them. The data is stale after 7
 hours. A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
 dataset and raises the official-list event. The first run after the release is the next one on the schedule. Check it
@@ -307,7 +308,9 @@ To read a failure, look at the run line (`docker compose logs jobs | grep "CityD
 of the source: `City.Unavailable` or `City.Timeout` is retried twice (after 5 and 15 minutes); `City.Refused` (the
 address answers 404 or 403, so the City moved or removed a document) and `City.BadResponse` (the address answers a page
 that is not a PDF) are not retried. Both leave the previous dataset published until it goes stale, so open the address
-in a browser and, if the document really moved, update `city-sectors.json` with `tools/build_city_sectors.py`. The
+in a browser and, if the document really moved, update `Seeding/city-sectors.json` of the persistence project with
+`tools/build_city_sectors.py`. The seed does not replace a source that is already published, and the versioned seed
+that does is not built yet, so a change of the file needs that step first. The
 check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the
 refresh"); it has no alert yet.
 

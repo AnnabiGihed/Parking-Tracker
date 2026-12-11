@@ -12,6 +12,7 @@ using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
@@ -155,6 +156,24 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 			null,
 			row => new SourceFingerprint(row.Url, row.ETag, row.Length, row.LastModified, row.Sha256),
 			cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<PublishedRows<Municipality>> ReadMunicipalitiesAsync(DataQuery query, CancellationToken cancellationToken = default)
+	{
+		return ReadAsync<MunicipalityRow, Municipality>(SourceKind.Municipalities, query, null, ReferenceRowJson.ToMunicipality, cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<PublishedRows<SectorDefinition>> ReadCitySectorsAsync(DataQuery query, CancellationToken cancellationToken = default)
+	{
+		return ReadAsync<CitySectorRow, SectorDefinition>(SourceKind.CitySectors, query, null, ReferenceRowJson.ToSector, cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<PublishedRows<SectorDefinition>> ReadToleranceSectorsAsync(DataQuery query, CancellationToken cancellationToken = default)
+	{
+		return ReadAsync<ToleranceSectorRow, SectorDefinition>(SourceKind.ToleranceSectors, query, null, ReferenceRowJson.ToSector, cancellationToken);
 	}
 
 	/// <inheritdoc />

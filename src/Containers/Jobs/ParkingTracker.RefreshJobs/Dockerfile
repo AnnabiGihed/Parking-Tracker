@@ -29,8 +29,6 @@ COPY src/Core/ParkingTracker.Domain/ src/Core/ParkingTracker.Domain/
 COPY src/Core/ParkingTracker.Backend.Application/ src/Core/ParkingTracker.Backend.Application/
 COPY src/Core/ParkingTracker.Contracts/ src/Core/ParkingTracker.Contracts/
 COPY src/Infrastructure/ParkingTracker.Infrastructure.Upstream/ src/Infrastructure/ParkingTracker.Infrastructure.Upstream/
-# The City documents the check fingerprints are listed in the phone's reference file, linked into the jobs assembly.
-COPY src/Infrastructure/ParkingTracker.Infrastructure/Data/city-sectors.json src/Infrastructure/ParkingTracker.Infrastructure/Data/city-sectors.json
 RUN dotnet publish src/Containers/Jobs/ParkingTracker.RefreshJobs/ParkingTracker.RefreshJobs.csproj \
     --no-restore -c Release -o /app/publish -p:UseAppHost=false
 

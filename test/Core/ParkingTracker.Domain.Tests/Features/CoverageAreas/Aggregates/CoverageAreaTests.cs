@@ -241,6 +241,40 @@ public sealed class CoverageAreaTests
 	}
 
 	/// <summary>
+	/// Verifies that the region serves the three reference data sources without a job, for the seed of ADR-0043.
+	/// </summary>
+	/// <param name="source">The reference source.</param>
+	[Theory]
+	[InlineData(SourceKind.Municipalities)]
+	[InlineData(SourceKind.CitySectors)]
+	[InlineData(SourceKind.ToleranceSectors)]
+	public void PublishDataset_ReferenceSourceOnTheRegion_ShouldPublish(SourceKind source)
+	{
+		var area = CoverageArea.Create(AreaCode.Region, AreaKind.Region).Value;
+
+		var result = area.PublishDataset(source, DatasetSnapshotId.New(), 10, Hash('a'), PublicationGuard.Default, Night);
+
+		result.Value.Should().Be(PublicationOutcome.Published);
+	}
+
+	/// <summary>
+	/// Verifies that a municipality refuses the reference data sources: they belong to the region only.
+	/// </summary>
+	/// <param name="source">The reference source.</param>
+	[Theory]
+	[InlineData(SourceKind.Municipalities)]
+	[InlineData(SourceKind.CitySectors)]
+	[InlineData(SourceKind.ToleranceSectors)]
+	public void PublishDataset_ReferenceSourceOnAMunicipality_ShouldFail(SourceKind source)
+	{
+		var area = Municipality("ixelles");
+
+		var result = area.PublishDataset(source, DatasetSnapshotId.New(), 10, Hash('a'), PublicationGuard.Default, Night);
+
+		result.Error.Should().Be(CoverageAreaErrors.SourceNotServed(source, AreaKind.Municipality));
+	}
+
+	/// <summary>
 	/// Verifies that a verification earlier than the recorded one is refused as a conflict, published or unchanged.
 	/// </summary>
 	/// <param name="sameContent">Whether the late snapshot has the published content.</param>

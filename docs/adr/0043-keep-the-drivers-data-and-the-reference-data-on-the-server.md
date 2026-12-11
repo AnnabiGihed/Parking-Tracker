@@ -1,6 +1,6 @@
 # ADR-0043: Keep the driver's data and the reference data on the server, and run the phone without a database
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Deciders: Gihed Annabi
 - Supersedes: ADR-0024, ADR-0026 and ADR-0032, on acceptance
@@ -37,8 +37,11 @@ Forces:
   server already holds the first three, encrypted with `profile_key` (ADR-0032); the parked position is new.
 - **Every merge ships** (server deploy and APK release); old app versions stay in use until `minimumAppVersion` is
   raised, so each step must leave production consistent with the previous app.
-- **Licence question Q1** is still open: until the upstream licences allow redistribution, API-served parking data
-  does not reach the public (architecture v2, S10). Removing the upstream path from the phone depends on it.
+- **Licence question Q1** is answered (2026-12-11): the API may serve the upstream data, so `Api` can be the mode for
+  everyone.
+- **One release.** All delivery steps 2 to 12 ship in one pull request and one merge, which deploys the server and
+  releases the APK. The server goes first, and the release must stay consistent with its own rollback to the previous
+  API.
 - **The parity-tested decision engine** (20 recorded scenarios) runs on the phone over ports; only adapters change.
 - One owner, few users, one VPS without an SLA.
 
@@ -68,11 +71,21 @@ carries `account_id` (foreign key, cascade delete), `revision` (concurrency toke
 - Account deletion deletes every row in the transaction that deletes the account; the erasure re-apply after a restore
   covers the new tables. The privacy notice names the parked position, its purpose and retention before the phone
   release that uploads it.
-- **From the profile document.** The first access to `/me/card` or `/me/places` of an account that still has an
-  `account_profiles` row splits it, in one transaction, into the card and places rows and marks the profile as moved
-  (the vehicle already moves through ADR-0042). From then on `GET /me/profile` composes its document from the new
-  rows, so an old app sees the server's truth, and `PUT /me/profile` ignores the moved sections and answers `200`, so
-  an old app loses its edits until `minimumAppVersion` is raised (the trade-off accepted in ADR-0042).
+- **From the profile document.** Two paths split an `account_profiles` row, in one transaction, into the card and
+  places rows (the vehicle already moves through ADR-0042) and mark the profile as moved:
+  - an idempotent job in the jobs host, about one hour after a healthy jobs gate (the eager split);
+  - the first access to `/me/card` or `/me/places` of an unmoved account (the lazy split).
+
+  The split stores the revision it moved. When a higher revision appears later (an old app wrote before the phone
+  moved), the next split run splits again. The encrypted payload of a moved profile is kept for 30 days, then emptied
+  by the daily clean-up. From the split on, `GET /me/profile` composes its document from the new rows, so an old app
+  sees the server's truth. `PUT /me/profile` on a moved profile answers `409` with the problem type `profile-moved`;
+  the old app keeps the edit dirty and shows "Not saved", so nothing is lost silently (this replaces the silent `200`
+  accepted in ADR-0042 for the vehicle).
+- **Capability flag.** `GET /client-config` gains `accountResources: true`. The new APK starts the move and uses its
+  API stores only when it sees the flag; without it (a rollback to the previous API) it moves and deletes nothing.
+- **App version per account.** The server records the app version of each account from a request header. The owner
+  uses it to decide when the follow-up pull request of section 7 can remove the reader code.
 
 ### 2. Reference data as published data
 
@@ -98,16 +111,19 @@ carries `account_id` (foreign key, cascade delete), `revision` (concurrency toke
 
 ### 3. One data path: the API
 
-- `Api` becomes the only data source mode once Q1 is answered yes. The upstream clients, the mode-switching ports, the
-  fallback pipeline behavior and the `dataSourceMode` handling leave the phone. They move to
+- `Api` is the data source mode for everyone: `DataSourceMode` and `OwnerDataSourceMode` are both set to `Api`. The
+  upstream fallback code stays in this APK, dormant, behind `dataSourceMode` as a configuration kill switch, and leaves
+  the phone with the reader-code follow-up of section 7. The upstream clients stay in
   `ParkingTracker.Infrastructure.Upstream` for the shadow comparison (ADR-0037) as long as it runs.
+- The phone tells "Server unavailable" (the API answered with a failure, `5xx`, `429`, `503`) apart from "No
+  connection" (no network). Both are CAN'T VERIFY.
 - The honesty rules of ADR-0024 that concern the API stay and are restated here so that ADR-0024 can be superseded:
   every non-success outcome of an API call (12 s timeout, connection or TLS failure, a `401` that a refresh does not
   fix, `429`, `5xx`, `503` `parking-data-stale`, an unparseable body, a `verifiedAt` older than the maximum age by the
   phone's clock) is a failed source, `ParkingApi.Unavailable` or `ParkingApi.Stale`, never FREE and never an earlier
   answer. Network errors never sign the user out.
-- `GET /client-config` keeps answering `dataSourceMode` (always `Api`) until `minimumAppVersion` excludes the apps that
-  read it.
+- `GET /client-config` keeps answering `dataSourceMode` (`Api`) and the new `accountResources` field. Old apps read the
+  mode and so also use the API; the field is the capability marker of section 1.
 
 ### 4. What the phone keeps
 
@@ -115,10 +131,11 @@ carries `account_id` (foreign key, cascade delete), `revision` (concurrency toke
 | --- | --- | --- |
 | Android keystore (`SecureStorage`) | `pt.session` (access and refresh tokens) | Sign-in must survive a restart; not application data |
 | Android `AlarmManager` | The scheduled timer reminders | Held by Android, not by the app |
-| `Preferences` | `pt.alertsEnabled`, `pt.permissionSnooze`, `pt.welcomeSeen`, and the language mirror of ADR-0044 | Device state: the boot receiver must know offline whether to start the watcher; the permission state belongs to this phone. **Needs the owner's agreement (question 2)** |
+| `Preferences` | `pt.alertsEnabled`, `pt.permissionSnooze`, `pt.welcomeSeen`, the language mirror of ADR-0044 and `pt.accountMove` (`<ownerHash>:moved`, then `<ownerHash>:deleted`) | Device state: the boot receiver must know offline whether to start the watcher; the permission state belongs to this phone; the marker records the move of section 6 (accepted by the owner, question 2) |
 | Memory, for the life of the process | The reference data set, the card, the places, the parking session, the vehicle, the preferences, the client configuration, and at most one pending session write | See section 5 |
 
-Nothing else is written to disk. The client-configuration cache in `Preferences` (`PreferencesClientConfigCache`) is
+Nothing else is written to disk, apart from the old data until section 6 deletes it. The client-configuration
+cache in `Preferences` (`PreferencesClientConfigCache`) is
 removed: an offline start uses the built-in defaults until the API answers.
 
 ### 5. Offline behaviour
@@ -132,35 +149,63 @@ removed: an offline start uses the built-in defaults until the API answers.
 | The watcher detects a stop without network | Detection runs on the phone as before. The decision is CAN'T VERIFY "No connection"; the phone posts one notification "Parked at HH:MM. No connection: can't check this spot yet", keeps the session as the single pending write in memory and, when the network returns while the process lives (the foreground service keeps it alive while alerts are on), writes the session and decides again. If the car is still parked and less than 15 minutes have passed, it updates the same notification silently with the answer; otherwise it updates nothing, so the network coming back never makes noise (R2) |
 | Timer started or ended without network | The alarm is scheduled or cancelled on the phone at once, so the reminder works offline; the session write is the pending write (latest wins) |
 | "I left" or "You drove away" without network | Alarms cancelled at once; the pending write becomes the delete |
-| Phone restarts | The boot receiver starts the watcher service when alerts are on; the service reads `/me/parking-session` and schedules the reminders. Without network it waits for the network callback. With alerts off, the reminders come back when the app is next opened. **A reminder due before either happens is lost (question 3)** |
+| Phone restarts | The boot receiver starts the watcher service when alerts are on; the service reads `/me/parking-session` and schedules the reminders. Without network it waits for the network callback. With alerts off, the reminders come back when the app is next opened. A reminder due before either happens is lost (accepted, question 3) |
 | The process dies with a pending write | The write is lost; the next open shows the server's state. Accepted: no disk queue under R1 (question 3) |
 | Another phone changed the session meanwhile | The pending `PUT` gets `412`; the phone re-reads and writes only when its `parkedAt` is newer |
 
 ### 6. Moving the data of current users
 
-- **Release A** (the phone on API stores) runs `MoveDeviceDataToAccount` once, after sign-in, only when the device
-  owner hash equals the signed-in account (the binding of ADR-0032): one last profile sync with the existing merge
-  rules (it uploads unsynced card and places changes), then the parking session and its timer with
-  `If-None-Match: *` (on `412` the newer `parkedAt` wins), then the marker `pt.accountMove` in `Preferences`. A failure
-  keeps the database and retries at the next start, at most three times. Data that cannot be decrypted (a lost key)
-  is not moved; the user enters the card again, as today. A phone bound to another account uploads nothing.
-- **Release B** (after `minimumAppVersion` reached release A) deletes, at start, `parkingtracker.db` and its journal
-  files, `pt.dbKey`, the old `pt.card`, `pt.car`, `pt.timer` and migration markers, and the Capacitor WebView storage
-  left by v1.0.x (ADR-0008 kept it untouched; R1 now removes it). A phone that jumps from before release A straight to
-  release B loses data that was never synced; the user enters it again.
+**On the server (first, in the same deploy).** The migrator adds only additive tables and grants; the API starts and
+passes its health gate; then `ReferenceDataSeeder` runs. `GET /reference-data` answers `503` until it has seeded, and
+the phone shows CAN'T VERIFY meanwhile. Nothing is dropped or deleted in this deploy, so a rollback to the previous API
+still works.
 
-### 7. Order of removal
+**On the phone, the move.** It runs inside the start-up gate, bounded to about 15 s, and continues in the background
+after that. It runs only when `accountResources` is seen and the signed-in account hash equals `device_owner`. It reads
+the database, `pt.card`, `pt.car`, `pt.timer` and the Capacitor storage, then:
 
-1. Server resources and reference data are added; nothing on the phone changes.
-2. Release A switches the phone's ports (`ISettingsStore` card, car and timer, `IPlacesStore`, `IVehicleStore`,
-   `IReferenceData`) to API stores and stops the profile sync; the database is only read by the move.
-3. `minimumAppVersion` is raised to release A once it is published.
-4. Release B deletes the database and keys and removes `ParkingTracker.Persistence.Device`, its test projects,
-   the schema steps, `FieldCipher`, the device key store and probe, `ProfileSyncService` and its trigger, the device
-   owner binding, `LegacyDataMigration`, `SettingsToDatabaseMigration`, sqlite-net-pcl, and the database entries of
-   the backup rules.
-5. The server removes `/me/profile` and drops `account_profiles` once no unmoved profile is left.
-6. After Q1: `Api` for everyone, then the upstream path leaves the phone (section 3).
+- uploads the card, places and vehicle sections that are dirty, each with `If-Match`;
+- re-reads the favourites and removes duplicates by label and coordinates (about 1 m) before it adds the missing ones;
+- writes the parking session and its timer with `If-None-Match: *`; on `412` the newer `parkedAt` wins;
+- counts as successful only when every write answered `2xx` with an `ETag` and a read-back `GET` matches; then it
+  writes the `Preferences` value `pt.accountMove = <ownerHash>:moved`.
+
+**On the phone, the deletion.** A separate, idempotent start-up step, run only when the marker hash equals the current
+owner: it deletes `parkingtracker.db` and its journal files, `pt.dbKey`, the old keys (`pt.card`, `pt.car`, `pt.timer`
+and the migration markers) and the Capacitor WebView storage left by v1.0.x (ADR-0008 kept it; R1 now removes it), then
+writes `:deleted`.
+
+**Failures.**
+
+- Transient failures (network, `5xx`, `429`, `404` from an old server, key unavailable) retry at start, resume and
+  network return, and never delete anything.
+- Permanent failures (`400`, `413`) get three tries, then the phone shows "Saved data not moved, retry", keeps the
+  database and logs the cause.
+- A lost key moves only the readable fields; the user enters the rest again, as today.
+- A phone bound to another account uploads nothing and keeps its database until the user chooses "Remove from this
+  phone" or the bound account signs in.
+
+### 7. One release and its follow-ups
+
+One pull request carries delivery steps 2 to 12. Its merge deploys the server first, then releases the APK.
+
+1. **Server first.** Section 6 describes the order; the APK release waits for a successful deploy (a workflow change,
+   step 13). Until that change exists, the owner merges outside the deploy window 02:30 to 05:00; the capability flag
+   of section 1 is the safety net, because an APK that meets a server without it moves and deletes nothing.
+2. **Dated minimum.** `minimumAppVersion` is not raised at deploy. The configuration holds `MinimumAppVersion` (latest
+   plus one) and `MinimumAppVersionEffectiveOn` (merge plus 7 days); the validator accepts the pair. The owner checks
+   that the release exists before that date.
+3. **Follow-up pull request A (reader code).** When the recorded app versions show that no account still runs a build
+   with the reader, it removes `Persistence.Device`, its test projects, sqlite-net-pcl, the schema steps,
+   `FieldCipher`, the device key store and probe, `ProfileSyncService` and its trigger, the device owner binding,
+   `LegacyDataMigration`, `SettingsToDatabaseMigration`, the upstream fallback code and the database entries of the
+   backup rules, and adds the test that the Release APK contains no sqlite-net assembly. Data deletion therefore ships
+   now (step 8); code removal is this follow-up.
+4. **Follow-up pull request B (profile).** It drops `account_profiles` and removes `/me/profile`. Its migration refuses
+   to run while any row is unmoved or still holds a payload.
+
+**Risks.** While `Api` is set for everyone, a VPS outage gives CAN'T VERIFY for everyone, because the dormant fallback
+is off. The owner merges only after the shadow check of 2026-12-18 passes.
 
 ### 8. Superseded decisions
 
@@ -180,7 +225,7 @@ removed: an offline start uses the built-in defaults until the API answers.
   the same data at once.
 - Every embedded data file leaves the solution; reference data changes without an app release.
 - About 2.8 MB and the cold-start cost of the database leave the APK; the start-up gate loses three migration steps.
-- One data path (the API) to test instead of two once Q1 allows it.
+- One data path (the API) to test instead of two; the dormant fallback leaves with follow-up A.
 - The parked position on the server prepares T9 and T10 (state model, availability), which need it there.
 
 ### Negative
@@ -192,9 +237,12 @@ removed: an offline start uses the built-in defaults until the API answers.
 - The server now holds the parked position of identified users; a full server compromise exposes it (the encryption
   protects only against a database-only leak, as in ADR-0032).
 - More endpoints, tables, cipher purposes and erasure paths to test and back up.
-- Old app versions lose card and places edits between the server release and the raised `minimumAppVersion`.
+- Old apps' edits of the card and places are refused visibly (`409`, "Not saved") after the split, until they
+  update; the dated minimum gives them 7 days.
 - Rebuilding the City sectors in C# duplicates `tools/build_city_sectors.py` until the Python tool is retired.
-- Removing the upstream fallback means a VPS outage is CAN'T VERIFY everywhere; it is blocked until Q1 is answered.
+- No upstream fallback is active while `Api` is set: a VPS outage is CAN'T VERIFY everywhere. Setting
+  `dataSourceMode` back is the kill switch, until follow-up A removes the code.
+- The old data stays on a phone that is bound to another account, or whose move keeps failing, until the user acts.
 
 ## Alternatives considered
 
@@ -213,33 +261,34 @@ removed: an offline start uses the built-in defaults until the API answers.
 
 ## Delivery steps
 
-Each step is one pull request that leaves production consistent; phone steps include an emulator run on the owner's
-PC (ADR-0027).
+Steps 2 to 13 ship in one pull request and one merge; the server deploys first and the APK is released by the same
+merge. The two follow-ups are separate pull requests. Phone steps include an emulator run on the owner's PC (ADR-0027).
 
 | # | Step | Tests |
 | --- | --- | --- |
 | 1 | Design: this ADR, architecture v2 sections 5.5, 5.8 and 5.9, the privacy notice text for the parked position | Markdown checks |
-| 2 | Reference data on the server: sources, row tables, migration, grants, seed files moved, `ReferenceDataSeeder`, `GET /reference-data`; jobs read the City document list from the table | Seeder idempotence and "never overwrite" on Testcontainers PostgreSQL; seeded rows equal the files (street counts per sector, SHA-256 per City source, as the current reader tests); API contract snapshot, `ETag` and `304`; jobs test that the document list matches today's |
-| 3 | `account_cards` and `account_places` with their cipher purposes, routes, commands and the profile split | Domain tests (one home, one work, 50 favourites, Brussels box); handler tests; E2E for `428`, `412`, `304`, `If-None-Match: *` races; a payload copied to another purpose, account or revision fails to decrypt; the split is idempotent and `GET /me/profile` composes from the rows; erasure removes every row |
-| 4 | `account_parking_sessions` (with timer, decision as codes) and `account_preferences`, routes, the 30-day clean-up | Domain tests (an ended session has no timer); E2E preconditions and the "newer `parkedAt` wins" rule; clean-up job test; erasure |
+| 2 | Reference data on the server: sources, row tables, migration, grants, seed files moved, `ReferenceDataSeeder`, `GET /reference-data` (`503` until seeded); jobs read the City document list from the table | Seeder idempotence and "never overwrite" on Testcontainers PostgreSQL; seeded rows equal the files (street counts per sector, SHA-256 per City source, as the current reader tests); API contract snapshot, `ETag` and `304`; jobs test that the document list matches today's |
+| 3 | `account_cards` and `account_places` with their cipher purposes, routes, commands, `accountResources` in `/client-config`, `409 profile-moved`, the eager and lazy profile split | Domain tests (one home, one work, 50 favourites, Brussels box); handler tests; E2E for `428`, `412`, `304`, `409`, `If-None-Match: *` races; a payload copied to another purpose, account or revision fails to decrypt; the split is idempotent, re-splits on a higher revision and `GET /me/profile` composes from the rows; erasure removes every row |
+| 4 | `account_parking_sessions` (with timer, decision as codes) and `account_preferences`, routes, the 30-day clean-up, the app version per account | Domain tests (an ended session has no timer); E2E preconditions and the "newer `parkedAt` wins" rule; clean-up job test; erasure |
 | 5 | Phone: asynchronous `IReferenceData` and `ApiReferenceData` with its memory cache; embedded JSON removed from the phone | Unit tests: `ETag` revalidation, failure gives `ReferenceData.Unavailable` and CAN'T VERIFY; parity suite green on API-served reference data; emulator spot check |
-| 6 | Phone release A: API stores behind the existing ports, the memory cache and the single pending write, the network-return flush, the boot path through the API, `MoveDeviceDataToAccount`, profile sync off, client-config cache removed | Unit tests for every row of the offline table in section 5 (fake API and clock); move tests (owner mismatch uploads nothing, lost key skips, three attempts); emulator scenarios: park offline then network back (one notification, then a silent update), timer set offline fires, restart with and without network, upgrade leg from the previous release with seeded data |
-| 7 | Raise `minimumAppVersion` to release A | Config validation test |
-| 8 | Phone release B: start-up deletion of the database, key, old keys and Capacitor storage; removal of `Persistence.Device`, its tests, sqlite-net-pcl and the related services | Emulator upgrade leg checks the files and keys are gone; a test that the Release APK contains no sqlite-net assembly; size and cold-start measured as in ADR-0026 |
-| 9 | Server: remove `/me/profile` and drop `account_profiles` after a check that no unmoved profile remains | Migration test; OpenAPI snapshot; erasure tests |
-| 10 | After Q1: `Api` for everyone through configuration, then the upstream path and mode switching leave the phone | Emulator API-failure scenarios (down, `429`, `5xx`, stale) give CAN'T VERIFY; parity suite in API mode |
+| 6 | Phone: API stores behind the existing ports, the memory cache and the single pending write, the network-return flush, the boot path through the API, the move and the separate deletion step of section 6, profile sync off, client-config cache removed, "Server unavailable" apart from "No connection" | Unit tests for every row of the offline table in section 5 (fake API and clock); move tests (owner mismatch uploads nothing, lost key skips, transient failures never delete, three permanent tries, read-back mismatch, favourites dedupe, no `accountResources` moves nothing); emulator scenarios: park offline then network back, timer set offline fires, restart with and without network, upgrade leg from the previous release with seeded data |
+| 7 | Dated minimum: `MinimumAppVersion` = latest + 1 and `MinimumAppVersionEffectiveOn` = merge + 7 days; `DataSourceMode` and `OwnerDataSourceMode` = `Api` | Config validation test (the pair is accepted; a date without a version is refused) |
+| 8 | Data deletion on the phone (section 6); the code removal is follow-up A | Emulator upgrade leg checks the files and keys are gone after `:moved`, and kept on failure and on an owner mismatch |
+| 9 | Profile payload clean-up (30 days, daily job); the guarded drop of `account_profiles` is follow-up B | Clean-up job test; follow-up B's migration test refuses an unmoved or non-empty row |
+| 10 | Emulator API-failure scenarios in `Api` mode | Down, `429`, `5xx`, stale give CAN'T VERIFY; parity suite in API mode |
 | 11 | `refresh:city-sectors` job (C# port of the Python builder) | Parser tests on recorded City PDFs against today's `city-sectors.json`; guard rejects a drop in street counts; job test on Testcontainers |
 | 12 | `shadow-points.json` becomes seed data of the shadow schema (R13) | Seeder test; shadow comparison unchanged |
+| 13 | Workflow: the APK release waits for a successful deploy | Workflow run on a test branch |
+| F-A | Follow-up A: reader-code removal and the "no sqlite-net in the Release APK" test; size and cold start measured as in ADR-0026 | As described in section 7 |
+| F-B | Follow-up B: drop `account_profiles`, remove `/me/profile` | Migration refusal test; OpenAPI snapshot; erasure tests |
 
-## Questions for the owner
+## Owner's answers (2026-12-11)
 
-1. Is Q1 (redistribution of the upstream data) answered? Steps 1 to 9 do not need it; step 10 does.
-2. May the phone keep the four device settings of section 4 in `Preferences` (alerts on, permission snooze, welcome
-   seen, language mirror)? Without them the boot receiver cannot start the watcher offline.
-3. Do you accept that a parking or timer change made offline is lost if the app is killed before the network returns,
-   and that a reminder is lost after a phone restart without network?
-4. Do you accept keeping the parked position on the server (encrypted, no history, deleted when the session ends or
-   after 30 days), with the privacy notice updated first?
-5. Do you agree that the spot decision stays on the phone, fed only by the API (R1 read as "data", not "code")?
-6. City sectors: port the PDF builder to C# (step 11), or keep the Python tool and publish each change as a new seed
-   version? Tolerances and municipalities: seed versions only?
+1. Q1 is answered: the upstream data may be served by the API, so `Api` is the mode for everyone (section 3).
+2. Yes: the device settings of section 4 stay in `Preferences`, with `pt.accountMove`.
+3. Yes: the offline losses of section 5 are accepted.
+4. Yes: the parked position is kept on the server as described; the privacy notice is updated first.
+5. Yes: the spot decision stays on the phone, fed only by the API.
+6. The PDF builder is ported to C# (step 11); tolerances and municipalities change through seed versions.
+7. One release for steps 2 to 12, the server deployed first and the APK released by the same merge; the merge waits
+   for the owner's shadow check of 2026-12-18.

@@ -40,6 +40,14 @@ public abstract class ParkingDataController : ApiController
 	private const string AnyValue = "*";
 	#endregion
 
+	#region Properties
+	/// <summary>
+	/// Gets the <c>Cache-Control</c> value of a successful answer: the data caches shortly by default; a controller whose data is
+	/// revalidated on every use overrides it.
+	/// </summary>
+	protected virtual string CacheControl => DataCacheControl;
+	#endregion
+
 	#region Constructors
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ParkingDataController"/> class.
@@ -71,7 +79,7 @@ public abstract class ParkingDataController : ApiController
 
 		var answer = result.Value;
 		Response.Headers.ETag = answer.EntityTag;
-		Response.Headers.CacheControl = DataCacheControl;
+		Response.Headers.CacheControl = CacheControl;
 		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), answer.EntityTag)
 			? StatusCode(StatusCodes.Status304NotModified)
 			: Ok(map(answer));

@@ -6,7 +6,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Data\*.json" LogicalName="ParkingTracker.Infrastructure.Data.%(Filename)%(Extension)" />
+    <!-- The reference data files live in the server's seeding folder (ADR-0043); the phone still embeds them, without a copy, until the phone reads them from the API (ADR-0043 step 5). -->
+    <EmbeddedResource Include="..\ParkingTracker.Persistence.EntityFrameworkCore\Seeding\*.json" LogicalName="ParkingTracker.Infrastructure.Data.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="ParkingTracker.Infrastructure.Tests" />
     <InternalsVisibleTo Include="ParkingTracker.Api.E2E.Tests" />
   </ItemGroup>

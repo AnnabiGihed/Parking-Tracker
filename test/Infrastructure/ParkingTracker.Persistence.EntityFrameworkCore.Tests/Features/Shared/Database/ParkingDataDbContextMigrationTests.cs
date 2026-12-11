@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(10);
+		applied.Should().HaveCount(11);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddAccountPreferences");
+		applied.Last().Should().EndWith("_AddReferenceData");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAccountPreferences");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddReferenceData");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -211,10 +211,36 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({Guid.NewGuid()}, {hash}, '2026-12-10', '2026-12-10', 1)");
 		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 
-		await migrator.MigrateAsync();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountPreferences", StringComparison.Ordinal)));
 
 		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("account_preferences");
+		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
+	}
+
+	/// <summary>
+	/// Verifies that AddReferenceData is additive: it adds only the three reference data row tables, each with a deferrable snapshot
+	/// key, and keeps the accounts that exist.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddReferenceData_FromTheAccountPreferencesMigration_ShouldAddOnlyTheThreeReferenceTables()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountPreferences", StringComparison.Ordinal)));
+		var hash = new string('e', 64);
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({Guid.NewGuid()}, {hash}, '2026-12-11', '2026-12-11', 1)");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync();
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors");
+		var deferrable = await context.Database.SqlQueryRaw<bool>("SELECT condeferrable AS \"Value\" FROM pg_constraint WHERE conname LIKE 'FK_reference_%_dataset_snapshots_SnapshotId'").ToListAsync();
+		deferrable.Should().Equal(true, true, true);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
 	}
 
@@ -242,7 +268,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(10);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(11);
 	}
 
 	/// <summary>
@@ -259,7 +285,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(10L);
+		(await read.ExecuteScalarAsync()).Should().Be(11L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

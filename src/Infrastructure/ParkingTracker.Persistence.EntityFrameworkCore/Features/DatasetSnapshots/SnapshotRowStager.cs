@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -32,6 +33,18 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapsho
 /// </summary>
 internal sealed class SnapshotRowStager : ISnapshotRowStager
 {
+	#region Static Instances
+	/// <summary>
+	/// The columns of the two sector tables after the snapshot and the position, in the order of the values of
+	/// <see cref="ReferenceRowJson.ToValues(SectorDefinition)"/>.
+	/// </summary>
+	private static readonly Column[] SectorColumns =
+	[
+		Text("SectorId"), Text("Name"), Text("NameNl"), Text("Municipality"), Amount("South"), Amount("West"), Amount("North"), Amount("East"),
+		Json("Sources"), Json("Streets"), Json("Tolerances"),
+	];
+	#endregion
+
 	#region Fields
 	/// <summary>
 	/// The server database context, whose connection and transaction the copy uses.
@@ -189,6 +202,30 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 			row => [row.Area.Value, row.NationalCode, row.FrenchName, row.DutchName, SnapshotGeometry.ToMultiPolygon(row.Shape)],
 			cancellationToken);
 	}
+
+	/// <inheritdoc />
+	public Task<StagedRows> StageMunicipalitiesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<Municipality> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync(
+			"reference_municipalities",
+			[Text("MunicipalityId"), Text("Name"), Text("NameNl"), Text("Mu"), Text("Kind"), Json("Prefixes"), Json("Lims"), Text("NoteKey")],
+			snapshotId,
+			rows,
+			ReferenceRowJson.ToValues,
+			cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<StagedRows> StageCitySectorsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<SectorDefinition> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync("reference_city_sectors", SectorColumns, snapshotId, rows, ReferenceRowJson.ToValues, cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<StagedRows> StageToleranceSectorsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<SectorDefinition> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync("reference_tolerance_sectors", SectorColumns, snapshotId, rows, ReferenceRowJson.ToValues, cancellationToken);
+	}
 	#endregion
 
 	#region Private Helpers
@@ -212,6 +249,13 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 	/// <param name="name">The column name.</param>
 	/// <returns>The column.</returns>
 	private static Column Amount(string name) => new(name, NpgsqlDbType.Numeric);
+
+	/// <summary>
+	/// Describes a <c>jsonb</c> column, written as the text of the document.
+	/// </summary>
+	/// <param name="name">The column name.</param>
+	/// <returns>The column.</returns>
+	private static Column Json(string name) => new(name, NpgsqlDbType.Jsonb);
 
 	/// <summary>
 	/// Describes a geometry column.

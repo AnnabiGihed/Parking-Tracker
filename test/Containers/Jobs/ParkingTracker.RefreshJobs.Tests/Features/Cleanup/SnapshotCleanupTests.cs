@@ -64,7 +64,7 @@ public sealed class SnapshotCleanupTests
 
 		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Superseded'")).Should().Be(0);
 		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Rejected'")).Should().Be(0);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Published'")).Should().Be(5);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Published' AND \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(5, "the reference sets the start seeded are not counted");
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM refresh_runs")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches")).Should().Be(10);
