@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Planningen</value>
+    <comment>The title of the schedules page.</comment>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>Cron-expressies worden gelezen in de tijd van Europe/Brussels. Een uitgeschakelde taak draait toch als je erom vraagt.</value>
+    <comment>The explanation under the title.</comment>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Planningen laden...</value>
+    <comment>Shown while the schedules are read.</comment>
+  </data>
+  <data name="ColumnCron" xml:space="preserve">
+    <value>Cron</value>
+    <comment>The column of the cron expression.</comment>
+  </data>
+  <data name="ColumnEnabled" xml:space="preserve">
+    <value>Ingeschakeld</value>
+    <comment>The column of the enabled switch.</comment>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Opslaan</value>
+    <comment>The button that saves a schedule.</comment>
+  </data>
+  <data name="RunNow" xml:space="preserve">
+    <value>Nu uitvoeren</value>
+    <comment>The button that asks for one run.</comment>
+  </data>
+  <data name="CronAriaLabel" xml:space="preserve">
+    <value>Cron-expressie van {0} {1}</value>
+    <comment>The accessible name of the cron box. {0} is the area, {1} the job.</comment>
+  </data>
+  <data name="EnabledAriaLabel" xml:space="preserve">
+    <value>Ingeschakeld: {0} {1}</value>
+    <comment>The accessible name of the enabled switch. {0} is the area, {1} the job.</comment>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Opgeslagen.</value>
+    <comment>The confirmation after a save.</comment>
+  </data>
+  <data name="RunRequested" xml:space="preserve">
+    <value>Run aangevraagd; hij verschijnt binnen enkele seconden in de lijst.</value>
+    <comment>The confirmation after Run now.</comment>
+  </data>
+</root>

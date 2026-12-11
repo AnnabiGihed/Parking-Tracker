@@ -1,24 +1,24 @@
 @page "/schedules"
 @inherits AdminPageBase
-<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Schedules</RadzenText>
-<p>Cron expressions are read in Europe/Brussels time. A disabled job still runs when you ask for it.</p>
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">@SchedulesTexts.Title</RadzenText>
+<p>@SchedulesTexts.Intro</p>
 <ErrorNotice Message="@ErrorMessage" />
 @if (rows is not null)
 {
     <RadzenDataGrid id="schedulesTable" Data="rows" TItem="ScheduleRow" AllowPaging="false" AllowSorting="false" RowRender="OnRowRender">
         <Columns>
-            <RadzenDataGridColumn TItem="ScheduleRow" Title="Area" Property="AreaCode" />
-            <RadzenDataGridColumn TItem="ScheduleRow" Title="Job" Property="Job" />
-            <RadzenDataGridColumn TItem="ScheduleRow" Title="Cron">
-                <Template Context="row"><RadzenTextBox class="cron-input" @bind-Value="row.Cron" aria-label="@($"Cron expression of {row.AreaCode} {row.Job}")" /></Template>
+            <RadzenDataGridColumn TItem="ScheduleRow" Title="@SharedTexts.Area" Property="AreaCode" />
+            <RadzenDataGridColumn TItem="ScheduleRow" Title="@RunsTexts.ColumnJob" Property="Job" />
+            <RadzenDataGridColumn TItem="ScheduleRow" Title="@SchedulesTexts.ColumnCron">
+                <Template Context="row"><RadzenTextBox class="cron-input" @bind-Value="row.Cron" aria-label="@ResourceText.Format(SchedulesTexts.CronAriaLabel, row.AreaCode, row.Job)" /></Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="ScheduleRow" Title="Enabled">
-                <Template Context="row"><RadzenSwitch @bind-Value="row.Enabled" aria-label="@($"Enabled: {row.AreaCode} {row.Job}")" /></Template>
+            <RadzenDataGridColumn TItem="ScheduleRow" Title="@SchedulesTexts.ColumnEnabled">
+                <Template Context="row"><RadzenSwitch @bind-Value="row.Enabled" aria-label="@ResourceText.Format(SchedulesTexts.EnabledAriaLabel, row.AreaCode, row.Job)" /></Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="ScheduleRow" Title="Actions">
+            <RadzenDataGridColumn TItem="ScheduleRow" Title="@SharedTexts.Actions">
                 <Template Context="row">
-                    <RadzenButton class="save-schedule" Text="Save" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(() => SaveAsync(row))" Disabled="row.IsBusy" />
-                    <RadzenButton class="run-now" Text="Run now" Icon="play_arrow" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => RunNowAsync(row))" Disabled="row.IsBusy" />
+                    <RadzenButton class="save-schedule" Text="@SchedulesTexts.Save" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(() => SaveAsync(row))" Disabled="row.IsBusy" />
+                    <RadzenButton class="run-now" Text="@SchedulesTexts.RunNow" Icon="play_arrow" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => RunNowAsync(row))" Disabled="row.IsBusy" />
                     @if (row.Error is not null)
                     {
                         <RadzenAlert class="row-error" AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="error" role="alert">@row.Error</RadzenAlert>
@@ -34,5 +34,5 @@
 }
 else if (IsLoading)
 {
-    <p>Loading the schedules...</p>
+    <p>@SchedulesTexts.Loading</p>
 }

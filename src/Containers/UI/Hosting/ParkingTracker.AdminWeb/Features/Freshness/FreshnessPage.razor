@@ -1,13 +1,13 @@
 @page "/"
 @inherits AdminPageBase
 @using ParkingTracker.Contracts.Features.ParkingData
-<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Data freshness</RadzenText>
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">@FreshnessTexts.Title</RadzenText>
 <ErrorNotice Message="@ErrorMessage" />
 @if (areas is null)
 {
     @if (IsLoading)
     {
-        <p>Loading the areas...</p>
+        <p>@FreshnessTexts.Loading</p>
     }
 }
 else
@@ -19,11 +19,11 @@ else
                 <RadzenText TextStyle="TextStyle.H6" TagName="TagName.H2">@area.AreaCode <small>(@area.Kind)</small></RadzenText>
                 <RadzenDataGrid Data="area.Sources" TItem="FreshnessEntryResponse" AllowPaging="false" AllowSorting="false">
                     <Columns>
-                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="Source" Property="Source" />
-                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="Status">
+                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="@SharedTexts.Source" Property="Source" />
+                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="@SharedTexts.Status">
                             <Template Context="source"><StatusBadge Status="@source.Status" /></Template>
                         </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="Verified">
+                        <RadzenDataGridColumn TItem="FreshnessEntryResponse" Title="@FreshnessTexts.ColumnVerified">
                             <Template Context="source"><span title="@AgeText.Stamp(source.VerifiedAt)">@AgeText.Of(source.VerifiedAt, Clock.GetUtcNow())</span></Template>
                         </RadzenDataGridColumn>
                     </Columns>
@@ -32,4 +32,4 @@ else
         }
     </div>
 }
-<RadzenButton Text="Reload" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Click="ReloadAsync" Disabled="IsLoading" />
+<RadzenButton Text="@SharedTexts.Reload" Icon="refresh" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Click="ReloadAsync" Disabled="IsLoading" />

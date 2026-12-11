@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using ParkingTracker.AdminWeb.Resources;
 
 namespace ParkingTracker.AdminWeb.Features.Authentication;
 
@@ -33,7 +35,7 @@ public static class StatusPages
 	{
 		ArgumentNullException.ThrowIfNull(response);
 		response.StatusCode = StatusCodes.Status403Forbidden;
-		return WritePageAsync(response, "Access denied", "This account may not use the Parking Tracker admin app.");
+		return WritePageAsync(response, StatusPageTexts.AccessDeniedTitle, StatusPageTexts.AccessDeniedMessage);
 	}
 
 	/// <summary>
@@ -44,7 +46,7 @@ public static class StatusPages
 	public static Task WriteSignedOutAsync(HttpResponse response)
 	{
 		ArgumentNullException.ThrowIfNull(response);
-		return WritePageAsync(response, "Signed out", "You have signed out of the Parking Tracker admin app.");
+		return WritePageAsync(response, StatusPageTexts.SignedOutTitle, StatusPageTexts.SignedOutMessage);
 	}
 	#endregion
 
@@ -59,8 +61,8 @@ public static class StatusPages
 	private static Task WritePageAsync(HttpResponse response, string title, string message)
 	{
 		response.ContentType = "text/html; charset=utf-8";
-		var page = $"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{WebUtility.HtmlEncode(title)}</title></head>"
-			+ $"<body><main><h1>{WebUtility.HtmlEncode(title)}</h1><p>{WebUtility.HtmlEncode(message)}</p><p><a href=\"/\">Sign in</a></p></main></body></html>";
+		var page = $"<!DOCTYPE html><html lang=\"{CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}\"><head><meta charset=\"utf-8\"><title>{WebUtility.HtmlEncode(title)}</title></head>" // not-user-text: the markup of the page, its texts come from StatusPageTexts
+			+ $"<body><main><h1>{WebUtility.HtmlEncode(title)}</h1><p>{WebUtility.HtmlEncode(message)}</p><p><a href=\"/\">{WebUtility.HtmlEncode(StatusPageTexts.SignIn)}</a></p></main></body></html>"; // not-user-text: the markup of the page, its texts come from StatusPageTexts
 		return response.WriteAsync(page);
 	}
 	#endregion

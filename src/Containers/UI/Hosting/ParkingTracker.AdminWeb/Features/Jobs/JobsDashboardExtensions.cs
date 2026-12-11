@@ -63,7 +63,7 @@ public static class JobsDashboardExtensions
 		var options = new DashboardOptions
 		{
 			IsReadOnlyFunc = static _ => true,
-			DashboardTitle = "Parking Tracker jobs (read-only)",
+			DashboardTitle = "Parking Tracker jobs (read-only)", // not-user-text: the Hangfire dashboard is read-only third-party English UI; the title is set once for the process
 			AppPath = "/",
 			DisplayStorageConnectionString = false,
 		};

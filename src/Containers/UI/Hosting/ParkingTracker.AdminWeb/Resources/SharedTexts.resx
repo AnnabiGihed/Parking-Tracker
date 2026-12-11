@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Reload" xml:space="preserve">
+    <value>Reload</value>
+    <comment>The button that reads the page again.</comment>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+    <comment>The button that applies the filters.</comment>
+  </data>
+  <data name="Area" xml:space="preserve">
+    <value>Area</value>
+    <comment>The label of the area filter and of the area column.</comment>
+  </data>
+  <data name="AreaPlaceholder" xml:space="preserve">
+    <value>all areas</value>
+    <comment>The hint of the empty area filter.</comment>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+    <comment>The label of the status filter and of the status column.</comment>
+  </data>
+  <data name="StatusPlaceholder" xml:space="preserve">
+    <value>any status</value>
+    <comment>The hint of the empty status filter.</comment>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Source</value>
+    <comment>The column of the upstream source.</comment>
+  </data>
+  <data name="Rows" xml:space="preserve">
+    <value>Rows</value>
+    <comment>The column of the number of rows.</comment>
+  </data>
+  <data name="Failure" xml:space="preserve">
+    <value>Failure</value>
+    <comment>The column of the failure code.</comment>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Actions</value>
+    <comment>The column of the row buttons.</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>The button that closes a confirmation without acting.</comment>
+  </data>
+  <data name="AgeNever" xml:space="preserve">
+    <value>never</value>
+    <comment>The age of something that never happened.</comment>
+  </data>
+  <data name="AgeJustNow" xml:space="preserve">
+    <value>just now</value>
+    <comment>The age of something that happened less than a minute ago.</comment>
+  </data>
+  <data name="AgeMinutes" xml:space="preserve">
+    <value>{0} min ago</value>
+    <comment>The age in minutes. {0} is the number of minutes.</comment>
+  </data>
+  <data name="AgeHours" xml:space="preserve">
+    <value>{0} h ago</value>
+    <comment>The age in hours. {0} is the number of hours.</comment>
+  </data>
+  <data name="AgeDays" xml:space="preserve">
+    <value>{0} d ago</value>
+    <comment>The age in days. {0} is the number of days.</comment>
+  </data>
+</root>

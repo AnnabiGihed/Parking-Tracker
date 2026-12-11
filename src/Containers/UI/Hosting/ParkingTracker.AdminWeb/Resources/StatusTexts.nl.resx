@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Fresh" xml:space="preserve">
+    <value>Actueel</value>
+    <comment>The label of the status Fresh.</comment>
+  </data>
+  <data name="Succeeded" xml:space="preserve">
+    <value>Geslaagd</value>
+    <comment>The label of the status Succeeded.</comment>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>Gepubliceerd</value>
+    <comment>The label of the status Published.</comment>
+  </data>
+  <data name="Healthy" xml:space="preserve">
+    <value>Gezond</value>
+    <comment>The label of the status Healthy.</comment>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Verouderd</value>
+    <comment>The label of the status Stale.</comment>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Bezig</value>
+    <comment>The label of the status Running.</comment>
+  </data>
+  <data name="Staged" xml:space="preserve">
+    <value>Klaargezet</value>
+    <comment>The label of the status Staged.</comment>
+  </data>
+  <data name="Validated" xml:space="preserve">
+    <value>Gevalideerd</value>
+    <comment>The label of the status Validated.</comment>
+  </data>
+  <data name="Degraded" xml:space="preserve">
+    <value>Verminderd</value>
+    <comment>The label of the status Degraded.</comment>
+  </data>
+  <data name="Superseded" xml:space="preserve">
+    <value>Vervangen</value>
+    <comment>The label of the status Superseded.</comment>
+  </data>
+  <data name="Failing" xml:space="preserve">
+    <value>Faalt</value>
+    <comment>The label of the status Failing.</comment>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Mislukt</value>
+    <comment>The label of the status Failed.</comment>
+  </data>
+  <data name="Rejected" xml:space="preserve">
+    <value>Afgewezen</value>
+    <comment>The label of the status Rejected.</comment>
+  </data>
+  <data name="Abandoned" xml:space="preserve">
+    <value>Verlaten</value>
+    <comment>The label of the status Abandoned.</comment>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Ontbreekt</value>
+    <comment>The label of the status Missing.</comment>
+  </data>
+</root>

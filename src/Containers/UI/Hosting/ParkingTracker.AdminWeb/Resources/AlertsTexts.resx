@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Alerts</value>
+    <comment>The title of the alerts page.</comment>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading the alerts...</value>
+    <comment>Shown while the alerts are read.</comment>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>No open alerts.</value>
+    <comment>Shown when no alert is open.</comment>
+  </data>
+  <data name="ColumnKind" xml:space="preserve">
+    <value>Kind</value>
+    <comment>The column of the kind of alert.</comment>
+  </data>
+  <data name="ColumnSourceOrJob" xml:space="preserve">
+    <value>Source or job</value>
+    <comment>The column of the source or job of the alert.</comment>
+  </data>
+  <data name="ColumnDetail" xml:space="preserve">
+    <value>Detail</value>
+    <comment>The column of the detail of the alert.</comment>
+  </data>
+  <data name="ColumnSince" xml:space="preserve">
+    <value>Since</value>
+    <comment>The column of the age of the alert.</comment>
+  </data>
+  <data name="BannerReadFailed" xml:space="preserve">
+    <value>The alerts could not be read: {0}</value>
+    <comment>The banner when the alerts cannot be read. {0} is the reason.</comment>
+  </data>
+  <data name="BannerOpenOne" xml:space="preserve">
+    <value>1 open alert</value>
+    <comment>The banner when one alert is open.</comment>
+  </data>
+  <data name="BannerOpenMany" xml:space="preserve">
+    <value>{0} open alerts</value>
+    <comment>The banner when several alerts are open. {0} is the number.</comment>
+  </data>
+  <data name="BannerSeeList" xml:space="preserve">
+    <value>see the list</value>
+    <comment>The link of the banner to the alerts page.</comment>
+  </data>
+</root>

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using ParkingTracker.AdminWeb.Features.AdminApi;
+using ParkingTracker.AdminWeb.Features.Localization;
 
 namespace ParkingTracker.AdminWeb.Features.Authentication;
 
@@ -14,7 +15,8 @@ namespace ParkingTracker.AdminWeb.Features.Authentication;
 ///              Google; it does so only when a sign-in really starts. The handler's own nonce check is off, because the API checks the
 ///              nonce when it receives the ID token, and its store is server-side and single use; state and PKCE still protect the flow.
 ///              After Google answered it requires a verified e-mail address and a subject on the allow-list, exchanges the ID token at
-///              the API (POST sessions), keeps the API tokens in the session store and puts only the session id in the cookie.
+///              the API (POST sessions), keeps the API tokens in the session store and puts the session id, with the language stored with the account (read
+///              at the API; a failed read does not stop the sign-in), in the cookie.
 ///              Any refusal answers 403 with the plain page, whatever the cause, and keeps the cause in the log.
 /// </summary>
 public sealed partial class AdminOidcEvents : OpenIdConnectEvents
@@ -24,6 +26,11 @@ public sealed partial class AdminOidcEvents : OpenIdConnectEvents
 	/// The session endpoints of the API.
 	/// </summary>
 	private readonly ISessionApi api;
+
+	/// <summary>
+	/// The preferences endpoint of the API, which holds the language of the account.
+	/// </summary>
+	private readonly IPreferencesApi preferences;
 
 	/// <summary>
 	/// The sessions.
@@ -46,12 +53,14 @@ public sealed partial class AdminOidcEvents : OpenIdConnectEvents
 	/// Initializes a new instance of the <see cref="AdminOidcEvents"/> class.
 	/// </summary>
 	/// <param name="api">The session endpoints of the API.</param>
+	/// <param name="preferences">The preferences endpoint of the API.</param>
 	/// <param name="store">The sessions.</param>
 	/// <param name="allowList">The allow-list.</param>
 	/// <param name="logger">The log.</param>
-	public AdminOidcEvents(ISessionApi api, IAdminSessionStore store, IAdminAllowList allowList, ILogger<AdminOidcEvents> logger)
+	public AdminOidcEvents(ISessionApi api, IPreferencesApi preferences, IAdminSessionStore store, IAdminAllowList allowList, ILogger<AdminOidcEvents> logger)
 	{
 		this.api = api;
+		this.preferences = preferences;
 		this.store = store;
 		this.allowList = allowList;
 		this.logger = logger;
@@ -88,18 +97,19 @@ public sealed partial class AdminOidcEvents : OpenIdConnectEvents
 		var idToken = context.TokenEndpointResponse?.IdToken ?? context.ProtocolMessage.IdToken;
 		if (principal is null || string.IsNullOrEmpty(idToken) || !MayUseTheApp(principal))
 		{
-			await RefuseAsync(context, "the account is not an admin or its e-mail address is not verified").ConfigureAwait(false);
+			await RefuseAsync(context, "the account is not an admin or its e-mail address is not verified").ConfigureAwait(false); // not-user-text: a reason written to the log, never shown
 			return;
 		}
 
 		var tokens = await api.ExchangeAsync(idToken, VisitorAddress.From(context.HttpContext), context.HttpContext.RequestAborted).ConfigureAwait(false);
 		if (tokens.IsFailure)
 		{
-			await RefuseAsync(context, $"the API refused the ID token ({tokens.Error.Code})").ConfigureAwait(false);
+			await RefuseAsync(context, $"the API refused the ID token ({tokens.Error.Code})").ConfigureAwait(false); // not-user-text: a reason written to the log, never shown
 			return;
 		}
 
-		context.Principal = CookiePrincipal(principal, store.Create(tokens.Value));
+		var language = await StoredLanguageAsync(tokens.Value.AccessToken, context.HttpContext).ConfigureAwait(false);
+		context.Principal = CookiePrincipal(principal, store.Create(tokens.Value), language);
 	}
 
 	/// <inheritdoc />
@@ -146,17 +156,36 @@ public sealed partial class AdminOidcEvents : OpenIdConnectEvents
 	}
 
 	/// <summary>
-	/// Builds the principal of the cookie: the subject, the e-mail address and the session id, nothing else.
+	/// Reads the language stored with the account. A failure of the read, or a language the app does not offer, gives no language, so
+	/// the sign-in goes on and the browser's language decides.
+	/// </summary>
+	/// <param name="accessToken">The access token of the new session.</param>
+	/// <param name="httpContext">The HTTP context of the sign-in callback.</param>
+	/// <returns>The language code, or <see langword="null"/>.</returns>
+	private async Task<string?> StoredLanguageAsync(string accessToken, HttpContext httpContext)
+	{
+		var stored = await preferences.GetAsync(accessToken, VisitorAddress.From(httpContext), httpContext.RequestAborted).ConfigureAwait(false);
+		return stored.IsSuccess && AdminLanguages.IsSupported(stored.Value.Language) ? stored.Value.Language : null;
+	}
+
+	/// <summary>
+	/// Builds the principal of the cookie: the subject, the e-mail address, the session id and the stored language, nothing else.
 	/// </summary>
 	/// <param name="idTokenPrincipal">The principal read from the ID token.</param>
 	/// <param name="sessionId">The id of the new session.</param>
+	/// <param name="language">The language stored with the account, or <see langword="null"/>.</param>
 	/// <returns>The principal to sign in with the cookie scheme.</returns>
-	private static ClaimsPrincipal CookiePrincipal(ClaimsPrincipal idTokenPrincipal, string sessionId)
+	private static ClaimsPrincipal CookiePrincipal(ClaimsPrincipal idTokenPrincipal, string sessionId, string? language)
 	{
 		var identity = new ClaimsIdentity("Google", AdminClaims.Email, "role");
 		identity.AddClaim(new Claim(AdminClaims.Subject, idTokenPrincipal.FindFirst(AdminClaims.Subject)!.Value));
 		identity.AddClaim(new Claim(AdminClaims.Email, idTokenPrincipal.FindFirst(AdminClaims.Email)?.Value ?? string.Empty));
 		identity.AddClaim(new Claim(AdminClaims.SessionId, sessionId));
+		if (language is not null)
+		{
+			identity.AddClaim(new Claim(AdminClaims.Language, language));
+		}
+
 		return new ClaimsPrincipal(identity);
 	}
 

@@ -1,3 +1,4 @@
+using ParkingTracker.AdminWeb.Resources;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Features.AdminApi;
@@ -52,13 +53,13 @@ public static class AdminApiErrors
 	/// Builds the failure for a call made without a usable session.
 	/// </summary>
 	/// <returns>The error, coded <see cref="SignedOutCode"/>.</returns>
-	public static Error SignedOut() => new(SignedOutCode, "Your session has ended. Sign in again.");
+	public static Error SignedOut() => new(SignedOutCode, ApiErrorTexts.SignedOut);
 
 	/// <summary>
 	/// Builds the failure for a call the API refused although the token was renewed.
 	/// </summary>
 	/// <returns>The error, coded <see cref="RefusedCode"/>.</returns>
-	public static Error Refused() => new(RefusedCode, "The API refused this account.");
+	public static Error Refused() => new(RefusedCode, ApiErrorTexts.Refused);
 
 	/// <summary>
 	/// Builds the failure for a request the API found invalid.
@@ -71,25 +72,25 @@ public static class AdminApiErrors
 	/// Builds the failure for an unknown item.
 	/// </summary>
 	/// <returns>The error, coded <see cref="NotFoundCode"/>.</returns>
-	public static Error NotFound() => new(NotFoundCode, "The API does not know this item.");
+	public static Error NotFound() => new(NotFoundCode, ApiErrorTexts.NotFound);
 
 	/// <summary>
 	/// Builds the failure for a request that conflicts with the data.
 	/// </summary>
 	/// <returns>The error, coded <see cref="ConflictCode"/>.</returns>
-	public static Error Conflict() => new(ConflictCode, "The data changed or is in another state; reload and try again.");
+	public static Error Conflict() => new(ConflictCode, ApiErrorTexts.Conflict);
 
 	/// <summary>
 	/// Builds the failure for a request beyond the rate limit.
 	/// </summary>
 	/// <returns>The error, coded <see cref="TooManyRequestsCode"/>.</returns>
-	public static Error TooManyRequests() => new(TooManyRequestsCode, "Too many requests; wait a moment and try again.");
+	public static Error TooManyRequests() => new(TooManyRequestsCode, ApiErrorTexts.TooManyRequests);
 
 	/// <summary>
 	/// Builds the failure for every other failure.
 	/// </summary>
 	/// <returns>The error, coded <see cref="UnavailableCode"/>.</returns>
-	public static Error Unavailable() => new(UnavailableCode, "The API is not answering; try again later.");
+	public static Error Unavailable() => new(UnavailableCode, ApiErrorTexts.Unavailable);
 
 	/// <summary>
 	/// Builds a failed result with a value, typed by the code of the error.

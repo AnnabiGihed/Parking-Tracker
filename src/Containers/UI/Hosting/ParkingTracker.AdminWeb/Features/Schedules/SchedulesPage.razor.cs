@@ -1,4 +1,5 @@
 using ParkingTracker.AdminWeb.Features.Shared.Components;
+using ParkingTracker.AdminWeb.Resources;
 using ParkingTracker.Contracts.Features.Admin;
 using Pivot.Framework.Domain.Shared;
 using Radzen;
@@ -55,7 +56,7 @@ public sealed partial class SchedulesPage : AdminPageBase
 	/// <returns>A task that completes when the API answered.</returns>
 	private async Task SaveAsync(ScheduleRow row)
 	{
-		await ExecuteAsync(row, "Saved.", token => Api.ChangeScheduleAsync(row.AreaCode, row.Job, new ChangeScheduleRequest(row.Cron, row.Enabled), token)).ConfigureAwait(true);
+		await ExecuteAsync(row, SchedulesTexts.Saved, token => Api.ChangeScheduleAsync(row.AreaCode, row.Job, new ChangeScheduleRequest(row.Cron, row.Enabled), token)).ConfigureAwait(true);
 	}
 
 	/// <summary>
@@ -66,7 +67,7 @@ public sealed partial class SchedulesPage : AdminPageBase
 	private async Task RunNowAsync(ScheduleRow row)
 	{
 		var request = new RequestRefreshRequest(Guid.NewGuid(), row.Job);
-		await ExecuteAsync(row, "Run requested; it appears in the run list within seconds.", token => Api.RequestRefreshAsync(row.AreaCode, request, token)).ConfigureAwait(true);
+		await ExecuteAsync(row, SchedulesTexts.RunRequested, token => Api.RequestRefreshAsync(row.AreaCode, request, token)).ConfigureAwait(true);
 	}
 	#endregion
 

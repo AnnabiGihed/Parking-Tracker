@@ -30,4 +30,93 @@
     <PackageReference Include="Npgsql" />
   </ItemGroup>
 
+  <!-- The strongly typed text classes are generated at build time into obj (ADR-0044), so no designer file is checked in. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\SharedTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SharedTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="SharedTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\StatusTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)StatusTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="StatusTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\AdminShellTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AdminShellTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="AdminShellTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\StatusPageTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)StatusPageTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="StatusPageTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\AlertsTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AlertsTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="AlertsTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\FreshnessTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)FreshnessTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="FreshnessTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\RunsTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)RunsTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="RunsTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\SchedulesTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SchedulesTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="SchedulesTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\DatasetsTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)DatasetsTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="DatasetsTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\SourceHealthTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SourceHealthTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="SourceHealthTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\ApiErrorTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ApiErrorTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="ApiErrorTexts" />
+  </ItemGroup>
+
 </Project>

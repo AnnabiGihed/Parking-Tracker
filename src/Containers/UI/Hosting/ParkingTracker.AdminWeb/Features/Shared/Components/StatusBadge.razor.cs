@@ -1,11 +1,13 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using ParkingTracker.AdminWeb.Resources;
 
 namespace ParkingTracker.AdminWeb.Features.Shared.Components;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Shows a status as a label and an icon, with a colour class on top: Fresh, Succeeded and Published are good; Stale,
+/// Purpose     : Shows a status as a label (in the language of the app) and an icon, with a colour class on top: Fresh, Succeeded and Published are good; Stale,
 ///              Running, Staged and Degraded are waiting or weaker; Failing, Failed, Rejected and Abandoned are bad; Missing and any
 ///              word it does not know are neutral. The status is never carried by colour alone, so it reads the same in grey scale.
 /// </summary>
@@ -49,6 +51,11 @@ public sealed partial class StatusBadge : ComponentBase
 	/// Gets the icon and the colour class of the status.
 	/// </summary>
 	private StatusLook Look => Looks.TryGetValue(Status, out var look) ? look : new StatusLook("info", "status-neutral");
+
+	/// <summary>
+	/// Gets the label: the status in the language of the app, or the word as the API sent it when the status has no text.
+	/// </summary>
+	private string Label => StatusTexts.ResourceManager.GetString(Status, CultureInfo.CurrentUICulture) ?? Status;
 	#endregion
 
 	#region Nested Types

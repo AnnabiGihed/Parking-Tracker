@@ -1,32 +1,32 @@
 @page "/source-health"
 @inherits AdminPageBase
-<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">Source health</RadzenText>
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">@SourceHealthTexts.Title</RadzenText>
 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.End" class="filter-bar">
-    <label>Period
-        <RadzenDropDown id="healthDays" TValue="int" Value="days" ValueChanged="OnDaysChangedAsync" Data="Periods" aria-label="Period in days" />
+    <label>@SourceHealthTexts.Period
+        <RadzenDropDown id="healthDays" TValue="int" Value="days" ValueChanged="OnDaysChangedAsync" Data="Periods" aria-label="@SourceHealthTexts.PeriodAriaLabel" />
     </label>
-    <span>days</span>
+    <span>@SourceHealthTexts.Days</span>
 </RadzenStack>
 <ErrorNotice Message="@ErrorMessage" />
 @if (report is not null)
 {
     <RadzenDataGrid id="healthTable" Data="report.Sources" TItem="SourceHealthResponse" AllowPaging="false" AllowSorting="false">
         <Columns>
-            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Source" Property="Source" />
-            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Health">
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="@SharedTexts.Source" Property="Source" />
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="@SourceHealthTexts.ColumnHealth">
                 <Template Context="source"><StatusBadge Status="@HealthOf(source)" /></Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Fetches" Property="Fetches" />
-            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Success rate">
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="@SourceHealthTexts.ColumnFetches" Property="Fetches" />
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="@SourceHealthTexts.ColumnSuccessRate">
                 <Template Context="source">@RateOf(source)</Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="Median duration">
-                <Template Context="source">@source.MedianDurationMs ms</Template>
+            <RadzenDataGridColumn TItem="SourceHealthResponse" Title="@SourceHealthTexts.ColumnMedianDuration">
+                <Template Context="source">@ResourceText.Format(SourceHealthTexts.MedianMilliseconds, source.MedianDurationMs)</Template>
             </RadzenDataGridColumn>
         </Columns>
     </RadzenDataGrid>
 }
 else if (IsLoading)
 {
-    <p>Loading the report...</p>
+    <p>@SourceHealthTexts.Loading</p>
 }

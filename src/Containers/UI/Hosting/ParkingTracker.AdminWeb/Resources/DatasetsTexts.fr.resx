@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Jeux de données</value>
+    <comment>The title of the datasets page.</comment>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>Les instantanés refusés par le contrôle de publication attendent ici : approuvez-en un pour le publier, ou supprimez-le.</value>
+    <comment>The explanation under the title.</comment>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Chargement des jeux de données...</value>
+    <comment>Shown while the datasets are read.</comment>
+  </data>
+  <data name="NoMatch" xml:space="preserve">
+    <value>Aucun jeu de données ne correspond.</value>
+    <comment>Shown when the filters match nothing.</comment>
+  </data>
+  <data name="ColumnFetched" xml:space="preserve">
+    <value>Récupéré</value>
+    <comment>The column of the fetch time.</comment>
+  </data>
+  <data name="ColumnReason" xml:space="preserve">
+    <value>Motif</value>
+    <comment>The column of the rejection code.</comment>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Approuver</value>
+    <comment>The button that approves a snapshot.</comment>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Supprimer</value>
+    <comment>The button that deletes a snapshot.</comment>
+  </data>
+  <data name="ApproveTitle" xml:space="preserve">
+    <value>Approuver le jeu de données</value>
+    <comment>The title of the approval dialog.</comment>
+  </data>
+  <data name="ApproveQuestion" xml:space="preserve">
+    <value>Publier l'instantané {0} refusé de {1} ({2} lignes) ? La zone le servira dès maintenant.</value>
+    <comment>The question of the approval dialog. {0} is the source, {1} the area, {2} the number of rows.</comment>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Approuvé.</value>
+    <comment>The confirmation after an approval.</comment>
+  </data>
+  <data name="DeleteTitle" xml:space="preserve">
+    <value>Supprimer le jeu de données</value>
+    <comment>The title of the deletion dialog.</comment>
+  </data>
+  <data name="DeleteQuestion" xml:space="preserve">
+    <value>Supprimer l'instantané {0} refusé de {1} avec ses {2} lignes ? Cette action est irréversible.</value>
+    <comment>The question of the deletion dialog. {0} is the source, {1} the area, {2} the number of rows.</comment>
+  </data>
+  <data name="Deleted" xml:space="preserve">
+    <value>Supprimé.</value>
+    <comment>The confirmation after a deletion.</comment>
+  </data>
+</root>

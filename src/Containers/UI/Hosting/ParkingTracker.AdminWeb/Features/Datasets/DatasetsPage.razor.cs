@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.AdminWeb.Features.AdminApi;
+using ParkingTracker.AdminWeb.Features.Shared;
 using ParkingTracker.AdminWeb.Features.Shared.Components;
+using ParkingTracker.AdminWeb.Resources;
 using ParkingTracker.Contracts.Features.Admin;
 using Pivot.Framework.Domain.Shared;
 using Radzen;
@@ -29,7 +31,7 @@ public sealed partial class DatasetsPage : AdminPageBase
 	/// <summary>
 	/// The statuses of a snapshot, for the filter.
 	/// </summary>
-	private static readonly string[] Statuses = ["Rejected", "Staged", "Validated", "Published", "Superseded"];
+	private static readonly string[] Statuses = ["Rejected", "Staged", "Validated", "Published", "Superseded"]; // not-user-text: status codes of the API, shown by StatusBadge in the language of the app
 	#endregion
 
 	#region Injected Services
@@ -60,6 +62,13 @@ public sealed partial class DatasetsPage : AdminPageBase
 	/// The confirmation of the last approval or deletion, or <see langword="null"/>.
 	/// </summary>
 	private string? notice;
+	#endregion
+
+	#region Properties
+	/// <summary>
+	/// Gets the entries of the status filter, labelled in the language of the app.
+	/// </summary>
+	private static IReadOnlyList<StatusOption> StatusOptions => StatusOption.For(Statuses);
 	#endregion
 
 	#region Lifecycle Methods
@@ -99,8 +108,8 @@ public sealed partial class DatasetsPage : AdminPageBase
 	/// <returns>A task that completes when the list is up to date.</returns>
 	private async Task ApproveAsync(DatasetSnapshotResponse snapshot)
 	{
-		var question = $"Publish the rejected {snapshot.Source} snapshot of {snapshot.AreaCode} ({snapshot.RowCount} rows)? The area serves it from now on.";
-		await ConfirmAndRunAsync("Approve dataset", question, "Approve", "Approved.", token => Api.ApproveDatasetAsync(snapshot.Id, token)).ConfigureAwait(true);
+		var question = ResourceText.Format(DatasetsTexts.ApproveQuestion, snapshot.Source, snapshot.AreaCode, snapshot.RowCount);
+		await ConfirmAndRunAsync(DatasetsTexts.ApproveTitle, question, DatasetsTexts.Approve, DatasetsTexts.Approved, token => Api.ApproveDatasetAsync(snapshot.Id, token)).ConfigureAwait(true);
 	}
 
 	/// <summary>
@@ -110,8 +119,8 @@ public sealed partial class DatasetsPage : AdminPageBase
 	/// <returns>A task that completes when the list is up to date.</returns>
 	private async Task DiscardAsync(DatasetSnapshotResponse snapshot)
 	{
-		var question = $"Delete the rejected {snapshot.Source} snapshot of {snapshot.AreaCode} with its {snapshot.RowCount} rows? This cannot be undone.";
-		await ConfirmAndRunAsync("Delete dataset", question, "Delete", "Deleted.", token => Api.DiscardDatasetAsync(snapshot.Id, token)).ConfigureAwait(true);
+		var question = ResourceText.Format(DatasetsTexts.DeleteQuestion, snapshot.Source, snapshot.AreaCode, snapshot.RowCount);
+		await ConfirmAndRunAsync(DatasetsTexts.DeleteTitle, question, DatasetsTexts.Delete, DatasetsTexts.Deleted, token => Api.DiscardDatasetAsync(snapshot.Id, token)).ConfigureAwait(true);
 	}
 	#endregion
 
@@ -135,7 +144,7 @@ public sealed partial class DatasetsPage : AdminPageBase
 	private async Task ConfirmAndRunAsync(string title, string question, string okText, string success, Func<CancellationToken, Task<Result>> call)
 	{
 		notice = null;
-		var agreed = await Dialogs.Confirm(question, title, new ConfirmOptions { OkButtonText = okText, CancelButtonText = "Cancel" }).ConfigureAwait(true);
+		var agreed = await Dialogs.Confirm(question, title, new ConfirmOptions { OkButtonText = okText, CancelButtonText = SharedTexts.Cancel }).ConfigureAwait(true);
 		if (agreed != true)
 		{
 			return;

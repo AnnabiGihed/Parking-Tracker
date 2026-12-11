@@ -23,6 +23,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The admin app is in English, French and Dutch (rule R10, track T8, step 7 of ADR-0044). It reads the language stored
+  with the account at sign-in, then the browser's `Accept-Language`, then English. A language menu in the header saves the
+  choice with the account and reloads the page in it; when the API does not accept the language, the page stays as it
+  was, and a return address outside the site is ignored.
+- Reference data (municipalities, city sectors and tolerance sectors) is held on the server (ADR-0043, step 2). The jobs
+  host seeds it at start-up when no snapshot is published, and `GET /api/v1/reference-data` serves it to signed-in
+  users with the date of the data. The files that held it moved to the persistence project as seed data.
 - Language setting in the Account tab (rule R10, track T8, step 4 of ADR-0044): a "Language" row, shown when you are
   signed in, opens a sheet with English, Français and Nederlands. The choice is saved with your account first and then
   applied, so it needs a connection; the app reloads in the new language. The phone starts in the language of its
@@ -230,7 +237,7 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - Every screen of the app follows the chosen language (rule R10, track T8, step 6 of ADR-0044): the spot check, Car,
   Places, the map, the card, the vehicle, the welcome screens, Account, sign-in, the tabs and the update screen read
   French, English or Dutch. A failed card scan or area load shows a fixed text instead of the technical message. The
-  admin app stays English for now.
+  admin app got its three languages in a later step (see "Added").
 - Spot answers, municipality notes, tariffs, card messages and timer reminders follow the chosen language (rule R10, track
   T8, step 5 of ADR-0044). The answer no longer shows the technical cause of a failed source: it reads "Could not reach
   parking.brussels." in all three languages and the cause goes to the log.
