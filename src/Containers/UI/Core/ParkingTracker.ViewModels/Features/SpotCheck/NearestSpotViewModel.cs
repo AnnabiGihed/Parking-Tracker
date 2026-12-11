@@ -5,6 +5,7 @@ using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
@@ -92,14 +93,14 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// </summary>
 	public string BestSubtitle => Best is null
 		? string.Empty
-		: string.Create(CultureInfo.InvariantCulture, $"Free with your card · {Round(Best.Metres)} m · about {WalkMinutes(Best.Metres)} min on foot");
+		: ResourceText.Format(SpotCheckTexts.NearbyBestSubtitle, Round(Best.Metres), WalkMinutes(Best.Metres));
 
 	/// <summary>
 	/// Gets the line that lists the other spots, or an empty text when there are none.
 	/// </summary>
 	public string OthersText => Others.Count == 0
 		? string.Empty
-		: "Also nearby: " + string.Join(" · ", Others.Select(spot => string.Create(CultureInfo.InvariantCulture, $"{spot.Label} ({Round(spot.Metres)} m)")));
+		: ResourceText.Format(SpotCheckTexts.NearbyOthers, string.Join(" · ", Others.Select(spot => ResourceText.Format(SpotCheckTexts.NearbyOtherItem, spot.Label, Round(spot.Metres)))));
 	#endregion
 
 	#region Public Methods
@@ -138,7 +139,7 @@ public sealed class NearestSpotViewModel : ViewModelBase
 		if (result.IsFailure)
 		{
 			State = NearestSpotState.Failed;
-			FailureMessage = $"Could not search right now ({result.Error.Message}).";
+			FailureMessage = ResourceText.Format(SpotCheckTexts.NearbySearchFailed, result.Error.Message);
 		}
 		else
 		{

@@ -15,13 +15,6 @@ namespace ParkingTracker.ViewModels.Features.Car;
 /// </summary>
 public static class TimerText
 {
-	#region Static Instances
-	/// <summary>
-	/// The format of the end of the timer, parsed once because it is written on every refresh.
-	/// </summary>
-	private static readonly CompositeFormat EndsAtFormat = CompositeFormat.Parse(CarTabTexts.EndsAt);
-	#endregion
-
 	#region Public Methods
 	/// <summary>
 	/// Writes a time left in the compact form of the tab badge and the ring, for example <c>0:28</c> or <c>1:05</c>; a time that is up is
@@ -46,11 +39,11 @@ public static class TimerText
 		var minutes = left.Minutes;
 		if (hours == 0 && minutes <= 0)
 		{
-			return "less than a minute";
+			return CarTabTexts.SpokenLessThanMinute;
 		}
 
-		var hourText = Count(hours, "hour");
-		var minuteText = Count(minutes, "minute");
+		var hourText = Count(hours, CarTabTexts.SpokenHourOne, CarTabTexts.SpokenHours);
+		var minuteText = Count(minutes, CarTabTexts.SpokenMinuteOne, CarTabTexts.SpokenMinutes);
 		return string.Join(' ', new[] { hourText, minuteText }.Where(part => part.Length > 0));
 	}
 
@@ -58,16 +51,17 @@ public static class TimerText
 	/// Writes a count with its unit in the singular or the plural.
 	/// </summary>
 	/// <param name="count">The count; zero gives an empty text.</param>
-	/// <param name="unit">The unit in the singular, for example <c>hour</c>.</param>
+	/// <param name="one">The text of exactly one, for example <c>1 hour</c>.</param>
+	/// <param name="many">The format of any other count, for example <c>{0} hours</c>.</param>
 	/// <returns>The text, for example <c>1 hour</c> or <c>2 hours</c>.</returns>
-	private static string Count(int count, string unit)
+	private static string Count(int count, string one, string many)
 	{
 		if (count == 0)
 		{
 			return string.Empty;
 		}
 
-		return count == 1 ? $"1 {unit}" : $"{count} {unit}s";
+		return count == 1 ? one : ResourceText.Format(many, count);
 	}
 
 	/// <summary>
@@ -85,7 +79,7 @@ public static class TimerText
 		ArgumentNullException.ThrowIfNull(timer);
 		ArgumentNullException.ThrowIfNull(localZone);
 		return timer.Remaining(now) > TimeSpan.Zero
-			? string.Format(CultureInfo.InvariantCulture, EndsAtFormat, ClockText.ShortTime(TimeZoneInfo.ConvertTime(timer.End, localZone)))
+			? ResourceText.Format(CarTabTexts.EndsAt, ClockText.ShortTime(TimeZoneInfo.ConvertTime(timer.End, localZone)))
 			: TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture);
 	}
 
@@ -98,11 +92,11 @@ public static class TimerText
 	{
 		if (minutes < 60)
 		{
-			return $"{minutes} min";
+			return ResourceText.Format(CarTabTexts.LengthMinutes, minutes);
 		}
 
 		var rest = minutes % 60;
-		return rest == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {rest} min";
+		return rest == 0 ? ResourceText.Format(CarTabTexts.LengthHours, minutes / 60) : ResourceText.Format(CarTabTexts.LengthHoursMinutes, minutes / 60, rest);
 	}
 	#endregion
 }

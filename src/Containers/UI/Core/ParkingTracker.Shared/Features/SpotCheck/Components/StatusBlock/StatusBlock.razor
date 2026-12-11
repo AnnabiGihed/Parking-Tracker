@@ -1,5 +1,6 @@
 @namespace ParkingTracker.Shared.Features.SpotCheck.Components
 @inherits ViewModelComponent<SpotCheckViewModel>
+@using ParkingTracker.ViewModels.Resources
 @{
     var status = ViewModel.Status;
 }
@@ -29,11 +30,11 @@
         </div>
         @if (Details.CanOpen)
         {
-            <button id="detailsBtn" type="button" class="banner-details" aria-label="Spot details" @onclick="OnOpenDetails" @onclick:stopPropagation="true"><Icon Name="chevron" /></button>
+            <button id="detailsBtn" type="button" class="banner-details" aria-label="@SpotCheckTexts.SpotDetailsTitle" @onclick="OnOpenDetails" @onclick:stopPropagation="true"><Icon Name="chevron" /></button>
         }
     </div>
     @if (status.CanRetry)
     {
-        <RadzenButton id="retryCheck" ButtonStyle="ButtonStyle.Primary" class="banner-retry" Click="OnRetryAsync">Try again</RadzenButton>
+        <RadzenButton id="retryCheck" ButtonStyle="ButtonStyle.Primary" class="banner-retry" Click="OnRetryAsync">@SpotCheckTexts.TryAgain</RadzenButton>
     }
 </div>

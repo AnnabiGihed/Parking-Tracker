@@ -14,13 +14,6 @@ namespace ParkingTracker.Shared.Features.Places.Components;
 /// </summary>
 public sealed partial class PlaceConfirmBar : ViewModelComponent<PlacePickerViewModel>
 {
-	#region Constants
-	/// <summary>
-	/// The reason shown while the pin is outside the Brussels box.
-	/// </summary>
-	private const string OutsideText = "Outside the Brussels-Capital Region: move the pin.";
-	#endregion
-
 	#region Event Handlers
 	/// <summary>
 	/// Handles a change of the name of a favourite.

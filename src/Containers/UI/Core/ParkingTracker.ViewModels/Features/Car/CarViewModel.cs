@@ -50,11 +50,6 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// The longest length the stepper allows, in minutes (24 hours).
 	/// </summary>
 	public const int MaxMinutes = 1440;
-
-	/// <summary>
-	/// What the Car tab shows under the title while the car has no address in words.
-	/// </summary>
-	public const string PositionText = "Saved position";
 	#endregion
 
 	#region Static Instances
@@ -67,36 +62,6 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// How long the "Undo" of a cleared car stays on screen.
 	/// </summary>
 	public static readonly TimeSpan UndoDuration = TimeSpan.FromSeconds(8);
-
-	/// <summary>
-	/// The format of the reminder line of a calm timer, parsed once because it is written on every refresh.
-	/// </summary>
-	private static readonly CompositeFormat ReminderCalmFormat = CompositeFormat.Parse(CarTabTexts.ReminderCalm);
-
-	/// <summary>
-	/// The format of the end and reminder line of the timer sheet, parsed once because it is written on every refresh.
-	/// </summary>
-	private static readonly CompositeFormat SheetEndsFormat = CompositeFormat.Parse(CarTabTexts.SheetEnds);
-
-	/// <summary>
-	/// The format of the line of the timer card while no timer runs, parsed once.
-	/// </summary>
-	private static readonly CompositeFormat TimerNoneFormat = CompositeFormat.Parse(CarTabTexts.TimerNoneLine);
-
-	/// <summary>
-	/// The format of the reminder line of a timer close to its end, parsed once because it is written on every refresh.
-	/// </summary>
-	private static readonly CompositeFormat ReminderWarnFormat = CompositeFormat.Parse(CarTabTexts.ReminderWarn);
-
-	/// <summary>
-	/// The format of the message after a timer started, parsed once.
-	/// </summary>
-	private static readonly CompositeFormat TimerSetFormat = CompositeFormat.Parse(CarTabTexts.TimerSetToast);
-
-	/// <summary>
-	/// The format of the line that says when the car was parked, parsed once because it is written on every refresh.
-	/// </summary>
-	private static readonly CompositeFormat ParkedFormat = CompositeFormat.Parse(CarTabTexts.ParkedLine);
 
 	/// <summary>
 	/// How often the time left is written again.
@@ -246,16 +211,21 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			return Tone switch
 			{
 				TimerTone.Over => CarTabTexts.ReminderOver,
-				TimerTone.Warn => string.Format(CultureInfo.InvariantCulture, ReminderWarnFormat, (int)WarnBelow.TotalMinutes),
-				_ => string.Format(CultureInfo.InvariantCulture, ReminderCalmFormat, ClockText.ShortTime(ToLocal(Timer.End - ParkingTimer.WarningBefore))),
+				TimerTone.Warn => ResourceText.Format(CarTabTexts.ReminderWarn, (int)WarnBelow.TotalMinutes),
+				_ => ResourceText.Format(CarTabTexts.ReminderCalm, ClockText.ShortTime(ToLocal(Timer.End - ParkingTimer.WarningBefore))),
 			};
 		}
 	}
 
 	/// <summary>
+	/// Gets what the Car tab shows under the title while the car has no address in words.
+	/// </summary>
+	public static string PositionText => CarTabTexts.SavedPosition;
+
+	/// <summary>
 	/// Gets the line of the timer card while no timer runs, with the minutes before the end at which the reminder comes.
 	/// </summary>
-	public static string TimerNoneText => string.Format(CultureInfo.InvariantCulture, TimerNoneFormat, (int)ParkingTimer.WarningBefore.TotalMinutes);
+	public static string TimerNoneText => ResourceText.Format(CarTabTexts.TimerNoneLine, (int)ParkingTimer.WarningBefore.TotalMinutes);
 
 	/// <summary>
 	/// Gets a value indicating whether "+30 min" is offered: only while a timer exists, so that it never starts a timer by surprise.
@@ -280,7 +250,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		get
 		{
 			var end = clock.GetLocalNow().AddMinutes(Minutes);
-			return string.Format(CultureInfo.InvariantCulture, SheetEndsFormat, ClockText.ShortTime(end), ClockText.ShortTime(end - ParkingTimer.WarningBefore));
+			return ResourceText.Format(CarTabTexts.SheetEnds, ClockText.ShortTime(end), ClockText.ShortTime(end - ParkingTimer.WarningBefore));
 		}
 	}
 
@@ -353,10 +323,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		{
 			if (Timer is null)
 			{
-				return "car saved";
+				return CarTabTexts.BadgeCarSaved;
 			}
 
-			return Tone == TimerTone.Over ? "over" : "left";
+			return Tone == TimerTone.Over ? CarTabTexts.BadgeOver : CarTabTexts.TimerLeftWord;
 		}
 	}
 
@@ -370,10 +340,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			if (Timer is { } timer)
 			{
 				var left = timer.Remaining(clock.GetLocalNow());
-				return left <= TimeSpan.Zero ? "Car, time is over" : $"Car, {TimerText.Spoken(left)} left";
+				return left <= TimeSpan.Zero ? CarTabTexts.TabCarOver : ResourceText.Format(CarTabTexts.TabCarLeft, TimerText.Spoken(left));
 			}
 
-			return Car is null ? "Car" : "Car, saved";
+			return Car is null ? CarTabTexts.TabCar : CarTabTexts.TabCarSaved;
 		}
 	}
 
@@ -401,7 +371,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets when the car was parked, in words; empty when no car is saved.
 	/// </summary>
-	public string ParkedText => Car is null ? string.Empty : string.Format(CultureInfo.InvariantCulture, ParkedFormat, ClockText.DateTime(ToLocal(Car.Time)));
+	public string ParkedText => Car is null ? string.Empty : ResourceText.Format(CarTabTexts.ParkedLine, ClockText.DateTime(ToLocal(Car.Time)));
 
 	/// <summary>
 	/// Gets what the app said when the car was parked; empty when unknown.
@@ -411,7 +381,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets the text of the popup of the car marker on the map, with the HTML escaped; empty when no car is saved.
 	/// </summary>
-	public string PopupHtml => Car is null ? string.Empty : $"<b>My car</b><br>Parked {System.Net.WebUtility.HtmlEncode(ClockText.DateTime(ToLocal(Car.Time)))}";
+	public string PopupHtml => Car is null ? string.Empty : $"<b>{System.Net.WebUtility.HtmlEncode(CarTabTexts.PopupTitle)}</b><br>{System.Net.WebUtility.HtmlEncode(ResourceText.Format(CarTabTexts.PopupParked, ClockText.DateTime(ToLocal(Car.Time))))}";
 	#endregion
 
 	#region Events
@@ -467,7 +437,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	{
 		if (spot.CurrentPosition is not { } at)
 		{
-			toast.Show("No position yet: turn on my location or tap the map");
+			toast.Show(CarTabTexts.ToastNoPosition);
 			return false;
 		}
 
@@ -475,7 +445,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		await settings.SaveCarAsync(car).ConfigureAwait(false);
 		Car = car;
 		NotifyChanged();
-		toast.Show("Car position saved");
+		toast.Show(CarTabTexts.ToastCarSaved);
 		return true;
 	}
 
@@ -546,11 +516,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		var running = await alertCoordinator.ApplyAsync().ConfigureAwait(false);
 		if (enabled && !running)
 		{
-			toast.Show("Allow location \u201Call the time\u201D so alerts also work in the background");
+			toast.Show(CarTabTexts.ToastAllowAlways);
 		}
 		else if (activityRefused)
 		{
-			toast.Show("Allow \u201CPhysical activity\u201D in the app settings so alerts use less battery");
+			toast.Show(CarTabTexts.ToastAllowActivity);
 		}
 	}
 
@@ -610,15 +580,15 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(timer);
 		if (!await notifier.RequestPermissionAsync().ConfigureAwait(false))
 		{
-			toast.Show("Allow notifications for the reminder.");
+			toast.Show(CarTabTexts.ToastAllowNotifications);
 			return false;
 		}
 
 		var precision = await RunTimerAsync(timer).ConfigureAwait(false);
-		var message = string.Format(CultureInfo.InvariantCulture, TimerSetFormat, TimerText.Length(timer.Minutes));
+		var message = ResourceText.Format(CarTabTexts.TimerSetToast, TimerText.Length(timer.Minutes));
 		if (precision == AlarmPrecision.Inexact)
 		{
-			toast.Show(message + ". Allow exact alarms so the reminders come on time.");
+			toast.Show($"{message}. {CarTabTexts.AllowExactAlarms}");
 			await alarms.OpenExactAlarmSettingsAsync().ConfigureAwait(false);
 			return true;
 		}

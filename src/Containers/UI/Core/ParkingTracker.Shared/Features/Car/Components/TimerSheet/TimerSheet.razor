@@ -7,8 +7,7 @@
         <div class="presets" id="timerPresets">
             @foreach (var preset in CarViewModel.Presets)
             {
-                var minutes = preset;
-                <RadzenButton data-min="@minutes" ButtonStyle="ButtonStyle.Primary" Variant="@(ViewModel.Minutes == minutes ? Variant.Filled : Variant.Outlined)" class="@(ViewModel.Minutes == minutes ? "on" : string.Empty)" Click="() => OnPreset(minutes)">@TimerText.Length(minutes)</RadzenButton>
+                <RadzenButton data-min="@preset" ButtonStyle="ButtonStyle.Primary" Variant="@(ViewModel.Minutes == preset ? Variant.Filled : Variant.Outlined)" class="@(ViewModel.Minutes == preset ? "on" : string.Empty)" Click="() => OnPreset(preset)">@TimerText.Length(preset)</RadzenButton>
             }
         </div>
         <div class="stepper">

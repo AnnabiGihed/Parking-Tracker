@@ -18,6 +18,17 @@ public static class AdoptedFolders
 		"src/Core/ParkingTracker.Backend.Application",
 		"src/Containers/UI/Hosting/ParkingTracker.App/Features/ParkingDetection",
 		"src/Containers/UI/Hosting/ParkingTracker.App/Features/Localization",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/SpotCheck",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/SpotCheck",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/Car",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/Car",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/Places",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/Places",
+		"src/Containers/UI/Core/ParkingTracker.ViewModels/Features/MapLayers",
+		"src/Containers/UI/Core/ParkingTracker.Shared/Features/MapLayers",
+		"src/Containers/UI/Hosting/ParkingTracker.App/Features/SpotDecisions",
+		"src/Containers/UI/Core/ParkingTracker.Shared/wwwroot/js",
+		"src/Core/ParkingTracker.Application/Features/SpotDecisions/Texts",
 	];
 	#endregion
 }

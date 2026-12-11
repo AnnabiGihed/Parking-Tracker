@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MapLabel" xml:space="preserve">
+    <value>Map</value>
+    <comment>The accessible name of the map.</comment>
+  </data>
+  <data name="LayersTitle" xml:space="preserve">
+    <value>Map layers</value>
+    <comment>The title of the map layers sheet and the tooltip and accessible name of the layers button on the map.</comment>
+  </data>
+  <data name="LayerStreetsName" xml:space="preserve">
+    <value>Where my card works</value>
+    <comment>The name of the switch of the layer that colours the streets by what the card covers, in the map layers sheet.</comment>
+  </data>
+  <data name="LayerStreetsHint" xml:space="preserve">
+    <value>Zoomed out: official zone colours. Closer: green = free with your card, red = pay</value>
+    <comment>The explanation under the streets switch in the map layers sheet.</comment>
+  </data>
+  <data name="LayerSpacesName" xml:space="preserve">
+    <value>Parking spaces</value>
+    <comment>The name of the switch of the parking spaces layer in the map layers sheet.</comment>
+  </data>
+  <data name="LayerSpacesHint" xml:space="preserve">
+    <value>Delivery, disabled, taxi, EV… (street level)</value>
+    <comment>The explanation under the parking spaces switch in the map layers sheet.</comment>
+  </data>
+  <data name="LayerWorksName" xml:space="preserve">
+    <value>Roadworks &amp; events</value>
+    <comment>The visible name of the switch of the roadworks and events layer in the map layers sheet.</comment>
+  </data>
+  <data name="LayerWorksLabel" xml:space="preserve">
+    <value>Roadworks and events</value>
+    <comment>The accessible name of the switch of the roadworks and events layer.</comment>
+  </data>
+  <data name="LayerWorksHint" xml:space="preserve">
+    <value>May block parking</value>
+    <comment>The explanation under the roadworks and events switch in the map layers sheet.</comment>
+  </data>
+  <data name="LayerCarParksName" xml:space="preserve">
+    <value>Car parks</value>
+    <comment>The name of the switch of the car parks layer in the map layers sheet.</comment>
+  </data>
+  <data name="LayerCarParksHint" xml:space="preserve">
+    <value>Public underground parkings</value>
+    <comment>The explanation under the car parks switch in the map layers sheet.</comment>
+  </data>
+  <data name="LayerChargersName" xml:space="preserve">
+    <value>EV charging</value>
+    <comment>The name of the switch of the electric charging layer in the map layers sheet.</comment>
+  </data>
+  <data name="LayerChargersHint" xml:space="preserve">
+    <value>Charging points</value>
+    <comment>The explanation under the electric charging switch in the map layers sheet.</comment>
+  </data>
+  <data name="LegendHeading" xml:space="preserve">
+    <value>Legend</value>
+    <comment>The heading of the legend in the map layers sheet.</comment>
+  </data>
+  <data name="LegendFreeForYou" xml:space="preserve">
+    <value>Free for you</value>
+    <comment>A chip of the legend: streets that are free with the card of the user.</comment>
+  </data>
+  <data name="LegendFreeForAll" xml:space="preserve">
+    <value>Free for all</value>
+    <comment>A chip of the legend: streets that are free for everyone.</comment>
+  </data>
+  <data name="LegendFreeNow" xml:space="preserve">
+    <value>Free right now</value>
+    <comment>A chip of the legend: streets that are free right now, outside the paid hours.</comment>
+  </data>
+  <data name="LegendCheckNumber" xml:space="preserve">
+    <value>Check number</value>
+    <comment>A chip of the legend: streets where the house number decides.</comment>
+  </data>
+  <data name="LegendDisc" xml:space="preserve">
+    <value>Disc</value>
+    <comment>A chip of the legend: streets with a parking disc.</comment>
+  </data>
+  <data name="LegendPay" xml:space="preserve">
+    <value>Pay</value>
+    <comment>A chip of the legend: paid streets.</comment>
+  </data>
+  <data name="LegendRedZone" xml:space="preserve">
+    <value>Red zone</value>
+    <comment>A chip of the legend: red zones where no card is valid.</comment>
+  </data>
+  <data name="StatusOffline" xml:space="preserve">
+    <value>offline: no live layers</value>
+    <comment>The status line of the map layers sheet when the phone is offline.</comment>
+  </data>
+  <data name="StatusLoading" xml:space="preserve">
+    <value>loading live…</value>
+    <comment>The status line of the map layers sheet while the layers load.</comment>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>some layers failed: {0}</value>
+    <comment>The status line of the map layers sheet when layers failed; {0} lists the failures.</comment>
+  </data>
+  <data name="StatusZoneColours" xml:space="preserve">
+    <value>Official zone colours (red, grey, green, blue…). Zoom in to see where your card works.</value>
+    <comment>The status line of the map layers sheet when the map is zoomed out and shows the official zone colours.</comment>
+  </data>
+  <data name="StatusCardWorks" xml:space="preserve">
+    <value>Where your card works · updated {0} · zoom in for parking spaces</value>
+    <comment>The status line of the map layers sheet when the streets show what the card covers; {0} is the time of the update.</comment>
+  </data>
+  <data name="StatusCardWorksSpaces" xml:space="preserve">
+    <value>Where your card works + parking spaces · updated {0}</value>
+    <comment>The status line of the map layers sheet when the streets and the parking spaces are shown; {0} is the time of the update.</comment>
+  </data>
+  <data name="ReservedSpaceTitle" xml:space="preserve">
+    <value>Reserved space</value>
+    <comment>The bold title of the popup of a reserved parking space on the map when its kind has no name.</comment>
+  </data>
+  <data name="ReservedSpaceNote" xml:space="preserve">
+    <value>You can't park here with your residents' card.</value>
+    <comment>The line of the popup of a reserved parking space on the map.</comment>
+  </data>
+  <data name="WorkFromUntil" xml:space="preserve">
+    <value>From {0} until {1}</value>
+    <comment>The period line of the popup of a roadworks site or event with both dates; {0} is the first day and {1} the last.</comment>
+  </data>
+  <data name="WorkFrom" xml:space="preserve">
+    <value>From {0}</value>
+    <comment>The period line of the popup of a roadworks site or event with a start date only; {0} is the first day.</comment>
+  </data>
+  <data name="WorkUntil" xml:space="preserve">
+    <value>Until {0}</value>
+    <comment>The period line of the popup of a roadworks site or event with an end date only; {0} is the last day.</comment>
+  </data>
+  <data name="WorkDetails" xml:space="preserve">
+    <value>Details</value>
+    <comment>The link of the popup of a roadworks site or event that opens its page.</comment>
+  </data>
+  <data name="CarParkPlaces" xml:space="preserve">
+    <value>{0} places</value>
+    <comment>The capacity line of the popup of a car park; {0} is the number of places.</comment>
+  </data>
+  <data name="CarParkMaxHeight" xml:space="preserve">
+    <value>Max height {0} m</value>
+    <comment>The height line of the popup of a car park; {0} is the height in metres.</comment>
+  </data>
+  <data name="ChargerName" xml:space="preserve">
+    <value>Charging point</value>
+    <comment>The bold title of the popup of a charging point when it has no operator.</comment>
+  </data>
+  <data name="ChargerPoints" xml:space="preserve">
+    <value>{0} point(s) · {1} V</value>
+    <comment>The line of the popup of a charging point; {0} is the number of points and {1} the power.</comment>
+  </data>
+</root>

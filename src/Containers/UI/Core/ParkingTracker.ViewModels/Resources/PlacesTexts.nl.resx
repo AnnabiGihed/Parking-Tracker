@@ -48,4 +48,140 @@
     <value>Geen gratis plaats voor je kaart binnen {0} m.</value>
     <comment>The line under a place with no free spot in the search area; {0} is the radius of the search in metres.</comment>
   </data>
+  <data name="SavedFromMap" xml:space="preserve">
+    <value>Opgeslagen vanaf de kaart</value>
+    <comment>What a place or favourite shows under its name when it was saved from a point on the map and has no address in words.</comment>
+  </data>
+  <data name="LimitReached" xml:space="preserve">
+    <value>Je kunt maximaal {0} favoriete plaatsen bewaren. Verwijder er een om een andere toe te voegen.</value>
+    <comment>The reason under "Add a place" when no favourite can be added; {0} is the most favourites allowed.</comment>
+  </data>
+  <data name="DragHint" xml:space="preserve">
+    <value>Sleep de speld om bij te stellen</value>
+    <comment>The hint under the label of the place chosen in the map picker.</comment>
+  </data>
+  <data name="PinMoved" xml:space="preserve">
+    <value>Speld verplaatst op de kaart</value>
+    <comment>The label of a place chosen by moving the pin or tapping the map in the picker.</comment>
+  </data>
+  <data name="MyPosition" xml:space="preserve">
+    <value>Mijn positie</value>
+    <comment>The label of the position of the user in the map picker.</comment>
+  </data>
+  <data name="WriteFailed" xml:space="preserve">
+    <value>Je plaatsen konden niet worden bewaard. Probeer opnieuw.</value>
+    <comment>The message when the database refused to save or remove a place.</comment>
+  </data>
+  <data name="ReadFailed" xml:space="preserve">
+    <value>Je plaatsen konden niet worden gelezen. Probeer opnieuw.</value>
+    <comment>The message when the saved places could not be read.</comment>
+  </data>
+  <data name="NotSet" xml:space="preserve">
+    <value>Niet ingesteld</value>
+    <comment>The line under the Home or Work row of the Places tab while the place is not set.</comment>
+  </data>
+  <data name="SetHome" xml:space="preserve">
+    <value>Thuis instellen</value>
+    <comment>The title of the Home row while no home is set, and of the map picker for home.</comment>
+  </data>
+  <data name="SetWork" xml:space="preserve">
+    <value>Werk instellen</value>
+    <comment>The title of the Work row while no work place is set, and of the map picker for work.</comment>
+  </data>
+  <data name="AddFavourite" xml:space="preserve">
+    <value>Favoriet toevoegen</value>
+    <comment>The title of the map picker for a new favourite.</comment>
+  </data>
+  <data name="EditFavourite" xml:space="preserve">
+    <value>Favoriet bewerken</value>
+    <comment>The title of the map picker for a saved favourite.</comment>
+  </data>
+  <data name="NoPositionYet" xml:space="preserve">
+    <value>Nog geen positie.</value>
+    <comment>The message when "Use my position" is pressed in the picker and the app has no position.</comment>
+  </data>
+  <data name="OutsideBrussels" xml:space="preserve">
+    <value>{0} moet in het Brussels Hoofdstedelijk Gewest liggen.</value>
+    <comment>The message when a place outside the Brussels-Capital Region was refused; {0} is the kind of place (Home, Work or Favourite).</comment>
+  </data>
+  <data name="PlaceSaved" xml:space="preserve">
+    <value>{0} bewaard.</value>
+    <comment>The message after a place was saved; {0} is the kind of place (Home, Work or Favourite).</comment>
+  </data>
+  <data name="PlaceRemoved" xml:space="preserve">
+    <value>{0} verwijderd.</value>
+    <comment>The message after a place was removed; {0} is the kind of place (Home, Work or Favourite).</comment>
+  </data>
+  <data name="PlaceNameHome" xml:space="preserve">
+    <value>Thuis</value>
+    <comment>The word for the home place, in the Places tab and in the messages about it.</comment>
+  </data>
+  <data name="PlaceNameWork" xml:space="preserve">
+    <value>Werk</value>
+    <comment>The word for the work place, in the Places tab and in the messages about it.</comment>
+  </data>
+  <data name="PlaceNameFavourite" xml:space="preserve">
+    <value>Favoriet</value>
+    <comment>The word for a favourite place in the messages about it.</comment>
+  </data>
+  <data name="NameLabel" xml:space="preserve">
+    <value>Naam</value>
+    <comment>The label of the name field of a favourite in the map picker.</comment>
+  </data>
+  <data name="NamePlaceholder" xml:space="preserve">
+    <value>Bijvoorbeeld Bakkerij</value>
+    <comment>The placeholder of the name field of a favourite in the map picker.</comment>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Geef de favoriet een naam.</value>
+    <comment>The error under the name field of a favourite when it is empty.</comment>
+  </data>
+  <data name="OutsideRegion" xml:space="preserve">
+    <value>Buiten het Brussels Hoofdstedelijk Gewest: verplaats de speld.</value>
+    <comment>The error in the confirm bar of the map picker when the pin is outside the Brussels-Capital Region.</comment>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Verwijderen</value>
+    <comment>The button of the confirm bar of the map picker that removes the saved place.</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Annuleren</value>
+    <comment>The button of the confirm bar of the map picker that leaves without saving.</comment>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Opslaan</value>
+    <comment>The button of the confirm bar of the map picker that saves the place.</comment>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Terug</value>
+    <comment>The tooltip and accessible name of the back button of the map picker header.</comment>
+  </data>
+  <data name="UseMyPosition" xml:space="preserve">
+    <value>Mijn positie gebruiken</value>
+    <comment>The button of the map picker header that chooses the position of the user.</comment>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Zoeken</value>
+    <comment>The tooltip and accessible name of the search button of the map picker header.</comment>
+  </data>
+  <data name="PlacesAreaLabel" xml:space="preserve">
+    <value>Plaatsen</value>
+    <comment>The accessible name of the Places tab.</comment>
+  </data>
+  <data name="YourPlaces" xml:space="preserve">
+    <value>Je plaatsen</value>
+    <comment>The title of the Places tab.</comment>
+  </data>
+  <data name="EditPlace" xml:space="preserve">
+    <value>{0} bewerken</value>
+    <comment>The tooltip and accessible name of the edit button of a place row; {0} is the place name.</comment>
+  </data>
+  <data name="AddPlace" xml:space="preserve">
+    <value>Plaats toevoegen</value>
+    <comment>The button of the Places tab that adds a favourite.</comment>
+  </data>
+  <data name="CheckingChip" xml:space="preserve">
+    <value>Bezig met controleren</value>
+    <comment>The accessible name of the spinner chip of a place row while its answer is being read.</comment>
+  </data>
 </root>

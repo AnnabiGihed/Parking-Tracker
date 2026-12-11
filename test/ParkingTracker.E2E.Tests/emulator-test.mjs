@@ -385,6 +385,19 @@ async function main() {
   check('The spot answer detail is Dutch', !!dutchAnswer && /Je kaart dekt deze kant van de straat\./.test(dutchAnswer) && !/Your card covers/.test(dutchAnswer), report.dutchScreen);
   const dutchChannel = await waitForNotification(/mName=Parkeermeldingen/, 20000);
   check('The notification channels carry their Dutch names', !!dutchChannel, dutchChannel || 'channel name not found in dumpsys notification');
+  // ADR-0044, step 6: the other screens follow the language too. The Places tab is opened for its title and the Here tab is restored; the
+  // layers button of the map carries the Dutch name of the map layers sheet.
+  const placesTitle = async () => {
+    await evaluate(`document.querySelector('#tabPlaces')?.click(); true`);
+    await sleep(1500);
+    const title = await evaluate(`document.querySelector('#placesView .view-title')?.innerText ?? null`);
+    await evaluate(`document.querySelector('#tabHere')?.click(); true`);
+    return title;
+  };
+  report.dutchPlacesTitle = await placesTitle();
+  check('The Places tab title is Dutch', report.dutchPlacesTitle === 'Je plaatsen', report.dutchPlacesTitle);
+  const dutchLayersName = await evaluate(`document.querySelector('#layersBtn')?.getAttribute('aria-label') ?? null`);
+  check('The map layers button is named in Dutch', dutchLayersName === 'Kaartlagen', dutchLayersName);
   screenshot('language-nl');
   // A start without a network still reads the kept language: the process is stopped, airplane mode is on, and the app is started again.
   tryAdb(['shell', 'am', 'force-stop', PKG]);

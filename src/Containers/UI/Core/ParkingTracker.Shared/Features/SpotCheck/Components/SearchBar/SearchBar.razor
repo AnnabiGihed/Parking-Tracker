@@ -1,9 +1,10 @@
 @namespace ParkingTracker.Shared.Features.SpotCheck.Components
 @inherits ViewModelComponent<SearchViewModel>
+@using ParkingTracker.ViewModels.Resources
 <div class="searchbar-wrap">
 <form id="searchForm" class="searchbar" role="search" @onsubmit="OnSubmitAsync" @onsubmit:preventDefault>
     <span class="search-icon" aria-hidden="true"><Icon Name="search" /></span>
-    <RadzenTextBox id="searchInput" type="search" Placeholder="Search a street or address" autocomplete="off" enterkeyhint="search"
+    <RadzenTextBox id="searchInput" type="search" Placeholder="@SpotCheckTexts.SearchPlaceholder" autocomplete="off" enterkeyhint="search"
                    @bind-Value="ViewModel.Text" Immediate="true" />
 </form>
 @if (ViewModel.IsListOpen)

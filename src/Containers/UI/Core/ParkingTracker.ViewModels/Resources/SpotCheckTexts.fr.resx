@@ -16,4 +16,188 @@
     <value>Recherche de votre position…</value>
     <comment>The busy line of the answer while the first position of the user is awaited, also when the location provider reports a gap before the first fix.</comment>
   </data>
+  <data name="NearbyBestSubtitle" xml:space="preserve">
+    <value>Gratuit avec votre carte · {0} m · environ {1} min à pied</value>
+    <comment>The line under the best nearby spot in the bottom sheet: that the card covers it, {0} the distance in whole metres and {1} the minutes of the walk.</comment>
+  </data>
+  <data name="NearbyOthers" xml:space="preserve">
+    <value>Aussi à proximité : {0}</value>
+    <comment>The line under the best nearby spot that lists the other spots; {0} is the list.</comment>
+  </data>
+  <data name="NearbyOtherItem" xml:space="preserve">
+    <value>{0} ({1} m)</value>
+    <comment>One other spot in the line of the nearby spots; {0} is its label and {1} the distance in whole metres.</comment>
+  </data>
+  <data name="NearbySearchFailed" xml:space="preserve">
+    <value>Impossible de lancer la recherche pour le moment ({0}).</value>
+    <comment>The line in the nearest-spot block of the bottom sheet when the search failed; {0} is the reason.</comment>
+  </data>
+  <data name="SearchFailed" xml:space="preserve">
+    <value>La recherche a échoué — vérifiez votre connexion.</value>
+    <comment>The message after a street search (on the map and in the place picker) failed for lack of a connection.</comment>
+  </data>
+  <data name="AddressNotFound" xml:space="preserve">
+    <value>Adresse introuvable.</value>
+    <comment>The message after a street search (on the map and in the place picker) found nothing.</comment>
+  </data>
+  <data name="CheckingLive" xml:space="preserve">
+    <value>Vérification en direct…</value>
+    <comment>The busy chip under the verdict banner while a check runs.</comment>
+  </data>
+  <data name="ReadingLiveData" xml:space="preserve">
+    <value>Lecture des données de stationnement en direct.</value>
+    <comment>The line of the verdict banner while a check runs.</comment>
+  </data>
+  <data name="NowCovered" xml:space="preserve">
+    <value>🟢 Vous êtes maintenant sur une place couverte par votre carte</value>
+    <comment>The message when the position of the user enters a spot the card covers.</comment>
+  </data>
+  <data name="NotCovered" xml:space="preserve">
+    <value>🔴 Non couvert ici</value>
+    <comment>The message when the position of the user enters a spot the card does not cover.</comment>
+  </data>
+  <data name="FreeSpotSearchFailed" xml:space="preserve">
+    <value>Impossible de chercher des places gratuites ({0}).</value>
+    <comment>The message when the search for free spots after a check failed; {0} is the reason.</comment>
+  </data>
+  <data name="TurnOnLocationFirst" xml:space="preserve">
+    <value>Activez ma position, ou touchez d'abord la carte</value>
+    <comment>The message when "Find free parking" is pressed and the app has no place to search around.</comment>
+  </data>
+  <data name="BackOnline" xml:space="preserve">
+    <value>De nouveau en ligne</value>
+    <comment>The message when the connection came back.</comment>
+  </data>
+  <data name="NoGpsPin" xml:space="preserve">
+    <value>Pas de GPS : affichage de l'épingle posée</value>
+    <comment>The message when the position failed while a dropped pin is on the map.</comment>
+  </data>
+  <data name="OfflineWhy" xml:space="preserve">
+    <value>Pas de connexion. L'appli ne suppose jamais qu'une place est gratuite.</value>
+    <comment>The why line of the verdict banner when the check failed for lack of a network.</comment>
+  </data>
+  <data name="MyPosition" xml:space="preserve">
+    <value>Ma position</value>
+    <comment>The source chip under the verdict banner when the checked place is the position of the user; the accuracy follows it.</comment>
+  </data>
+  <data name="ChipPin" xml:space="preserve">
+    <value>Épingle</value>
+    <comment>The source chip under the verdict banner when the checked place is a dropped pin.</comment>
+  </data>
+  <data name="ChipLiveAt" xml:space="preserve">
+    <value>En direct · {0}</value>
+    <comment>The first chip under the verdict banner when the answer comes from live data; {0} is the time.</comment>
+  </data>
+  <data name="ChipCheckedAt" xml:space="preserve">
+    <value>Vérifié · {0}</value>
+    <comment>The first chip under the verdict banner when the answer does not come from live data; {0} is the time.</comment>
+  </data>
+  <data name="UntilPaidHours" xml:space="preserve">
+    <value>Heures payantes : {0}</value>
+    <comment>The line under the verdict banner with the paid hours of the zone; {0} is the schedule.</comment>
+  </data>
+  <data name="UntilLimit" xml:space="preserve">
+    <value>Limite {0}</value>
+    <comment>The line under the verdict banner with the time limit of the zone; {0} is the duration.</comment>
+  </data>
+  <data name="UntilDiscLimit" xml:space="preserve">
+    <value>Limite disque {0}</value>
+    <comment>The line under the verdict banner with the limit of the parking disc; {0} is the duration.</comment>
+  </data>
+  <data name="ReadStreetSigns" xml:space="preserve">
+    <value>Lisez les panneaux de la rue pour être sûr</value>
+    <comment>The line under the verdict banner when the app cannot verify the spot.</comment>
+  </data>
+  <data name="IdleTitle" xml:space="preserve">
+    <value>Trouvez une place</value>
+    <comment>The title of the verdict banner before the first check.</comment>
+  </data>
+  <data name="IdleDetail" xml:space="preserve">
+    <value>Touchez la carte, cherchez une rue ou appuyez sur ma position. L'appli vous dit si votre carte riverain la couvre.</value>
+    <comment>The explanation of the verdict banner before the first check.</comment>
+  </data>
+  <data name="CheckingTitle" xml:space="preserve">
+    <value>Vérification de cette place</value>
+    <comment>The title of the verdict banner while a check runs.</comment>
+  </data>
+  <data name="FindFreeParking" xml:space="preserve">
+    <value>Trouver une place gratuite</value>
+    <comment>The label of the round button on the map that searches free parking.</comment>
+  </data>
+  <data name="FollowMyPosition" xml:space="preserve">
+    <value>Suivre ma position</value>
+    <comment>The tooltip and accessible name of the map button that follows the position of the user.</comment>
+  </data>
+  <data name="ExpandOrCollapse" xml:space="preserve">
+    <value>Agrandir ou réduire</value>
+    <comment>The accessible name of the handle of the bottom sheet.</comment>
+  </data>
+  <data name="NearbyLoading" xml:space="preserve">
+    <value>Recherche de la place la plus proche couverte par votre carte…</value>
+    <comment>The line of the nearest-spot block while the search runs.</comment>
+  </data>
+  <data name="NearbyNoneFound" xml:space="preserve">
+    <value>Aucune place couverte par votre carte dans un rayon d'environ 400 m pour le moment.</value>
+    <comment>The line of the nearest-spot block when no spot is found around the place.</comment>
+  </data>
+  <data name="GoThere" xml:space="preserve">
+    <value>Y aller</value>
+    <comment>The primary button of the nearest-spot block that opens the spot in the navigation application.</comment>
+  </data>
+  <data name="LocationOffTitle" xml:space="preserve">
+    <value>La localisation est désactivée.</value>
+    <comment>The bold first words of the permission row when the location is off.</comment>
+  </data>
+  <data name="LocationOffLine" xml:space="preserve">
+    <value>L'appli a besoin de votre position pour vérifier où vous vous garez.</value>
+    <comment>The words after the title of the permission row when the location is off.</comment>
+  </data>
+  <data name="TurnOn" xml:space="preserve">
+    <value>Activer</value>
+    <comment>The button of the permission row that turns the location on.</comment>
+  </data>
+  <data name="AllowAlwaysLine" xml:space="preserve">
+    <value>Pour de meilleurs résultats, autorisez la localisation &lt;b&gt;tout le temps&lt;/b&gt;.</value>
+    <comment>The permission row that asks to allow the location all the time; it holds HTML (a bold phrase) and is written as markup.</comment>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Autoriser</value>
+    <comment>The button of the permission row that allows the location all the time.</comment>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>Plus tard</value>
+    <comment>The text button of the permission row that postpones the question.</comment>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Cherchez une rue ou une adresse</value>
+    <comment>The placeholder of the street search box of the map and of the place picker.</comment>
+  </data>
+  <data name="ParkedHere" xml:space="preserve">
+    <value>Je me suis garé ici</value>
+    <comment>The button under the verdict banner and in the spot details that saves the car here.</comment>
+  </data>
+  <data name="SpotDetailsTitle" xml:space="preserve">
+    <value>Détails de la place</value>
+    <comment>The title of the spot details sheet and the accessible name of the details button of the verdict banner.</comment>
+  </data>
+  <data name="DetailsWhy" xml:space="preserve">
+    <value>Pourquoi</value>
+    <comment>The heading of the explanation in the spot details sheet.</comment>
+  </data>
+  <data name="DetailsPayWith" xml:space="preserve">
+    <value>Payer avec</value>
+    <comment>The label before the payment applications in the spot details sheet.</comment>
+  </data>
+  <data name="DetailsWatchOut" xml:space="preserve">
+    <value>Attention</value>
+    <comment>The heading of the notes in the spot details sheet.</comment>
+  </data>
+  <data name="DetailsHowChecked" xml:space="preserve">
+    <value>Comment la vérification a été faite</value>
+    <comment>The heading of the chips that say how the answer was read, in the spot details sheet.</comment>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Réessayer</value>
+    <comment>The button of the verdict banner that checks again after the check failed offline.</comment>
+  </data>
 </root>

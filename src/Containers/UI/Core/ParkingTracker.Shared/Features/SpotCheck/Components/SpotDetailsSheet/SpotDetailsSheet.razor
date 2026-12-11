@@ -1,13 +1,14 @@
 @namespace ParkingTracker.Shared.Features.SpotCheck.Components
 @inherits ViewModelComponent<SpotDetailsViewModel>
 @using ParkingTracker.Shared.Features.Shared.Dialogs
-<DialogBridge ViewModel="ViewModel" Title="Spot details">
+@using ParkingTracker.ViewModels.Resources
+<DialogBridge ViewModel="ViewModel" Title="@SpotCheckTexts.SpotDetailsTitle">
     @{
         var status = ViewModel.Status;
     }
     <div id="spotDetails" class="details">
         <section class="details-section" aria-labelledby="detailsWhyHeading">
-            <h3 id="detailsWhyHeading" class="sheet-heading">Why</h3>
+            <h3 id="detailsWhyHeading" class="sheet-heading">@SpotCheckTexts.DetailsWhy</h3>
             <p id="detailsWhy">@status.Detail</p>
             @if (status.Tariff is not null)
             {
@@ -16,7 +17,7 @@
             @if (status.ShowPayApps)
             {
                 <div id="detailsPayApps" class="paylinks">
-                    <span>Pay with</span>
+                    <span>@SpotCheckTexts.DetailsPayWith</span>
                     @foreach (var app in NavigationLinks.PayApps)
                     {
                         <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="() => OnPayAppAsync(app)">@app.Name</RadzenButton>
@@ -27,7 +28,7 @@
         @if (status.Notes.Count > 0)
         {
             <section class="details-section" aria-labelledby="detailsWatchHeading">
-                <h3 id="detailsWatchHeading" class="sheet-heading">Watch out</h3>
+                <h3 id="detailsWatchHeading" class="sheet-heading">@SpotCheckTexts.DetailsWatchOut</h3>
                 <div id="detailsNotes" class="chips">
                     @foreach (var note in status.Notes)
                     {
@@ -37,12 +38,12 @@
             </section>
         }
         <section class="details-section" aria-labelledby="detailsCheckedHeading">
-            <h3 id="detailsCheckedHeading" class="sheet-heading">How it was checked</h3>
+            <h3 id="detailsCheckedHeading" class="sheet-heading">@SpotCheckTexts.DetailsHowChecked</h3>
             <LiveChips />
         </section>
         @if (status.ShowParkedHere)
         {
-            <RadzenButton id="detailsParkedHere" ButtonStyle="ButtonStyle.Primary" class="btn-block" Click="OnParkedHereAsync"><Icon Name="car" />I parked here</RadzenButton>
+            <RadzenButton id="detailsParkedHere" ButtonStyle="ButtonStyle.Primary" class="btn-block" Click="OnParkedHereAsync"><Icon Name="car" />@SpotCheckTexts.ParkedHere</RadzenButton>
         }
     </div>
 </DialogBridge>

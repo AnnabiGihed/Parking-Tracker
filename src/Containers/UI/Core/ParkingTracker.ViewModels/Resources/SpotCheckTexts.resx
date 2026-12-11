@@ -16,4 +16,188 @@
     <value>Finding your position…</value>
     <comment>The busy line of the answer while the first position of the user is awaited, also when the location provider reports a gap before the first fix.</comment>
   </data>
+  <data name="NearbyBestSubtitle" xml:space="preserve">
+    <value>Free with your card · {0} m · about {1} min on foot</value>
+    <comment>The line under the best nearby spot in the bottom sheet: that the card covers it, {0} the distance in whole metres and {1} the minutes of the walk.</comment>
+  </data>
+  <data name="NearbyOthers" xml:space="preserve">
+    <value>Also nearby: {0}</value>
+    <comment>The line under the best nearby spot that lists the other spots; {0} is the list.</comment>
+  </data>
+  <data name="NearbyOtherItem" xml:space="preserve">
+    <value>{0} ({1} m)</value>
+    <comment>One other spot in the line of the nearby spots; {0} is its label and {1} the distance in whole metres.</comment>
+  </data>
+  <data name="NearbySearchFailed" xml:space="preserve">
+    <value>Could not search right now ({0}).</value>
+    <comment>The line in the nearest-spot block of the bottom sheet when the search failed; {0} is the reason.</comment>
+  </data>
+  <data name="SearchFailed" xml:space="preserve">
+    <value>Search failed — check your connection.</value>
+    <comment>The message after a street search (on the map and in the place picker) failed for lack of a connection.</comment>
+  </data>
+  <data name="AddressNotFound" xml:space="preserve">
+    <value>Address not found.</value>
+    <comment>The message after a street search (on the map and in the place picker) found nothing.</comment>
+  </data>
+  <data name="CheckingLive" xml:space="preserve">
+    <value>Checking live…</value>
+    <comment>The busy chip under the verdict banner while a check runs.</comment>
+  </data>
+  <data name="ReadingLiveData" xml:space="preserve">
+    <value>Reading the live parking data.</value>
+    <comment>The line of the verdict banner while a check runs.</comment>
+  </data>
+  <data name="NowCovered" xml:space="preserve">
+    <value>🟢 You are now in a spot covered by your card</value>
+    <comment>The message when the position of the user enters a spot the card covers.</comment>
+  </data>
+  <data name="NotCovered" xml:space="preserve">
+    <value>🔴 Not covered here</value>
+    <comment>The message when the position of the user enters a spot the card does not cover.</comment>
+  </data>
+  <data name="FreeSpotSearchFailed" xml:space="preserve">
+    <value>Could not search for free spots ({0}).</value>
+    <comment>The message when the search for free spots after a check failed; {0} is the reason.</comment>
+  </data>
+  <data name="TurnOnLocationFirst" xml:space="preserve">
+    <value>Turn on my location, or tap the map first</value>
+    <comment>The message when "Find free parking" is pressed and the app has no place to search around.</comment>
+  </data>
+  <data name="BackOnline" xml:space="preserve">
+    <value>Back online</value>
+    <comment>The message when the connection came back.</comment>
+  </data>
+  <data name="NoGpsPin" xml:space="preserve">
+    <value>No GPS: showing the pin you dropped</value>
+    <comment>The message when the position failed while a dropped pin is on the map.</comment>
+  </data>
+  <data name="OfflineWhy" xml:space="preserve">
+    <value>No connection. The app never guesses free.</value>
+    <comment>The why line of the verdict banner when the check failed for lack of a network.</comment>
+  </data>
+  <data name="MyPosition" xml:space="preserve">
+    <value>My position</value>
+    <comment>The source chip under the verdict banner when the checked place is the position of the user; the accuracy follows it.</comment>
+  </data>
+  <data name="ChipPin" xml:space="preserve">
+    <value>Pin</value>
+    <comment>The source chip under the verdict banner when the checked place is a dropped pin.</comment>
+  </data>
+  <data name="ChipLiveAt" xml:space="preserve">
+    <value>Live · {0}</value>
+    <comment>The first chip under the verdict banner when the answer comes from live data; {0} is the time.</comment>
+  </data>
+  <data name="ChipCheckedAt" xml:space="preserve">
+    <value>Checked · {0}</value>
+    <comment>The first chip under the verdict banner when the answer does not come from live data; {0} is the time.</comment>
+  </data>
+  <data name="UntilPaidHours" xml:space="preserve">
+    <value>Paid hours: {0}</value>
+    <comment>The line under the verdict banner with the paid hours of the zone; {0} is the schedule.</comment>
+  </data>
+  <data name="UntilLimit" xml:space="preserve">
+    <value>Limit {0}</value>
+    <comment>The line under the verdict banner with the time limit of the zone; {0} is the duration.</comment>
+  </data>
+  <data name="UntilDiscLimit" xml:space="preserve">
+    <value>Disc limit {0}</value>
+    <comment>The line under the verdict banner with the limit of the parking disc; {0} is the duration.</comment>
+  </data>
+  <data name="ReadStreetSigns" xml:space="preserve">
+    <value>Read the street signs to be sure</value>
+    <comment>The line under the verdict banner when the app cannot verify the spot.</comment>
+  </data>
+  <data name="IdleTitle" xml:space="preserve">
+    <value>Find a spot</value>
+    <comment>The title of the verdict banner before the first check.</comment>
+  </data>
+  <data name="IdleDetail" xml:space="preserve">
+    <value>Tap the map, search a street, or press my location. The app tells you if your residents' card covers it.</value>
+    <comment>The explanation of the verdict banner before the first check.</comment>
+  </data>
+  <data name="CheckingTitle" xml:space="preserve">
+    <value>Checking this spot</value>
+    <comment>The title of the verdict banner while a check runs.</comment>
+  </data>
+  <data name="FindFreeParking" xml:space="preserve">
+    <value>Find free parking</value>
+    <comment>The label of the round button on the map that searches free parking.</comment>
+  </data>
+  <data name="FollowMyPosition" xml:space="preserve">
+    <value>Follow my position</value>
+    <comment>The tooltip and accessible name of the map button that follows the position of the user.</comment>
+  </data>
+  <data name="ExpandOrCollapse" xml:space="preserve">
+    <value>Expand or collapse</value>
+    <comment>The accessible name of the handle of the bottom sheet.</comment>
+  </data>
+  <data name="NearbyLoading" xml:space="preserve">
+    <value>Looking for the nearest spot your card covers…</value>
+    <comment>The line of the nearest-spot block while the search runs.</comment>
+  </data>
+  <data name="NearbyNoneFound" xml:space="preserve">
+    <value>No spot covered by your card within ~400 m right now.</value>
+    <comment>The line of the nearest-spot block when no spot is found around the place.</comment>
+  </data>
+  <data name="GoThere" xml:space="preserve">
+    <value>Go there</value>
+    <comment>The primary button of the nearest-spot block that opens the spot in the navigation application.</comment>
+  </data>
+  <data name="LocationOffTitle" xml:space="preserve">
+    <value>Location is off.</value>
+    <comment>The bold first words of the permission row when the location is off.</comment>
+  </data>
+  <data name="LocationOffLine" xml:space="preserve">
+    <value>The app needs your position to check where you park.</value>
+    <comment>The words after the title of the permission row when the location is off.</comment>
+  </data>
+  <data name="TurnOn" xml:space="preserve">
+    <value>Turn on</value>
+    <comment>The button of the permission row that turns the location on.</comment>
+  </data>
+  <data name="AllowAlwaysLine" xml:space="preserve">
+    <value>For the best results, allow location &lt;b&gt;all the time&lt;/b&gt;.</value>
+    <comment>The permission row that asks to allow the location all the time; it holds HTML (a bold phrase) and is written as markup.</comment>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Allow</value>
+    <comment>The button of the permission row that allows the location all the time.</comment>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>Later</value>
+    <comment>The text button of the permission row that postpones the question.</comment>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Search a street or address</value>
+    <comment>The placeholder of the street search box of the map and of the place picker.</comment>
+  </data>
+  <data name="ParkedHere" xml:space="preserve">
+    <value>I parked here</value>
+    <comment>The button under the verdict banner and in the spot details that saves the car here.</comment>
+  </data>
+  <data name="SpotDetailsTitle" xml:space="preserve">
+    <value>Spot details</value>
+    <comment>The title of the spot details sheet and the accessible name of the details button of the verdict banner.</comment>
+  </data>
+  <data name="DetailsWhy" xml:space="preserve">
+    <value>Why</value>
+    <comment>The heading of the explanation in the spot details sheet.</comment>
+  </data>
+  <data name="DetailsPayWith" xml:space="preserve">
+    <value>Pay with</value>
+    <comment>The label before the payment applications in the spot details sheet.</comment>
+  </data>
+  <data name="DetailsWatchOut" xml:space="preserve">
+    <value>Watch out</value>
+    <comment>The heading of the notes in the spot details sheet.</comment>
+  </data>
+  <data name="DetailsHowChecked" xml:space="preserve">
+    <value>How it was checked</value>
+    <comment>The heading of the chips that say how the answer was read, in the spot details sheet.</comment>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Try again</value>
+    <comment>The button of the verdict banner that checks again after the check failed offline.</comment>
+  </data>
 </root>

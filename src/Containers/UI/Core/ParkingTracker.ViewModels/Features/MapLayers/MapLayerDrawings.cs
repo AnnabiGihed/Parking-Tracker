@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.MapLayers;
 
@@ -215,7 +216,7 @@ public static class MapLayerDrawings
 
 		var label = ReservedSpaces.IsKnown(space.ReservationType) ? DecisionTextFormatter.Reservation(space.ReservationType, CultureInfo.CurrentUICulture) : null;
 		var emoji = FirstWord(label) ?? "⛔";
-		return Marker(space.Point, emoji, $"<b>{Escape(label ?? "Reserved space")}</b><br>You can't park here with your residents' card.");
+		return Marker(space.Point, emoji, $"<b>{Escape(label ?? MapTexts.ReservedSpaceTitle)}</b><br>{MapTexts.ReservedSpaceNote}");
 	}
 
 	/// <summary>
@@ -237,15 +238,33 @@ public static class MapLayerDrawings
 	}
 
 	/// <summary>
+	/// Writes the period of a roadworks site or event: both days, only the first or only the last.
+	/// </summary>
+	/// <param name="work">The item.</param>
+	/// <returns>The period with its days escaped; empty when the item has no day.</returns>
+	private static string PeriodOf(WorkItem work)
+	{
+		var first = work.From is null ? null : Escape(IsoToDisplay(work.From));
+		var last = work.To is null ? null : Escape(IsoToDisplay(work.To));
+		return (first, last) switch
+		{
+			(not null, not null) => ResourceText.Format(MapTexts.WorkFromUntil, first, last),
+			(not null, null) => ResourceText.Format(MapTexts.WorkFrom, first),
+			(null, not null) => ResourceText.Format(MapTexts.WorkUntil, last),
+			_ => string.Empty,
+		};
+	}
+
+	/// <summary>
 	/// Builds the popup of a roadworks site or event.
 	/// </summary>
 	/// <param name="work">The item.</param>
 	/// <returns>The popup HTML.</returns>
 	private static string WorkPopup(WorkItem work)
 	{
-		var period = (work.From is null ? string.Empty : "From " + Escape(IsoToDisplay(work.From))) + (work.To is null ? string.Empty : " until " + Escape(IsoToDisplay(work.To)));
+		var period = PeriodOf(work);
 		var by = string.IsNullOrEmpty(work.By) ? string.Empty : "<br>" + Escape(work.By);
-		var link = string.IsNullOrEmpty(work.Link) ? string.Empty : $"<br><a href=\"#\" data-act=\"{LinkAction}\" data-id=\"{Escape(work.Link)}\">Details</a>";
+		var link = string.IsNullOrEmpty(work.Link) ? string.Empty : $"<br><a href=\"#\" data-act=\"{LinkAction}\" data-id=\"{Escape(work.Link)}\">{MapTexts.WorkDetails}</a>"; // not-user-text: HTML markup of a link; its words are escaped data or come from resources
 		return $"<b>🚧 {Escape(work.Title)}</b><br>{Escape(work.Where)}<br>{period}{by}{link}";
 	}
 
@@ -256,11 +275,11 @@ public static class MapLayerDrawings
 	/// <returns>The popup HTML.</returns>
 	private static string CarParkPopup(CarPark park)
 	{
-		var capacity = park.Capacity is null ? string.Empty : Escape(park.Capacity) + " places";
+		var capacity = park.Capacity is null ? string.Empty : ResourceText.Format(MapTexts.CarParkPlaces, Escape(park.Capacity));
 		var disabled = park.DisabledCapacity is null ? string.Empty : ", " + Escape(park.DisabledCapacity) + " ♿";
-		var height = park.MaxHeight is null ? string.Empty : "<br>Max height " + Escape(park.MaxHeight) + " m";
+		var height = park.MaxHeight is null ? string.Empty : "<br>" + ResourceText.Format(MapTexts.CarParkMaxHeight, Escape(park.MaxHeight));
 		var operatorName = string.IsNullOrEmpty(park.Operator) ? string.Empty : "<br>" + Escape(park.Operator);
-		var phone = string.IsNullOrEmpty(park.Phone) ? string.Empty : $" · <a href=\"#\" data-act=\"{LinkAction}\" data-id=\"tel:{Escape(park.Phone)}\">{Escape(park.Phone)}</a>";
+		var phone = string.IsNullOrEmpty(park.Phone) ? string.Empty : $" · <a href=\"#\" data-act=\"{LinkAction}\" data-id=\"tel:{Escape(park.Phone)}\">{Escape(park.Phone)}</a>"; // not-user-text: HTML markup of a link; its words are escaped data or come from resources
 		return $"<b>{Escape(park.Name)}</b><br>{Escape(park.Address)}<br>{capacity}{disabled}{height}{operatorName}{phone}{NavigationButtons(park.Point)}";
 	}
 
@@ -271,7 +290,7 @@ public static class MapLayerDrawings
 	/// <returns>The popup HTML.</returns>
 	private static string ChargerPopup(ChargingPoint charger)
 	{
-		return $"<b>⚡ {Escape(charger.Operator ?? "Charging point")}</b><br>{Escape(charger.Points ?? "?")} point(s) · {Escape(charger.Power ?? "?")} V"
+		return $"<b>⚡ {Escape(charger.Operator ?? MapTexts.ChargerName)}</b><br>{ResourceText.Format(MapTexts.ChargerPoints, Escape(charger.Points ?? "?"), Escape(charger.Power ?? "?"))}"
 			+ $"<br>{Escape(charger.Standard)} {Escape(charger.Type)}{NavigationButtons(charger.Point)}";
 	}
 
@@ -283,8 +302,8 @@ public static class MapLayerDrawings
 	private static string NavigationButtons(GeoPoint point)
 	{
 		var id = NavigationLinks.Pair(point);
-		return $"<div class=\"nav-row\"><button type=\"button\" class=\"btn btn-waze\" data-act=\"{WazeAction}\" data-id=\"{id}\">Waze</button>"
-			+ $"<button type=\"button\" class=\"btn btn-gmaps\" data-act=\"{GoogleMapsAction}\" data-id=\"{id}\">Google Maps</button></div>";
+		return $"<div class=\"nav-row\"><button type=\"button\" class=\"btn btn-waze\" data-act=\"{WazeAction}\" data-id=\"{id}\">Waze</button>" // not-user-text: the brand name of an application
+			+ $"<button type=\"button\" class=\"btn btn-gmaps\" data-act=\"{GoogleMapsAction}\" data-id=\"{id}\">Google Maps</button></div>"; // not-user-text: the brand name of an application
 	}
 
 	/// <summary>

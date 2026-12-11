@@ -6,19 +6,23 @@
 
   <ItemGroup>
     <!-- The strongly typed class is generated at build time into obj, so no designer file is checked in. -->
+    <!-- Public, because the Razor components of the feature read the texts directly. -->
     <EmbeddedResource Update="Resources\PlacesTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)PlacesTexts.g.cs"
                       StronglyTypedLanguage="CSharp"
                       StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
-                      StronglyTypedClassName="PlacesTexts" />
+                      StronglyTypedClassName="PlacesTexts"
+                      PublicClass="true" />
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the feature read the texts directly. -->
     <EmbeddedResource Update="Resources\SpotCheckTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)SpotCheckTexts.g.cs"
                       StronglyTypedLanguage="CSharp"
                       StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
-                      StronglyTypedClassName="SpotCheckTexts" />
+                      StronglyTypedClassName="SpotCheckTexts"
+                      PublicClass="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +42,16 @@
                       StronglyTypedLanguage="CSharp"
                       StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
                       StronglyTypedClassName="LanguageTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the map and its layers sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\MapTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)MapTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="MapTexts"
                       PublicClass="true" />
   </ItemGroup>
 

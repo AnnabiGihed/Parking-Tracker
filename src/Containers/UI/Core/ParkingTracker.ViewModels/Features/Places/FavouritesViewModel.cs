@@ -2,6 +2,7 @@ using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Places;
 
@@ -14,20 +15,6 @@ namespace ParkingTracker.ViewModels.Features.Places;
 /// </summary>
 public sealed class FavouritesViewModel : ViewModelBase
 {
-	#region Constants
-	/// <summary>
-	/// What a favourite shows under its name while it has no address in words.
-	/// </summary>
-	public const string PositionText = "Saved from the map";
-	#endregion
-
-	#region Static Instances
-	/// <summary>
-	/// The reason shown while no favourite can be added.
-	/// </summary>
-	public static readonly string LimitReachedText = $"You can save at most {SavedPlaces.MaximumFavourites} favourite places. Remove one to add another.";
-	#endregion
-
 	#region Fields
 	/// <summary>
 	/// The saved places, which hold the favourites.
@@ -60,6 +47,16 @@ public sealed class FavouritesViewModel : ViewModelBase
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets what a favourite shows under its name while it has no address in words.
+	/// </summary>
+	public static string PositionText => PlacesTexts.SavedFromMap;
+
+	/// <summary>
+	/// Gets the reason shown while no favourite can be added.
+	/// </summary>
+	public static string LimitReachedText => ResourceText.Format(PlacesTexts.LimitReached, SavedPlaces.MaximumFavourites);
+
 	/// <summary>
 	/// Gets the saved favourites in the order they were saved.
 	/// </summary>

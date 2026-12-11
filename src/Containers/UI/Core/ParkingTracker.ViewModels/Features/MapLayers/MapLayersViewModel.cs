@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -210,13 +211,13 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		if (!network.IsOnline)
 		{
 			ClearAll();
-			StatusText = "offline: no live layers";
+			StatusText = MapTexts.StatusOffline;
 			NotifyChanged();
 			return;
 		}
 
 		ClearInactive(active);
-		StatusText = "loading live…";
+		StatusText = MapTexts.StatusLoading;
 		NotifyChanged();
 		var box = bounds.Pad(LoadPadding);
 		var failures = await LoadAsync(box, zoom, active, mine).ConfigureAwait(false);
@@ -230,7 +231,7 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 			loaded = new LoadedArea(box, active, LayerRules.NeedsHouseNumbers(zoom), clock.GetLocalNow());
 		}
 
-		StatusText = failures.Count > 0 ? "some layers failed: " + string.Join("; ", failures) : OkText(zoom);
+		StatusText = failures.Count > 0 ? ResourceText.Format(MapTexts.StatusFailed, string.Join("; ", failures)) : OkText(zoom);
 		NotifyChanged();
 	}
 
@@ -416,12 +417,12 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		var updated = ClockText.Time(clock.GetLocalNow());
 		if (zoom < LayerRules.StreetsMinZoom)
 		{
-			return "Official zone colours (red, grey, green, blue…). Zoom in to see where your card works.";
+			return MapTexts.StatusZoneColours;
 		}
 
 		return zoom < LayerRules.SpacesMinZoom
-			? $"Where your card works · updated {updated} · zoom in for parking spaces"
-			: $"Where your card works + parking spaces · updated {updated}";
+			? ResourceText.Format(MapTexts.StatusCardWorks, updated)
+			: ResourceText.Format(MapTexts.StatusCardWorksSpaces, updated);
 	}
 
 	/// <summary>

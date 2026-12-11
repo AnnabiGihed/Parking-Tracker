@@ -3,7 +3,9 @@ using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.Places;
+using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shell;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.Places.Components;
 
@@ -51,6 +53,18 @@ public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 	/// </summary>
 	[Inject]
 	public PlaceVerdictsViewModel Verdicts { get; set; } = null!;
+	#endregion
+
+	#region Properties
+	/// <summary>
+	/// Gets the tooltip and accessible name of the edit button of the Home row.
+	/// </summary>
+	private static string EditHomeLabel => EditLabelOf(PlacesTexts.PlaceNameHome);
+
+	/// <summary>
+	/// Gets the tooltip and accessible name of the edit button of the Work row.
+	/// </summary>
+	private static string EditWorkLabel => EditLabelOf(PlacesTexts.PlaceNameWork);
 	#endregion
 
 	#region Lifecycle Methods
@@ -142,6 +156,13 @@ public sealed partial class PlacesView : ViewModelComponent<PlacesViewModel>
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Gets the tooltip and accessible name of the edit button of a place.
+	/// </summary>
+	/// <param name="name">The name of the place.</param>
+	/// <returns>For example <c>Edit Home</c>.</returns>
+	private static string EditLabelOf(string name) => ResourceText.Format(PlacesTexts.EditPlace, name);
+
 	/// <summary>
 	/// Gets the line under a place: the nearby free spot, that none was found, or why the place has no answer.
 	/// </summary>

@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -32,31 +33,6 @@ namespace ParkingTracker.ViewModels.Features.Places;
 public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 {
 	#region Constants
-	/// <summary>
-	/// The hint under the label of the chosen place.
-	/// </summary>
-	public const string DragHint = "Drag the pin to adjust";
-
-	/// <summary>
-	/// The label of a place the user chose by moving the pin or tapping the map; finding the address of a point is not done.
-	/// </summary>
-	public const string MovedLabel = "Pin moved on the map";
-
-	/// <summary>
-	/// The label of the position of the user.
-	/// </summary>
-	public const string MyPositionLabel = "My position";
-
-	/// <summary>
-	/// The label of a saved place that has no address in words.
-	/// </summary>
-	public const string SavedPositionLabel = "Saved from the map";
-
-	/// <summary>
-	/// What the user is told when the database refused to save or remove a place.
-	/// </summary>
-	public const string WriteFailedText = "Your places could not be saved. Please try again.";
-
 	/// <summary>
 	/// The most characters the name of a favourite may have.
 	/// </summary>
@@ -150,6 +126,31 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 
 	#region Properties
 	/// <summary>
+	/// Gets the hint under the label of the chosen place.
+	/// </summary>
+	public static string DragHint => PlacesTexts.DragHint;
+
+	/// <summary>
+	/// Gets the label of a place the user chose by moving the pin or tapping the map; finding the address of a point is not done.
+	/// </summary>
+	public static string MovedLabel => PlacesTexts.PinMoved;
+
+	/// <summary>
+	/// Gets the label of the position of the user.
+	/// </summary>
+	public static string MyPositionLabel => PlacesTexts.MyPosition;
+
+	/// <summary>
+	/// Gets the label of a saved place that has no address in words.
+	/// </summary>
+	public static string SavedPositionLabel => PlacesTexts.SavedFromMap;
+
+	/// <summary>
+	/// Gets what the user is told when the database refused to save or remove a place.
+	/// </summary>
+	public static string WriteFailedText => PlacesTexts.WriteFailed;
+
+	/// <summary>
 	/// Gets the step the picker is in.
 	/// </summary>
 	public PlacePickerState State { get; private set; } = PlacePickerState.Idle;
@@ -169,9 +170,9 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 	/// </summary>
 	public string Title => Kind switch
 	{
-		PlaceKind.Home => "Set home",
-		PlaceKind.Work => "Set work",
-		PlaceKind.Favourite => editedFavourite is null ? "Add a favourite" : "Edit favourite",
+		PlaceKind.Home => PlacesTexts.SetHome,
+		PlaceKind.Work => PlacesTexts.SetWork,
+		PlaceKind.Favourite => editedFavourite is null ? PlacesTexts.AddFavourite : PlacesTexts.EditFavourite,
 		_ => throw new InvalidOperationException("The picker has no title for this kind of place."),
 	};
 
@@ -368,7 +369,7 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 
 		if (spot.CurrentPosition is not { } position)
 		{
-			toast.Show("No position yet.");
+			toast.Show(PlacesTexts.NoPositionYet);
 			return;
 		}
 
@@ -438,7 +439,7 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 
 		await places.LoadAsync(cancellationToken).ConfigureAwait(false);
 		Leave();
-		toast.Show($"{NameOf(kind)} saved.");
+		toast.Show(ResourceText.Format(PlacesTexts.PlaceSaved, NameOf(kind)));
 	}
 
 	/// <summary>
@@ -471,7 +472,7 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 
 		await places.LoadAsync(cancellationToken).ConfigureAwait(false);
 		Leave();
-		toast.Show($"{NameOf(kind)} removed.");
+		toast.Show(ResourceText.Format(PlacesTexts.PlaceRemoved, NameOf(kind)));
 	}
 
 	/// <summary>
@@ -566,7 +567,7 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 	private static string RefusalText(PlaceKind kind, Error error)
 	{
 		return string.Equals(error.Code, SavedPlacesErrors.PointOutsideBrussels.Code, StringComparison.Ordinal)
-			? $"{NameOf(kind)} has to be inside the Brussels-Capital Region."
+			? ResourceText.Format(PlacesTexts.OutsideBrussels, NameOf(kind))
 			: error.Message;
 	}
 
@@ -596,8 +597,9 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 	{
 		return kind switch
 		{
-			PlaceKind.Favourite => "Favourite",
-			_ => kind.ToString(),
+			PlaceKind.Home => PlacesTexts.PlaceNameHome,
+			PlaceKind.Work => PlacesTexts.PlaceNameWork,
+			_ => PlacesTexts.PlaceNameFavourite,
 		};
 	}
 
@@ -661,14 +663,14 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 	{
 		if (result.IsFailure)
 		{
-			toast.Show("Search failed — check your connection.");
+			toast.Show(SpotCheckTexts.SearchFailed);
 			return;
 		}
 
 		var matches = result.Value.Matches;
 		if (matches.Count == 0)
 		{
-			toast.Show("Address not found.");
+			toast.Show(SpotCheckTexts.AddressNotFound);
 		}
 		else if (matches.Count == 1)
 		{

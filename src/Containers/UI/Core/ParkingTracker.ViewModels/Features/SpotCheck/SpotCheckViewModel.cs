@@ -433,7 +433,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	{
 		if (CurrentPosition is not { } from)
 		{
-			toast.Show("Turn on my location, or tap the map first");
+			toast.Show(SpotCheckTexts.TurnOnLocationFirst);
 			if (!IsTracking)
 			{
 				await StartTrackingAsync(cancellationToken).ConfigureAwait(false);
@@ -510,7 +510,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	{
 		if (isOnline)
 		{
-			toast.Show("Back online");
+			toast.Show(SpotCheckTexts.BackOnline);
 			return RecheckAsync();
 		}
 
@@ -630,7 +630,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 
 		if (hasPin)
 		{
-			toast.Show("No GPS: showing the pin you dropped");
+			toast.Show(SpotCheckTexts.NoGpsPin);
 		}
 		else
 		{

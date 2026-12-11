@@ -1,17 +1,18 @@
 @namespace ParkingTracker.Shared.Features.SpotCheck.Components
 @inherits ViewModelComponent<LocationPermissionViewModel>
+@using ParkingTracker.ViewModels.Resources
 <div id="permBanner" class="@BannerClass" role="status">
     @if (ViewModel.Banner == PermissionBannerKind.TurnOn)
     {
         <Icon Name="locate" />
-        <p class="perm-text"><b>Location is off.</b> The app needs your position to check where you park.</p>
-        <RadzenButton ButtonStyle="ButtonStyle.Primary" class="btn-primary perm-button" Click="OnTurnOnAsync" Text="Turn on" />
+        <p class="perm-text"><b>@SpotCheckTexts.LocationOffTitle</b> @SpotCheckTexts.LocationOffLine</p>
+        <RadzenButton ButtonStyle="ButtonStyle.Primary" class="btn-primary perm-button" Click="OnTurnOnAsync" Text="@SpotCheckTexts.TurnOn" />
     }
     else if (ViewModel.Banner == PermissionBannerKind.AllowAlways)
     {
         <Icon Name="locate" />
-        <p class="perm-text">For the best results, allow location <b>all the time</b>.</p>
-        <RadzenButton ButtonStyle="ButtonStyle.Primary" class="btn-primary perm-button" Click="OnAllowAsync" Text="Allow" />
-        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="btn-ghost perm-later" Click="OnLaterAsync" Text="Later" />
+        <p class="perm-text">@((MarkupString)SpotCheckTexts.AllowAlwaysLine)</p>
+        <RadzenButton ButtonStyle="ButtonStyle.Primary" class="btn-primary perm-button" Click="OnAllowAsync" Text="@SpotCheckTexts.Allow" />
+        <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="btn-ghost perm-later" Click="OnLaterAsync" Text="@SpotCheckTexts.Later" />
     }
 </div>

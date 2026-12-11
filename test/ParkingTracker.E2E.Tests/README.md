@@ -50,10 +50,11 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
   returns to the sign-in screen. The test-hooks APK is built with the development Web client ID.
   The session hooks exist only in the test-hooks APK; the real Google sign-in is a manual
   check ([runbook](../../docs/operations/runbook.md), "Check the phone release by hand").
-- The language (ADR-0044, steps 4 and 5): `ptTest.setLanguage('nl')` keeps and applies Dutch without the server (the session
+- The language (ADR-0044, steps 4 to 6): `ptTest.setLanguage('nl')` keeps and applies Dutch without the server (the session
   is a dummy one) and the page loads again with `lang="nl"`; the Car tab shows its Dutch label; `dumpsys notification` lists
   the Dutch name of the alerts channel; the spot answer on the screen at Avenue Louise 216 is Dutch (ADR-0044, step 5:
-  title "Gratis met je kaart" and the Dutch detail); after a force-stop and a start in airplane mode the app is still in
+  title "Gratis met je kaart" and the Dutch detail); the Places tab title ("Je plaatsen") and the map layers button
+  ("Kaartlagen") are Dutch (step 6); after a force-stop and a start in airplane mode the app is still in
   Dutch; then `setLanguage('en')` brings English back. The scenario runs before the update-required step and needs the test-hooks
   APK of this branch.
 - The screen (`.hero-title`, `.hero-sub`) shows the answer for the emulator GPS position.

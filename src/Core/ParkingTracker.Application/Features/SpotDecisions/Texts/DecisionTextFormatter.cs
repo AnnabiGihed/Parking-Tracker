@@ -52,7 +52,7 @@ public static class DecisionTextFormatter
 	/// <summary>
 	/// The words, in the French lists of the City, that a range runs to the end of the street.
 	/// </summary>
-	private const string ToEndWords = "à fin";
+	private const string ToEndWords = "à fin"; // not-user-text: a phrase of the French lists of the City, matched in data and never shown
 	#endregion
 
 	#region Static Instances

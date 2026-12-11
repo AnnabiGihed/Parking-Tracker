@@ -156,4 +156,96 @@
     <value>De auto kon niet worden hersteld.</value>
     <comment>The message when "Undo" after clearing the car failed.</comment>
   </data>
+  <data name="SavedPosition" xml:space="preserve">
+    <value>Opgeslagen positie</value>
+    <comment>What the Car tab shows under the title while the car has no address in words.</comment>
+  </data>
+  <data name="BadgeCarSaved" xml:space="preserve">
+    <value>auto bewaard</value>
+    <comment>The accessible hint of the badge of the Car tab when a car is saved and no timer runs.</comment>
+  </data>
+  <data name="BadgeOver" xml:space="preserve">
+    <value>voorbij</value>
+    <comment>The accessible hint of the badge of the Car tab when the timer is over.</comment>
+  </data>
+  <data name="TabCar" xml:space="preserve">
+    <value>Auto</value>
+    <comment>The accessible name of the Car tab when no car is saved.</comment>
+  </data>
+  <data name="TabCarSaved" xml:space="preserve">
+    <value>Auto, bewaard</value>
+    <comment>The accessible name of the Car tab when a car is saved and no timer runs.</comment>
+  </data>
+  <data name="TabCarOver" xml:space="preserve">
+    <value>Auto, tijd is om</value>
+    <comment>The accessible name of the Car tab when the timer is over.</comment>
+  </data>
+  <data name="TabCarLeft" xml:space="preserve">
+    <value>Auto, nog {0}</value>
+    <comment>The accessible name of the Car tab while a timer runs; {0} is the time left in words, for example 28 minutes.</comment>
+  </data>
+  <data name="PopupTitle" xml:space="preserve">
+    <value>Mijn auto</value>
+    <comment>The bold first line of the popup of the car marker on the map.</comment>
+  </data>
+  <data name="PopupParked" xml:space="preserve">
+    <value>Geparkeerd {0}</value>
+    <comment>The second line of the popup of the car marker on the map; {0} is when the car was parked.</comment>
+  </data>
+  <data name="ToastNoPosition" xml:space="preserve">
+    <value>Nog geen positie: zet mijn locatie aan of tik op de kaart</value>
+    <comment>The message when the car cannot be saved because the app has no position yet.</comment>
+  </data>
+  <data name="ToastCarSaved" xml:space="preserve">
+    <value>Positie van de auto bewaard</value>
+    <comment>The message after the car was saved at the position on screen.</comment>
+  </data>
+  <data name="ToastAllowAlways" xml:space="preserve">
+    <value>Sta locatie “altijd” toe zodat meldingen ook op de achtergrond werken</value>
+    <comment>The message after the parking alerts were switched on but the location is not allowed all the time.</comment>
+  </data>
+  <data name="ToastAllowActivity" xml:space="preserve">
+    <value>Sta “Lichamelijke activiteit” toe in de app-instellingen zodat meldingen minder batterij gebruiken</value>
+    <comment>The message after the parking alerts were switched on but the physical activity permission is refused.</comment>
+  </data>
+  <data name="ToastAllowNotifications" xml:space="preserve">
+    <value>Sta meldingen toe voor de herinnering.</value>
+    <comment>The message when the timer cannot start because notifications are refused.</comment>
+  </data>
+  <data name="AllowExactAlarms" xml:space="preserve">
+    <value>Sta exacte alarmen toe zodat de herinneringen op tijd komen.</value>
+    <comment>The end of the message after a timer started when the phone cannot ring at the exact time.</comment>
+  </data>
+  <data name="SpokenLessThanMinute" xml:space="preserve">
+    <value>minder dan een minuut</value>
+    <comment>The time left in words, in the accessible name of the Car tab, below one minute.</comment>
+  </data>
+  <data name="SpokenHourOne" xml:space="preserve">
+    <value>1 uur</value>
+    <comment>One hour, in the time left in words of the accessible name of the Car tab.</comment>
+  </data>
+  <data name="SpokenHours" xml:space="preserve">
+    <value>{0} uur</value>
+    <comment>Several hours, in the time left in words of the accessible name of the Car tab; {0} is the count.</comment>
+  </data>
+  <data name="SpokenMinuteOne" xml:space="preserve">
+    <value>1 minuut</value>
+    <comment>One minute, in the time left in words of the accessible name of the Car tab.</comment>
+  </data>
+  <data name="SpokenMinutes" xml:space="preserve">
+    <value>{0} minuten</value>
+    <comment>Several minutes, in the time left in words of the accessible name of the Car tab; {0} is the count.</comment>
+  </data>
+  <data name="LengthMinutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>A timer length under one hour, on the preset buttons and the stepper of the timer sheet; {0} is the minutes.</comment>
+  </data>
+  <data name="LengthHours" xml:space="preserve">
+    <value>{0} u</value>
+    <comment>A timer length of whole hours; {0} is the hours.</comment>
+  </data>
+  <data name="LengthHoursMinutes" xml:space="preserve">
+    <value>{0} u {1} min</value>
+    <comment>A timer length of hours and minutes; {0} is the hours and {1} the minutes.</comment>
+  </data>
 </root>

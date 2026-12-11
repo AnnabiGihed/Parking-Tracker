@@ -1,5 +1,6 @@
 @namespace ParkingTracker.Shared.Features.Places.Components
 @inherits ViewModelComponent<PlacePickerViewModel>
+@using ParkingTracker.ViewModels.Resources
 @if (ViewModel.IsConfirmShown)
 {
     <section id="placeConfirm" class="place-confirm" aria-live="polite">
@@ -10,29 +11,29 @@
                 <span class="place-confirm-hint">@PlacePickerViewModel.DragHint</span>
                 @if (ViewModel.IsOutsideBrussels)
                 {
-                    <span id="placeConfirmError" class="place-confirm-error" role="alert">@OutsideText</span>
+                    <span id="placeConfirmError" class="place-confirm-error" role="alert">@PlacesTexts.OutsideRegion</span>
                 }
             </div>
         </div>
         @if (ViewModel.IsFavourite)
         {
             <div class="place-confirm-name">
-                <RadzenLabel Text="Name" Component="placeName" />
+                <RadzenLabel Text="@PlacesTexts.NameLabel" Component="placeName" />
                 <RadzenTextBox Name="placeName" id="placeName" Value="@ViewModel.FavouriteName" ValueChanged="OnNameChanged" Immediate="true" MaxLength="PlacePickerViewModel.MaxNameLength"
-                               Placeholder="For example Bakery" autocomplete="off" Disabled="ViewModel.State == PlacePickerState.Saving" Style="width:100%" />
+                               Placeholder="@PlacesTexts.NamePlaceholder" autocomplete="off" Disabled="ViewModel.State == PlacePickerState.Saving" Style="width:100%" />
                 @if (!ViewModel.HasName)
                 {
-                    <span id="placeNameError" class="place-confirm-error" role="alert">Give the favourite a name.</span>
+                    <span id="placeNameError" class="place-confirm-error" role="alert">@PlacesTexts.NameRequired</span>
                 }
             </div>
         }
         <div class="place-confirm-actions">
             @if (ViewModel.HasSavedPlace)
             {
-                <RadzenButton id="placeRemove" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Text="Remove" Click="OnRemoveAsync" />
+                <RadzenButton id="placeRemove" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Text="@PlacesTexts.Remove" Click="OnRemoveAsync" />
             }
-            <RadzenButton id="placeCancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="place-cancel" Text="Cancel" Click="OnCancel" />
-            <RadzenButton id="placeSave" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Text="Save" Disabled="!ViewModel.CanSave" Click="OnSaveAsync" />
+            <RadzenButton id="placeCancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="place-cancel" Text="@PlacesTexts.Cancel" Click="OnCancel" />
+            <RadzenButton id="placeSave" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Text="@PlacesTexts.Save" Disabled="!ViewModel.CanSave" Click="OnSaveAsync" />
         </div>
     </section>
 }
