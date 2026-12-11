@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.AddressSearch.Components;
 
@@ -14,13 +15,6 @@ namespace ParkingTracker.Shared.Features.AddressSearch.Components;
 /// </summary>
 public sealed partial class AddressResults : ComponentBase, IDisposable
 {
-	#region Constants
-	/// <summary>
-	/// The text shown for a match whose service gave neither a label nor a name.
-	/// </summary>
-	private const string UnnamedLabel = "Unnamed place";
-	#endregion
-
 	#region Fields
 	/// <summary>
 	/// Makes the back button close the list while it is open.
@@ -89,6 +83,6 @@ public sealed partial class AddressResults : ComponentBase, IDisposable
 	/// </summary>
 	/// <param name="match">The match.</param>
 	/// <returns>The label, else the full name, else a neutral text.</returns>
-	private static string LabelOf(AddressMatch match) => match.Label ?? match.DisplayName ?? UnnamedLabel;
+	private static string LabelOf(AddressMatch match) => match.Label ?? match.DisplayName ?? AddressSearchTexts.UnnamedPlace;
 	#endregion
 }

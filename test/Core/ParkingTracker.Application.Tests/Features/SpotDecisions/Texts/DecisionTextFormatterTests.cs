@@ -392,6 +392,32 @@ public sealed class DecisionTextFormatterTests
 	}
 	#endregion
 
+	#region Nearest Free Spot Tests
+	/// <summary>
+	/// Verifies that the nearest free spot suggestion rounds the distance to whole metres and is written in each language.
+	/// </summary>
+	[Fact]
+	public void NearestFreeSpot_Spot_ShouldBeWrittenInTheLanguageWithWholeMetres()
+	{
+		DecisionTextFormatter.NearestFreeSpot("Rue X 12-20", 149.5, English).Should().Be("Nearest free spot for you: Rue X 12-20, 150 m.");
+		DecisionTextFormatter.NearestFreeSpot("Rue X 12-20", 149.5, French).Should().Be("Place gratuite la plus proche pour vous : Rue X 12-20, 150 m.");
+		DecisionTextFormatter.NearestFreeSpot("Rue X 12-20", 149.5, Dutch).Should().Be("Dichtstbijzijnde gratis plek voor jou: Rue X 12-20, 150 m.");
+	}
+
+	/// <summary>
+	/// Verifies that a missing label or culture is refused.
+	/// </summary>
+	[Fact]
+	public void NearestFreeSpot_NullArgument_ShouldThrow()
+	{
+		var withoutLabel = () => DecisionTextFormatter.NearestFreeSpot(null!, 1, English); // exercising the guard clause
+		var withoutCulture = () => DecisionTextFormatter.NearestFreeSpot("Rue X", 1, null!); // exercising the guard clause
+
+		withoutLabel.Should().Throw<ArgumentNullException>();
+		withoutCulture.Should().Throw<ArgumentNullException>();
+	}
+	#endregion
+
 	#region Schedule Tests
 	/// <summary>
 	/// Verifies the day spans: Monday to Saturday, every day and a list of days.

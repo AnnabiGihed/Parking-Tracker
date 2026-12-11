@@ -20,7 +20,7 @@ internal sealed class EmptyPageClient : WebViewClient
 	/// <summary>
 	/// The page that answers every request.
 	/// </summary>
-	private const string EmptyPage = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body></body></html>";
+	private const string EmptyPage = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body></body></html>"; // not-user-text: the reason is written to the log and never shown
 	#endregion
 
 	#region Fields
@@ -77,7 +77,7 @@ internal sealed class EmptyPageClient : WebViewClient
 	{
 		if (request?.IsForMainFrame == true)
 		{
-			answer.TrySetException(new InvalidOperationException($"the hidden web view could not load its page: {error?.Description}"));
+			answer.TrySetException(new InvalidOperationException($"the hidden web view could not load its page: {error?.Description}")); // not-user-text: the reason is written to the log and never shown
 		}
 	}
 
@@ -90,7 +90,7 @@ internal sealed class EmptyPageClient : WebViewClient
 	/// <returns><see langword="true"/>, because the failure is handled.</returns>
 	public override bool OnRenderProcessGone(AndroidWebView? view, RenderProcessGoneDetail? detail)
 	{
-		answer.TrySetException(new InvalidOperationException("the renderer of the hidden web view stopped"));
+		answer.TrySetException(new InvalidOperationException("the renderer of the hidden web view stopped")); // not-user-text: the reason is written to the log and never shown
 		return true;
 	}
 	#endregion

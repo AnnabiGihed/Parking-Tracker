@@ -1,3 +1,5 @@
+using ParkingTracker.Application.Resources;
+
 namespace ParkingTracker.Application.Features.Shared.Abstractions;
 
 /// <summary>
@@ -11,28 +13,6 @@ namespace ParkingTracker.Application.Features.Shared.Abstractions;
 /// </summary>
 public sealed class SavedDataUnreadableException : InvalidOperationException
 {
-	#region Constants
-	/// <summary>
-	/// What the user is told when the saved card cannot be read.
-	/// </summary>
-	public const string CardMessage = "Your saved card could not be read. Please enter it again.";
-
-	/// <summary>
-	/// What the user is told when the saved parked car cannot be read.
-	/// </summary>
-	public const string CarMessage = "Your saved parked car could not be read.";
-
-	/// <summary>
-	/// What the user is told when the saved Home and Work places cannot be read.
-	/// </summary>
-	public const string PlacesMessage = "Your saved places could not be read. Please set them again.";
-
-	/// <summary>
-	/// What the user is told when the saved vehicle cannot be read.
-	/// </summary>
-	public const string VehicleMessage = "Your saved vehicle could not be read. Please enter it again.";
-	#endregion
-
 	#region Constructors
 	/// <summary>
 	/// Initializes a new instance of the <see cref="SavedDataUnreadableException"/> class.
@@ -49,6 +29,26 @@ public sealed class SavedDataUnreadableException : InvalidOperationException
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets what the user is told when the saved card cannot be read, in the language of the screen.
+	/// </summary>
+	public static string CardMessage => SavedDataTexts.CardUnreadable;
+
+	/// <summary>
+	/// Gets what the user is told when the saved parked car cannot be read, in the language of the screen.
+	/// </summary>
+	public static string CarMessage => SavedDataTexts.CarUnreadable;
+
+	/// <summary>
+	/// Gets what the user is told when the saved Home and Work places cannot be read, in the language of the screen.
+	/// </summary>
+	public static string PlacesMessage => SavedDataTexts.PlacesUnreadable;
+
+	/// <summary>
+	/// Gets what the user is told when the saved vehicle cannot be read, in the language of the screen.
+	/// </summary>
+	public static string VehicleMessage => SavedDataTexts.VehicleUnreadable;
+
 	/// <summary>
 	/// Gets the code of the error that stopped the read.
 	/// </summary>

@@ -219,7 +219,7 @@ public sealed partial class SettingsToDatabaseMigration
 		}
 		catch (OperationCanceledException)
 		{
-			return await FailSafelyAsync($"the move took longer than {RunTimeout.TotalSeconds} seconds").ConfigureAwait(false);
+			return await FailSafelyAsync($"the move took longer than {RunTimeout.TotalSeconds} seconds").ConfigureAwait(false); // not-user-text: the reason is written to the log of the migration and never shown
 		}
 	}
 
@@ -306,7 +306,7 @@ public sealed partial class SettingsToDatabaseMigration
 			return MigrationProblem.KeyNotReadable;
 		}
 
-		return read.IsFailure && !DeviceDataErrors.IsNotStored(read) ? MigrationProblem.Failed("the device database cannot be read") : null;
+		return read.IsFailure && !DeviceDataErrors.IsNotStored(read) ? MigrationProblem.Failed("the device database cannot be read") : null; // not-user-text: the reason is written to the log of the migration and never shown
 	}
 
 	/// <summary>
@@ -394,18 +394,18 @@ public sealed partial class SettingsToDatabaseMigration
 		var staged = plan.Card is null ? Result.Success() : await cards.AddAsync(scope, plan.Card, cancellationToken).ConfigureAwait(false);
 		if (staged.IsFailure)
 		{
-			return DeviceDataErrors.IsKeyUnavailable(staged) ? MigrationProblem.KeyNotReadable : MigrationProblem.Failed("the card could not be prepared for the database");
+			return DeviceDataErrors.IsKeyUnavailable(staged) ? MigrationProblem.KeyNotReadable : MigrationProblem.Failed("the card could not be prepared for the database"); // not-user-text: the reason is written to the log of the migration and never shown
 		}
 
 		staged = plan.Session is null ? Result.Success() : await sessions.AddAsync(scope, plan.Session, cancellationToken).ConfigureAwait(false);
 		if (staged.IsFailure)
 		{
-			return DeviceDataErrors.IsKeyUnavailable(staged) ? MigrationProblem.KeyNotReadable : MigrationProblem.Failed("the parked car could not be prepared for the database");
+			return DeviceDataErrors.IsKeyUnavailable(staged) ? MigrationProblem.KeyNotReadable : MigrationProblem.Failed("the parked car could not be prepared for the database"); // not-user-text: the reason is written to the log of the migration and never shown
 		}
 
 		if ((await scope.CommitAsync(cancellationToken).ConfigureAwait(false)).IsFailure)
 		{
-			return MigrationProblem.Failed("the database refused the values");
+			return MigrationProblem.Failed("the database refused the values"); // not-user-text: the reason is written to the log of the migration and never shown
 		}
 
 		var mismatch = await ReadBackAsync(plan, cancellationToken).ConfigureAwait(false);
@@ -453,7 +453,7 @@ public sealed partial class SettingsToDatabaseMigration
 	/// <returns>A key that cannot be read now waits; anything else counts as a failed attempt.</returns>
 	private static MigrationProblem Mismatch(Result read)
 	{
-		return DeviceDataErrors.IsKeyUnavailable(read) ? MigrationProblem.KeyNotReadable : MigrationProblem.Failed("the database returned other values than were written");
+		return DeviceDataErrors.IsKeyUnavailable(read) ? MigrationProblem.KeyNotReadable : MigrationProblem.Failed("the database returned other values than were written"); // not-user-text: the reason is written to the log of the migration and never shown
 	}
 
 	/// <summary>
@@ -555,7 +555,7 @@ public sealed partial class SettingsToDatabaseMigration
 		/// <summary>
 		/// Gets the problem of a key that cannot be read now: the move waits for the next launch and counts nothing.
 		/// </summary>
-		public static MigrationProblem KeyNotReadable { get; } = new("the key of the device database cannot be read now", false);
+		public static MigrationProblem KeyNotReadable { get; } = new("the key of the device database cannot be read now", false); // not-user-text: the reason is written to the log of the migration and never shown
 		#endregion
 
 		#region Factory Methods

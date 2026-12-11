@@ -145,7 +145,7 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 
 		if (decision.Zone is not null && await FindNearestFreeSpotAsync(place, cancellationToken).ConfigureAwait(false) is { } spot)
 		{
-			body += string.Create(CultureInfo.InvariantCulture, $" · Nearest free spot for you: {spot.Label}, {Math.Round(spot.Metres, MidpointRounding.AwayFromZero)} m.");
+			body += $" · {DecisionTextFormatter.NearestFreeSpot(spot.Label, spot.Metres, culture)}";
 		}
 
 		return body;

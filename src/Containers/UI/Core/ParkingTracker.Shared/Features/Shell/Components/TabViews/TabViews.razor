@@ -3,17 +3,17 @@
 @if (ViewModel.Current != AppTab.Here)
 {
     <div id="tabLayer" class="tab-layer" role="tabpanel" aria-labelledby="@LabelledBy">
-        @switch (ViewModel.Current)
+        @if (ViewModel.Current == AppTab.Car)
         {
-            case AppTab.Car:
-                <CarView />
-                break;
-            case AppTab.Places:
-                <PlacesView />
-                break;
-            case AppTab.Account:
-                <AccountView />
-                break;
+            <CarView />
+        }
+        else if (ViewModel.Current == AppTab.Places)
+        {
+            <PlacesView />
+        }
+        else if (ViewModel.Current == AppTab.Account)
+        {
+            <AccountView />
         }
     </div>
 }

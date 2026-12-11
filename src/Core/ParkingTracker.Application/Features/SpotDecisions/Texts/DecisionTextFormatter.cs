@@ -298,6 +298,22 @@ public static class DecisionTextFormatter
 	}
 
 	/// <summary>
+	/// Writes the suggestion of the nearest free spot that closes the alert of a parked car, for example <c>Nearest free spot for you: Rue X 12-20, 150 m.</c>.
+	/// </summary>
+	/// <param name="label">The label of the spot.</param>
+	/// <param name="metres">The distance to the spot in metres; it is rounded to whole metres.</param>
+	/// <param name="culture">The language to write in.</param>
+	/// <returns>The suggestion.</returns>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public static string NearestFreeSpot(string label, double metres, CultureInfo culture)
+	{
+		ArgumentNullException.ThrowIfNull(label);
+		ArgumentNullException.ThrowIfNull(culture);
+		var wholeMetres = Math.Round(metres, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture);
+		return string.Format(culture, DecisionTextLookup.Get("NearestFreeSpot", culture), label, wholeMetres);
+	}
+
+	/// <summary>
 	/// Writes the name of a zone for its chip, for example <c>green zone</c>.
 	/// </summary>
 	/// <param name="colourCode">The <c>typreg</c> colour code, or <see langword="null"/>.</param>

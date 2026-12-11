@@ -51,7 +51,7 @@ internal sealed class ResultCallback : Java.Lang.Object, IValueCallback
 			var encoded = value?.ToString();
 			if (encoded is { Length: > MaxResultLength })
 			{
-				answer.TrySetException(new InvalidOperationException($"the hidden web view result is too large ({encoded.Length} characters)"));
+				answer.TrySetException(new InvalidOperationException($"the hidden web view result is too large ({encoded.Length} characters)")); // not-user-text: the reason is written to the log and never shown
 				return;
 			}
 

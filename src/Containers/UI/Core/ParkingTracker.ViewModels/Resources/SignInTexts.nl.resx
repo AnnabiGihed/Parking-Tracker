@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Purpose" xml:space="preserve">
+    <value>Weet in een seconde of je bewonerskaart geldt op de plek waar je parkeert.</value>
+    <comment>The line under the app name on the sign-in screen that says what the app does.</comment>
+  </data>
+  <data name="Reason" xml:space="preserve">
+    <value>Meld je aan met je Google-account. Je plaatsen, voertuig en kaart worden in je account opgeslagen en volgen je naar een nieuwe telefoon.</value>
+    <comment>The paragraph of the sign-in screen that says why the app asks for a sign-in.</comment>
+  </data>
+  <data name="PlayServices" xml:space="preserve">
+    <value>Parking Tracker heeft Google Play-services nodig om aan te melden. Installeer of update Google Play-services op deze telefoon en probeer opnieuw.</value>
+    <comment>The error of the sign-in screen when Google sign-in cannot run on this phone.</comment>
+  </data>
+  <data name="NoNetwork" xml:space="preserve">
+    <value>Parking Tracker kon de server niet bereiken. Controleer je verbinding en probeer opnieuw.</value>
+    <comment>The error of the sign-in screen when the server could not be reached.</comment>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>Aanmelden is geannuleerd. Meld je aan om verder te gaan.</value>
+    <comment>The error of the sign-in screen when the user closed the account chooser.</comment>
+  </data>
+  <data name="NoGoogleAccount" xml:space="preserve">
+    <value>Er staat geen Google-account op deze telefoon. Voeg er een toe in de instellingen van de telefoon en probeer opnieuw.</value>
+    <comment>The error of the sign-in screen when the phone has no Google account.</comment>
+  </data>
+  <data name="Refused" xml:space="preserve">
+    <value>De server heeft het aanmelden geweigerd. Probeer opnieuw.</value>
+    <comment>The error of the sign-in screen when the server refused the sign-in.</comment>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Aanmelden is mislukt. Probeer opnieuw.</value>
+    <comment>The error of the sign-in screen after any other failure.</comment>
+  </data>
+  <data name="ContinueWithGoogle" xml:space="preserve">
+    <value>Doorgaan met Google</value>
+    <comment>The label of the sign-in button before a failure.</comment>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Opnieuw proberen</value>
+    <comment>The label of the sign-in button after a failure.</comment>
+  </data>
+  <data name="PrivacyNotice" xml:space="preserve">
+    <value>Privacyverklaring</value>
+    <comment>The button of the sign-in screen that opens the privacy notice.</comment>
+  </data>
+</root>

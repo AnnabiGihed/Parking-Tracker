@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="CardUnreadable" xml:space="preserve">
+    <value>Votre carte enregistrée n’a pas pu être lue. Veuillez la saisir à nouveau.</value>
+    <comment>Shown when the saved residents’ card exists but cannot be read: the card line, the card form and the spot check detail.</comment>
+  </data>
+  <data name="CarUnreadable" xml:space="preserve">
+    <value>Votre voiture stationnée enregistrée n’a pas pu être lue.</value>
+    <comment>Shown when the saved parked car exists but cannot be read.</comment>
+  </data>
+  <data name="PlacesUnreadable" xml:space="preserve">
+    <value>Vos lieux enregistrés n’ont pas pu être lus. Veuillez les définir à nouveau.</value>
+    <comment>Shown in the Places tab when the saved Home and Work places exist but cannot be read.</comment>
+  </data>
+  <data name="VehicleUnreadable" xml:space="preserve">
+    <value>Votre véhicule enregistré n’a pas pu être lu. Veuillez le saisir à nouveau.</value>
+    <comment>Shown when the saved vehicle exists but cannot be read.</comment>
+  </data>
+</root>

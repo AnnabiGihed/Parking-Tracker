@@ -69,7 +69,7 @@ public sealed class NavigationAppViewModel : ViewModelBase, IDialogViewModel
 	/// <returns>"Waze" or "Google Maps".</returns>
 	public static string TextOf(NavigationApp app)
 	{
-		return app == NavigationApp.GoogleMaps ? "Google Maps" : "Waze";
+		return app == NavigationApp.GoogleMaps ? "Google Maps" : "Waze"; // not-user-text: brand names of the apps are not translated
 	}
 
 	/// <summary>

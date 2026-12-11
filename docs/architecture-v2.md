@@ -1977,6 +1977,22 @@ the shadow compare work on codes.
   detector's waiting reasons, the brand names of the vehicle makes, a time zone identifier) carries a
   `// not-user-text: <reason>` marker.
 
+### 6.11 The phone's own texts (ADR-0044, step 6)
+
+Every text the phone shows comes from a resource file in English, French and Dutch, read in the current UI culture.
+
+- **Where.** One `<Feature>Texts.resx` per feature in `ParkingTracker.ViewModels/Resources` (for example `CarTabTexts`,
+  `PlacesTexts`, `MapTexts`, `CardTexts`, `AccountTexts`, `ShellTexts`), with public generated classes so the Razor
+  components read the same entries (`@CardTexts.X`). Texts of the host are in `ParkingTracker.App/Resources`
+  (`NotificationTexts`, `CardScanTexts`), texts the Application writes for the phone in
+  `ParkingTracker.Application/Resources` (`CardScanReasonTexts`, `AccountErrorTexts`, `SavedDataTexts`).
+- **Formats.** An entry with values has numbered placeholders; `ResourceText.Format` fills it with the current culture.
+- **No diagnostics.** A failure shows a fixed text, never the message of an exception or of the server.
+- **The map script.** `map.js` holds no text; .NET passes the few texts it draws.
+- **The rule.** The scanner covers the whole phone (view models, Razor, host and Application) since this step; the
+  admin app follows in step 7. The fallback error line of `wwwroot/index.html` stays English, because it shows before
+  the app can choose a language.
+
 ## 7. Infrastructure footprint, hosting and deployment
 
 ### 7.1 VPS and operating system

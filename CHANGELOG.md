@@ -227,6 +227,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Every screen of the app follows the chosen language (rule R10, track T8, step 6 of ADR-0044): the spot check, Car,
+  Places, the map, the card, the vehicle, the welcome screens, Account, sign-in, the tabs and the update screen read
+  French, English or Dutch. A failed card scan or area load shows a fixed text instead of the technical message. The
+  admin app stays English for now.
 - Spot answers, municipality notes, tariffs, card messages and timer reminders follow the chosen language (rule R10, track
   T8, step 5 of ADR-0044). The answer no longer shows the technical cause of a failed source: it reads "Could not reach
   parking.brussels." in all three languages and the cause goes to the log.

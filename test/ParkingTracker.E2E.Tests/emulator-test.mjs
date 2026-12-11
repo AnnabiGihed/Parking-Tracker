@@ -410,6 +410,16 @@ async function main() {
   };
   report.dutchScanTitle = await scanTitle();
   check('The card form scan button is Dutch', report.dutchScanTitle === 'Scan mijn kaart', report.dutchScanTitle);
+  // The Account tab (ADR-0044, step 6): its heading is "Account" in Dutch as well, so the check reads the Dutch titles of its rows; the Here tab is restored.
+  const accountRowTitles = async () => {
+    await evaluate(`document.querySelector('#tabAccount')?.click(); true`);
+    await sleep(1500);
+    const titles = await evaluate(`(() => ['#menuNotifications', '#menuNavigation', '#menuPrivacy'].map((id) => document.querySelector(id + ' .row-title')?.innerText ?? null).join(' | '))()`);
+    await evaluate(`document.querySelector('#tabHere')?.click(); true`);
+    return titles;
+  };
+  report.dutchAccountRows = await accountRowTitles();
+  check('The Account tab rows are Dutch', report.dutchAccountRows === 'Meldingen | Navigatie-app | Privacy en gegevens', report.dutchAccountRows);
   screenshot('language-nl');
   // A start without a network still reads the kept language: the process is stopped, airplane mode is on, and the app is started again.
   tryAdb(['shell', 'am', 'force-stop', PKG]);

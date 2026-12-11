@@ -33,8 +33,8 @@ public sealed partial class WebViewLegacyStorageReader : ILegacyStorageReader
 	/// <summary>
 	/// The script that gives every <c>pt.*</c> key of the <c>localStorage</c> as one JSON text; it does not write.
 	/// </summary>
-	private const string ReadScript = "(function(){var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);"
-		+ "if(k&&k.indexOf('pt.')===0){o[k]=localStorage.getItem(k);}}return JSON.stringify(o);})()";
+	private const string ReadScript = "(function(){var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);" // not-user-text: a script run in the hidden web view, not a text
+		+ "if(k&&k.indexOf('pt.')===0){o[k]=localStorage.getItem(k);}}return JSON.stringify(o);})()"; // not-user-text: a script run in the hidden web view, not a text
 	#endregion
 
 	#region Static Instances
@@ -96,7 +96,7 @@ public sealed partial class WebViewLegacyStorageReader : ILegacyStorageReader
 		}
 		catch (TimeoutException)
 		{
-			return LegacyStorageReading.Failure($"the hidden web view gave no answer within {Timeout.TotalSeconds} seconds");
+			return LegacyStorageReading.Failure($"the hidden web view gave no answer within {Timeout.TotalSeconds} seconds"); // not-user-text: the reason is written to the log and never shown
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -165,7 +165,7 @@ public sealed partial class WebViewLegacyStorageReader : ILegacyStorageReader
 	{
 		if (string.IsNullOrWhiteSpace(json))
 		{
-			return LegacyStorageReading.Failure("the hidden web view returned no value");
+			return LegacyStorageReading.Failure("the hidden web view returned no value"); // not-user-text: the reason is written to the log and never shown
 		}
 
 		var values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -174,7 +174,7 @@ public sealed partial class WebViewLegacyStorageReader : ILegacyStorageReader
 			using var document = JsonDocument.Parse(json);
 			if (document.RootElement.ValueKind != JsonValueKind.Object)
 			{
-				return LegacyStorageReading.Failure("the hidden web view returned something other than an object");
+				return LegacyStorageReading.Failure("the hidden web view returned something other than an object"); // not-user-text: the reason is written to the log and never shown
 			}
 
 			foreach (var property in document.RootElement.EnumerateObject())

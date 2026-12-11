@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.Shared.Features.Shared.Layout;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Tests.Features.Shared.Layout;
 
@@ -293,7 +294,7 @@ public sealed class MainLayoutGateTests : UiTestContext
 	{
 		var cut = Render<UpdateRequiredScreen>();
 
-		cut.Find("#updateRequiredText").TextContent.Should().Be(UpdateRequiredScreen.MessageText);
+		cut.Find("#updateRequiredText").TextContent.Should().Be(UpdateRequiredTexts.Message);
 		await cut.Find("#updateRequiredButton").ClickAsync();
 
 		await Launcher.Received(1).OpenAsync(new Uri("https://github.com/AnnabiGihed/Parking-Tracker/releases/latest"), Arg.Any<CancellationToken>());

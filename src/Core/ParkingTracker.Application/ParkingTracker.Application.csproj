@@ -36,6 +36,20 @@
                       StronglyTypedNamespace="ParkingTracker.Application.Resources"
                       StronglyTypedClassName="CardScanReasonTexts"
                       PublicClass="true" />
+    <!-- The messages of the sign-in and session failures, written by AccountErrors and shown by the account screens. -->
+    <EmbeddedResource Update="Resources\AccountErrorTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AccountErrorTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="AccountErrorTexts"
+                      PublicClass="true" />
+    <!-- What the user is told when a saved card, car, place or vehicle cannot be read, written by SavedDataUnreadableException. -->
+    <EmbeddedResource Update="Resources\SavedDataTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SavedDataTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="SavedDataTexts"
+                      PublicClass="true" />
   </ItemGroup>
 
   <ItemGroup>

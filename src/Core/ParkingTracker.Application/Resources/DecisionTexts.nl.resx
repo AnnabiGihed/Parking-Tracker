@@ -656,4 +656,8 @@
     <value>onbekende</value>
     <comment>Zone chip of the status block, in place of the colour name when the colour code of the zone is not known.</comment>
   </data>
+  <data name="NearestFreeSpot" xml:space="preserve">
+    <value>Dichtstbijzijnde gratis plek voor jou: {0}, {1} m.</value>
+    <comment>The last part of the parked-car notification when parking is not free. {0} is the label of the nearest spot where the card works, {1} the distance in metres.</comment>
+  </data>
 </root>

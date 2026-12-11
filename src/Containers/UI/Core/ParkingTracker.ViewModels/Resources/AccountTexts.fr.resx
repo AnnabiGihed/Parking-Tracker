@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Compte</value>
+    <comment>The title of the account sheet and the heading of the Account tab.</comment>
+  </data>
+  <data name="SessionEnded" xml:space="preserve">
+    <value>Votre session est terminée. Connectez-vous à nouveau.</value>
+    <comment>The message in the Account tab when the server ended the session.</comment>
+  </data>
+  <data name="Deleted" xml:space="preserve">
+    <value>Compte supprimé.</value>
+    <comment>The toast after the account was deleted.</comment>
+  </data>
+  <data name="WipeFailed" xml:space="preserve">
+    <value>Votre compte a été supprimé, mais ses données n’ont pas pu être retirées de ce téléphone. Réessayez ou effacez les données de l’application dans les paramètres du téléphone.</value>
+    <comment>The message in the account sheet when the account was deleted but its data stayed on the phone.</comment>
+  </data>
+  <data name="OwnerChangeFailed" xml:space="preserve">
+    <value>Les données de l’autre compte n’ont pas pu être retirées de ce téléphone. Réessayez.</value>
+    <comment>The message in the account sheet when the data of the previous account could not be removed, so the new account is not bound.</comment>
+  </data>
+  <data name="OwnerUnknown" xml:space="preserve">
+    <value>Ce téléphone n’a pas pu vérifier à quel compte appartiennent ses données enregistrées. Connectez-vous à nouveau.</value>
+    <comment>The message on the sign-in screen and in the account sheet when the phone could not tell which account its data belongs to.</comment>
+  </data>
+  <data name="SignOutWipeFailed" xml:space="preserve">
+    <value>Vous êtes déconnecté, mais vos lieux, votre véhicule et votre carte n’ont pas pu être retirés de ce téléphone. Effacez les données de l’application dans les paramètres du téléphone.</value>
+    <comment>The message in the account sheet when the phone was signed out but its saved data could not be removed.</comment>
+  </data>
+  <data name="LocalRemovalNote" xml:space="preserve">
+    <value>Vous êtes déconnecté. Certaines de vos dernières modifications n’ont pas été enregistrées dans votre compte. Retirer vos lieux, votre véhicule et votre carte de ce téléphone, ou les garder sur ce téléphone ?</value>
+    <comment>The question in the signed-out account sheet when changes were saved on the phone after the last sync.</comment>
+  </data>
+  <data name="SecureStorageFailed" xml:space="preserve">
+    <value>Vos données de connexion n’ont pas pu être enregistrées ou supprimées en toute sécurité. Redémarrez l’application et réessayez.</value>
+    <comment>The message in the account sheet when the secure storage of the phone refused to keep or remove the session.</comment>
+  </data>
+  <data name="SignedIn" xml:space="preserve">
+    <value>Connecté</value>
+    <comment>The line under the account title in the Account tab while signed in and the account id is not known yet.</comment>
+  </data>
+  <data name="Synced" xml:space="preserve">
+    <value>Enregistré dans votre compte</value>
+    <comment>The sync line of the Account tab when the profile is saved to the account.</comment>
+  </data>
+  <data name="Saving" xml:space="preserve">
+    <value>Enregistrement…</value>
+    <comment>The sync line of the Account tab while a change is waiting to be saved or is being saved.</comment>
+  </data>
+  <data name="WaitingForNetwork" xml:space="preserve">
+    <value>En attente du réseau</value>
+    <comment>The sync line of the Account tab while the server cannot be reached.</comment>
+  </data>
+  <data name="NotSaved" xml:space="preserve">
+    <value>Non enregistré, réessayez plus tard</value>
+    <comment>The sync line of the Account tab after the sync stopped on a failure.</comment>
+  </data>
+  <data name="DetailAccount" xml:space="preserve">
+    <value>Compte</value>
+    <comment>The label of the short account id in the account sheet.</comment>
+  </data>
+  <data name="DetailCreated" xml:space="preserve">
+    <value>Créé le</value>
+    <comment>The label of the creation date in the account sheet.</comment>
+  </data>
+  <data name="DetailLastSeen" xml:space="preserve">
+    <value>Dernière activité le</value>
+    <comment>The label of the last seen date in the account sheet.</comment>
+  </data>
+  <data name="DetailSessions" xml:space="preserve">
+    <value>Sessions actives</value>
+    <comment>The label of the number of active sessions in the account sheet.</comment>
+  </data>
+  <data name="KeepOnPhone" xml:space="preserve">
+    <value>Garder sur ce téléphone</value>
+    <comment>The button of the signed-out account sheet that keeps the data on the phone.</comment>
+  </data>
+  <data name="RemoveFromPhone" xml:space="preserve">
+    <value>Retirer de ce téléphone</value>
+    <comment>The button of the signed-out account sheet that removes the data from the phone.</comment>
+  </data>
+  <data name="RemoveDataFromPhone" xml:space="preserve">
+    <value>Retirer les données de ce téléphone</value>
+    <comment>The button of the account sheet that retries the removal of the data of a deleted account.</comment>
+  </data>
+  <data name="OwnerChangeNote" xml:space="preserve">
+    <value>Ce téléphone contient les lieux, le véhicule et la carte d’un autre compte. Les retirer pour continuer avec ce compte ?</value>
+    <comment>The question of the account sheet after a sign-in with another account than the one the data on the phone belongs to.</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Annuler</value>
+    <comment>The button of the account sheet that leaves the other account unbound.</comment>
+  </data>
+  <data name="RemoveAndContinue" xml:space="preserve">
+    <value>Retirer et continuer</value>
+    <comment>The button of the account sheet that removes the data of the other account and binds the new one.</comment>
+  </data>
+  <data name="SignOutNote" xml:space="preserve">
+    <value>Vos dernières modifications ne sont pas encore enregistrées dans votre compte. Si vous vous déconnectez maintenant, elles sont retirées de ce téléphone.</value>
+    <comment>The warning of the account sheet when signing out would lose changes that were not synced.</comment>
+  </data>
+  <data name="StaySignedIn" xml:space="preserve">
+    <value>Rester connecté</value>
+    <comment>The button of the account sheet that cancels a sign-out with unsaved changes.</comment>
+  </data>
+  <data name="SignOutAnyway" xml:space="preserve">
+    <value>Se déconnecter quand même</value>
+    <comment>The button of the account sheet that signs out and drops the unsaved changes.</comment>
+  </data>
+  <data name="DeleteNote" xml:space="preserve">
+    <value>Cela supprime votre compte sur le serveur, retire ses données de ce téléphone et déconnecte ce téléphone.</value>
+    <comment>The warning of the account sheet before the account is deleted.</comment>
+  </data>
+  <data name="KeepAccount" xml:space="preserve">
+    <value>Garder le compte</value>
+    <comment>The button of the account sheet that cancels the deletion of the account.</comment>
+  </data>
+  <data name="DeleteForGood" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+    <comment>The button of the account sheet that confirms the deletion of the account.</comment>
+  </data>
+  <data name="SignOut" xml:space="preserve">
+    <value>Se déconnecter</value>
+    <comment>The sign-out button of the account sheet and the sign-out row of the Account tab.</comment>
+  </data>
+  <data name="DeleteAccount" xml:space="preserve">
+    <value>Supprimer le compte</value>
+    <comment>The delete button of the account sheet and the delete row of the Account tab.</comment>
+  </data>
+  <data name="CardRow" xml:space="preserve">
+    <value>Carte riverain</value>
+    <comment>The title of the residents’ card row of the Account tab, and of the card page it opens.</comment>
+  </data>
+  <data name="VehicleRow" xml:space="preserve">
+    <value>Véhicule</value>
+    <comment>The title of the vehicle row of the Account tab, and of the vehicle page it opens.</comment>
+  </data>
+  <data name="NotificationsRow" xml:space="preserve">
+    <value>Notifications</value>
+    <comment>The title of the notifications row of the Account tab.</comment>
+  </data>
+  <data name="NotificationsSubtitle" xml:space="preserve">
+    <value>Alertes et rappels de stationnement</value>
+    <comment>The line under the notifications row of the Account tab.</comment>
+  </data>
+  <data name="PrivacyRow" xml:space="preserve">
+    <value>Confidentialité et données</value>
+    <comment>The title of the privacy row of the Account tab.</comment>
+  </data>
+</root>

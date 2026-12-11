@@ -4,9 +4,8 @@
 @using ParkingTracker.ViewModels.Resources
 <DialogBridge ViewModel="ViewModel" Title="@LanguageTexts.Title">
     <div id="languageChoices" class="choices" role="radiogroup" aria-label="@LanguageTexts.Title">
-        @foreach (var language in LanguageViewModel.Choices)
+        @foreach (var choice in LanguageViewModel.Choices)
         {
-            var choice = language;
             <button type="button" class="choice" role="radio" disabled="@(!ViewModel.CanChange)" aria-checked="@(ViewModel.Current == choice ? "true" : "false")" lang="@choice.Code" data-language="@choice.Code" @onclick="() => OnChooseAsync(choice)">
                 <span class="choice-text">@LanguageViewModel.NameOf(choice)</span>
                 @if (ViewModel.Current == choice)

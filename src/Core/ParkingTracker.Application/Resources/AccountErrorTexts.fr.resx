@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="OwnerUnknown" xml:space="preserve">
+    <value>Ce téléphone n’a pas pu vérifier à quel compte appartiennent ses données enregistrées. Connectez-vous à nouveau.</value>
+    <comment>The message of the sign-in that was undone because the owner of the data on the phone could not be checked.</comment>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>La connexion a été annulée.</value>
+    <comment>The message when the user left the Google account chooser.</comment>
+  </data>
+  <data name="NoAccount" xml:space="preserve">
+    <value>Il n’y a aucun compte Google sur ce téléphone. Ajoutez-en un dans les paramètres du téléphone, puis réessayez.</value>
+    <comment>The message when the phone has no Google account to sign in with.</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>La connexion avec Google n’est pas disponible dans cette version ni sur ce téléphone.</value>
+    <comment>The message when Google sign-in cannot be used.</comment>
+  </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>Vous n’êtes pas connecté.</value>
+    <comment>The message when a call needs a session and there is none.</comment>
+  </data>
+  <data name="Network" xml:space="preserve">
+    <value>Le serveur n’a pas pu être joint. Vérifiez votre connexion et réessayez.</value>
+    <comment>The message when the server could not be reached or the connection broke.</comment>
+  </data>
+  <data name="Refused" xml:space="preserve">
+    <value>Le serveur a refusé la demande. Réessayez.</value>
+    <comment>The message when the server refused a request.</comment>
+  </data>
+  <data name="Server" xml:space="preserve">
+    <value>Le serveur a rencontré un problème. Réessayez plus tard.</value>
+    <comment>The message when the server answered with an error or with something the app cannot read.</comment>
+  </data>
+</root>

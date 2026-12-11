@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AllowThenAlways" xml:space="preserve">
+    <value>Sta locatie toe en kies in de volgende stap “Altijd”</value>
+    <comment>The toast shown when the user taps Allow location all the time and the location permission is not given yet.</comment>
+  </data>
+  <data name="AllowedAlways" xml:space="preserve">
+    <value>✓ Locatie altijd toegestaan.</value>
+    <comment>The line under the button of the welcome dialog when location is allowed all the time.</comment>
+  </data>
+  <data name="AllowedWhileUsing" xml:space="preserve">
+    <value>✓ Toegestaan tijdens het gebruik van de app. Tik op de knop om het altijd toe te staan.</value>
+    <comment>The line under the button of the welcome dialog when location is allowed only while the app is in use.</comment>
+  </data>
+</root>

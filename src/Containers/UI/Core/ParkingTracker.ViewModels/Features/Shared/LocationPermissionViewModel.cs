@@ -1,4 +1,5 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Shared;
 
@@ -129,7 +130,7 @@ public sealed class LocationPermissionViewModel : ViewModelBase
 		if (current.Foreground != PermissionState.Granted)
 		{
 			await RequestForegroundAsync(cancellationToken).ConfigureAwait(false);
-			toast.Show("Allow location, then choose “All the time” in the next step");
+			toast.Show(LocationPermissionTexts.AllowThenAlways);
 			return;
 		}
 
@@ -174,10 +175,10 @@ public sealed class LocationPermissionViewModel : ViewModelBase
 	{
 		if (status.Background == PermissionState.Granted)
 		{
-			return "✓ Location allowed all the time.";
+			return LocationPermissionTexts.AllowedAlways;
 		}
 
-		return status.Foreground == PermissionState.Granted ? "✓ Allowed while using the app. Tap the button to allow it all the time." : string.Empty;
+		return status.Foreground == PermissionState.Granted ? LocationPermissionTexts.AllowedWhileUsing : string.Empty;
 	}
 
 	/// <summary>

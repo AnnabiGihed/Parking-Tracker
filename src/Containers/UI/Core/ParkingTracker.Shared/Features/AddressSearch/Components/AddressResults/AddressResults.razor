@@ -1,6 +1,7 @@
 @namespace ParkingTracker.Shared.Features.AddressSearch.Components
+@using ParkingTracker.ViewModels.Resources
 <RadzenCard class="address-results-card">
-    <ul id="addressResults" class="address-results" aria-label="Matching addresses">
+    <ul id="addressResults" class="address-results" aria-label="@AddressSearchTexts.MatchingAddresses">
         @foreach (var match in Matches)
         {
             <li>

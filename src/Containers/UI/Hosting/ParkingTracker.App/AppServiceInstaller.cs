@@ -255,7 +255,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 	private static string LegacyStorageDirectory()
 	{
 		var dataDirectory = Path.GetDirectoryName(FileSystem.AppDataDirectory) ?? FileSystem.AppDataDirectory;
-		return Path.Combine(dataDirectory, "app_webview", "Default", "Local Storage", "leveldb");
+		return Path.Combine(dataDirectory, "app_webview", "Default", "Local Storage", "leveldb"); // not-user-text: a folder name of the web view storage, not a text
 	}
 	#endregion
 }

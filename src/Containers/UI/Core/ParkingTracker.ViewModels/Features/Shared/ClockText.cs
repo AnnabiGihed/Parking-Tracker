@@ -37,6 +37,6 @@ public static class ClockText
 	/// </summary>
 	/// <param name="moment">The moment, on the clock of the device.</param>
 	/// <returns>The date and time text.</returns>
-	public static string DateTime(DateTimeOffset moment) => moment.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+	public static string DateTime(DateTimeOffset moment) => moment.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture); // not-user-text: a date format string, not a text
 	#endregion
 }

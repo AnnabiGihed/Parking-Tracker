@@ -1,3 +1,4 @@
+using System.Globalization;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
@@ -18,6 +19,17 @@ namespace ParkingTracker.ViewModels.Tests.Features.Account;
 public sealed class AccountViewModelTests : IDisposable
 {
 	#region Test Infrastructure
+	/// <summary>
+	/// Gets the states of the profile sync with a reader of the line each one shows; the line is read when the test runs, in the language of the test.
+	/// </summary>
+	public static TheoryData<ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState, Func<string>> SyncLines => new()
+	{
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Synced, () => AccountViewModel.SyncedText },
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Offline, () => AccountViewModel.WaitingForNetworkText },
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Error, () => AccountViewModel.NotSavedText },
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Pending, () => AccountViewModel.SavingText },
+	};
+
 	/// <summary>
 	/// The account the API returns.
 	/// </summary>
@@ -84,13 +96,10 @@ public sealed class AccountViewModelTests : IDisposable
 	/// Verifies that the sync line follows the state of the profile sync and that a change of that state is passed on.
 	/// </summary>
 	/// <param name="state">The state of the sync.</param>
-	/// <param name="expected">The expected line.</param>
+	/// <param name="expected">Reads the expected line, which depends on the language of the test.</param>
 	[Theory]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Synced, AccountViewModel.SyncedText)]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Offline, AccountViewModel.WaitingForNetworkText)]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Error, AccountViewModel.NotSavedText)]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Pending, AccountViewModel.SavingText)]
-	public void SyncText_State_ShouldWriteTheLineAndPassTheChangeOn(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState state, string expected)
+	[MemberData(nameof(SyncLines))]
+	public void SyncText_State_ShouldWriteTheLineAndPassTheChangeOn(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState state, Func<string> expected)
 	{
 		var account = Create(signedIn: true);
 		var raised = 0;
@@ -99,7 +108,7 @@ public sealed class AccountViewModelTests : IDisposable
 
 		ui.Sync.Changed += Raise.Event();
 
-		account.SyncText.Should().Be(expected);
+		account.SyncText.Should().Be(expected());
 		raised.Should().Be(1);
 	}
 
@@ -305,6 +314,30 @@ public sealed class AccountViewModelTests : IDisposable
 		account.CreatedText.Should().Be("3 Nov 2026");
 		account.LastSeenText.Should().Be("17 Nov 2026");
 		account.ActiveSessionsText.Should().Be("2");
+	}
+
+	/// <summary>
+	/// Verifies that the dates of the account follow the language of the screen: the month name is French.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task OpenAsync_InFrench_ShouldWriteTheDatesWithFrenchMonthNames()
+	{
+		var original = CultureInfo.CurrentUICulture;
+		CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr");
+		try
+		{
+			var account = Create(signedIn: true);
+
+			await account.OpenAsync();
+
+			account.CreatedText.Should().StartWith("3 nov");
+			account.LastSeenText.Should().StartWith("17 nov");
+		}
+		finally
+		{
+			CultureInfo.CurrentUICulture = original;
+		}
 	}
 
 	/// <summary>

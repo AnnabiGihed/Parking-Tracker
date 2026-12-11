@@ -86,6 +86,85 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the account sheet, the Account tab and its rows read the texts directly. -->
+    <EmbeddedResource Update="Resources\AccountTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AccountTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AccountTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the sign-in screen read the texts directly. -->
+    <EmbeddedResource Update="Resources\SignInTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SignInTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="SignInTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the appearance sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\AppearanceTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AppearanceTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AppearanceTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the navigation app sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\NavigationAppTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)NavigationAppTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="NavigationAppTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the tab bar and the back button read the texts directly. -->
+    <EmbeddedResource Update="Resources\ShellTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ShellTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="ShellTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the address results list read the texts directly. -->
+    <EmbeddedResource Update="Resources\AddressSearchTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AddressSearchTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AddressSearchTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the update screen read the texts directly. -->
+    <EmbeddedResource Update="Resources\UpdateRequiredTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)UpdateRequiredTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="UpdateRequiredTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Internal: only LocationPermissionViewModel and the view model tests read these texts. -->
+    <EmbeddedResource Update="Resources\LocationPermissionTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)LocationPermissionTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="LocationPermissionTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ParkingTracker.ViewModels.Tests" />
   </ItemGroup>
 
