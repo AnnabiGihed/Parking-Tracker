@@ -100,10 +100,10 @@ internal sealed class PreferencesClient : IPreferencesClient
 		switch (response.StatusCode)
 		{
 			case HttpStatusCode.OK:
-			{
-				var document = await response.Content.ReadFromJsonAsync(AccountJsonContext.Default.PreferencesDocument, cancellationToken).ConfigureAwait(false);
-				return document is null ? Result.Failure<PreferencesDocument>(AccountErrors.Server()) : document;
-			}
+				{
+					var document = await response.Content.ReadFromJsonAsync(AccountJsonContext.Default.PreferencesDocument, cancellationToken).ConfigureAwait(false);
+					return document is null ? Result.Failure<PreferencesDocument>(AccountErrors.Server()) : document;
+				}
 
 			case HttpStatusCode.Unauthorized:
 				return Result.Failure<PreferencesDocument>(AccountErrors.NotSignedIn());

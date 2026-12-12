@@ -145,7 +145,7 @@ public sealed partial class DatasetsPage : AdminPageBase
 	{
 		notice = null;
 		var agreed = await Dialogs.Confirm(question, title, new ConfirmOptions { OkButtonText = okText, CancelButtonText = SharedTexts.Cancel }).ConfigureAwait(true);
-		if (agreed != true)
+		if (!agreed.GetValueOrDefault())
 		{
 			return;
 		}

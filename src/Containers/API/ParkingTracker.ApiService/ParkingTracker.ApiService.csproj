@@ -22,6 +22,10 @@
                       PublicClass="true" />
   </ItemGroup>
 
+  <!-- dotnet format loads the project with a design-time build, which skips the resource generation, so the type arguments of the problem texts filter would not
+       resolve there. This target runs the generation for that build only (ADR-0044 keeps the generated classes out of the repository). -->
+  <Target Name="GenerateTextsForDesignTime" BeforeTargets="CoreCompile" DependsOnTargets="PrepareResources" Condition="'$(DesignTimeBuild)' == 'true'" />
+
   <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Defaults\ParkingTracker.ServiceDefaults\ParkingTracker.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
