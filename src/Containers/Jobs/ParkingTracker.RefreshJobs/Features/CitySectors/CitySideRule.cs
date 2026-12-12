@@ -27,7 +27,7 @@ public static partial class CitySideRule
 	/// <summary>
 	/// The suffix of a range that runs to the end of the street, in French.
 	/// </summary>
-	private const string ToTheEnd = " à fin";
+	private const string ToTheEnd = " à fin"; // not-user-text: French wording of the municipality data that the parser reads, not shown
 
 	/// <summary>
 	/// The number of a house with its optional letter, for example <c>12</c> or <c>57b</c>.

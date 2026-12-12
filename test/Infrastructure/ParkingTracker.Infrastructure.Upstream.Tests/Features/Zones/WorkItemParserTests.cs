@@ -51,7 +51,7 @@ public sealed class WorkItemParserTests
 
 		var result = WorkItemParser.ParseRoadworks(json, Now);
 
-		result.Value.Select(item => item.Title).Should().Equal("Travaux", "Roadworks");
+		result.Value.Select(item => item.Title).Should().Equal("Travaux", string.Empty);
 		var first = result.Value[0];
 		(first.Kind, first.Where, first.To).Should().Be((WorkKind.Works, "Rue du Méridien", "2026-12-18"));
 		first.Points.Should().ContainSingle();
@@ -162,6 +162,19 @@ public sealed class WorkItemParserTests
 
 		var item = result.Value.Should().ContainSingle().Subject;
 		(item.Kind, item.Title, item.Where, item.To).Should().Be((WorkKind.Event, "Manifestation", "Place X", "2026-11-18"));
+	}
+
+	/// <summary>
+	/// Verifies that an event without a type is stored with an empty title, which the phone and the notes write in the language of the driver.
+	/// </summary>
+	[Fact]
+	public void ParseEvents_WithoutType_ShouldStoreAnEmptyTitle()
+	{
+		var json = Collection(Point, "\"location_fr\":\"Place X\",\"end_time\":\"2026-11-18T20:00:00Z\"");
+
+		var result = WorkItemParser.ParseEvents(json, Now);
+
+		result.Value.Should().ContainSingle().Which.Title.Should().BeEmpty();
 	}
 
 	/// <summary>

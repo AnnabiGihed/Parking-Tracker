@@ -20,7 +20,7 @@ internal static class AddressMatchParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	internal const string What = "address search";
+	internal const string What = "address search"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Static Instances

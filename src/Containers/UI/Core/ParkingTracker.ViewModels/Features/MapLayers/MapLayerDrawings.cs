@@ -256,6 +256,21 @@ public static class MapLayerDrawings
 	}
 
 	/// <summary>
+	/// Gets the title of a roadworks site or event: the one of the source, or a text in the language of the phone when the source gives none.
+	/// </summary>
+	/// <param name="work">The item.</param>
+	/// <returns>The title, not escaped.</returns>
+	private static string TitleOf(WorkItem work)
+	{
+		if (!string.IsNullOrWhiteSpace(work.Title))
+		{
+			return work.Title;
+		}
+
+		return work.Kind == WorkKind.Event ? MapTexts.WorkTitleEvent : MapTexts.WorkTitleRoadworks;
+	}
+
+	/// <summary>
 	/// Builds the popup of a roadworks site or event.
 	/// </summary>
 	/// <param name="work">The item.</param>
@@ -265,7 +280,7 @@ public static class MapLayerDrawings
 		var period = PeriodOf(work);
 		var by = string.IsNullOrEmpty(work.By) ? string.Empty : "<br>" + Escape(work.By);
 		var link = string.IsNullOrEmpty(work.Link) ? string.Empty : $"<br><a href=\"#\" data-act=\"{LinkAction}\" data-id=\"{Escape(work.Link)}\">{MapTexts.WorkDetails}</a>"; // not-user-text: HTML markup of a link; its words are escaped data or come from resources
-		return $"<b>🚧 {Escape(work.Title)}</b><br>{Escape(work.Where)}<br>{period}{by}{link}";
+		return $"<b>🚧 {Escape(TitleOf(work))}</b><br>{Escape(work.Where)}<br>{period}{by}{link}";
 	}
 
 	/// <summary>

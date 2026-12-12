@@ -43,7 +43,7 @@ public sealed class TransientRefreshFailureException : Exception
 	public static TransientRefreshFailureException ForCodes(IEnumerable<string> codes)
 	{
 		ArgumentNullException.ThrowIfNull(codes);
-		return new TransientRefreshFailureException($"The refresh run failed transiently: {string.Join(", ", codes)}");
+		return new TransientRefreshFailureException($"The refresh run failed transiently: {string.Join(", ", codes)}"); // not-user-text: diagnostic of the jobs host, logged and never shown
 	}
 	#endregion
 }

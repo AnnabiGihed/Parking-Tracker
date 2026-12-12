@@ -74,7 +74,11 @@ public sealed class NearestSpotViewModelTests
 		await ui.Nearest.ShowAsync(UiFixture.Here);
 
 		ui.Nearest.State.Should().Be(NearestSpotState.Failed);
-		ui.Nearest.FailureMessage.Should().Be("Could not search right now (UrbIS unreachable).");
+		ui.Nearest.FailureMessage.Should().Be("Could not search right now (unavailable).");
+		ui.Sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Urbis.Timeout", "UrbIS timed out")));
+		await ui.Nearest.ShowAsync(UiFixture.Here);
+
+		ui.Nearest.FailureMessage.Should().Be("Could not search right now (timed out).");
 	}
 
 	/// <summary>

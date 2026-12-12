@@ -19,7 +19,7 @@ internal static class ApiOnlyPortGuard
 	/// <summary>
 	/// The message of the exception every stand-in throws.
 	/// </summary>
-	private const string Message = "This port is implemented by the API host only; the jobs host must not use it.";
+	private const string Message = "This port is implemented by the API host only; the jobs host must not use it."; // not-user-text: diagnostic of the jobs host, logged and never shown
 	#endregion
 
 	#region Public Methods

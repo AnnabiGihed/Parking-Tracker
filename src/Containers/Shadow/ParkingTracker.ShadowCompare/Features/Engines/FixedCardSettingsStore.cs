@@ -104,6 +104,6 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	/// Makes the exception of a member that would change a setting.
 	/// </summary>
 	/// <returns>The exception.</returns>
-	private static NotSupportedException ReadOnly() => new("The settings of the comparison are fixed.");
+	private static NotSupportedException ReadOnly() => new("The settings of the comparison are fixed."); // not-user-text: diagnostic of the comparison tool, never shown to a driver
 	#endregion
 }

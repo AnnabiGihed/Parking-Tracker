@@ -22,37 +22,37 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 		var failures = new List<string>();
 		if (!ServerNamePattern().IsMatch(options.ServerName ?? string.Empty))
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:ServerName must be 1 to 63 lower-case letters, digits or hyphens, starting with a letter or digit.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:ServerName must be 1 to 63 lower-case letters, digits or hyphens, starting with a letter or digit."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (options.WorkerCount is < 1 or > 4)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:WorkerCount must be between 1 and 4.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:WorkerCount must be between 1 and 4."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (RefreshSchedule.Create(options.HeartbeatCron, enabled: true).IsFailure)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:HeartbeatCron must be a cron expression of five or six fields.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:HeartbeatCron must be a cron expression of five or six fields."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (RefreshSchedule.Create(options.CleanupCron, enabled: true).IsFailure)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:CleanupCron must be a cron expression of five or six fields.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:CleanupCron must be a cron expression of five or six fields."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (options.StuckRunAfter < TimeSpan.FromMinutes(10) || options.StuckRunAfter > TimeSpan.FromHours(24))
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:StuckRunAfter must be between 10 minutes and 24 hours.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:StuckRunAfter must be between 10 minutes and 24 hours."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (options.HangfirePoolSize is < 2 or > 10)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:HangfirePoolSize must be between 2 and 10.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:HangfirePoolSize must be between 2 and 10."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (options.Outbox is null)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox is not configured.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox is not configured."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 		else
 		{
@@ -61,7 +61,7 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 
 		if (options.Upstream is null)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:Upstream is not configured.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:Upstream is not configured."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 		else
 		{
@@ -82,12 +82,12 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 	{
 		if (outbox.PollingInterval < TimeSpan.FromSeconds(1) || outbox.PollingInterval > TimeSpan.FromSeconds(60))
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox:PollingInterval must be between 1 and 60 seconds.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox:PollingInterval must be between 1 and 60 seconds."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (outbox.BatchSize is < 1 or > 100)
 		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox:BatchSize must be between 1 and 100.");
+			failures.Add($"{RefreshJobsOptions.SectionName}:Outbox:BatchSize must be between 1 and 100."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 	}
 
@@ -102,27 +102,27 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 		var prefix = $"{RefreshJobsOptions.SectionName}:Upstream";
 		if (upstream.PageSize is < 1 or > 5000)
 		{
-			failures.Add($"{prefix}:PageSize must be between 1 and 5000.");
+			failures.Add($"{prefix}:PageSize must be between 1 and 5000."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (upstream.MaxPages is < 1 or > 200)
 		{
-			failures.Add($"{prefix}:MaxPages must be between 1 and 200.");
+			failures.Add($"{prefix}:MaxPages must be between 1 and 200."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (upstream.MaxResponseBytes is < 1_048_576 or > 67_108_864)
 		{
-			failures.Add($"{prefix}:MaxResponseBytes must be between 1 MiB and 64 MiB.");
+			failures.Add($"{prefix}:MaxResponseBytes must be between 1 MiB and 64 MiB."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (upstream.MaxConcurrentRequestsPerHost is < 1 or > 4)
 		{
-			failures.Add($"{prefix}:MaxConcurrentRequestsPerHost must be between 1 and 4.");
+			failures.Add($"{prefix}:MaxConcurrentRequestsPerHost must be between 1 and 4."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		if (double.IsNaN(upstream.TileSpanDegrees) || upstream.TileSpanDegrees < 0.26)
 		{
-			failures.Add($"{prefix}:TileSpanDegrees must be at least 0.26.");
+			failures.Add($"{prefix}:TileSpanDegrees must be at least 0.26."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 	}
 

@@ -120,4 +120,12 @@
     <value>De taak is niet Daily, Roadworks of CityDocuments.</value>
     <comment>The message of the admin request to run a refresh job now, when the job is not one of the known jobs.</comment>
   </data>
+  <data name="WorkTitleRoadworks" xml:space="preserve">
+    <value>Wegenwerken</value>
+    <comment>The title of a roadworks site in the parking data answer when the source gives none, for a phone that does not write its own fallback; it follows the language of the request.</comment>
+  </data>
+  <data name="WorkTitleEvent" xml:space="preserve">
+    <value>Evenement</value>
+    <comment>The title of a traffic event in the parking data answer when the source gives none, for a phone that does not write its own fallback; it follows the language of the request.</comment>
+  </data>
 </root>

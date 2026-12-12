@@ -343,5 +343,15 @@ public enum ReasonCode
 	/// Saved data could not be read. Argument: the message of the failure, which the phone writes in its language later.
 	/// </summary>
 	SavedDataUnreadable,
+
+	/// <summary>
+	/// The title the roadworks note shows when the source gives none.
+	/// </summary>
+	RoadworksDefaultTitle,
+
+	/// <summary>
+	/// The title the roadworks note shows for a traffic event when the source gives none.
+	/// </summary>
+	EventDefaultTitle,
 	#endregion
 }

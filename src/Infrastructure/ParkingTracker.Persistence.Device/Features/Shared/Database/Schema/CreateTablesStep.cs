@@ -19,7 +19,7 @@ internal sealed class CreateTablesStep : IDeviceSchemaStep
 
 	/// <inheritdoc />
 	public IReadOnlyList<string> Statements { get; } =
-	[
+	[ // not-user-text: SQL statement, never shown
 		"""
 		CREATE TABLE resident_cards (
 			id TEXT NOT NULL PRIMARY KEY,
@@ -33,7 +33,7 @@ internal sealed class CreateTablesStep : IDeviceSchemaStep
 			card_number TEXT NULL,
 			plate TEXT NULL,
 			slot INTEGER NOT NULL DEFAULT 1 UNIQUE CHECK (slot = 1))
-		""",
+		""", // not-user-text: SQL statement, never shown
 		"""
 		CREATE TABLE saved_places (
 			id TEXT NOT NULL PRIMARY KEY,
@@ -44,8 +44,8 @@ internal sealed class CreateTablesStep : IDeviceSchemaStep
 			address_text TEXT NOT NULL,
 			coordinates TEXT NOT NULL)
 		""",
-		"CREATE UNIQUE INDEX ux_saved_places_position ON saved_places (position)",
-		"CREATE UNIQUE INDEX ux_saved_places_one_home_or_work ON saved_places (kind) WHERE kind IN (0, 1)",
+		"CREATE UNIQUE INDEX ux_saved_places_position ON saved_places (position)", // not-user-text: SQL statement, never shown
+		"CREATE UNIQUE INDEX ux_saved_places_one_home_or_work ON saved_places (kind) WHERE kind IN (0, 1)", // not-user-text: SQL statement, never shown
 		"""
 		CREATE TABLE parking_sessions (
 			id TEXT NOT NULL PRIMARY KEY,
@@ -57,7 +57,7 @@ internal sealed class CreateTablesStep : IDeviceSchemaStep
 			timer_minutes INTEGER NULL,
 			ended_at INTEGER NULL,
 			slot INTEGER NOT NULL DEFAULT 1 UNIQUE CHECK (slot = 1))
-		""",
+		""", // not-user-text: SQL statement, never shown
 		"""
 		CREATE TABLE device_owner (
 			id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),

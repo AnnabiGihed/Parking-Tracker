@@ -314,7 +314,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		FormError = unreadable ? SavedDataUnreadableException.CardMessage : string.Empty;
 		if (loaded.IsFailure)
 		{
-			FormError = loaded.Error.Message;
+			FormError = ErrorCodeText.Of(loaded.Error);
 		}
 
 		ScanStatus = string.Empty;
@@ -351,7 +351,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 			{
 				ScanStatus = string.Equals(result.Error.Code, CardScanErrors.CancelledCode, StringComparison.Ordinal)
 					? string.Empty
-					: ResourceText.Format(CardTexts.ScanFailed, result.Error.Message);
+					: ResourceText.Format(CardTexts.ScanFailed, ErrorCodeText.Of(result.Error));
 			}
 		}
 		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -435,7 +435,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		var drafted = DraftCard(new CardPeriod(from, to));
 		if (drafted.IsFailure)
 		{
-			FormError = drafted.Error.Message;
+			FormError = ErrorCodeText.Of(drafted.Error);
 			NotifyChanged();
 			return false;
 		}

@@ -568,7 +568,7 @@ public sealed partial class PlacePickerViewModel : ViewModelBase, IDisposable
 	{
 		return string.Equals(error.Code, SavedPlacesErrors.PointOutsideBrussels.Code, StringComparison.Ordinal)
 			? ResourceText.Format(PlacesTexts.OutsideBrussels, NameOf(kind))
-			: error.Message;
+			: ErrorCodeText.Of(error);
 	}
 
 	/// <summary>

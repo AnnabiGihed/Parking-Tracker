@@ -67,7 +67,7 @@ public static class ShadowRoadworkSites
 			}
 		}
 
-		var ordered = sites.DistinctBy(site => (site.Latitude, site.Longitude)).OrderBy(site => site.Description, StringComparer.Ordinal).ToList();
+		var ordered = sites.DistinctBy(site => (site.Latitude, site.Longitude)).OrderBy(site => site.Latitude).ThenBy(site => site.Longitude).ThenBy(site => site.Description, StringComparer.Ordinal).ToList(); // the position comes first because a site may have no title
 		if (ordered.Count == 0)
 		{
 			return [];

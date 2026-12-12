@@ -43,7 +43,7 @@ internal sealed class AccountMaintenanceLock : IAccountMaintenanceLock
 		try
 		{
 			var connection = (NpgsqlConnection)dbContext.Database.GetDbConnection();
-			var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(@key)", connection);
+			var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(@key)", connection); // not-user-text: SQL statement, never shown
 			await using (command.ConfigureAwait(false))
 			{
 				command.Parameters.AddWithValue("key", IAccountMaintenanceLock.LockKey);
@@ -96,7 +96,7 @@ internal sealed class AccountMaintenanceLock : IAccountMaintenanceLock
 			try
 			{
 				var connection = (NpgsqlConnection)dbContext.Database.GetDbConnection();
-				var command = new NpgsqlCommand("SELECT pg_advisory_unlock(@key)", connection);
+				var command = new NpgsqlCommand("SELECT pg_advisory_unlock(@key)", connection); // not-user-text: SQL statement, never shown
 				await using (command.ConfigureAwait(false))
 				{
 					command.Parameters.AddWithValue("key", IAccountMaintenanceLock.LockKey);

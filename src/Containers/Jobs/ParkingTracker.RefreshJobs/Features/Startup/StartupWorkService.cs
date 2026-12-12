@@ -73,8 +73,8 @@ public sealed partial class StartupWorkService : IHostedService
 	/// <exception cref="InvalidOperationException">A step of the start-up work failed.</exception>
 	public async Task StartAsync(CancellationToken cancellationToken)
 	{
-		var abandoned = await SendAsync(new AbandonRunningRefreshRunsCommand(), "abandon the runs left running", cancellationToken).ConfigureAwait(false);
-		var created = await SendAsync(new EnsureCoverageAreasCommand(SeededCoverageAreas.All), "seed the coverage areas", cancellationToken).ConfigureAwait(false);
+		var abandoned = await SendAsync(new AbandonRunningRefreshRunsCommand(), "abandon the runs left running", cancellationToken).ConfigureAwait(false); // not-user-text: diagnostic of the jobs host, logged and never shown
+		var created = await SendAsync(new EnsureCoverageAreasCommand(SeededCoverageAreas.All), "seed the coverage areas", cancellationToken).ConfigureAwait(false); // not-user-text: diagnostic of the jobs host, logged and never shown
 		var seeded = await referenceData.SeedAsync(cancellationToken).ConfigureAwait(false);
 		var registered = await synchronizer.SynchronizeAsync(cancellationToken).ConfigureAwait(false);
 		LogDone(abandoned, created, seeded, registered.Count);

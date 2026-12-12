@@ -1,3 +1,4 @@
+using System.Globalization;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
@@ -7,6 +8,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using ParkingTracker.ViewModels.Features.MapLayers;
+using ParkingTracker.ViewModels.Tests.Features.Language;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
 namespace ParkingTracker.ViewModels.Tests.Features.MapLayers;
@@ -17,6 +19,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.MapLayers;
 /// Purpose     : Unit tests for <see cref="MapLayerDrawings"/>: the style key of a street outside paid hours, the rounded
 ///              coordinates, the compact shapes, and the escaping of every text that reaches a popup.
 /// </summary>
+[Collection(ProcessCulturesDefinition.Name)]
 public sealed class MapLayerDrawingsTests
 {
 	#region Static Instances
@@ -81,6 +84,33 @@ public sealed class MapLayerDrawingsTests
 		popup.Should().Contain("Rue &quot;X&quot; &amp; Y").And.Contain("&lt;b&gt;by&lt;/b&gt;");
 		popup.Should().Contain("From 01/11/2026 until 31/12/2026");
 		popup.Should().Contain("data-act=\"link\" data-id=\"https://example.org/?a=1&amp;b=&quot;2&quot;\"");
+	}
+
+	/// <summary>
+	/// Verifies that a roadworks site or an event without a title shows a title by kind, in English and then in French.
+	/// </summary>
+	[Fact]
+	public void WorkAreas_WithoutTitle_ShouldShowATitleByKindInTheCurrentLanguage()
+	{
+		var site = new WorkItem(WorkKind.Works, null, new SurfaceShape([]), string.Empty, string.Empty, null);
+		var evt = new WorkItem(WorkKind.Event, null, new SurfaceShape([]), " ", string.Empty, null);
+		var previous = CultureInfo.CurrentUICulture;
+
+		try
+		{
+			MapLayerDrawings.WorkAreas([site, evt]).Select(area => area.Popup).Should().SatisfyRespectively(
+				popup => popup.Should().Contain("<b>🚧 Roadworks</b>"),
+				popup => popup.Should().Contain("<b>🚧 Event</b>"));
+
+			CultureInfo.CurrentUICulture = new CultureInfo("fr");
+			MapLayerDrawings.WorkAreas([site, evt]).Select(area => area.Popup).Should().SatisfyRespectively(
+				popup => popup.Should().Contain("<b>🚧 Travaux</b>"),
+				popup => popup.Should().Contain("<b>🚧 &#201;v&#233;nement</b>"));
+		}
+		finally
+		{
+			CultureInfo.CurrentUICulture = previous;
+		}
 	}
 
 	/// <summary>

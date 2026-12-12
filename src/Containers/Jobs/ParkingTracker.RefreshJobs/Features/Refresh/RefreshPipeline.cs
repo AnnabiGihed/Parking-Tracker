@@ -137,7 +137,7 @@ public sealed class RefreshPipeline
 		}
 		catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 		{
-			RefreshRunLog.RunNotFinished(logger, exception, runId, "a step threw before the run was finished");
+			RefreshRunLog.RunNotFinished(logger, exception, runId, "a step threw before the run was finished"); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
 		var finish = await FinishAsync(runId, cancellationToken).ConfigureAwait(false);
@@ -329,7 +329,7 @@ public sealed class RefreshPipeline
 		}
 
 		var rows = string.Join(',', finished.Rows.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}={pair.Value}"));
-		var codeText = codes.Count == 0 ? "none" : string.Join(',', codes);
+		var codeText = codes.Count == 0 ? "none" : string.Join(',', codes); // not-user-text: diagnostic of the jobs host, logged and never shown
 		var peakMiB = MemoryProbe.PeakBytes() / MiB;
 		RefreshRunLog.RunFinished(logger, plan.AreaCode, plan.Job, finished.Attempt, finished.Status, codeText, (long)duration.TotalMilliseconds, rows, peakMiB);
 	}

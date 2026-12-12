@@ -1,5 +1,7 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
@@ -78,9 +80,11 @@ public abstract class ParkingDataController : ApiController
 		}
 
 		var answer = result.Value;
-		Response.Headers.ETag = answer.EntityTag;
+		var entityTag = WithLanguage(answer.EntityTag);
+		Response.Headers.ETag = entityTag;
 		Response.Headers.CacheControl = CacheControl;
-		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), answer.EntityTag)
+		Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptLanguage);
+		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), entityTag)
 			? StatusCode(StatusCodes.Status304NotModified)
 			: Ok(map(answer));
 	}
@@ -124,6 +128,16 @@ public abstract class ParkingDataController : ApiController
 				Type = error.Code,
 				Detail = error.Message,
 			});
+	}
+
+	/// <summary>
+	/// Adds the language of the request to a tag, because some titles of the answer are written in it: a 304 must never serve the text of one language to another.
+	/// </summary>
+	/// <param name="entityTag">The tag of the data, quotes included.</param>
+	/// <returns>The tag with the two-letter language before the closing quote.</returns>
+	private static string WithLanguage(string entityTag)
+	{
+		return $"{entityTag.TrimEnd('"')}-{CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}\"";
 	}
 
 	/// <summary>

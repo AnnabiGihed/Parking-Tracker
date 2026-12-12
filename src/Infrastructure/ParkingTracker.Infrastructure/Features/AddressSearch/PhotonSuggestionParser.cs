@@ -22,7 +22,7 @@ internal static class PhotonSuggestionParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	internal const string What = "address suggestions";
+	internal const string What = "address suggestions"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Internal Methods

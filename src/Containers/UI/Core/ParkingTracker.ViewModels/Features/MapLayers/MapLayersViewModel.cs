@@ -313,7 +313,7 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		var streetResult = await streets.ConfigureAwait(false);
 		if (streetResult is { IsFailure: true } failedStreets)
 		{
-			failures.Add($"{StreetsLayer}: {failedStreets.Error.Message}");
+			failures.Add(MapFailureTexts.Describe(StreetsLayer, failedStreets.Error.Code));
 			Publish(StreetsLayer, [], []);
 		}
 		else if (streetResult is { } okStreets)
@@ -324,7 +324,7 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		var layers = await others.ConfigureAwait(false);
 		if (layers.IsFailure)
 		{
-			failures.Add(layers.Error.Message);
+			failures.Add(MapFailureTexts.Describe(StreetsLayer, layers.Error.Code));
 			return failures;
 		}
 
@@ -355,7 +355,7 @@ public sealed class MapLayersViewModel : ViewModelBase, IDisposable
 		Publish(GetMapLayersResponse.WorksLayer, MapLayerDrawings.WorkAreas(layers.Works), MapLayerDrawings.WorkPoints(layers.Works));
 		Publish(GetMapLayersResponse.CarParksLayer, [], MapLayerDrawings.CarParks(layers.CarParks));
 		Publish(GetMapLayersResponse.ChargersLayer, [], MapLayerDrawings.Chargers(layers.Chargers));
-		failures.AddRange(layers.Failures.Select(failure => $"{failure.Key}: {failure.Value}"));
+		failures.AddRange(layers.Failures.Select(failure => MapFailureTexts.Describe(failure.Key, failure.Value)));
 	}
 
 	/// <summary>

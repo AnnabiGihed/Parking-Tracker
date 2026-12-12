@@ -7,7 +7,7 @@ namespace ParkingTracker.Architecture.Tests.Scanning;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Finds user texts written as C# string literals (ADR-0044, section 7): two or more words in any literal, or any letter in a literal given to a member named like a text (<c>Text</c>, <c>Title</c>, <c>Label</c>, <c>Message</c>, <c>Placeholder</c>, <c>Header</c>, <c>Body</c>). Attribute arguments, logging calls, thrown exceptions and <c>Error</c> definitions are diagnostics and are skipped.
+/// Purpose     : Finds user texts written as C# string literals (ADR-0044, section 7): two or more words in any literal, or any letter in a literal given to a member named like a text (<c>Text</c>, <c>Title</c>, <c>Label</c>, <c>Message</c>, <c>Placeholder</c>, <c>Header</c>, <c>Body</c>). Attribute arguments, logging calls, thrown exceptions and <c>Error</c> definitions are diagnostics and are skipped. A <c>not-user-text</c> marker sits on the line of the text, or on the line above a raw string literal, whose opening line cannot carry a comment.
 /// </summary>
 public static class CSharpTextScanner
 {
@@ -63,7 +63,7 @@ public static class CSharpTextScanner
 	private static UserTextFinding? Judge(SyntaxNode node, string text, SyntaxNode expression, string path, string[] lines)
 	{
 		var line = node.GetLocation().GetLineSpan().StartLinePosition.Line;
-		if (IsMarked(lines, line) || IsInDiagnosticContext(node))
+		if (IsMarked(lines, line) || IsMarkedAroundStart(lines, expression) || IsInDiagnosticContext(node))
 		{
 			return null;
 		}
@@ -97,6 +97,19 @@ public static class CSharpTextScanner
 	private static bool IsMarked(string[] lines, int line)
 	{
 		return TextHeuristics.IsMarked(lines[line]);
+	}
+
+	/// <summary>
+	/// Tells whether the marker sits on the first line of the expression, or on the line above a raw string literal, whose opening line cannot carry a comment.
+	/// </summary>
+	/// <param name="lines">The lines of the file.</param>
+	/// <param name="expression">The literal or the interpolated string that holds the text.</param>
+	/// <returns><see langword="true"/> when the text is marked as not a user text.</returns>
+	private static bool IsMarkedAroundStart(string[] lines, SyntaxNode expression)
+	{
+		var start = expression.GetLocation().GetLineSpan().StartLinePosition.Line;
+		var isRaw = expression.ToString().TrimStart('$', '@').StartsWith("\"\"\"", StringComparison.Ordinal);
+		return IsMarked(lines, start) || (isRaw && start > 0 && IsMarked(lines, start - 1));
 	}
 
 	/// <summary>

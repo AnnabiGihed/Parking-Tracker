@@ -17,7 +17,7 @@ public static class MailleOptionParser
 	/// <summary>
 	/// Short description of the request, used in error messages.
 	/// </summary>
-	public const string What = "parking.brussels sector list";
+	public const string What = "parking.brussels sector list"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Public Methods

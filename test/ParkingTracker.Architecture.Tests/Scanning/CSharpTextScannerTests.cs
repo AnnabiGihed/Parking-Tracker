@@ -85,5 +85,16 @@ public sealed class CSharpTextScannerTests
 
 		CSharpTextScanner.Scan(source, "A.cs").Should().ContainSingle().Which.Line.Should().Be(4);
 	}
+
+	/// <summary>
+	/// Verifies that a marker on the line above a raw string literal skips it, and that the line above a plain literal does not.
+	/// </summary>
+	[Fact]
+	public void Scan_MarkerAboveRawString_ShouldSkipOnlyTheRawString()
+	{
+		const string source = "class A\n{\n\tstring A1 = // not-user-text: a SQL statement\n\t\t\"\"\"\n\t\tSELECT one FROM two\n\t\t\"\"\";\n\tstring A2 = // not-user-text: a SQL statement\n\t\t\"two words\";\n}";
+
+		CSharpTextScanner.Scan(source, "A.cs").Should().ContainSingle().Which.Line.Should().Be(8);
+	}
 	#endregion
 }

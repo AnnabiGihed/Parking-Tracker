@@ -84,7 +84,7 @@ public sealed class LegacyLocalStorageReader : ILegacyStorageReader
 			var values = ChromiumLocalStorageParser.Read(files, CapacitorOrigin, KeyPrefix, logger);
 			return values.Count > 0
 				? LegacyStorageReading.Success(values, LegacyStorageReading.LevelDbReader)
-				: LegacyStorageReading.Failure($"{files.Count} database file(s) are present but no {KeyPrefix}* key could be decoded");
+				: LegacyStorageReading.Failure($"{files.Count} database file(s) are present but no {KeyPrefix}* key could be decoded"); // not-user-text: failure detail of the legacy import, logged and never shown
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{

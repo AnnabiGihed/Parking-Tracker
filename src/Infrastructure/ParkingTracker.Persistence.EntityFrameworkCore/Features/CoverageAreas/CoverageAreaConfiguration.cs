@@ -69,9 +69,9 @@ internal sealed class CoverageAreaConfiguration : IEntityTypeConfiguration<Cover
 		builder.HasIndex(dataset => dataset.SnapshotId);
 		builder.HasOne<DatasetSnapshot>().WithMany().HasForeignKey(dataset => dataset.SnapshotId).IsRequired().OnDelete(DeleteBehavior.Restrict);
 		builder.Property(dataset => dataset.ContentHash).HasConversion(ParkingDataConverters.ContentHashText).HasColumnType("text").HasMaxLength(HashLength);
-		builder.Property(dataset => dataset.VerifiedAtUtc).HasColumnType("timestamp with time zone");
+		builder.Property(dataset => dataset.VerifiedAtUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
 		builder.Property(dataset => dataset.LastFailureCode).HasConversion(ParkingDataConverters.FailureCodeText).HasColumnType("text");
-		builder.Property(dataset => dataset.LastFailedAtUtc).HasColumnType("timestamp with time zone");
+		builder.Property(dataset => dataset.LastFailedAtUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
 	}
 	#endregion
 }

@@ -103,7 +103,7 @@ internal static class ReasonSamples
 			or ReasonCode.PayHint or ReasonCode.DiscHint or ReasonCode.ChooseMailles or ReasonCode.UnknownMunicipalityRules
 			or ReasonCode.OutsideAreas or ReasonCode.SectorListUnavailable or ReasonCode.TheParkingDisc or ReasonCode.PaidParking
 			or ReasonCode.NotOnHolidays or ReasonCode.OfficialListChanged or ReasonCode.OfficialListUnverified or ReasonCode.NoCardYet
-			or ReasonCode.NoPosition or ReasonCode.UnexpectedError;
+			or ReasonCode.NoPosition or ReasonCode.UnexpectedError or ReasonCode.RoadworksDefaultTitle or ReasonCode.EventDefaultTitle;
 	}
 
 	/// <summary>

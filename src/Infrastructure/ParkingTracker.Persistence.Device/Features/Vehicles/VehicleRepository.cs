@@ -98,7 +98,7 @@ public sealed partial class VehicleRepository : IVehicleRepository
 		List<VehicleRow> rows;
 		try
 		{
-			rows = await database.Connection.QueryAsync<VehicleRow>("SELECT * FROM vehicles LIMIT 1").ConfigureAwait(false);
+			rows = await database.Connection.QueryAsync<VehicleRow>("SELECT * FROM vehicles LIMIT 1").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 		}
 		catch (SQLiteException exception)
 		{
@@ -127,7 +127,7 @@ public sealed partial class VehicleRepository : IVehicleRepository
 
 		target.Stage(connection =>
 		{
-			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM vehicles") == 0)
+			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM vehicles") == 0) // not-user-text: SQL statement, never shown
 			{
 				_ = connection.Insert(row.Value);
 			}
@@ -148,17 +148,17 @@ public sealed partial class VehicleRepository : IVehicleRepository
 
 		target.Stage(connection =>
 		{
-			_ = connection.Execute("DELETE FROM vehicles");
+			_ = connection.Execute("DELETE FROM vehicles"); // not-user-text: SQL statement, never shown
 			_ = connection.Insert(row.Value);
 		});
 		return Result.Success();
 	}
 
 	/// <inheritdoc />
-	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM vehicles"));
+	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM vehicles")); // not-user-text: SQL statement, never shown
 
 	/// <inheritdoc />
-	public void ClearPlate(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("UPDATE vehicles SET plate = NULL WHERE plate IS NOT NULL"));
+	public void ClearPlate(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("UPDATE vehicles SET plate = NULL WHERE plate IS NOT NULL")); // not-user-text: SQL statement, never shown
 	#endregion
 
 	#region Private Helpers
@@ -208,12 +208,12 @@ public sealed partial class VehicleRepository : IVehicleRepository
 	{
 		if (!Guid.TryParse(row.Id, out var id) || id == Guid.Empty)
 		{
-			return Result.Failure<Vehicle>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier cannot be read"));
+			return Result.Failure<Vehicle>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		if (!TryParseConnectors(row.Connectors, out var connectors))
 		{
-			return Result.Failure<Vehicle>(DeviceDatabaseErrors.RowInvalid(Table, "the list of plugs cannot be read"));
+			return Result.Failure<Vehicle>(DeviceDatabaseErrors.RowInvalid(Table, "the list of plugs cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		var plate = await DecryptPlateAsync(row, cancellationToken).ConfigureAwait(false);

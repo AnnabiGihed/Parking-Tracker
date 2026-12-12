@@ -3,10 +3,13 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
 
@@ -139,7 +142,7 @@ public sealed class NearestSpotViewModel : ViewModelBase
 		if (result.IsFailure)
 		{
 			State = NearestSpotState.Failed;
-			FailureMessage = ResourceText.Format(SpotCheckTexts.NearbySearchFailed, result.Error.Message);
+			FailureMessage = ResourceText.Format(SpotCheckTexts.NearbySearchFailed, FailureReason(result.Error));
 		}
 		else
 		{
@@ -226,5 +229,15 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// <param name="metres">The distance.</param>
 	/// <returns>The minutes.</returns>
 	private static double WalkMinutes(double metres) => Math.Max(1, Round(metres / WalkingMetresPerMinute));
+
+	/// <summary>
+	/// Gets the reason of a failed search in the language of the phone: the sentence of the search itself when the card or the lists cannot be used, otherwise the reason that the error code stands for, never the message of a source.
+	/// </summary>
+	/// <param name="error">The error of the search.</param>
+	/// <returns>The text to show.</returns>
+	private static string FailureReason(Error error)
+	{
+		return string.Equals(error.Code, SpotSearchErrors.UnavailableCode, StringComparison.Ordinal) ? error.Message : MapFailureTexts.Reason(error.Code);
+	}
 	#endregion
 }

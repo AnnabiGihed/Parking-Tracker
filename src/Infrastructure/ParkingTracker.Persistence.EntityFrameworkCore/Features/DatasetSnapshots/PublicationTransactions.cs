@@ -86,9 +86,9 @@ internal sealed class PublicationTransactions : IPublicationTransactions
 		var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
-			_ = await dbContext.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {(int)lockTimeout.TotalMilliseconds + "ms"}, true)", cancellationToken).ConfigureAwait(false);
-			_ = await dbContext.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL DEFERRED", cancellationToken).ConfigureAwait(false);
-			_ = await dbContext.Database.ExecuteSqlAsync($"SELECT 1 FROM coverage_areas WHERE \"Code\" = {area.Value} FOR UPDATE", cancellationToken).ConfigureAwait(false);
+			_ = await dbContext.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {(int)lockTimeout.TotalMilliseconds + "ms"}, true)", cancellationToken).ConfigureAwait(false); // not-user-text: SQL statement, never shown
+			_ = await dbContext.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL DEFERRED", cancellationToken).ConfigureAwait(false); // not-user-text: SQL statement, never shown
+			_ = await dbContext.Database.ExecuteSqlAsync($"SELECT 1 FROM coverage_areas WHERE \"Code\" = {area.Value} FOR UPDATE", cancellationToken).ConfigureAwait(false); // not-user-text: SQL statement, never shown
 			await transaction.CreateSavepointAsync(RowsSavepoint, cancellationToken).ConfigureAwait(false);
 			return new OpenTransaction(transaction);
 		}

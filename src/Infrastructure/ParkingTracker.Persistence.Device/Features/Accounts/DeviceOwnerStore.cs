@@ -91,7 +91,7 @@ public sealed partial class DeviceOwnerStore : IDeviceOwnerStore
 		List<DeviceOwnerRow> rows;
 		try
 		{
-			rows = await database.Connection.QueryAsync<DeviceOwnerRow>("SELECT * FROM device_owner LIMIT 1").ConfigureAwait(false);
+			rows = await database.Connection.QueryAsync<DeviceOwnerRow>("SELECT * FROM device_owner LIMIT 1").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 		}
 		catch (SQLiteException exception)
 		{
@@ -115,7 +115,7 @@ public sealed partial class DeviceOwnerStore : IDeviceOwnerStore
 
 		try
 		{
-			var flag = await database.Connection.ExecuteScalarAsync<int>("SELECT COALESCE((SELECT erase_pending FROM sync_state WHERE id = 1), 0)").ConfigureAwait(false);
+			var flag = await database.Connection.ExecuteScalarAsync<int>("SELECT COALESCE((SELECT erase_pending FROM sync_state WHERE id = 1), 0)").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 			return Result.Success(flag != 0);
 		}
 		catch (SQLiteException exception)
@@ -139,7 +139,7 @@ public sealed partial class DeviceOwnerStore : IDeviceOwnerStore
 		{
 			// The row is created when it is missing, because the flag may be the first thing the sync state holds.
 			DeviceChangeScope.From(scope).Stage(connection => connection.Execute(
-				"INSERT INTO sync_state (id, erase_pending) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET erase_pending = 1"));
+				"INSERT INTO sync_state (id, erase_pending) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET erase_pending = 1")); // not-user-text: SQL statement, never shown
 			return await scope.CommitAsync(cancellationToken).ConfigureAwait(false);
 		}
 	}
@@ -160,7 +160,7 @@ public sealed partial class DeviceOwnerStore : IDeviceOwnerStore
 		{
 			// A replace keeps the one-row rule of the table when the phone is bound to another account.
 			DeviceChangeScope.From(scope).Stage(connection => connection.Execute(
-				"INSERT OR REPLACE INTO device_owner (id, account_hash, bound_at) VALUES (1, ?, ?)", accountHash, boundAt));
+				"INSERT OR REPLACE INTO device_owner (id, account_hash, bound_at) VALUES (1, ?, ?)", accountHash, boundAt)); // not-user-text: SQL statement, never shown
 			return await scope.CommitAsync(cancellationToken).ConfigureAwait(false);
 		}
 	}

@@ -97,7 +97,7 @@ public sealed partial class ParkingSessionRepository : IParkingSessionRepository
 		List<ParkingSessionRow> rows;
 		try
 		{
-			rows = await database.Connection.QueryAsync<ParkingSessionRow>("SELECT * FROM parking_sessions LIMIT 1").ConfigureAwait(false);
+			rows = await database.Connection.QueryAsync<ParkingSessionRow>("SELECT * FROM parking_sessions LIMIT 1").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 		}
 		catch (SQLiteException exception)
 		{
@@ -126,7 +126,7 @@ public sealed partial class ParkingSessionRepository : IParkingSessionRepository
 
 		target.Stage(connection =>
 		{
-			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM parking_sessions") == 0)
+			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM parking_sessions") == 0) // not-user-text: SQL statement, never shown
 			{
 				_ = connection.Insert(row.Value);
 			}
@@ -147,14 +147,14 @@ public sealed partial class ParkingSessionRepository : IParkingSessionRepository
 
 		target.Stage(connection =>
 		{
-			_ = connection.Execute("DELETE FROM parking_sessions");
+			_ = connection.Execute("DELETE FROM parking_sessions"); // not-user-text: SQL statement, never shown
 			_ = connection.Insert(row.Value);
 		});
 		return Result.Success();
 	}
 
 	/// <inheritdoc />
-	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM parking_sessions"));
+	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM parking_sessions")); // not-user-text: SQL statement, never shown
 	#endregion
 
 	#region Private Helpers
@@ -196,7 +196,7 @@ public sealed partial class ParkingSessionRepository : IParkingSessionRepository
 	{
 		if (!Guid.TryParse(row.Id, out var id) || id == Guid.Empty)
 		{
-			return Result.Failure<ParkingSession>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier cannot be read"));
+			return Result.Failure<ParkingSession>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		var plain = await cipher.DecryptAsync(row.Coordinates, new FieldBinding(Table, CoordinatesColumn, row.Id), cancellationToken).ConfigureAwait(false);
@@ -208,7 +208,7 @@ public sealed partial class ParkingSessionRepository : IParkingSessionRepository
 
 		if (!StoredText.TryParsePoint(plain.Value, out var point) || !TryReadMoments(row, out var parkedAt, out var timer, out var endedAt))
 		{
-			return Result.Failure<ParkingSession>(DeviceDatabaseErrors.RowInvalid(Table, "the coordinates or a moment cannot be read"));
+			return Result.Failure<ParkingSession>(DeviceDatabaseErrors.RowInvalid(Table, "the coordinates or a moment cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		return ParkingSession.Restore(new ParkingSessionId(id), point, parkedAt, row.Headline, row.AddressText, timer, endedAt);

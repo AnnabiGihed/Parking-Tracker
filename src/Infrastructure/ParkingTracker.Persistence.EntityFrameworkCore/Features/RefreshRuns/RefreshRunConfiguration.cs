@@ -45,8 +45,8 @@ internal sealed class RefreshRunConfiguration : IEntityTypeConfiguration<Refresh
 		builder.HasIndex(run => new { run.AreaCode, run.Job, run.ScheduledForDate });
 		builder.OwnsOne(run => run.Period, period =>
 		{
-			_ = period.Property(value => value.StartedAtUtc).HasColumnName("StartedAtUtc").HasColumnType("timestamp with time zone");
-			_ = period.Property(value => value.FinishedAtUtc).HasColumnName("FinishedAtUtc").HasColumnType("timestamp with time zone");
+			_ = period.Property(value => value.StartedAtUtc).HasColumnName("StartedAtUtc").HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
+			_ = period.Property(value => value.FinishedAtUtc).HasColumnName("FinishedAtUtc").HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
 		});
 		builder.Navigation(run => run.Period).IsRequired();
 		builder.HasMany(run => run.Fetches).WithOne().HasForeignKey("RunId").IsRequired().OnDelete(DeleteBehavior.Cascade);

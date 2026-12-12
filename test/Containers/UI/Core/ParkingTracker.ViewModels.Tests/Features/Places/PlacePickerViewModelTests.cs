@@ -776,7 +776,7 @@ public sealed class PlacePickerViewModelTests
 
 		await picker.SaveAsync();
 
-		ui.Toast.Message.Should().Be(SavedPlacesErrors.TooManyFavourites.Message);
+		ui.Toast.Message.Should().Be("You have reached the maximum number of favourite places.");
 		picker.State.Should().Be(PlacePickerState.Confirming);
 	}
 

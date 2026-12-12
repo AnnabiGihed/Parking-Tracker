@@ -145,11 +145,11 @@ public sealed class DeviceDataWiper : IDeviceDataWiper
 			places.Remove(scope);
 			vehicles.Remove(scope);
 			cards.Remove(scope);
-			DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM sync_state"));
+			DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM sync_state")); // not-user-text: SQL statement, never shown
 			if (everything)
 			{
 				sessions.Remove(scope);
-				DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM device_owner"));
+				DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM device_owner")); // not-user-text: SQL statement, never shown
 			}
 
 			var committed = await scope.CommitAsync(cancellationToken).ConfigureAwait(false);

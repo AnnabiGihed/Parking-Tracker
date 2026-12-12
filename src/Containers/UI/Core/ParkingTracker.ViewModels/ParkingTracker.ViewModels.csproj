@@ -46,6 +46,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the tests of the error texts read the keys. -->
+    <EmbeddedResource Update="Resources\ErrorCodeTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ErrorCodeTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="ErrorCodeTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Public, because the Razor components of the map and its layers sheet read the texts directly. -->
     <EmbeddedResource Update="Resources\MapTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)MapTexts.g.cs"

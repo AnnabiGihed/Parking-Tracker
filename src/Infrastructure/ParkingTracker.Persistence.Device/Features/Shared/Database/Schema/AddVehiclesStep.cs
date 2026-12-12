@@ -17,7 +17,7 @@ internal sealed class AddVehiclesStep : IDeviceSchemaStep
 
 	/// <inheritdoc />
 	public IReadOnlyList<string> Statements { get; } =
-	[
+	[ // not-user-text: SQL statement, never shown
 		"""
 		CREATE TABLE vehicles (
 			id TEXT NOT NULL PRIMARY KEY,

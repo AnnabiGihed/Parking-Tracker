@@ -21,7 +21,7 @@ public static class ParkingRuleParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	public const string What = "parking rules";
+	public const string What = "parking rules"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Static Instances

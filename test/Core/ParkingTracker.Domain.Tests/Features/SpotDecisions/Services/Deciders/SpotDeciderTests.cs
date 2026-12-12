@@ -476,6 +476,24 @@ public sealed class SpotDeciderTests
 	}
 
 	/// <summary>
+	/// Verifies that an item without a title is reported with a default title by kind, written later in the language of the driver.
+	/// </summary>
+	/// <param name="kind">The kind of item.</param>
+	/// <param name="titleCode">The code of the default title.</param>
+	[Theory]
+	[InlineData(WorkKind.Works, ReasonCode.RoadworksDefaultTitle)]
+	[InlineData(WorkKind.Event, ReasonCode.EventDefaultTitle)]
+	public void Decide_ItemWithoutTitle_ShouldUseTheDefaultTitleOfItsKind(WorkKind kind, ReasonCode titleCode)
+	{
+		var script = ScriptFor(ZoneBuilder.Surface("Rue Test", 4), RuleBuilder.Create(ZoneType.Derogation));
+		script.Works = Listed([new WorkItem(kind, [ZoneBuilder.Here], null, string.Empty, string.Empty, null)]);
+
+		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality()));
+
+		decision.Notes.Should().Equal(Of(ReasonCode.Roadworks, Nested(titleCode), ReasonArgument.Raw(string.Empty), ReasonArgument.Raw(string.Empty)));
+	}
+
+	/// <summary>
 	/// Verifies that roadworks far away are not reported.
 	/// </summary>
 	[Fact]

@@ -103,7 +103,7 @@ public sealed class GetMapLayersQueryHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.CarParks.Should().BeEmpty();
 		result.Value.Chargers.Should().Equal(charger);
-		result.Value.Failures.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(GetMapLayersResponse.CarParksLayer, "car parks HTTP 500"));
+		result.Value.Failures.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(GetMapLayersResponse.CarParksLayer, "Mobility.Unavailable"));
 	}
 	#endregion
 
@@ -145,7 +145,7 @@ public sealed class GetMapLayersQueryHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.MyAreas.Should().BeEmpty();
-		result.Value.Failures.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(GetMapLayersResponse.AreasLayer, "sectors HTTP 500"));
+		result.Value.Failures.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(GetMapLayersResponse.AreasLayer, "ParkingBrussels.Unavailable"));
 	}
 
 	/// <summary>

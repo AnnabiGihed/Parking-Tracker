@@ -321,7 +321,7 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 			var result = await store.SaveAsync(details, cancellationToken).ConfigureAwait(false);
 			if (result.IsFailure)
 			{
-				FormError = result.Error.Message;
+				FormError = ErrorCodeText.Of(result.Error);
 				return;
 			}
 

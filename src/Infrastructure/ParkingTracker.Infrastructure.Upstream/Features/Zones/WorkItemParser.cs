@@ -27,7 +27,7 @@ public static partial class WorkItemParser
 	/// <summary>
 	/// The name of the traffic events data in failure messages.
 	/// </summary>
-	public const string EventsWhat = "traffic events";
+	public const string EventsWhat = "traffic events"; // not-user-text: name of the source data in failure messages, logged and never shown
 
 	/// <summary>
 	/// The length of an ISO date.
@@ -207,7 +207,7 @@ public static partial class WorkItemParser
 	{
 		var properties = GeoJson.Properties(feature);
 		var (start, end) = ReadSiteDays(feature);
-		var title = FirstNonEmpty(JsonValues.Text(properties, "nature_fr")) ?? "Roadworks";
+		var title = FirstNonEmpty(JsonValues.Text(properties, "nature_fr")) ?? string.Empty;
 		var where = FirstNonEmpty(JsonValues.Text(properties, "road_impl_fr"), JsonValues.Text(properties, "nom_fr")) ?? string.Empty;
 		var text = new WorkText(title, where, JsonValues.Text(properties, "pilote_fr") ?? string.Empty, JsonValues.Text(properties, "link_fr") ?? string.Empty);
 		return new WorkItemCandidate(Create(feature, WorkKind.Works, text, new WorkPeriod(start, end)), start, end);
@@ -227,7 +227,7 @@ public static partial class WorkItemParser
 			return null;
 		}
 
-		var title = (FirstNonEmpty(JsonValues.Text(properties, "type_fr")) ?? "Event").Trim();
+		var title = (FirstNonEmpty(JsonValues.Text(properties, "type_fr")) ?? string.Empty).Trim();
 		var until = string.IsNullOrEmpty(endTime) ? null : endTime[..Math.Min(IsoDateLength, endTime.Length)];
 		var from = string.IsNullOrEmpty(startTime) ? null : startTime[..Math.Min(IsoDateLength, startTime.Length)];
 		var text = new WorkText(title, FirstNonEmpty(JsonValues.Text(properties, "location_fr")) ?? string.Empty, JsonValues.Text(properties, "consequences_fr") ?? string.Empty, string.Empty);

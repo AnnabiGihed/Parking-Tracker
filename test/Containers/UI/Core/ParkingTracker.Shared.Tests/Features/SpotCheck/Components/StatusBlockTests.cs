@@ -332,12 +332,12 @@ public sealed class StatusBlockTests : UiTestContext
 	[Fact]
 	public async Task Render_SearchFailed_ShouldShowTheFailureMessage()
 	{
-		Sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Search.Unavailable", "offline")));
+		Sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Search.Timeout", "offline")));
 		var cut = Render<NearestSpot>();
 
 		await cut.InvokeAsync(() => Resolve<NearestSpotViewModel>().ShowAsync(Here));
 
-		cut.Find(".spot-loading").TextContent.Should().Be("Could not search right now (offline).");
+		cut.Find(".spot-loading").TextContent.Should().Be("Could not search right now (timed out).");
 	}
 
 	/// <summary>

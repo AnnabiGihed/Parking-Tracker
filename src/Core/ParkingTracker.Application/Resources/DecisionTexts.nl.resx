@@ -660,4 +660,12 @@
     <value>Dichtstbijzijnde gratis plek voor jou: {0}, {1} m.</value>
     <comment>The last part of the parked-car notification when parking is not free. {0} is the label of the nearest spot where the card works, {1} the distance in metres.</comment>
   </data>
+  <data name="RoadworksDefaultTitle" xml:space="preserve">
+    <value>Wegenwerken</value>
+    <comment>The title of the roadworks note when the source gives none; it is the {0} of the Roadworks note.</comment>
+  </data>
+  <data name="EventDefaultTitle" xml:space="preserve">
+    <value>Evenement</value>
+    <comment>The title of the roadworks note for a traffic event when the source gives none; it is the {0} of the Roadworks note.</comment>
+  </data>
 </root>

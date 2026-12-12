@@ -57,8 +57,8 @@ internal sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAc
 		builder.HasIndex(session => session.TokenHash).IsUnique();
 		builder.HasIndex(session => session.FamilyId);
 		builder.Property(session => session.LastUsedOn).HasColumnType("date");
-		builder.Property(session => session.AbsoluteExpiryUtc).HasColumnType("timestamp with time zone");
-		builder.Property(session => session.RotatedOn).HasColumnType("timestamp with time zone").IsConcurrencyToken();
+		builder.Property(session => session.AbsoluteExpiryUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
+		builder.Property(session => session.RotatedOn).HasColumnType("timestamp with time zone").IsConcurrencyToken(); // not-user-text: database column type, never shown
 		builder.Property(session => session.Revoked).IsConcurrencyToken();
 		builder.Property(session => session.AdminSession).HasDefaultValue(false);
 	}

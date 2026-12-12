@@ -122,7 +122,7 @@ public sealed class GetMapLayersQueryHandler : IQueryHandler<GetMapLayersQuery, 
 			return result.Value;
 		}
 
-		failures[layer] = result.Error.Message;
+		failures[layer] = result.Error.Code;
 		return [];
 	}
 

@@ -147,7 +147,7 @@ public static class SpotAnnotator
 		{
 			foreach (var item in works.Value.Where(item => item.IsAt(question.Point)))
 			{
-				notes.Add(DecisionReason.Of(ReasonCode.Roadworks, ReasonArgument.Raw(item.Title), WorksPlace(item), WorksEnd(item)));
+				notes.Add(DecisionReason.Of(ReasonCode.Roadworks, WorksTitle(item), WorksPlace(item), WorksEnd(item)));
 			}
 		}
 		else
@@ -183,6 +183,22 @@ public static class SpotAnnotator
 	private static bool NeedsPaying(Verdict verdict)
 	{
 		return verdict is Verdict.Pay or Verdict.ParkingDisc or Verdict.CheckNumber or Verdict.CheckCard or Verdict.CheckSigns;
+	}
+
+	/// <summary>
+	/// Builds the title part of the roadworks note.
+	/// </summary>
+	/// <param name="item">The roadworks.</param>
+	/// <returns>The title of the source, or a code that the phone writes in its language when the source gives none.</returns>
+	private static ReasonArgument WorksTitle(WorkItem item)
+	{
+		if (!string.IsNullOrWhiteSpace(item.Title))
+		{
+			return ReasonArgument.Raw(item.Title);
+		}
+
+		var code = item.Kind == WorkKind.Event ? ReasonCode.EventDefaultTitle : ReasonCode.RoadworksDefaultTitle;
+		return ReasonArgument.Nested(DecisionReason.Of(code));
 	}
 
 	/// <summary>

@@ -23,7 +23,7 @@ public sealed record ShadowView(Verdict Verdict, string? ZoneId, string? Tariff,
 	/// <summary>
 	/// The text a failure message is replaced by.
 	/// </summary>
-	public const string FailurePlaceholder = "<source failure>";
+	public const string FailurePlaceholder = "<source failure>"; // not-user-text: diagnostic of the comparison tool, never shown to a driver
 	#endregion
 
 	#region Static Instances

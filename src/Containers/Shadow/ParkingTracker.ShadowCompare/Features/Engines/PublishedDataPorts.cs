@@ -53,7 +53,7 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 	/// <summary>
 	/// The name of the roadworks source in a failure message.
 	/// </summary>
-	public const string WorksWhat = "roadworks and traffic events";
+	public const string WorksWhat = "roadworks and traffic events"; // not-user-text: failure message for the log, never shown
 
 	/// <summary>
 	/// The name of the City documents source in a failure message.
@@ -68,17 +68,17 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 	/// <summary>
 	/// The name of the reserved space source in a failure message.
 	/// </summary>
-	public const string SpacesWhat = "parking.brussels spaces";
+	public const string SpacesWhat = "parking.brussels spaces"; // not-user-text: failure message for the log, never shown
 
 	/// <summary>
 	/// The name of the sector zone source in a failure message.
 	/// </summary>
-	public const string MaillesWhat = "parking.brussels sectors";
+	public const string MaillesWhat = "parking.brussels sectors"; // not-user-text: failure message for the log, never shown
 
 	/// <summary>
 	/// The name of the sector list source in a failure message.
 	/// </summary>
-	public const string MailleOptionsWhat = "parking.brussels sector list";
+	public const string MailleOptionsWhat = "parking.brussels sector list"; // not-user-text: failure message for the log, never shown
 
 	/// <summary>
 	/// The name of the address source in a failure message.
@@ -88,17 +88,17 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 	/// <summary>
 	/// The name of the paid hours source in a failure message.
 	/// </summary>
-	public const string RulesWhat = "parking rules";
+	public const string RulesWhat = "parking rules"; // not-user-text: failure message for the log, never shown
 
 	/// <summary>
 	/// The name of the car park source in a failure message.
 	/// </summary>
-	public const string CarParksWhat = "car parks";
+	public const string CarParksWhat = "car parks"; // not-user-text: failure message for the log, never shown
 
 	/// <summary>
 	/// The name of the charging point source in a failure message.
 	/// </summary>
-	public const string ChargersWhat = "charging points";
+	public const string ChargersWhat = "charging points"; // not-user-text: failure message for the log, never shown
 	#endregion
 
 	#region Fields
@@ -261,7 +261,7 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 		if (result.IsFailure)
 		{
 			var code = string.Equals(result.Error.Code, PublishedDataErrors.StaleCode, StringComparison.Ordinal) ? StaleCode : UnavailableCode;
-			var message = string.Equals(code, StaleCode, StringComparison.Ordinal) ? $"{what} out of date" : $"{what} unavailable";
+			var message = string.Equals(code, StaleCode, StringComparison.Ordinal) ? $"{what} out of date" : $"{what} unavailable"; // not-user-text: failure message for the log, never shown
 			return Result.Failure<IReadOnlyList<TRow>>(new Error(code, message));
 		}
 

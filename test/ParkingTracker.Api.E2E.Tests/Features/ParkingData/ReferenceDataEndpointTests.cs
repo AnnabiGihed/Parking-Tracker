@@ -104,7 +104,7 @@ public sealed class ReferenceDataEndpointTests
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		response.Headers.ETag.Should().NotBeNull();
 		response.Headers.ETag.IsWeak.Should().BeFalse();
-		response.Headers.ETag.Tag.Should().MatchRegex("^\"[0-9a-f]{32}\"$");
+		response.Headers.ETag.Tag.Should().MatchRegex("^\"[0-9a-f]{32}-en\"$");
 		response.Headers.CacheControl!.Private.Should().BeTrue();
 		response.Headers.CacheControl.NoCache.Should().BeTrue();
 		response.Headers.CacheControl.MaxAge.Should().BeNull();

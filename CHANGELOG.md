@@ -75,6 +75,22 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   the profile unsplit to be tried again. `PUT /me/profile` of a split profile is `409` with the problem type
   `profile-moved`, and `GET /me/profile` takes a hash of the revisions as its `ETag`. `GET /client-config` answers
   `accountResources: true`.
+- The test that fails on a user text written in code now scans all of `src/`, and its list of folders is gone (rule R11,
+  track T8, step 8 of ADR-0044). The texts it found outside the earlier folders were SQL statements, column types and
+  diagnostics of the infrastructure, jobs and comparison hosts, now marked `not-user-text`.
+- A roadworks site or event that the source gives no title is no longer stored with the English title `Roadworks` or
+  `Event`: the `title` of the work item in the parking data API is empty, and the map popup and the roadworks note of
+  the spot answer write `Roadworks` or `Event` in the language of the account. Snapshots stored before this change keep
+  the English word until the next daily refresh. The parking data API answers a title by kind in the language of the
+  request (`Accept-Language`) instead of an empty one, so a phone older than this change shows no empty title.
+- The status line of the map layers and the failed nearby search give the reason of a failure (out of date, timed out,
+  unexpected answer, unavailable) in the language of the account, from the error code; they no longer show the English
+  message of the source. The card and vehicle forms write the rules they refuse (the period, the areas, the make, the
+  model year and the others) from the error code in the three languages, and a failed source shows a general text with
+  its reason. The tag of a parking data answer now carries the language of the request and the answer says `Vary:
+  Accept-Language`, because the title of an untitled roadworks site is written in it.
+  The refusals of the saved places (name, number of favourites, unknown place) and a municipality missing from the lists
+  are written the same way.
 - The admin app is in English, French and Dutch (rule R10, track T8, step 7 of ADR-0044). It reads the language stored
   with the account at sign-in, then the browser's `Accept-Language`, then English. A language menu in the header saves
   the

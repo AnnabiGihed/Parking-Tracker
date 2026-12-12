@@ -337,7 +337,7 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 	{
 		var connection = (NpgsqlConnection)dbContext.Database.GetDbConnection();
 		var names = string.Join(", ", columns.Select(column => $"\"{column.Name}\""));
-		var statement = $"COPY {table} (\"SnapshotId\", \"Ordinal\", {names}) FROM STDIN (FORMAT BINARY)";
+		var statement = $"COPY {table} (\"SnapshotId\", \"Ordinal\", {names}) FROM STDIN (FORMAT BINARY)"; // not-user-text: SQL statement, never shown
 		var importer = await connection.BeginBinaryImportAsync(statement, cancellationToken).ConfigureAwait(false);
 		await using (importer.ConfigureAwait(false))
 		{

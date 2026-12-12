@@ -160,4 +160,28 @@
     <value>{0} punt(en) · {1} V</value>
     <comment>The line of the popup of a charging point; {0} is the number of points and {1} the power.</comment>
   </data>
+  <data name="WorkTitleRoadworks" xml:space="preserve">
+    <value>Wegenwerken</value>
+    <comment>The bold title of the popup of a roadworks site when the source gives none.</comment>
+  </data>
+  <data name="WorkTitleEvent" xml:space="preserve">
+    <value>Evenement</value>
+    <comment>The bold title of the popup of a traffic event when the source gives none.</comment>
+  </data>
+  <data name="FailureStale" xml:space="preserve">
+    <value>verouderde gegevens</value>
+    <comment>The reason after a layer name in the status line of the map layers sheet when the data is not fresh.</comment>
+  </data>
+  <data name="FailureTimeout" xml:space="preserve">
+    <value>time-out</value>
+    <comment>The reason after a layer name in the status line of the map layers sheet when the source did not answer in time.</comment>
+  </data>
+  <data name="FailureBadResponse" xml:space="preserve">
+    <value>onverwacht antwoord</value>
+    <comment>The reason after a layer name in the status line of the map layers sheet when the answer of the source cannot be read.</comment>
+  </data>
+  <data name="FailureUnavailable" xml:space="preserve">
+    <value>niet beschikbaar</value>
+    <comment>The reason after a layer name in the status line of the map layers sheet when the source failed for any other reason.</comment>
+  </data>
 </root>

@@ -114,7 +114,7 @@ public sealed partial class ResidentCardRepository : IResidentCardRepository
 		List<ResidentCardRow> rows;
 		try
 		{
-			rows = await database.Connection.QueryAsync<ResidentCardRow>("SELECT * FROM resident_cards LIMIT 1").ConfigureAwait(false);
+			rows = await database.Connection.QueryAsync<ResidentCardRow>("SELECT * FROM resident_cards LIMIT 1").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 		}
 		catch (SQLiteException exception)
 		{
@@ -143,7 +143,7 @@ public sealed partial class ResidentCardRepository : IResidentCardRepository
 
 		target.Stage(connection =>
 		{
-			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM resident_cards") == 0)
+			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM resident_cards") == 0) // not-user-text: SQL statement, never shown
 			{
 				_ = connection.Insert(row.Value);
 			}
@@ -164,14 +164,14 @@ public sealed partial class ResidentCardRepository : IResidentCardRepository
 
 		target.Stage(connection =>
 		{
-			_ = connection.Execute("DELETE FROM resident_cards");
+			_ = connection.Execute("DELETE FROM resident_cards"); // not-user-text: SQL statement, never shown
 			_ = connection.Insert(row.Value);
 		});
 		return Result.Success();
 	}
 
 	/// <inheritdoc />
-	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM resident_cards"));
+	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM resident_cards")); // not-user-text: SQL statement, never shown
 	#endregion
 
 	#region Private Helpers
@@ -238,14 +238,14 @@ public sealed partial class ResidentCardRepository : IResidentCardRepository
 	{
 		if (!Guid.TryParse(row.Id, out var id) || id == Guid.Empty)
 		{
-			return Result.Failure<ResidentCard>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier cannot be read"));
+			return Result.Failure<ResidentCard>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		if (!StoredText.TryParseDay(row.ValidFrom, out var from) || !StoredText.TryParseDay(row.ValidTo, out var to)
 			|| !StoredText.TryParseList(row.Tolerances, out var tolerances) || !StoredText.TryParseList(row.Mailles, out var mailles)
 			|| !StoredText.TryParseList(row.Lims, out var lims))
 		{
-			return Result.Failure<ResidentCard>(DeviceDatabaseErrors.RowInvalid(Table, "a date or a list cannot be read"));
+			return Result.Failure<ResidentCard>(DeviceDatabaseErrors.RowInvalid(Table, "a date or a list cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);

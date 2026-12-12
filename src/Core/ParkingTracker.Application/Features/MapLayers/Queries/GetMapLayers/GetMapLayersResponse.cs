@@ -15,7 +15,7 @@ namespace ParkingTracker.Application.Features.MapLayers.Queries.GetMapLayers;
 /// <param name="Works">The roadworks and traffic events running now.</param>
 /// <param name="CarParks">The public car parks.</param>
 /// <param name="Chargers">The charging points.</param>
-/// <param name="Failures">Why a layer could not be read, by layer name (<see cref="AreasLayer"/>, <see cref="SpacesLayer"/>, <see cref="WorksLayer"/>, <see cref="CarParksLayer"/>, <see cref="ChargersLayer"/>).</param>
+/// <param name="Failures">The code of the error that stopped a layer, by layer name; the phone writes the text from the code in its language (<see cref="AreasLayer"/>, <see cref="SpacesLayer"/>, <see cref="WorksLayer"/>, <see cref="CarParksLayer"/>, <see cref="ChargersLayer"/>).</param>
 public sealed record GetMapLayersResponse(
 	IReadOnlyList<SectorMaille> MyAreas,
 	IReadOnlyList<ReservedSpace> Spaces,

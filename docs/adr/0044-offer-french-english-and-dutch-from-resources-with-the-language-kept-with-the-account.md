@@ -127,7 +127,8 @@ A test project `ParkingTracker.Architecture.Tests` scans the source, with no bui
   literal, or the literal parts of an interpolated string, when the text holds **two or more words of letters separated
   by a space**, or **any letter** when it is assigned to, or passed as a named argument to, a member whose name ends in
   `Text`, `Title`, `Label`, `Message`, `Placeholder`, `Header` or `Body`.
-- **Razor.** It reads every `.razor` file, removes `@code` blocks, Razor comments and `@` expressions, and flags any text
+- **Razor.** It reads every `.razor` file, removes `@code` blocks, Razor comments and `@` expressions, and flags any
+  text
   between tags that holds a letter, and the value of a user-visible attribute (`title`, `placeholder`, `alt`,
   `aria-label`, and the Radzen parameters `Text`, `Title`, `Placeholder`, `EmptyText`) that holds a letter.
 - **Script.** Our own `wwwroot/js` files (not the vendored Leaflet) are scanned for quoted texts of two or more words.
@@ -138,8 +139,11 @@ A test project `ParkingTracker.Architecture.Tests` scans the source, with no bui
   `{`), and seeding code (R13's exception).
 - **Deliberate exceptions** carry the marker comment `// not-user-text: <reason>` on the line; the test prints the
   count of markers so the review sees them grow.
-- **Adoption.** The test starts with the list of folders already moved and fails on any finding inside them; each text
-  pull request adds its folder; the last one replaces the list with all of `src/`.
+- **Adoption.** The test started with a list of folders already moved and each text pull request added its folder;
+  step 8
+  replaced the list with all of `src/`, so the test now fails on a finding anywhere in the source. A marker may sit on
+  the
+  line above a raw string literal, whose opening line cannot carry a comment.
 - **A second test** checks that every key of every neutral `.resx` exists in its `fr` and `nl` files with a non-empty
   value, that no translated file has a key the neutral file lacks, and that format placeholders (`{0}`) match. A third
   checks that every error code declared in the Domain and Application `*Errors` classes that a controller can return
@@ -192,7 +196,23 @@ Each step is one pull request; phone steps include an emulator run.
 | 5 | Domain codes: `DecisionReason`, `ReminderKind`, `VerdictWords` and `JsText` texts replaced; `DecisionTextFormatter` and `DecisionTexts` in three languages | Parity suite on codes; formatter tests per language for every reason; Domain folder added to the scanner |
 | 6 | Phone texts, one feature per pull request (Car, Places, Spot check, Map and its script texts, Account and sign-in, Vehicle, Welcome, notifications), each with `fr` and `nl` | View-model tests on keys; parity test; the feature's folders added to the scanner; emulator check in each language for that feature |
 | 7 | Admin app: localization services, culture from the account and the browser, shell language menu, texts per feature, Radzen texts | bUnit tests rendering a page in `fr` and `nl`; admin folders added to the scanner |
-| 8 | Scanner on all of `src/`; folder list removed | The full scan passes |
+| 8 | Scanner on all of `src/`; folder list removed (done, see the notes below the table) | The full scan passes |
+
+Step 8 notes. The trial scan of all of `src/` found no user text left outside the folders already moved. The other
+findings (SQL statements, column types, and the log wording of the infrastructure, jobs and comparison hosts) carry a
+`not-user-text` marker, and a marker may sit on the line above a raw string literal. Those messages are only for the
+log: the map status line and the nearby search write their reasons from the error code in the three languages
+(`MapTexts.Failure*`), the official list check reason and the legacy import problem are never read by a screen, and the
+admin app shows resource texts or the localised problem text of the API.
+
+Roadworks and events: the parser stores an empty title when the source gives none. The map popup, the roadworks note of
+the spot answer and the parking data API (in the language of the request, `ProblemTexts`) write a title by kind
+(`Roadworks`, `Event`) in the three languages, so an older app never shows an empty title. Snapshots are refreshed
+daily, so titles stored before this change are replaced by themselves. The database keeps the empty string. Because that
+body now depends on the language, the `ETag` of every parking data
+answer ends with the language (`"<hash>-nl"`) and the answer says `Vary: Accept-Language`. On the phone, `ErrorCodeText`
+writes the errors of the card and vehicle forms from the code (`ErrorCodeTexts`), and the messages of the account, the
+card scan and the spot search, which already come from resources, are kept.
 
 ## Owner answers (2026-12-10)
 
