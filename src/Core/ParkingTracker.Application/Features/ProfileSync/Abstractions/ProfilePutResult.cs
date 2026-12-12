@@ -16,6 +16,11 @@ public sealed record ProfilePutResult(ProfilePutOutcome Outcome, long Revision, 
 	/// The revision the phone sent is no longer the current one.
 	/// </summary>
 	public static readonly ProfilePutResult Stale = new(ProfilePutOutcome.Stale, 0, 412);
+
+	/// <summary>
+	/// The profile was split into the resources of the account (409 <c>profile-moved</c>).
+	/// </summary>
+	public static readonly ProfilePutResult Moved = new(ProfilePutOutcome.Moved, 0, 409);
 	#endregion
 
 	#region Public Methods

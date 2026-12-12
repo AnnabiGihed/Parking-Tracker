@@ -20,10 +20,11 @@ public sealed class CardTextReadingTests
 	/// <summary>
 	/// Verifies that the fields of the text are returned.
 	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
 	[Fact]
-	public void Read_Text_ShouldReturnTheParsedFields()
+	public async Task Read_Text_ShouldReturnTheParsedFields()
 	{
-		var result = CardTextReading.Read(DataWith(Result.Success(new ReferenceDataSet([], [], []))), "8012-345-678");
+		var result = await CardTextReading.ReadAsync(DataWith(Result.Success(new ReferenceDataSet([], [], []))), "8012-345-678");
 
 		result.Value.Number.Should().Be("B012-345-678");
 	}
@@ -31,12 +32,13 @@ public sealed class CardTextReadingTests
 	/// <summary>
 	/// Verifies that reference data that cannot be read is returned as the failure.
 	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
 	[Fact]
-	public void Read_ReferenceDataMissing_ShouldReturnItsError()
+	public async Task Read_ReferenceDataMissing_ShouldReturnItsError()
 	{
 		var missing = new Error("ReferenceData.Missing", "no data");
 
-		var result = CardTextReading.Read(DataWith(Result.Failure<ReferenceDataSet>(missing)), "x");
+		var result = await CardTextReading.ReadAsync(DataWith(Result.Failure<ReferenceDataSet>(missing)), "x");
 
 		result.Error.Should().Be(missing);
 	}
@@ -44,12 +46,13 @@ public sealed class CardTextReadingTests
 	/// <summary>
 	/// Verifies that a pattern that times out is the failure <see cref="CardScanErrors.FailedCode"/>.
 	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
 	[Fact]
-	public void Read_PatternTimesOut_ShouldFailWithScanFailed()
+	public async Task Read_PatternTimesOut_ShouldFailWithScanFailed()
 	{
 		var data = DataWith(Result.Success(new ReferenceDataSet([], [], [])));
 
-		var result = CardTextReading.Read(data, "x", (_, _) => throw new RegexMatchTimeoutException());
+		var result = await CardTextReading.ReadAsync(data, "x", (_, _) => throw new RegexMatchTimeoutException());
 
 		result.IsFailure.Should().BeTrue();
 		result.Error.Code.Should().Be(CardScanErrors.FailedCode);
@@ -65,7 +68,7 @@ public sealed class CardTextReadingTests
 	private static IReferenceData DataWith(Result<ReferenceDataSet> answer)
 	{
 		var data = Substitute.For<IReferenceData>();
-		data.GetReferenceData().Returns(answer);
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(answer);
 		return data;
 	}
 	#endregion

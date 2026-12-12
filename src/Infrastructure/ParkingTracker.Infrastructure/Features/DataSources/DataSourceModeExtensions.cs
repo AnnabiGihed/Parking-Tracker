@@ -21,7 +21,7 @@ namespace ParkingTracker.Infrastructure.Features.DataSources;
 ///              five upstream clients and the parking data API client as concrete typed clients, the mode-switching clients as the five
 ///              source ports, and the configuration provider that holds the mode. The shadow comparison does not call this; it keeps the
 ///              ports on the upstream clients (<see cref="UpstreamSourceClientsExtensions.AddUpstreamSourceClients"/>). The host provides
-///              <see cref="IClientConfigCache"/>, <see cref="IAppVersion"/> and the Application layer's choice and log.
+///              <see cref="IAppVersion"/> and the Application layer's choice and log.
 /// </summary>
 internal static class DataSourceModeExtensions
 {
@@ -42,7 +42,6 @@ internal static class DataSourceModeExtensions
 	public static IServiceCollection AddDataSourceModeClients(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
-		services.TryAddSingleton<IReferenceData, ReferenceDataProvider>();
 		_ = services.AddSingleton(SourceTimeouts.Default);
 		services.TryAddTransient<LanguageHeaderHandler>();
 		InfrastructureServiceInstaller.AddSourceClient<ParkingBrusselsClient>(services);

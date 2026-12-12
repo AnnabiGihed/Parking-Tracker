@@ -91,6 +91,11 @@ public sealed class TestHookService
 	/// The car dialog, which runs the parking timer.
 	/// </summary>
 	private readonly CarViewModel car;
+
+	/// <summary>
+	/// Fills the memory copy of the reference data.
+	/// </summary>
+	private readonly IReferenceDataPrimer primer;
 	#endregion
 
 	#region Constructors
@@ -108,8 +113,9 @@ public sealed class TestHookService
 	/// <param name="notifier">The notifications of the device.</param>
 	/// <param name="alarms">The alarms of the device.</param>
 	/// <param name="car">The car dialog, which runs the parking timer.</param>
+	/// <param name="primer">Fills the memory copy of the reference data.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public TestHookService(ISender sender, ISettingsStore settings, CardViewModel card, ILocationPermissions permissions, INetworkStatus network, SpotCheckViewModel spot, TimeProvider clock, IParkingWatchService watchService, INotifier notifier, IAlarmScheduler alarms, CarViewModel car)
+	public TestHookService(ISender sender, ISettingsStore settings, CardViewModel card, ILocationPermissions permissions, INetworkStatus network, SpotCheckViewModel spot, TimeProvider clock, IParkingWatchService watchService, INotifier notifier, IAlarmScheduler alarms, CarViewModel car, IReferenceDataPrimer primer)
 	{
 		ArgumentNullException.ThrowIfNull(watchService);
 		ArgumentNullException.ThrowIfNull(notifier);
@@ -126,6 +132,7 @@ public sealed class TestHookService
 		ArgumentNullException.ThrowIfNull(network);
 		ArgumentNullException.ThrowIfNull(spot);
 		ArgumentNullException.ThrowIfNull(clock);
+		ArgumentNullException.ThrowIfNull(primer);
 		this.spot = spot;
 		this.clock = clock;
 		this.sender = sender;
@@ -133,6 +140,7 @@ public sealed class TestHookService
 		this.card = card;
 		this.permissions = permissions;
 		this.network = network;
+		this.primer = primer;
 	}
 	#endregion
 
@@ -150,6 +158,20 @@ public sealed class TestHookService
 		var first = await settings.GetCardOrNoneAsync().ConfigureAwait(false) is null;
 		await settings.SaveCardAsync(parsed).ConfigureAwait(false);
 		await card.AnnounceSavedCardAsync(first).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Fills the memory copy of the reference data from the JSON of the API answer, so that the emulator test works with its dummy session.
+	/// </summary>
+	/// <param name="json">The body of <c>GET /api/v1/reference-data</c>.</param>
+	/// <exception cref="ArgumentException">Thrown when <paramref name="json"/> is not a valid answer.</exception>
+	public void SeedReferenceData(string json)
+	{
+		var primed = primer.Prime(json);
+		if (primed.IsFailure)
+		{
+			throw new ArgumentException(primed.Error.Message, nameof(json));
+		}
 	}
 
 	/// <summary>

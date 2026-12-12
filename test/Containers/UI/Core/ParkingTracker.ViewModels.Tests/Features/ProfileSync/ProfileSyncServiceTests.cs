@@ -2,12 +2,15 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.ProfileSync;
+using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using Pivot.Framework.Domain.Shared;
 
@@ -99,14 +102,31 @@ public sealed class ProfileSyncServiceTests
 				Verification.Verify(Hash);
 			}
 
+			ClientConfig.Current.Returns(ClientConfigSnapshot.Default);
+			Configuration = new AccountResourcesSwitch(ClientConfig, Substitute.For<IKeyValueStorage>());
 			Local.ReadAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(Snapshot(Document())));
 			Local.ApplyAsync(Arg.Any<ProfileSnapshot>(), Arg.Any<ProfileDocument>(), Arg.Any<SectionTimes>(), Arg.Any<long?>(), Arg.Any<bool>(), Arg.Any<Func<string?>>(), Arg.Any<CancellationToken>()).Returns(Result.Success(true));
 			Local.MarkSavedAsync(Arg.Any<long?>(), Arg.Any<SectionTimes>(), Arg.Any<Func<string?>>(), Arg.Any<CancellationToken>()).Returns(Result.Success(true));
-			Service = new ProfileSyncService(Client, Local, Owner, Verification, Screens, new FakeStartupGate(), NullLogger<ProfileSyncService>.Instance);
+			Service = new ProfileSyncService(Client, Local, Owner, Verification, Screens, new FakeStartupGate(), Move, Configuration, NullLogger<ProfileSyncService>.Instance);
 		}
 		#endregion
 
 		#region Properties
+		/// <summary>
+		/// Gets the scripted move of the data to the account resources.
+		/// </summary>
+		public IAccountMove Move { get; } = Substitute.For<IAccountMove>();
+
+		/// <summary>
+		/// Gets the scripted client configuration.
+		/// </summary>
+		public IClientConfigProvider ClientConfig { get; } = Substitute.For<IClientConfigProvider>();
+
+		/// <summary>
+		/// Gets the switch of the account resources over the scripted configuration.
+		/// </summary>
+		public AccountResourcesSwitch Configuration { get; }
+
 		/// <summary>
 		/// Gets the scripted client of the API.
 		/// </summary>
@@ -486,6 +506,59 @@ public sealed class ProfileSyncServiceTests
 		await harness.Client.Received(1).PutAsync(Arg.Any<ProfileDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>());
 		await harness.Local.DidNotReceiveWithAnyArgs().MarkSavedAsync(null, null!, null!);
 	}
+
+	/// <summary>
+	/// Verifies that with the flag on the sync runs the move for the verified owner instead of the profile rounds, and shows its result.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SyncAsync_AccountResourcesOn_ShouldRunTheMoveInsteadOfTheRounds()
+	{
+		var harness = new Harness();
+		harness.ClientConfig.Current.Returns(ClientConfigSnapshot.Default with { AccountResources = true });
+		harness.Move.RunAsync(Hash, Arg.Any<CancellationToken>()).Returns(ProfileSyncState.Synced);
+
+		var result = await harness.Service.SyncAsync();
+
+		result.State.Should().Be(ProfileSyncState.Synced);
+		await harness.Move.Received(1).RunAsync(Hash, Arg.Any<CancellationToken>());
+		await harness.Client.DidNotReceiveWithAnyArgs().GetAsync(null);
+		await harness.Local.DidNotReceiveWithAnyArgs().ReadAsync();
+	}
+
+	/// <summary>
+	/// Verifies that with the flag off the move does not run.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SyncAsync_AccountResourcesOff_ShouldNotRunTheMove()
+	{
+		var harness = new Harness();
+		harness.Gets(ProfileGetResult.NotModified);
+
+		_ = await harness.Service.SyncAsync();
+
+		await harness.Move.DidNotReceiveWithAnyArgs().RunAsync(null!);
+	}
+
+	/// <summary>
+	/// Verifies that 409 <c>profile-moved</c> keeps the edit on the phone (nothing is marked saved), is not retried and ends in an error, so that the screen shows "Not saved".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SyncAsync_ProfileMoved_ShouldKeepTheEditAndShowAnError()
+	{
+		var harness = new Harness();
+		harness.Reads(Snapshot(Document(Place("Home", New)), baseRevision: 4, dirty: true, home: New));
+		harness.Gets(ProfileGetResult.NotModified);
+		harness.Puts(ProfilePutResult.Moved);
+
+		var state = (await harness.Service.SyncAsync()).State;
+
+		state.Should().Be(ProfileSyncState.Error);
+		await harness.Client.Received(1).PutAsync(Arg.Any<ProfileDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>());
+		await harness.Local.DidNotReceiveWithAnyArgs().MarkSavedAsync(null, null!, null!);
+	}
 	#endregion
 
 	#region Failure Tests
@@ -717,13 +790,15 @@ public sealed class ProfileSyncServiceTests
 		var gate = new FakeStartupGate();
 		var log = NullLogger<ProfileSyncService>.Instance;
 
-		var noClient = () => new ProfileSyncService(null!, h.Local, h.Owner, h.Verification, h.Screens, gate, log); // null on purpose: proves the guard clause rejects it
-		var noLocal = () => new ProfileSyncService(h.Client, null!, h.Owner, h.Verification, h.Screens, gate, log); // null on purpose: proves the guard clause rejects it
-		var noOwner = () => new ProfileSyncService(h.Client, h.Local, null!, h.Verification, h.Screens, gate, log); // null on purpose: proves the guard clause rejects it
-		var noVerification = () => new ProfileSyncService(h.Client, h.Local, h.Owner, null!, h.Screens, gate, log); // null on purpose: proves the guard clause rejects it
-		var noScreens = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, null!, gate, log); // null on purpose: proves the guard clause rejects it
-		var noGate = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, h.Screens, null!, log); // null on purpose: proves the guard clause rejects it
-		var noLog = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, h.Screens, gate, null!); // null on purpose: proves the guard clause rejects it
+		var noClient = () => new ProfileSyncService(null!, h.Local, h.Owner, h.Verification, h.Screens, gate, h.Move, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noLocal = () => new ProfileSyncService(h.Client, null!, h.Owner, h.Verification, h.Screens, gate, h.Move, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noOwner = () => new ProfileSyncService(h.Client, h.Local, null!, h.Verification, h.Screens, gate, h.Move, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noVerification = () => new ProfileSyncService(h.Client, h.Local, h.Owner, null!, h.Screens, gate, h.Move, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noScreens = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, null!, gate, h.Move, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noGate = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, h.Screens, null!, h.Move, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noLog = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, h.Screens, gate, h.Move, h.Configuration, null!); // null on purpose: proves the guard clause rejects it
+		var noMove = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, h.Screens, gate, null!, h.Configuration, log); // null on purpose: proves the guard clause rejects it
+		var noConfiguration = () => new ProfileSyncService(h.Client, h.Local, h.Owner, h.Verification, h.Screens, gate, h.Move, null!, log); // null on purpose: proves the guard clause rejects it
 
 		noClient.Should().Throw<ArgumentNullException>();
 		noLocal.Should().Throw<ArgumentNullException>();
@@ -731,6 +806,8 @@ public sealed class ProfileSyncServiceTests
 		noVerification.Should().Throw<ArgumentNullException>();
 		noScreens.Should().Throw<ArgumentNullException>();
 		noGate.Should().Throw<ArgumentNullException>();
+		noMove.Should().Throw<ArgumentNullException>();
+		noConfiguration.Should().Throw<ArgumentNullException>();
 		noLog.Should().Throw<ArgumentNullException>();
 	}
 	#endregion

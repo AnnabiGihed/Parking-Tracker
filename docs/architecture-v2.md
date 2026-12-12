@@ -1106,7 +1106,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
-| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `accountResources` is `true` once the server holds the account resources of ADR-0043 (the new app starts its move and uses its API stores only when it sees it); the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version, and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization` |
+| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `accountResources` is `true` once the server holds the account resources of ADR-0043 (the new app starts its move and uses its API stores only when it sees it); the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version, and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default (flag off) until the next good answer, and the marker `pt.accountMove` of the move keeps the stores on the server once the move ran |
 | `GET /zones?bbox=` | signed-in user | street surfaces and `freshness`; `503` `parking-data-stale` |
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
@@ -1126,6 +1126,39 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /admin/sources/health?days=30` | admin | success rate and median latency per upstream source |
 | `GET /admin/alerts` | admin | open problems: stale areas, failed runs, rejected datasets |
 | `GET /health/live`, `GET /health/ready`, `GET /health/data` | anonymous, rate limit `health` | liveness, readiness (PostgreSQL), per-area freshness summary: `200` `Healthy` when every dataset is fresh, `503` `Degraded` otherwise (6.4) |
+
+**How the phone uses the account routes (T7 steps 5 and 6, ADR-0043).**
+
+- **Reference data.** `ApiReferenceData` sends `GET /reference-data` once per process and holds the answer in memory. It
+  revalidates after one hour with `If-None-Match` (`304` keeps the copy; a failed revalidation keeps answering the
+  copy). A
+  first load that fails is the failure `ReferenceData.Unavailable`, which the decision turns into CAN'T VERIFY, never into
+  an empty list. The phone embeds no reference file.
+- **Revisioned resources** (`/me/card`, `/me/vehicle`, `/me/parking-session`, and the list of `/me/places`). A read
+  sends the
+  revision it holds as a strong `If-None-Match`; `304` keeps the copy in memory, `404` is "none". A replace sends `If-Match`
+  with the revision, or `If-None-Match: *` to create; a delete sends `If-Match`. `412` means the revision is stale: the
+  phone reads again and repeats the write once (the parked car instead keeps the session with the newer `parkedAt`).
+  `400`, `413` and `428` are refusals that a retry does not change. The places commands always send `If-Match`, with `0`
+  for an account without a row, and the timer routes send the revision of the session. `/me/preferences` has no revision;
+  its `PUT` replaces only the fields that are sent.
+- **Memory only.** Nothing of the driver's data is written to the phone. A copy is served for 30 seconds without a request;
+  an older one is revalidated. A value that was never loaded and cannot be read is a temporary failure, never "nothing
+  saved".
+- **Offline.** An edit of the card, places, vehicle or preferences without a connection is refused with "No connection,
+  not
+  saved"; a server error says "Server unavailable, not saved" (a read says "No connection. Your saved data could not be
+  loaded." or "Server unavailable. Your saved data could not be loaded."). The parked car is the one exception: it is the
+  single pending write, latest wins, kept in memory, retried by every read and change and when the network returns, and
+  lost with the process. The decision of the session is not sent (`null`): the phone checks the parked place again when
+  a
+  session is restored from the server and when the network returns, rebuilds the headline in memory, and updates the
+  notification when the answer changed.
+- **`409 profile-moved`.** The old profile route keeps the edit on the phone and shows "Not saved".
+- **Move.** Once per device and account, `AccountMove` writes what the server does not hold yet, deletes on the server a
+  section the phone cleared on purpose (a cleared marker not older than the last change of the section), reads the
+  resources back, writes `pt.accountMove = <ownerHash>:moved`, and only then deletes the local copy (database and journal
+  files, `pt.dbKey`, the keys of earlier versions and the web storage of the first version) and writes `:deleted`.
 
 "Run now" is a non-generic `ICommand` that implements `IIdempotentCommand` with the client-generated request ID as its
 key (`AddInboxSupport<ParkingDataDbContext>().AddIdempotentCommands()`), so a double click starts one run. It raises
@@ -1371,7 +1404,9 @@ sequenceDiagram
 
 ### 5.8 Mobile local database
 
-> **Retirement (ADR-0043, accepted).** One release replaces this database with account resources on the server. On
+> **Retirement (ADR-0043, accepted; built behind `accountResources` in phone release A).** The move is `AccountMove`,
+> started by the profile sync; the local deletion is the host's `ILocalDataRemover`, which also clears the web storage
+> of the first version. One release replaces this database with account resources on the server. On
 > start-up, inside the gate (about 15 s, then in the background), and only when the signed-in account hash equals
 > `device_owner`, the phone uploads the dirty card, places and vehicle sections with `If-Match`, re-reads and
 > de-duplicates the favourites (label and coordinates, about 1 m), and writes the parking session and timer with
@@ -1786,6 +1821,21 @@ payload cannot be moved to another resource, account or revision. The columns ar
   nullable, and `Language` becomes nullable. A previous release cannot read a row without a language; roll back only
   after the rows were checked.
 - **Capability.** `GET /client-config` answers `accountResources: true`, so a phone knows the routes exist.
+
+#### Phone side (steps 5 and 6)
+
+The phone reads the reference data once from `GET /api/v1/reference-data` (`ApiReferenceData`: strong `ETag`, `304`,
+revalidation after one hour, the copy in memory is kept when a revalidation fails; a failed first load is
+`ReferenceData.Unavailable`). The stores `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` serve the card,
+places, vehicle, parked car, timer, map layers, appearance and navigation app from the API behind the existing ports
+and hold them in memory only; they answer from the device stores while `/client-config` does not say
+`accountResources: true`. The parked car is the only edit that works offline: it is one pending write, latest wins,
+retried by the next read or change, and a `412` keeps the session with the newer `parkedAt`. Every other edit without a
+network is refused with "No connection - not saved". `AccountMove` runs once per device and account (section 5.8) and
+`409 profile-moved` on the old profile route keeps the edit and shows an error.
+
+Known limit: the pending write of the parked car is held in memory only, because rule R13 allows no driver data on the
+phone. A car parked while the phone is offline is lost if the app is killed before the network returns.
 
 ## 6. Cross-cutting concerns
 

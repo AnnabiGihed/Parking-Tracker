@@ -1,6 +1,5 @@
 using ParkingTracker.Application.Features.Sectors.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
-using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.TestDoubles;
 
@@ -25,7 +24,7 @@ internal sealed class ParityHarness
 		var zone = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "Romance Standard Time" : "Europe/Brussels");
 		Clock = new FixedTimeProvider(scenario.Clock, zone);
 		Checker = new OfficialListChecker(Sources);
-		Contexts = new DecisionContextFactory(new StaticSettingsStore(scenario.Card), new ReferenceDataProvider(), Checker);
+		Contexts = new DecisionContextFactory(new StaticSettingsStore(scenario.Card), new SeedReferenceData(), Checker);
 	}
 	#endregion
 

@@ -24,6 +24,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Infrastructure\ParkingTracker.Infrastructure\ParkingTracker.Infrastructure.csproj" />
+    <!-- The seed files of the reference data live only in the server's seeding folder (ADR-0043); the recorded scenarios read them from there. -->
+    <ProjectReference Include="..\..\..\src\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
   </ItemGroup>
 
 </Project>

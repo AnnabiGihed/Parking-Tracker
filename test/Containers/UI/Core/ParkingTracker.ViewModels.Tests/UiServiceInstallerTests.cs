@@ -4,19 +4,21 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
-using ParkingTracker.Application.Features.ProfileSync.Abstractions;
-using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
-using ParkingTracker.Application.Features.Vehicles.Abstractions;
-using ParkingTracker.ViewModels.Features.Account;
-using ParkingTracker.ViewModels.Features.Language;
-using ParkingTracker.ViewModels.Features.Shell;
-using ParkingTracker.ViewModels.Features.ProfileSync;
-using ParkingTracker.ViewModels.Features.Shared.Settings;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ProfileSync.Abstractions;
+using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.AccountResources;
+using ParkingTracker.ViewModels.Features.Language;
+using ParkingTracker.ViewModels.Features.ProfileSync;
+using ParkingTracker.ViewModels.Features.Shared.Settings;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
@@ -31,6 +33,22 @@ namespace ParkingTracker.ViewModels.Tests;
 /// </summary>
 public sealed class UiServiceInstallerTests
 {
+	#region Test Infrastructure
+	/// <summary>
+	/// Registers the scripted collaborators of the profile sync.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	private static void AddProfileSyncDoubles(ServiceCollection services)
+	{
+		services.AddSingleton(Substitute.For<IProfileClient>());
+		services.AddSingleton(Substitute.For<IPreferencesClient>());
+		services.AddSingleton(Substitute.For<IProfileLocalStore>());
+		services.AddSingleton(Substitute.For<IAccountMove>());
+		services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
+		services.AddSingleton(new AccountResourcesSwitch(Substitute.For<IClientConfigProvider>(), Substitute.For<IKeyValueStorage>()));
+	}
+	#endregion
+
 	#region Install Tests
 	/// <summary>
 	/// Verifies that the screen's view models resolve and are shared inside a scope.
@@ -49,7 +67,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
 		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		var referenceData = Substitute.For<IReferenceData>();
-		referenceData.GetReferenceData().Returns(Result.Success(new ReferenceDataSet([], [], [])));
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [])));
 		services.AddSingleton(referenceData);
 		services.AddSingleton(Substitute.For<INetworkStatus>());
 		new UiServiceInstaller().Install(services, new ConfigurationBuilder().Build());
@@ -88,12 +106,10 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ISessionTokenStore>());
 		services.AddSingleton(Substitute.For<IDeviceOwnerStore>());
 		services.AddSingleton(Substitute.For<IDeviceDataWiper>());
-		services.AddSingleton(Substitute.For<IProfileClient>());
-		services.AddSingleton(Substitute.For<IPreferencesClient>());
+		AddProfileSyncDoubles(services);
 		services.AddSingleton(Substitute.For<ILanguageStore>());
 		services.AddSingleton(Substitute.For<ILanguageApplier>());
 		services.AddSingleton(Substitute.For<IPhoneLocales>());
-		services.AddSingleton(Substitute.For<IProfileLocalStore>());
 		services.AddSingleton(Substitute.For<IProfileChangeTracker>());
 		services.AddSingleton(Substitute.For<IStartupGate>());
 		services.AddSingleton<DeviceDataResetNotice>();

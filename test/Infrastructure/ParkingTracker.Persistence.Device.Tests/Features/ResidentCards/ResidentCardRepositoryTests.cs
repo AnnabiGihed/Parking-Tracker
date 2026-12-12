@@ -249,7 +249,7 @@ public sealed class ResidentCardRepositoryTests
 		await using var db = await DeviceTestDatabase.CreateAsync();
 		await db.ApplyAsync(scope => db.Cards.AddAsync(scope, TestData.CityCard()));
 		var missing = new Error("ReferenceData.Missing", "missing");
-		db.ReferenceData.GetReferenceData().Returns(Result.Failure<ReferenceDataSet>(missing));
+		db.ReferenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<ReferenceDataSet>(missing));
 
 		var loaded = await db.Cards.GetAsync();
 

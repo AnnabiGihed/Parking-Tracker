@@ -164,12 +164,13 @@ Python tools emit C#, and (c) adds a new hosting need and a new failure mode.
 | `municipalities.js` | `.../Persistence.EntityFrameworkCore/Seeding/municipalities.json` | by hand |
 
 The JSON keeps today's shapes (`[fr, nl, odd, even, postcode]` rows, `sources` with url, etag, length, lastModified,
-sha256). A `ReferenceDataProvider` loads them once as embedded resources; tests check that every file loads, that each
+sha256). The server seeds them into tables and serves them at `GET /api/v1/reference-data`; the phone reads that answer
+through `ApiReferenceData` and embeds no file; tests check that every file loads, that each
 City source has a SHA-256, and that the street counts per sector equal those of the JavaScript files at cut-over.
 
-`ReferenceDataProvider` implements the port `IReferenceData.GetReferenceData()`, which returns a
-`Result<ReferenceDataSet>`; a missing or invalid file gives `ReferenceData.ResourceMissing` or
-`ReferenceData.InvalidFormat`. `tolerance-sectors.json` keeps the shape of `sectors.js` (a `louise` object with
+`ApiReferenceData` implements the port `IReferenceData.GetReferenceDataAsync()`, which returns a
+`Task<Result<ReferenceDataSet>>`; a failed first load gives `ReferenceData.Unavailable`. `tolerance-sectors.json` keeps
+the shape of `sectors.js` (a `louise` object with
 `streets`, `sources` and `tolerances`); `tools/verify_sectors.py` reads it. `tools/build_city_sectors.py` writes only
 the City JSON and `tools/verify_sectors.py` also checks that it agrees with `tolerance-sectors.json` for the Louise
 sector (the JavaScript copies were deleted at cut-over, see tag `v1.0.11`).

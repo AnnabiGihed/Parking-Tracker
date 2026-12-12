@@ -50,7 +50,7 @@ public sealed class GetMapLayersQueryHandlerTests
 		var settings = Substitute.For<ISettingsStore>();
 		settings.GetCardAsync().Returns(card);
 		var data = Substitute.For<IReferenceData>();
-		data.GetReferenceData().Returns(Result.Success(new ReferenceDataSet([Ixelles], [], [])));
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([Ixelles], [], [])));
 		return new GetMapLayersQueryHandler(parking, mobility, settings, data, new FixedClock());
 	}
 

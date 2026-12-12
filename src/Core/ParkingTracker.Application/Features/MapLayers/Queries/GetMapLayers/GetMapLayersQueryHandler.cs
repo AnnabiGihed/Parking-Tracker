@@ -135,7 +135,7 @@ public sealed class GetMapLayersQueryHandler : IQueryHandler<GetMapLayersQuery, 
 	private async Task<Result<IReadOnlyList<SectorMaille>>> LoadAreasAsync(GeoBox box, CancellationToken cancellationToken)
 	{
 		var card = await settings.GetCardOrNoneAsync().ConfigureAwait(false);
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
 		if (card is null || data.IsFailure || card.Mailles.Count == 0)
 		{
 			return Result.Success<IReadOnlyList<SectorMaille>>([]);

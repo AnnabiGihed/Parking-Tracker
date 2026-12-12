@@ -64,7 +64,7 @@ public sealed class DecisionContextFactoryTests
 		var settings = Substitute.For<ISettingsStore>();
 		settings.GetCardAsync().Returns(card);
 		var referenceData = Substitute.For<IReferenceData>();
-		referenceData.GetReferenceData().Returns(data ?? Result.Success(Data));
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(data ?? Result.Success(Data));
 		var checker = Substitute.For<IOfficialListChecker>();
 		checker.EnsureFreshAsync(Arg.Any<SectorModel>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
 			.Returns(OfficialListStatus.Unchanged(Now));

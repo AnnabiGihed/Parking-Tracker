@@ -1,5 +1,5 @@
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
-using ParkingTracker.Infrastructure.Features.Sectors;
+using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.TestDoubles;
 
 namespace ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
 
@@ -28,12 +28,13 @@ public sealed class ResidentCardParityBridgeTests
 	/// Verifies that the recorded card survives the aggregate unchanged.
 	/// </summary>
 	/// <param name="name">The recorded scenario.</param>
+	/// <returns>A task that completes when the check is done.</returns>
 	[Theory]
 	[MemberData(nameof(AllScenarios))]
-	public void ToParkingCard_RecordedCard_ShouldEqualTheRecordedCard(string name)
+	public async Task ToParkingCard_RecordedCard_ShouldEqualTheRecordedCard(string name)
 	{
 		var recorded = ParityScenario.Load(name).Card;
-		var municipality = new ReferenceDataProvider().GetReferenceData().Value.Municipalities.Single(m => string.Equals(m.Id, recorded.Municipality, StringComparison.Ordinal));
+		var municipality = (await new SeedReferenceData().GetReferenceDataAsync()).Value.Municipalities.Single(m => string.Equals(m.Id, recorded.Municipality, StringComparison.Ordinal));
 
 		var created = ResidentCard.Create(municipality, recorded);
 

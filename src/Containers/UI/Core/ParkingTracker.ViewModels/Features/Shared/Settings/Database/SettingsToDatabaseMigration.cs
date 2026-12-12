@@ -321,7 +321,7 @@ public sealed partial class SettingsToDatabaseMigration
 			return null;
 		}
 
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync().ConfigureAwait(false);
 		var municipality = data.IsSuccess ? data.Value.Municipalities.FirstOrDefault(candidate => string.Equals(candidate.Id, old.Municipality, StringComparison.Ordinal)) : null;
 		if (municipality is null)
 		{

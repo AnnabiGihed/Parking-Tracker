@@ -13,14 +13,14 @@ namespace ParkingTracker.Infrastructure;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Registers the phone's own source clients, the five ports of the decision engine implemented against the live upstream
-///              services, with their reference data and time limits. The clients stay internal; a host that wants the phone's engine
+///              services, with their time limits. The clients stay internal; a host that wants the phone's engine
 ///              (the installer of the app, the shadow comparison) calls this one method and resolves the ports.
 /// </summary>
 public static class UpstreamSourceClientsExtensions
 {
 	#region Public Methods
 	/// <summary>
-	/// Registers the five source clients, the time limits and the reference data of the phone.
+	/// Registers the five source clients and the time limits; the host registers the reference data.
 	/// </summary>
 	/// <param name="services">The service collection.</param>
 	/// <returns>The same service collection.</returns>
@@ -28,7 +28,6 @@ public static class UpstreamSourceClientsExtensions
 	public static IServiceCollection AddUpstreamSourceClients(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
-		services.TryAddSingleton<IReferenceData, ReferenceDataProvider>();
 		_ = services.AddSingleton(SourceTimeouts.Default);
 		InfrastructureServiceInstaller.AddSourceClient<IParkingBrusselsClient, ParkingBrusselsClient>(services);
 		InfrastructureServiceInstaller.AddSourceClient<IAddressPointsClient, AddressPointsClient>(services);

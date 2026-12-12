@@ -44,4 +44,32 @@
     <value>The server had a problem. Try again later.</value>
     <comment>The message when the server answered with an error or with something the app cannot read.</comment>
   </data>
+  <data name="ReferenceDataUnavailable" xml:space="preserve">
+    <value>The reference data (municipalities and sectors) is not available. Try again later.</value>
+    <comment>The message when the API cannot give the reference data; the decision is then CAN'T VERIFY.</comment>
+  </data>
+  <data name="NoConnectionNotSaved" xml:space="preserve">
+    <value>No connection, not saved.</value>
+    <comment>The message when an edit of the card, places, vehicle or preferences is refused because the phone is offline.</comment>
+  </data>
+  <data name="NotLoaded" xml:space="preserve">
+    <value>No connection. Your saved data could not be loaded.</value>
+    <comment>The message when a value is read for the first time in this session and the server cannot be reached.</comment>
+  </data>
+  <data name="ServerNotSaved" xml:space="preserve">
+    <value>Server unavailable, not saved. Try again later.</value>
+    <comment>The message when an edit is refused because the server answered with an error, which is not the same as no connection.</comment>
+  </data>
+  <data name="ServerNotLoaded" xml:space="preserve">
+    <value>Server unavailable. Your saved data could not be loaded.</value>
+    <comment>The message when a value is read for the first time in this session and the server answered with an error.</comment>
+  </data>
+  <data name="ProfileMoved" xml:space="preserve">
+    <value>Not saved: the data of this account moved to the new routes. Update the app.</value>
+    <comment>The message when the server answers that the profile document was split into the card and places of the account (409 profile-moved).</comment>
+  </data>
+  <data name="MoveFailed" xml:space="preserve">
+    <value>Saved data not moved, retry.</value>
+    <comment>The message when the move of the data of the phone to the server keeps failing for a reason that a retry will not fix.</comment>
+  </data>
 </root>

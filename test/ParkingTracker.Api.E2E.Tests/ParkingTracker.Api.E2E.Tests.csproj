@@ -32,6 +32,7 @@
     <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\SpotDecisions\Parity\ParityScenario.cs" Link="Features\ApiModeParity\Linked\ParityScenario.cs" />
     <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\SpotDecisions\Parity\RecordedResponse.cs" Link="Features\ApiModeParity\Linked\RecordedResponse.cs" />
     <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\SpotDecisions\TestDoubles\StaticSettingsStore.cs" Link="Features\ApiModeParity\Linked\StaticSettingsStore.cs" />
+    <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\SpotDecisions\TestDoubles\SeedReferenceData.cs" Link="Features\ApiModeParity\Linked\SeedReferenceData.cs" />
     <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\SpotDecisions\TestDoubles\StaticNetworkStatus.cs" Link="Features\ApiModeParity\Linked\StaticNetworkStatus.cs" />
     <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\Shared\TestDoubles\FixedTimeProvider.cs" Link="Features\ApiModeParity\Linked\FixedTimeProvider.cs" />
     <Compile Include="..\Infrastructure\ParkingTracker.Infrastructure.Tests\Features\Shared\TestDoubles\DefaultClientConfigProvider.cs" Link="Features\ApiModeParity\Linked\DefaultClientConfigProvider.cs" />

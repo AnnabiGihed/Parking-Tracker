@@ -61,7 +61,7 @@ public sealed class DeviceSettingsStoreTests
 	private static DecideSpotQueryHandler NewSpotHandler(ISettingsStore store)
 	{
 		var referenceData = Substitute.For<IReferenceData>();
-		referenceData.GetReferenceData().Returns(Pivot.Framework.Domain.Shared.Result.Success(new ReferenceDataSet([TestData.City, TestData.Ixelles], [], [])));
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Pivot.Framework.Domain.Shared.Result.Success(new ReferenceDataSet([TestData.City, TestData.Ixelles], [], [])));
 		var network = Substitute.For<INetworkStatus>();
 		network.IsOnline.Returns(true);
 		var contexts = new DecisionContextFactory(store, referenceData, Substitute.For<IOfficialListChecker>());

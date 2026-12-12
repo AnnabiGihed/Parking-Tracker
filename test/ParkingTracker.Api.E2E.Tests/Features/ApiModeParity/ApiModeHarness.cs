@@ -6,7 +6,6 @@ using ParkingTracker.Api.E2E.Tests.Features.ParkingData;
 using ParkingTracker.Application.Features.Sectors.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
-using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
 using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.TestDoubles;
@@ -63,7 +62,7 @@ internal sealed class ApiModeHarness : IAsyncDisposable
 		// The phone checks the age of the data by its own clock (5.7), which here is the recorded moment the data was published at.
 		Sources = new ParkingDataApiClient(http, new DefaultClientConfigProvider(), Clock);
 		Checker = new OfficialListChecker(Sources);
-		Contexts = new DecisionContextFactory(new StaticSettingsStore(scenario.Card), new ReferenceDataProvider(), Checker);
+		Contexts = new DecisionContextFactory(new StaticSettingsStore(scenario.Card), new SeedReferenceData(), Checker);
 	}
 	#endregion
 

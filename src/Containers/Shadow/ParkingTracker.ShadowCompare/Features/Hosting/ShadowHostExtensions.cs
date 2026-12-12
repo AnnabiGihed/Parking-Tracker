@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Backend.Application;
 using ParkingTracker.Infrastructure;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
+using ParkingTracker.ShadowCompare.Features.Engines;
 using ParkingTracker.ShadowCompare.Features.Points;
 using ParkingTracker.ShadowCompare.Features.Runs;
 using Pivot.Framework.Application.Abstractions;
@@ -58,6 +60,7 @@ public static class ShadowHostExtensions
 		_ = services.AddParkingDataPersistence(connectionString);
 		_ = services.AddBackendApplication();
 		_ = services.AddUpstreamSourceClients();
+		_ = services.AddScoped<IReferenceData, PublishedReferenceData>();
 		_ = services.AddHttpClient();
 		_ = services.AddSingleton(ShadowPointCatalog.LoadEmbedded());
 		_ = services.AddSingleton<IShadowRunner, ShadowRunner>();

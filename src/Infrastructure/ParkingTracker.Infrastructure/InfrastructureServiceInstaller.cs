@@ -2,11 +2,13 @@ using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Infrastructure.Features.AccountResources;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
 using ParkingTracker.Infrastructure.Features.DataSources;
@@ -36,9 +38,6 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 	{
 		ArgumentNullException.ThrowIfNull(services);
 		ArgumentNullException.ThrowIfNull(configuration);
-
-		// One instance: the reference data is loaded once and shared.
-		services.AddSingleton<IReferenceData, ReferenceDataProvider>();
 
 		if (includeConventionBasedRegistration)
 		{
@@ -85,6 +84,17 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddHttpClient<ISessionClient, SessionClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IProfileClient, ProfileClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IPreferencesClient, PreferencesClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+
+		// The account resources (ADR-0043): one typed client per resource, each with the sign-in and the language of the app.
+		services.AddHttpClient<ICardClient, CardClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddHttpClient<IVehicleClient, VehicleClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddHttpClient<IParkingSessionClient, ParkingSessionClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddHttpClient<IPlacesClient, PlacesClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+
+		// One instance: the reference data comes from the API once, is held in memory and is revalidated with its entity tag (ADR-0043).
+		services.AddSingleton<IReferenceData, ApiReferenceData>();
+		services.AddSingleton<IReferenceDataPrimer>(provider => (ApiReferenceData)provider.GetRequiredService<IReferenceData>());
+		services.AddHttpClient(ApiReferenceData.ClientName, ConfigureParkingApiClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 	}
 
 	/// <summary>

@@ -45,7 +45,7 @@ public sealed class GetMaillesQueryHandler : IQueryHandler<GetMaillesQuery, GetM
 	/// <inheritdoc />
 	public async Task<Result<GetMaillesResponse>> Handle(GetMaillesQuery request, CancellationToken cancellationToken)
 	{
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
 		if (data.IsFailure)
 		{
 			return Result.Failure<GetMaillesResponse>(data.Error);

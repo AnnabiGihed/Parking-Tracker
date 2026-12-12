@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -124,6 +125,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// Writes the time left again every 30 seconds.
 	/// </summary>
 	private readonly ITimer refreshTimer;
+
+	/// <summary>
+	/// Writes the pending change of the parked car when the network returns.
+	/// </summary>
+	private readonly IPendingWriteFlusher flusher;
 	#endregion
 
 	#region Constructors
@@ -139,8 +145,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="notifier">Asks for the permission to show notifications.</param>
 	/// <param name="alertCoordinator">Starts and stops the background service that follows the alerts switch.</param>
 	/// <param name="activity">Asks for the permission to read the physical activity.</param>
+	/// <param name="flusher">Writes the pending change of the parked car when the network returns.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -151,6 +158,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(notifier);
 		ArgumentNullException.ThrowIfNull(alertCoordinator);
 		ArgumentNullException.ThrowIfNull(activity);
+		ArgumentNullException.ThrowIfNull(flusher);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -160,6 +168,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.notifier = notifier;
 		this.alertCoordinator = alertCoordinator;
 		this.activity = activity;
+		this.flusher = flusher;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
@@ -399,10 +408,28 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task that completes when the values were read.</returns>
 	public async Task LoadAsync()
 	{
-		Car = await settings.GetCarOrNoneAsync().ConfigureAwait(false);
-		Timer = await settings.GetTimerOrNoneAsync().ConfigureAwait(false);
-		AlertsEnabled = await settings.GetAlertsEnabledAsync().ConfigureAwait(false);
-		NotifyChanged();
+		await ReadAsync().ConfigureAwait(false);
+		if (Car is { Status.Length: 0 } restored)
+		{
+			// A parked car restored from the server has no headline: the server keeps decision codes only (ADR-0043), so the place is checked again.
+			await RedecideAsync(restored, notify: false).ConfigureAwait(false);
+		}
+	}
+
+	/// <summary>
+	/// Handles the return of the network: writes the pending change of the parked car, reads the car again and checks its place again,
+	/// so that the headline is rebuilt and a changed answer updates the notification (ADR-0043 section 5).
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the pending write was tried and the place was checked again.</returns>
+	public async Task HandleNetworkReturnedAsync(CancellationToken cancellationToken = default)
+	{
+		_ = await flusher.FlushAsync(cancellationToken).ConfigureAwait(false);
+		await ReadAsync().ConfigureAwait(false);
+		if (Car is { } car)
+		{
+			await RedecideAsync(car, notify: true).ConfigureAwait(false);
+		}
 	}
 
 	/// <summary>
@@ -611,6 +638,47 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Reads the saved car, timer and alerts switch.
+	/// </summary>
+	/// <returns>A task that completes when the values were read.</returns>
+	private async Task ReadAsync()
+	{
+		Car = await settings.GetCarOrNoneAsync().ConfigureAwait(false);
+		Timer = await settings.GetTimerOrNoneAsync().ConfigureAwait(false);
+		AlertsEnabled = await settings.GetAlertsEnabledAsync().ConfigureAwait(false);
+		NotifyChanged();
+	}
+
+	/// <summary>
+	/// Checks the place of the parked car again and keeps the new headline in memory (it is not written to the server). A headline that
+	/// differs from an earlier one is announced as a notification when <paramref name="notify"/> is set.
+	/// </summary>
+	/// <param name="car">The parked car.</param>
+	/// <param name="notify">Whether a changed headline is announced.</param>
+	/// <returns>A task that completes when the check ended.</returns>
+	private async Task RedecideAsync(ParkedCar car, bool notify)
+	{
+		if (spot.IsTracking)
+		{
+			return;
+		}
+
+		await spot.CheckParkedPlaceAsync(car.Point, null).ConfigureAwait(false);
+		var headline = spot.LastHeadline;
+		if (string.IsNullOrEmpty(headline) || string.Equals(headline, car.Status, StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		Car = car with { Status = headline };
+		NotifyChanged();
+		if (notify && car.Status.Length > 0)
+		{
+			await notifier.NotifyAsync(CarTabTexts.StatusUpdatedTitle, headline).ConfigureAwait(false);
+		}
+	}
+
 	/// <summary>
 	/// Converts a moment to the phone's time zone. The store gives back the saved car and timer in UTC, and the driver
 	/// reads the times against the phone's clock.

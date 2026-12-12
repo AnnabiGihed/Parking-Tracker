@@ -159,6 +159,8 @@ internal sealed class ProfileClient : IProfileClient
 				return body is null ? Result.Failure<ProfilePutResult>(AccountErrors.Server()) : ProfilePutResult.Saved(body.Revision);
 			case HttpStatusCode.PreconditionFailed:
 				return ProfilePutResult.Stale;
+			case HttpStatusCode.Conflict:
+				return ProfilePutResult.Moved;
 			case HttpStatusCode.BadRequest:
 			case HttpStatusCode.RequestEntityTooLarge:
 			case HttpStatusCode.PreconditionRequired:

@@ -248,7 +248,7 @@ public sealed partial class ResidentCardRepository : IResidentCardRepository
 			return Result.Failure<ResidentCard>(DeviceDatabaseErrors.RowInvalid(Table, "a date or a list cannot be read"));
 		}
 
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
 		if (data.IsFailure)
 		{
 			return Result.Failure<ResidentCard>(data.Error, data.ResultExceptionType);

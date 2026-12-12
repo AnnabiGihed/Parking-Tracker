@@ -144,6 +144,13 @@ public sealed class TestHookBridge
 	public Task<CardTextAnswer> ParseCardText(string text) => hooks.ParseCardTextAsync(text);
 
 	/// <summary>
+	/// Fills the memory copy of the reference data from the JSON of the API answer, because the session of the emulator test is a dummy one.
+	/// </summary>
+	/// <param name="json">The body of <c>GET /api/v1/reference-data</c>.</param>
+	[JSInvokable("SeedReferenceData")]
+	public void SeedReferenceData(string json) => hooks.SeedReferenceData(json);
+
+	/// <summary>
 	/// Reads the saved parked car as the JSON of <c>pt.car</c>.
 	/// </summary>
 	/// <returns>A task with the JSON, or <see langword="null"/> when none is saved.</returns>

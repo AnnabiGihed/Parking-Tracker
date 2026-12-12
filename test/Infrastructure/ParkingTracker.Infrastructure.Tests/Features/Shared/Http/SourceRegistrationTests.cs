@@ -38,7 +38,6 @@ public sealed class SourceRegistrationTests
 
 		// What the host provides: the session tokens, the kept configuration, the version of the app and the memory of the Application layer.
 		services.AddSingleton<ISessionTokenStore>(new InMemorySessionTokenStore());
-		services.AddSingleton<IClientConfigCache>(new InMemoryClientConfigCache());
 		services.AddSingleton<IAppVersion>(new FixedAppVersion());
 		services.AddSingleton<IDataSourceChoice, DataSourceChoice>();
 		services.AddSingleton<IDataSourceLog, DataSourceLog>();

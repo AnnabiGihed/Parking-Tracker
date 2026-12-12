@@ -281,16 +281,9 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	public string FormError { get; private set; } = string.Empty;
 
 	/// <summary>
-	/// Gets the reference data, or <see langword="null"/> when it cannot be read.
+	/// Gets or sets the reference data that <see cref="OpenAsync"/> loaded from the API, or <see langword="null"/> before that and when it cannot be loaded.
 	/// </summary>
-	private ReferenceDataSet? Data
-	{
-		get
-		{
-			var data = referenceData.GetReferenceData();
-			return data.IsSuccess ? data.Value : null;
-		}
-	}
+	private ReferenceDataSet? Data { get; set; }
 	#endregion
 
 	#region Events
@@ -305,9 +298,11 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// Opens the card dialog with the saved card, or with the defaults when there is none.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the loading of the areas.</param>
-	/// <returns>A task that completes when the areas, if the municipality needs them, were loaded.</returns>
+	/// <returns>A task that completes when the reference data and the areas, if the municipality needs them, were loaded.</returns>
 	public async Task OpenAsync(CancellationToken cancellationToken = default)
 	{
+		Data = null;
+		var loaded = await EnsureDataAsync(cancellationToken).ConfigureAwait(false);
 		var (saved, unreadable) = await ReadCardAsync().ConfigureAwait(false);
 		Number = saved?.Number ?? string.Empty;
 		Plate = saved?.Plate ?? string.Empty;
@@ -317,6 +312,11 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		MunicipalityId = saved?.Municipality ?? DefaultMunicipalityId;
 		Select(SelectedMunicipality?.Kind == MunicipalityKind.Streets ? saved?.Sector ?? DefaultSectorId : null, saved?.Tolerances, saved?.Mailles, saved?.Lims);
 		FormError = unreadable ? SavedDataUnreadableException.CardMessage : string.Empty;
+		if (loaded.IsFailure)
+		{
+			FormError = loaded.Error.Message;
+		}
+
 		ScanStatus = string.Empty;
 		IsOpen = true;
 		NotifyChanged();
@@ -384,12 +384,13 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// <param name="municipalityId">The identifier of the chosen municipality.</param>
 	/// <param name="cancellationToken">Cancels the loading of the areas.</param>
 	/// <returns>A task that completes when the areas, if the municipality needs them, were loaded.</returns>
-	public Task SelectMunicipalityAsync(string municipalityId, CancellationToken cancellationToken = default)
+	public async Task SelectMunicipalityAsync(string municipalityId, CancellationToken cancellationToken = default)
 	{
+		_ = await EnsureDataAsync(cancellationToken).ConfigureAwait(false);
 		MunicipalityId = municipalityId;
 		Select(SelectedMunicipality?.Kind == MunicipalityKind.Streets ? DefaultSectorId : null, null, null, null);
 		NotifyChanged();
-		return LoadMaillesAsync(cancellationToken);
+		await LoadMaillesAsync(cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -466,6 +467,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// <returns>A task that completes when the line was rebuilt.</returns>
 	public async Task RefreshLineAsync()
 	{
+		_ = await EnsureDataAsync(CancellationToken.None).ConfigureAwait(false);
 		var (saved, unreadable) = await ReadCardAsync().ConfigureAwait(false);
 		if (unreadable)
 		{
@@ -530,6 +532,23 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Loads the reference data from the API when it is not held yet; a failure leaves <see cref="Data"/> empty and is tried again at the next call.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task with the outcome of the load.</returns>
+	private async Task<Result<ReferenceDataSet>> EnsureDataAsync(CancellationToken cancellationToken)
+	{
+		if (Data is { } held)
+		{
+			return Result.Success(held);
+		}
+
+		var loaded = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
+		Data = loaded.IsSuccess ? loaded.Value : null;
+		return loaded;
+	}
+
 	/// <summary>
 	/// Proposes the last day of validity for the current first day when the user has not chosen one.
 	/// </summary>

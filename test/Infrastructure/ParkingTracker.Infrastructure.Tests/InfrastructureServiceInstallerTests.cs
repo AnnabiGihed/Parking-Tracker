@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Infrastructure.Features.Sectors;
 
 namespace ParkingTracker.Infrastructure.Tests;
 
@@ -39,7 +40,7 @@ public sealed class InfrastructureServiceInstallerTests
 	/// Verifies that the reference data port resolves to one shared instance that loads.
 	/// </summary>
 	[Fact]
-	public void Install_ShouldRegisterTheReferenceDataAsASingleton()
+	public void Install_ShouldRegisterTheApiReferenceDataAsASingleton()
 	{
 		var services = new ServiceCollection();
 		new InfrastructureServiceInstaller().Install(services, EmptyConfiguration());
@@ -48,7 +49,7 @@ public sealed class InfrastructureServiceInstallerTests
 		var first = provider.GetRequiredService<IReferenceData>();
 
 		first.Should().BeSameAs(provider.GetRequiredService<IReferenceData>());
-		first.GetReferenceData().IsSuccess.Should().BeTrue();
+		first.Should().BeOfType<ApiReferenceData>();
 	}
 
 	/// <summary>

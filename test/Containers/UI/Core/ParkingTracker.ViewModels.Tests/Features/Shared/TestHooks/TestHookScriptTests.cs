@@ -32,7 +32,7 @@ public sealed class TestHookScriptTests
 	[Fact]
 	public void Hooks_ShouldBeTheOnesOfTheEmulatorTests()
 	{
-		TestHookScript.Hooks.Select(h => h.JsName).Should().Equal("setCard", "getCard", "decide", "freeSpots", "officialList", "platformStatus", "screenState", "startTimer", "parseCardText", "getCar", "migration", "dbMigration", "injectTransition", "parkingState");
+		TestHookScript.Hooks.Select(h => h.JsName).Should().Equal("setCard", "getCard", "decide", "freeSpots", "officialList", "platformStatus", "screenState", "startTimer", "parseCardText", "seedReferenceData", "getCar", "migration", "dbMigration", "injectTransition", "parkingState");
 	}
 
 	/// <summary>

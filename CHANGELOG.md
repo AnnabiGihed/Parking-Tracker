@@ -23,6 +23,22 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The phone takes the reference data from the API (ADR-0043, step 5). `IReferenceData` is asynchronous and `ApiReferenceData`
+  reads `GET /api/v1/reference-data` with `ETag` revalidation and holds it in memory; the sector, municipality and
+  tolerance files are no longer embedded in the phone. When the data cannot be loaded the answer is the failure
+  `ReferenceData.Unavailable`, never an empty list.
+- The phone keeps the card, the places, the parked car with its timer, the vehicle, the map layers, the appearance and the
+  navigation app on the server (ADR-0043, step 6, phone release A). The stores hold a copy in memory only; the parked car
+  has one pending write that is retried; a card, place, vehicle or preference change without a network is refused with
+  "No connection - not saved". Once per device and account the old local data is moved to the server, read back, and only
+  then deleted (marker `pt.accountMove`), including the web storage of the first version; a section the phone cleared on
+  purpose is deleted on the server too. A `409 profile-moved` answer keeps the edit and shows an error. "Server
+  unavailable" is told apart from "No connection" (English, French, Dutch). When the network returns, the pending write
+  of the parked car is written, and the parked place is checked again, so the headline of a car restored from the server
+  is rebuilt and a changed answer updates the notification. A car parked while offline is kept in memory only (nothing
+  of the driver's data is stored on the phone): it is lost if the app is killed before the network returns. All of this
+  applies only when `GET /client-config` says `accountResources: true` or the move already ran; without it the phone
+  behaves as before.
 - The server holds the card, the saved places and the parked car with its timer (ADR-0043, steps 3 and 4). New routes
   `/api/v1/me/card`, `/me/places` (home, work and favourites one change at a time), `/me/parking-session` with its
   timer and `/me/vehicle`, each encrypted (the card, the places and the session in their own table, migration
@@ -311,6 +327,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Removed
 
+- The phone no longer keeps the client configuration on the device (ADR-0043). An offline start uses the built-in default
+  until the first answer; once the move ran, the stores stay on the server whatever the default says.
 - The side menu, the welcome dialog and the car, favourites, card and vehicle dialogs, replaced by the tabs, the views
   and the first-run flow.
 

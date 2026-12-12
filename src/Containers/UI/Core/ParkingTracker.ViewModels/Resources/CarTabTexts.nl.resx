@@ -160,6 +160,10 @@
     <value>Opgeslagen positie</value>
     <comment>What the Car tab shows under the title while the car has no address in words.</comment>
   </data>
+  <data name="StatusUpdatedTitle" xml:space="preserve">
+    <value>Parkeerstatus bijgewerkt</value>
+    <comment>The title of the notification that follows a parked car whose status was checked again after the connection came back.</comment>
+  </data>
   <data name="BadgeCarSaved" xml:space="preserve">
     <value>auto bewaard</value>
     <comment>The accessible hint of the badge of the Car tab when a car is saved and no timer runs.</comment>

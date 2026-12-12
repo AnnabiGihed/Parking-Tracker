@@ -10,14 +10,23 @@
 // calls the app's own C# code. It also checks the mandatory sign-in and the data source mode of architecture 5.9 (seedSession, clearSession,
 // setClientConfig and dataSourceLog; the session is a dummy one, so the API refuses it and the fallback to upstream shows). It also checks the language of ADR-0044 (setLanguage keeps and applies it without the server). It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
 // in the background and a timer reminder. See docs/architecture.md section 6.3.
+//
+// ADR-0043 (steps 5 and 6): the phone has no embedded reference data and asks GET /api/v1/reference-data, which the dummy session cannot do. The test
+// hands the answer to the phone with ptTest.seedReferenceData, from test/fixtures/reference-data/reference-data.json (kept equal to the API answer
+// by ReferenceDataFixtureTests; rewrite it with PT_UPDATE_FIXTURES=1). The data source stays pinned and accountResources is false, so the card,
+// the car and the timer still go through the device stores here; the move to the account resources and the API stores need a real session and are
+// covered by the unit tests; an emulator run of the move needs a real server and is not part of this script.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { adbPath, apkArgument } from './adb-tool.mjs';
 import { appFailureLines } from './app-crashes.mjs';
 
 // A fixed path, not a command-line argument: nothing given to the script can reach adb.
 const APK = 'apk/ParkingTracker-test.apk';
+// The fixture sits next to the tests of the repository, found from this script and not from the folder the script is run in.
+const REFERENCE_DATA_FIXTURE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'reference-data', 'reference-data.json');
 const PKG = 'be.parkingtracker.app';
 const ACTIVITY = `${PKG}/${PKG}.MainActivity`; // the Java name is fixed by [Activity(Name = ...)], see ADR-0001
 const OUT = 'emulator-report';
@@ -165,6 +174,16 @@ async function main() {
   report.device.android = tryAdb(['shell', 'getprop', 'ro.build.version.release']);
   report.device.webview = tryAdb(['shell', 'dumpsys', 'package', 'com.google.android.webview']).match(/versionName=(\S+)/)?.[1] || 'unknown';
 
+  stepTo('no embedded data');
+  // Rule R13: the phone carries no data files. The sector, municipality and tolerance JSON files are served by the API now.
+  const listing = spawnSync('unzip', ['-Z1', apkArgument(APK, 'The test APK')], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (listing.status === 0) {
+    const embedded = listing.stdout.split('\n').filter((name) => /(city-sectors|tolerance-sectors|municipalities)\.json$/i.test(name));
+    check('The APK embeds no reference data files', embedded.length === 0, embedded.join(', '));
+  } else {
+    console.log('NOTE  the APK listing was not checked: unzip is not available here');
+  }
+
   stepTo('install');
   // Install and grant what a user grants on first launch ("Allow all the time").
   console.log(adb(['install', '-r', '-g', apkArgument(APK, 'The test APK')]));
@@ -194,6 +213,9 @@ async function main() {
   // background refresh of the configuration does not ask the server with the dummy token (which would end the session).
   await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
   await evaluate('ptTest.seedSession().then(() => true)');
+  // The reference data comes from the API; the dummy session cannot ask for it, so the memory copy is filled from the fixture. The hook throws
+  // when the JSON is not a valid answer, so the call itself is the check; the answers and the card scan below prove the data is used.
+  await evaluate(`ptTest.seedReferenceData(${JSON.stringify(readFileSync(REFERENCE_DATA_FIXTURE, 'utf8'))}).then(() => true)`);
   // A fresh install with no card runs the first-run flow before the tabs: Skip leads to the card step, "I don't have a card" ends it.
   const firstRun = await waitFor("!!document.querySelector('#firstRunScreen #firstRunSkip')", 120000);
   check('With a session and no card the first-run flow is shown before the main screen', !!firstRun && await evaluate(`!document.querySelector('.hero-title')`));

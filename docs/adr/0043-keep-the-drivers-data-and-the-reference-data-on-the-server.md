@@ -303,6 +303,35 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 - `PUT /me/preferences` merges field by field and `Language` is nullable; the previous release cannot read a row
   without a language.
 
+### Delivery notes (steps 5 and 6, phone side)
+
+- Step 5 is complete: `IReferenceData.GetReferenceDataAsync`, `ApiReferenceData` (named client, `ETag`, `304`, revalidation
+  after one hour, the copy in memory is kept when a revalidation fails) and no embedded JSON in the phone projects. The
+  shadow tool serves the same port from `GetReferenceDataQuery`; the parity and API tests read the seed files of the
+  Entity Framework project through a test double.
+- Step 6 is built behind `accountResources`: `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` replace the device
+  stores as the ports and delegate to them while the flag is off. The device stores stay as readers of the old data
+  (follow-up A removes them). The move is `AccountMove`, started by `ProfileSyncService` instead of the profile rounds
+  when the flag is on; the deletion is the separate step `ILocalDataRemover` (implemented in the host).
+- The client-config cache is removed (`IClientConfigCache` and its preferences implementation). Without it an offline cold
+  start would read the default (`accountResources` false) and fall back to the device stores that the move has emptied,
+  so `AccountResourcesSwitch` keeps the stores on the server when the marker `pt.accountMove` exists.
+- "Server unavailable" is told apart from "No connection": `AccountFailures` maps the failure of a call to the texts
+  `ServerNotSaved`, `ServerNotLoaded`, `NoConnectionNotSaved` and `NotLoaded` (English, French and Dutch).
+- When the network returns, the host (`PlatformRelay`) asks `CarViewModel.HandleNetworkReturnedAsync`: it writes the pending
+  change of the parked car, reads the car again, checks the parked place again and, when the headline changed, sends a
+  notification. The same check rebuilds the headline of a session restored from the server.
+- Known limit of the pending write: it is held in memory only, because rule R13 allows no driver data on the phone. A car
+  parked while the phone is offline is lost if the app is killed before the network returns; the next start shows what
+  the server holds.
+- The parking session sends `Decision` as `null` (accepted): the server keeps decision codes, the phone keeps the headline
+  in memory and rebuilds it by checking the place again.
+- The move deletes on the server a section that the phone cleared on purpose (a cleared marker not older than the last
+  change of the section). `LocalDataRemover` also clears the web storage of the first version through
+  `Android.Webkit.WebStorage.Instance.DeleteAllData()` on the main thread.
+- For the emulator test the hook `ptTest.seedReferenceData` fills the memory copy from `test/fixtures/reference-data/reference-data.json`,
+  which `ReferenceDataFixtureTests` keeps equal to the answer of the API.
+
 ## Owner's answers (2026-12-11)
 
 1. Q1 is answered: the upstream data may be served by the API, so `Api` is the mode for everyone (section 3).

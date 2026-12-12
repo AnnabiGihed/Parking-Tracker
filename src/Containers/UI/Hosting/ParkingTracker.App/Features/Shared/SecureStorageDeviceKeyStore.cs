@@ -29,7 +29,7 @@ public sealed partial class SecureStorageDeviceKeyStore : IDeviceKeyStore, IDisp
 	/// <summary>
 	/// The key under which <c>SecureStorage</c> keeps the key.
 	/// </summary>
-	private const string StorageKey = "pt.dbKey";
+	public const string StorageKey = "pt.dbKey";
 
 	/// <summary>
 	/// The identifier of the only key.

@@ -58,7 +58,7 @@ public sealed class DeviceTestDatabase : IAsyncDisposable
 		Probe = new EncryptedDataProbe(Database, NullLogger<EncryptedDataProbe>.Instance);
 		Cipher = new FieldCipher(Keys, Probe, NullLogger<FieldCipher>.Instance);
 		ReferenceData = Substitute.For<IReferenceData>();
-		ReferenceData.GetReferenceData().Returns(Result.Success(Data()));
+		ReferenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(Data()));
 		Cards = new ResidentCardRepository(Database, Cipher, ReferenceData, NullLogger<ResidentCardRepository>.Instance);
 		Places = new SavedPlacesRepository(Database, Cipher, NullLogger<SavedPlacesRepository>.Instance);
 		Sessions = new ParkingSessionRepository(Database, Cipher, NullLogger<ParkingSessionRepository>.Instance);

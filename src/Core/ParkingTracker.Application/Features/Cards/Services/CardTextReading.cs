@@ -22,10 +22,11 @@ public static class CardTextReading
 	/// </summary>
 	/// <param name="referenceData">Gives the municipalities, sectors and tolerance codes.</param>
 	/// <param name="text">The recognised text.</param>
-	/// <returns>The fields that were found, or a failure with the code of the reference data or <see cref="CardScanErrors.FailedCode"/>.</returns>
-	public static Result<ParsedCard> Read(IReferenceData referenceData, string text)
+	/// <param name="cancellationToken">Cancels the request for the reference data.</param>
+	/// <returns>A task with the fields that were found, or a failure with the code of the reference data or <see cref="CardScanErrors.FailedCode"/>.</returns>
+	public static Task<Result<ParsedCard>> ReadAsync(IReferenceData referenceData, string text, CancellationToken cancellationToken = default)
 	{
-		return Read(referenceData, text, CardTextParser.Parse);
+		return ReadAsync(referenceData, text, CardTextParser.Parse, cancellationToken);
 	}
 
 	/// <summary>
@@ -34,12 +35,13 @@ public static class CardTextReading
 	/// <param name="referenceData">Gives the municipalities, sectors and tolerance codes.</param>
 	/// <param name="text">The recognised text.</param>
 	/// <param name="parse">The parser to run on the text and the reference data.</param>
-	/// <returns>The fields that were found, or a failure with the code of the reference data or <see cref="CardScanErrors.FailedCode"/>.</returns>
-	public static Result<ParsedCard> Read(IReferenceData referenceData, string text, Func<string, ReferenceDataSet, ParsedCard> parse)
+	/// <param name="cancellationToken">Cancels the request for the reference data.</param>
+	/// <returns>A task with the fields that were found, or a failure with the code of the reference data or <see cref="CardScanErrors.FailedCode"/>.</returns>
+	public static async Task<Result<ParsedCard>> ReadAsync(IReferenceData referenceData, string text, Func<string, ReferenceDataSet, ParsedCard> parse, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(referenceData);
 		ArgumentNullException.ThrowIfNull(parse);
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
 		if (data.IsFailure)
 		{
 			return Result.Failure<ParsedCard>(data.Error);

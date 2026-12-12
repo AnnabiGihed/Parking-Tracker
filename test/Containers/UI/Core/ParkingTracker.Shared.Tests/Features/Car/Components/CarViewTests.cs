@@ -110,7 +110,7 @@ public sealed class CarViewTests : UiTestContext
 		var cut = await RenderParkedAsync(string.Empty, string.Empty);
 
 		cut.Find("#carAddress").TextContent.Should().Be(CarViewModel.PositionText);
-		cut.FindAll("#carZone").Should().BeEmpty();
+		cut.FindAll("#carZone").Should().NotBeEmpty("a car without a headline gets one from a new check of the parked place");
 	}
 
 	/// <summary>
