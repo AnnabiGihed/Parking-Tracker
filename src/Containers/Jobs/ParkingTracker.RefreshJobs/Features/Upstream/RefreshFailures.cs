@@ -7,8 +7,9 @@ namespace ParkingTracker.RefreshJobs.Features.Upstream;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The failures only the server downloads know, next to the ones of <see cref="SourceFailures"/>: an answer the service
-///              refused with a status that is not worth retrying, an answer larger than the limit, and a layer with more pages than
-///              the limit. None of them is transient.
+///              refused with a status that is not worth retrying, an answer larger than the limit, a layer with more pages than
+///              the limit, and the two ways a City sector document can fail the builder (ADR-0043 step 11): it cannot be read, or it
+///              lists far fewer streets than the sector it replaces. None of them is transient.
 /// </summary>
 public static class RefreshFailures
 {
@@ -22,6 +23,17 @@ public static class RefreshFailures
 	/// An answer is larger than the limit.
 	/// </summary>
 	public static readonly Error ResponseTooLarge = new("Refresh.ResponseTooLarge", "An answer is larger than the limit allows.");
+
+	/// <summary>
+	/// A City sector document is a PDF that cannot be read as text.
+	/// </summary>
+	public static readonly Error CitySectorUnreadable = new("Refresh.CitySectorUnreadable", "A City sector document cannot be read.");
+
+	/// <summary>
+	/// A City sector document lists far fewer streets than the published sector, which is more likely a misread document than a City
+	/// that removed a fifth of a sector.
+	/// </summary>
+	public static readonly Error CitySectorStreetsDropped = new("Refresh.CitySectorStreetsDropped", "A City sector document lists far fewer streets than the published sector.");
 	#endregion
 
 	#region Public Methods

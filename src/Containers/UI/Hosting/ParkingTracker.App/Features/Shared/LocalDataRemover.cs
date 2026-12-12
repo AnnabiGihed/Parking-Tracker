@@ -11,7 +11,8 @@ namespace ParkingTracker.App.Features.Shared;
 /// Date        : 12-2026
 /// Purpose     : Deletes the driver's data that the phone still holds after the server confirmed the move (ADR-0043 section 6): the device
 ///              database with its journal files, its key in the secure storage, the card of the earlier versions in the secure storage and the
-///              old keys in the preferences, and the web storage of the first version (its <c>localStorage</c> held the card, the
+///              old keys in the preferences (the card, car and timer, and the appearance, navigation app and map layers that the move sent to the server), the copy of the client configuration that the earlier release cached in the preferences
+///              (<c>pt.clientConfig</c>; the cache is gone, so the key would sit there for good), and the web storage of the first version (its <c>localStorage</c> held the card, the
 ///              car and the timer). The web storage goes through <c>Android.Webkit.WebStorage.Instance.DeleteAllData()</c>, the documented way to clear
 ///              the JavaScript storage of the app's web views on the main thread; the files of the web view are not deleted by hand, because the
 ///              app's own web view lives in the same folder. The deletion is idempotent. It does not touch the language, the alerts switch, the
@@ -21,6 +22,14 @@ namespace ParkingTracker.App.Features.Shared;
 /// </summary>
 public sealed partial class LocalDataRemover : ILocalDataRemover
 {
+	#region Constants
+	/// <summary>
+	/// The key under which the earlier release cached the client configuration in the preferences. The cache class was removed with
+	/// ADR-0043 step 6, so nothing writes or reads the key any more and only this deletion can clear it.
+	/// </summary>
+	private const string RemovedClientConfigCacheKey = "pt.clientConfig";
+	#endregion
+
 	#region Static Instances
 	/// <summary>
 	/// The suffixes of the journal files that SQLite keeps next to the database.
@@ -35,6 +44,10 @@ public sealed partial class LocalDataRemover : ILocalDataRemover
 		SettingsJson.CardKey,
 		SettingsJson.CarKey,
 		SettingsJson.TimerKey,
+		SettingsJson.AppearanceKey,
+		SettingsJson.NavigationAppKey,
+		SettingsJson.LayersKey,
+		RemovedClientConfigCacheKey,
 	];
 	#endregion
 

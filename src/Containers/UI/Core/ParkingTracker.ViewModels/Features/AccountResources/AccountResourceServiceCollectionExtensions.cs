@@ -75,7 +75,9 @@ public static class AccountResourceServiceCollectionExtensions
 			provider.GetRequiredService<IPlacesClient>(),
 			provider.GetRequiredService<IParkingSessionClient>(),
 			provider.GetRequiredService<IKeyValueStorage>(),
+			provider.GetRequiredService<IPreferencesClient>(),
 			provider.GetRequiredService<ILocalDataRemover>(),
+			provider.GetRequiredService<DeviceDataResetNotice>(),
 			provider.GetRequiredService<ILogger<AccountMove>>()));
 		return services;
 	}

@@ -56,7 +56,8 @@ We migrate the Android app to a .NET 10 MAUI Blazor Hybrid app built on Pivot.Fr
   hours and Belgian holidays, parking detection, card-text parsing and every live-data client move to C#.
   Leaflet rendering stays in JavaScript behind one interop module (`wwwroot/js/map.js`).
 - **Reference data.** `city-sectors.js`, `sectors.js` and `municipalities.js` become JSON files embedded in
-  `ParkingTracker.Infrastructure`. `tools/build_city_sectors.py` writes the City JSON and `tools/verify_sectors.py`
+  `ParkingTracker.Infrastructure`. `tools/build_city_sectors.py` (deleted by ADR-0043 step 11; the
+  `refresh:city-sectors` job replaced it) writes the City JSON and `tools/verify_sectors.py`
   reads the tolerance JSON; the Python tools stay the source of truth.
 - **Behaviour parity is tested.** Before the old engine is deleted, recorded live responses and the answers of the
   current `live.js` are stored as fixtures; the C# engine must give the same answers on them.

@@ -17,7 +17,8 @@ On 2026-12-07 the owner set two rules that contradict accepted decisions:
 - **R1.** The phone holds no data and no database; every value comes from the API.
 - **R13.** No data in files of the solution or as raw data in the code, except seeding.
 
-Today the phone keeps an encrypted SQLite database through sqlite-net-pcl (ADR-0026, `ParkingTracker.Persistence.Device`)
+Today the phone keeps an encrypted SQLite database through sqlite-net-pcl (ADR-0026,
+`ParkingTracker.Persistence.Device`)
 with the resident card, the saved places and favourites, the parking session with its timer, the vehicle, the device
 owner binding and the sync state. The card, places and vehicle are copied to the server as one encrypted profile
 document (ADR-0032); the parked car and the timer never leave the phone. Reference data (`city-sectors.json`,
@@ -239,7 +240,7 @@ is off. The owner merges only after the shadow check of 2026-12-18 passes.
 - More endpoints, tables, cipher purposes and erasure paths to test and back up.
 - Old apps' edits of the card and places are refused visibly (`409`, "Not saved") after the split, until they
   update; the dated minimum gives them 7 days.
-- Rebuilding the City sectors in C# duplicates `tools/build_city_sectors.py` until the Python tool is retired.
+- The Python builder `tools/build_city_sectors.py` is deleted; the C# job is the only way the City sectors are rebuilt.
 - No upstream fallback is active while `Api` is set: a VPS outage is CAN'T VERIFY everywhere. Setting
   `dataSourceMode` back is the kill switch, until follow-up A removes the code.
 - The old data stays on a phone that is bound to another account, or whose move keeps failing, until the user acts.
@@ -289,13 +290,16 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
   deliberately has neither. Moving the work to the jobs host would give it the key and those rights.
 - The vehicle stays in `account_profiles` until ADR-0042 gives it a resource: the split moves only the card and the
   places, and the 30-day clean-up reduces the kept payload to the vehicle (home, work place, favourites and card are
-  dropped, the vehicle is re-encrypted under the same revision), so the vehicle is never lost. A profile without a vehicle
+  dropped, the vehicle is re-encrypted under the same revision), so the vehicle is never lost. A profile without a
+  vehicle
   ends with an empty payload. `/me/vehicle` reads and writes the vehicle in that payload meanwhile, because `PUT
   /me/profile` is refused for a split profile; a delete keeps the moment of the clear (`Cleared.Vehicle`) through the
   reduction.
-- A deleted card and a cleared parking session stay as tombstone rows (empty payload, revision raised), so revisions never
+- A deleted card and a cleared parking session stay as tombstone rows (empty payload, revision raised), so revisions
+  never
   restart. The `ETag` of the composed `GET /me/profile` is a hash of the three revisions, not their sum.
-- The split leaves a profile unsplit when its key is not configured (it is retried), and marks it moved without rows only
+- The split leaves a profile unsplit when its key is not configured (it is retried), and marks it moved without rows
+  only
   when the payload is damaged for good. A maintenance pass runs on one instance at a time (an advisory lock) and skips
   a profile that failed today (`MaintenanceFailedOn`).
 - The parking session clean-up measures the age from the day of the last write, because the park time is encrypted.
@@ -305,32 +309,114 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 
 ### Delivery notes (steps 5 and 6, phone side)
 
-- Step 5 is complete: `IReferenceData.GetReferenceDataAsync`, `ApiReferenceData` (named client, `ETag`, `304`, revalidation
+- Step 5 is complete: `IReferenceData.GetReferenceDataAsync`, `ApiReferenceData` (named client, `ETag`, `304`,
+  revalidation
   after one hour, the copy in memory is kept when a revalidation fails) and no embedded JSON in the phone projects. The
   shadow tool serves the same port from `GetReferenceDataQuery`; the parity and API tests read the seed files of the
   Entity Framework project through a test double.
-- Step 6 is built behind `accountResources`: `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` replace the device
+- Step 6 is built behind `accountResources`: `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` replace the
+  device
   stores as the ports and delegate to them while the flag is off. The device stores stay as readers of the old data
   (follow-up A removes them). The move is `AccountMove`, started by `ProfileSyncService` instead of the profile rounds
   when the flag is on; the deletion is the separate step `ILocalDataRemover` (implemented in the host).
-- The client-config cache is removed (`IClientConfigCache` and its preferences implementation). Without it an offline cold
+- The client-config cache is removed (`IClientConfigCache` and its preferences implementation). Without it an offline
+  cold
   start would read the default (`accountResources` false) and fall back to the device stores that the move has emptied,
   so `AccountResourcesSwitch` keeps the stores on the server when the marker `pt.accountMove` exists.
 - "Server unavailable" is told apart from "No connection": `AccountFailures` maps the failure of a call to the texts
   `ServerNotSaved`, `ServerNotLoaded`, `NoConnectionNotSaved` and `NotLoaded` (English, French and Dutch).
-- When the network returns, the host (`PlatformRelay`) asks `CarViewModel.HandleNetworkReturnedAsync`: it writes the pending
+- When the network returns, the host (`PlatformRelay`) asks `CarViewModel.HandleNetworkReturnedAsync`: it writes the
+  pending
   change of the parked car, reads the car again, checks the parked place again and, when the headline changed, sends a
   notification. The same check rebuilds the headline of a session restored from the server.
-- Known limit of the pending write: it is held in memory only, because rule R13 allows no driver data on the phone. A car
+- Known limit of the pending write: it is held in memory only, because rule R13 allows no driver data on the phone. A
+  car
   parked while the phone is offline is lost if the app is killed before the network returns; the next start shows what
   the server holds.
-- The parking session sends `Decision` as `null` (accepted): the server keeps decision codes, the phone keeps the headline
+- The parking session sends `Decision` as `null` (accepted): the server keeps decision codes, the phone keeps the
+  headline
   in memory and rebuilds it by checking the place again.
 - The move deletes on the server a section that the phone cleared on purpose (a cleared marker not older than the last
   change of the section). `LocalDataRemover` also clears the web storage of the first version through
   `Android.Webkit.WebStorage.Instance.DeleteAllData()` on the main thread.
-- For the emulator test the hook `ptTest.seedReferenceData` fills the memory copy from `test/fixtures/reference-data/reference-data.json`,
+- For the emulator test the hook `ptTest.seedReferenceData` fills the memory copy from
+  `test/fixtures/reference-data/reference-data.json`,
   which `ReferenceDataFixtureTests` keeps equal to the answer of the API.
+
+### Delivery notes (steps 7 to 12)
+
+- **Step 7, dated minimum and `Api`.** `appsettings.Production.json` sets `DataSourceMode` and `OwnerDataSourceMode`
+  to `Api`,
+  `MinimumAppVersion` to `1.0.203` (latest `1.0.202` plus one), `LatestAppVersion` to `1.0.203` (the release of this
+  merge, so
+  the start-up check `minimum <= latest` holds) and `MinimumAppVersionEffectiveOn` to `2026-12-25` (the earliest merge,
+  2026-12-18,
+  plus 7 days). Until that day `GET /client-config` answers `PreviousMinimumAppVersion` (`1.0.0`), so the minimum is not
+  raised at
+  deploy. The previous minimum is a third setting that the decision did not name: without it the server would have
+  nothing to answer
+  before the date. The validator refuses a previous minimum above the minimum and a date without a minimum above the
+  previous one.
+  If the merge slips, move the date to merge plus 7 days in the same pull request and check that release `1.0.203`
+  exists before
+  the date. The owner no longer switches `OwnerDataSourceMode` to `ApiWithUpstreamFallback` on 2026-12-18: this release
+  ships `Api`
+  for everyone, and the merge waits for the shadow check of that day.
+- **Step 8, deletion only.** `LocalDataRemover` already deleted the database, its journals, `pt.dbKey`, the card, car
+  and timer keys
+  and the web storage of the first version (step 6); it now also removes `pt.clientConfig`, the cache of the removed
+  class
+  `PreferencesClientConfigCache`. The migration markers stay on purpose (a migration must not run again on a moved
+  phone), and so do
+  `pt.appearance`, `pt.layers` and `pt.navigationApp`: the move sends them first (field by field, only where the server
+  holds no value,
+  then read back), they are deleted with the rest, and once `accountResources` is on the API settings store answers the
+  default for a
+  value the server does not hold and never reads the phone's copy (rule R13). The code removal is follow-up A.
+- **Step 9, already covered.** The 30-day clean-up of the kept profile payload is the daily
+  `AccountMaintenanceService` pass of steps
+  3 and 4 (`CleanUpAccountResourcesCommandHandler`, with its tests); nothing more is built for this step. The guarded
+  drop of
+  `account_profiles` is follow-up B.
+- **Step 10, `Api` for everyone.** The configuration of step 7 is the whole change on the server; the dormant fallback
+  code is not
+  touched. The unit tests of the routing (`DataSourceRoutingTests`) and of the client (`ParkingDataApiClientTests`)
+  already prove
+  that in `Api` mode a failure, `429`, `5xx` and a stale answer are CAN'T VERIFY and never reach upstream. The emulator
+  scenarios
+  of this step run on the owner's PC before the merge.
+- **Step 11, the City sector builder.** `refresh:city-sectors` is a recurring job of the region
+  (`RefreshJob.CitySectors`, daily at
+  04:30, Europe/Brussels) that publishes the `CitySectors` source through the usual run and publication transaction. The
+  sector list,
+  the address of each document and everything a document does not hold (names, municipality, area, tolerances) come from
+  the
+  published sectors, never from code. A sector whose document has the SHA-256 the sector already holds is passed on
+  untouched, so an
+  unchanged City changes nothing and the parser cannot alter a sector whose document did not change; a changed document
+  is read
+  (`CityPdfText`), parsed (`CityStreetTable`, `CitySideRule`, the port of the deleted `build_city_sectors.py`) and
+  checked with the guard of the
+  publication against the street count of the published sector (a drop of more than 20 %, no street, or a document that
+  cannot be
+  read fails the source and keeps the published sectors, with no snapshot for admin approval; the check is on streets
+  because the guard of the publication counts the
+  ten sectors, not their streets, and a rejected snapshot for approval is not built for it). The jobs image is chiseled
+  and has no
+  `pdftotext`, so the text is read by PdfPig (Apache-2.0, managed), which gives the text with its layout rebuilt from
+  the positions
+  of the words. On the ten recorded documents the parser gives the seeded street rows with three differences, each on a
+  row that
+  asks to check the signs or that is not a street (the Python builder read the title of the Bois de la Cambre document
+  as a street,
+  split the condition in words of Chaussée de Vilvorde in Laeken over the two sides, and dropped the slash of "au / tot"
+  on Square
+  de Meeûs). `tools/build_city_sectors.py` is deleted; `tools/verify_sectors.py` stays, because it checks the hand-kept
+  `tolerance-sectors.json` against the City documents. Municipalities
+  and tolerances still change by a seed version.
+- **Step 12, shadow points.** `shadow-points.json` moved to `Persistence.EntityFrameworkCore/Seeding/` and is read
+  through the same
+  door as the other seeds (`SeedFile.OpenRead`); the shadow tool no longer embeds a file of its own.
 
 ## Owner's answers (2026-12-11)
 

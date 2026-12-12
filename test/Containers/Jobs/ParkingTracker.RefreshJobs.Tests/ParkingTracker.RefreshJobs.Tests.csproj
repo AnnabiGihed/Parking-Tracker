@@ -31,4 +31,9 @@
     <None Include="..\..\..\..\deploy\sql\grants.sql" Link="grants.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The ten City of Brussels sector documents as the site served them on 2026-12-12 (the SHA-256 of each is the one of the seed file), for the parser tests of ADR-0043 step 11. -->
+    <None Include="..\..\..\fixtures\city-sectors\*.pdf" Link="Fixtures\CitySectors\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

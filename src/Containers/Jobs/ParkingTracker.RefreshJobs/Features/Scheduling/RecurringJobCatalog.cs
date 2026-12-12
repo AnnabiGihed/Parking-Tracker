@@ -3,6 +3,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
+using ParkingTracker.RefreshJobs.Features.CitySectors;
 using ParkingTracker.RefreshJobs.Features.Refresh;
 
 namespace ParkingTracker.RefreshJobs.Features.Scheduling;
@@ -10,7 +11,7 @@ namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the two jobs of the region, the daily job of each
+/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the three jobs of the region (the daily one, the roadworks and the City sectors), the daily job of each
 ///              of the 19 municipalities and the City documents check of the City of Brussels; any other pair maps to nothing.
 /// </summary>
 public static class RecurringJobCatalog
@@ -31,6 +32,14 @@ public static class RecurringJobCatalog
 		RoadworksRefreshJob.RecurringJobId,
 		(manager, cron, options) => manager.AddOrUpdate<RoadworksRefreshJob>(RoadworksRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options),
 		(client, delay) => client.Schedule<RoadworksRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
+
+	/// <summary>
+	/// The daily rebuild of the City sectors of the region.
+	/// </summary>
+	private static readonly RecurringJobRegistration CitySectors = new(
+		CitySectorsRefreshJob.RecurringJobId,
+		(manager, cron, options) => manager.AddOrUpdate<CitySectorsRefreshJob>(CitySectorsRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options),
+		(client, delay) => client.Schedule<CitySectorsRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
 
 	/// <summary>
 	/// The check of the City documents of the City of Brussels.
@@ -56,6 +65,7 @@ public static class RecurringJobCatalog
 			{
 				RefreshJob.Daily => Region,
 				RefreshJob.Roadworks => Roadworks,
+				RefreshJob.CitySectors => CitySectors,
 				_ => null,
 			};
 		}

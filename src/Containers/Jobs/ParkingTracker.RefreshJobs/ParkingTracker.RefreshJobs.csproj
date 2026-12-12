@@ -17,6 +17,8 @@
     <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="Hangfire.NetCore" />
     <PackageReference Include="Hangfire.PostgreSql" />
+    <!-- Reads the City sector PDFs for the city sector builder (ADR-0043 step 11). -->
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
 
 </Project>

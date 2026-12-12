@@ -55,6 +55,11 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
+  <ItemGroup Label="City sector builder (ADR-0043 step 11)">
+    <!-- Reads the text of the City of Brussels PDFs in managed code, Apache-2.0: the jobs image is chiseled and has no pdftotext. -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+
   <ItemGroup Label="Service defaults and local composition (Aspire, development only)">
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />

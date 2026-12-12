@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.AccountResources;
+using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
@@ -76,6 +77,16 @@ public sealed class AccountMoveTests
 	/// The preferences.
 	/// </summary>
 	private readonly IKeyValueStorage preferences = Substitute.For<IKeyValueStorage>();
+
+	/// <summary>
+	/// Tells the stores to forget what they hold.
+	/// </summary>
+	private readonly DeviceDataResetNotice resetNotice = new();
+
+	/// <summary>
+	/// The preferences of the account on the server.
+	/// </summary>
+	private readonly IPreferencesClient accountPreferences = Substitute.For<IPreferencesClient>();
 
 	/// <summary>
 	/// The remover of the local copy.
@@ -217,6 +228,76 @@ public sealed class AccountMoveTests
 
 		state.Should().Be(ProfileSyncState.Synced);
 		await places.DidNotReceiveWithAnyArgs().GetAsync(null);
+	}
+
+	/// <summary>
+	/// Verifies that the appearance, the navigation app and the layers kept on the phone are sent, read back, and only then deleted, even when
+	/// the key of the database is lost.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task RunAsync_LocalPreferences_ShouldUploadThemReadThemBackAndDelete()
+	{
+		var move = Create(null);
+		var raised = 0;
+		resetNotice.StaleRowsRemoved += (_, _) => raised++;
+		local.ReadAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<ProfileSnapshot>(DeviceDataErrors.KeyLost));
+		stored[SettingsJson.AppearanceKey] = "dark";
+		stored[SettingsJson.NavigationAppKey] = "gmaps";
+		stored[SettingsJson.LayersKey] = "{\"streets\":false,\"spaces\":true,\"works\":true,\"carparks\":true,\"chargers\":true}";
+		accountPreferences.GetAsync(Arg.Any<CancellationToken>()).Returns(
+			Result.Success(new PreferencesDocument("fr")),
+			Result.Success(new PreferencesDocument("fr", "Dark", "GoogleMaps", new MapLayersDocument(false, true, true, true, true))));
+		accountPreferences.SaveAsync(Arg.Any<PreferencesDocument>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		remover.RemoveAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+		var state = await move.RunAsync(Owner);
+
+		state.Should().Be(ProfileSyncState.Synced);
+		await accountPreferences.Received(1).SaveAsync(
+			Arg.Is<PreferencesDocument>(document => document.Appearance == "Dark" && document.NavigationApp == "GoogleMaps" && document.MapLayers == new MapLayersDocument(false, true, true, true, true)),
+			Arg.Any<CancellationToken>());
+		await remover.Received(1).RemoveAsync(Arg.Any<CancellationToken>());
+		raised.Should().Be(1, "the settings store must read the moved preferences again");
+	}
+
+	/// <summary>
+	/// Verifies that a field the server already holds is not overwritten by the phone, and that nothing is sent when the server holds all of them.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task RunAsync_ServerAlreadyHoldsThePreferences_ShouldSendNothing()
+	{
+		var move = Create(null);
+		local.ReadAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<ProfileSnapshot>(DeviceDataErrors.KeyLost));
+		stored[SettingsJson.AppearanceKey] = "dark";
+		stored[SettingsJson.NavigationAppKey] = "gmaps";
+		accountPreferences.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new PreferencesDocument(null, "Light", "Waze")));
+		remover.RemoveAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+		var state = await move.RunAsync(Owner);
+
+		state.Should().Be(ProfileSyncState.Synced);
+		await accountPreferences.DidNotReceiveWithAnyArgs().SaveAsync(null!);
+	}
+
+	/// <summary>
+	/// Verifies that a preference that cannot be sent keeps the local copy: the move waits and deletes nothing.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task RunAsync_PreferencesCannotBeSent_ShouldWaitAndDeleteNothing()
+	{
+		var move = Create(null);
+		stored[SettingsJson.AppearanceKey] = "dark";
+		accountPreferences.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new PreferencesDocument(null)));
+		accountPreferences.SaveAsync(Arg.Any<PreferencesDocument>(), Arg.Any<CancellationToken>()).Returns(Result.Failure(AccountErrors.Network()));
+
+		var state = await move.RunAsync(Owner);
+
+		state.Should().Be(ProfileSyncState.Offline);
+		await remover.DidNotReceiveWithAnyArgs().RemoveAsync();
+		stored.Should().NotContainKey(AccountMove.MarkerKey);
 	}
 
 	/// <summary>
@@ -385,7 +466,7 @@ public sealed class AccountMoveTests
 			stored[call.ArgAt<string>(0)] = call.ArgAt<string>(1);
 			return Task.CompletedTask;
 		});
-		return new AccountMove(local, settings, cards, vehicles, places, sessions, preferences, remover, NullLogger<AccountMove>.Instance);
+		return new AccountMove(local, settings, cards, vehicles, places, sessions, preferences, accountPreferences, remover, resetNotice, NullLogger<AccountMove>.Instance);
 	}
 
 	/// <summary>

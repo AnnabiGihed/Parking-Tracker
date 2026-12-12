@@ -62,7 +62,7 @@ public static class ShadowHostExtensions
 		_ = services.AddUpstreamSourceClients();
 		_ = services.AddScoped<IReferenceData, PublishedReferenceData>();
 		_ = services.AddHttpClient();
-		_ = services.AddSingleton(ShadowPointCatalog.LoadEmbedded());
+		_ = services.AddSingleton(ShadowPointCatalog.LoadSeed());
 		_ = services.AddSingleton<IShadowRunner, ShadowRunner>();
 		_ = services.AddSingleton<IShadowPing, ShadowDeadManPing>();
 		_ = services.AddHostedService<ShadowScheduler>();

@@ -1549,7 +1549,7 @@
           "Client configuration"
         ],
         "summary": "Get the configuration of the phone",
-        "description": "Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version, the maximum age in seconds of each source and accountResources, which is true because this server holds the card, places, parking session and preferences of the account (ADR-0043). The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version in force today (a dated minimum applies from its day, ADR-0043), the maximum age in seconds of each source and accountResources, which is true because this server holds the card, places, parking session and preferences of the account (ADR-0043). The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getClientConfig",
         "responses": {
           "200": {
@@ -7480,7 +7480,8 @@
         "enum": [
           1,
           2,
-          3
+          3,
+          4
         ],
         "type": "integer",
         "format": "int32"

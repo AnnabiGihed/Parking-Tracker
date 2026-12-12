@@ -46,7 +46,8 @@ public sealed class CoverageAreaTests
 		var ixelles = Municipality("ixelles");
 		var bruxelles = Municipality(CoverageArea.CityOfBrusselsCode);
 
-		region.Jobs.Should().Equal(RefreshJob.Daily, RefreshJob.Roadworks);
+		region.Jobs.Should().Equal(RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors);
+		region.RequiredSourcesOf(RefreshJob.CitySectors).Value.Should().Equal(SourceKind.CitySectors);
 		region.RequiredSourcesOf(RefreshJob.Daily).Value.Should().Equal(SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles);
 		region.RequiredSourcesOf(RefreshJob.Roadworks).Value.Should().Equal(SourceKind.Works);
 		ixelles.Jobs.Should().Equal(RefreshJob.Daily);

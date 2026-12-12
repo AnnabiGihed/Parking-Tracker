@@ -214,6 +214,29 @@ public sealed class ApiStoresTests
 	}
 
 	/// <summary>
+	/// Verifies that once the server holds the data, a preference the server has no value for (or cannot be loaded) answers its default and never
+	/// the value the phone kept (rule R13).
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Settings_FlagOnWithoutServerValues_ShouldAnswerTheDefaultsAndNeverReadTheDevice()
+	{
+		configuration.Current.Returns(ClientConfigSnapshot.Default with { AccountResources = true });
+		var legacy = Substitute.For<ISettingsStore>();
+		var preferences = Substitute.For<IPreferencesClient>();
+		preferences.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<PreferencesDocument>(AccountErrors.Network()));
+		using var store = CreateSettings(legacy, Substitute.For<ICardClient>(), preferences);
+
+		(await store.GetAppearanceAsync()).Should().Be(AppearanceMode.FollowPhone);
+		(await store.GetNavigationAppAsync()).Should().Be(ParkingTracker.Domain.Features.Navigation.ValueObjects.NavigationApp.Waze);
+		(await store.GetLayersAsync()).Should().Be(new ParkingTracker.Domain.Features.MapLayers.ValueObjects.LayerSettings());
+
+		await legacy.DidNotReceive().GetAppearanceAsync();
+		await legacy.DidNotReceive().GetNavigationAppAsync();
+		await legacy.DidNotReceive().GetLayersAsync();
+	}
+
+	/// <summary>
 	/// Verifies that the card is checked by the municipality of the reference data before it is sent: an unknown municipality is refused.
 	/// </summary>
 	/// <returns>A task that completes when the check is done.</returns>

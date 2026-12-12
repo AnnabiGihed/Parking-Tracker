@@ -256,8 +256,13 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task<LayerSettings> GetLayersAsync()
 	{
+		if (!await configuration.IsOnAsync().ConfigureAwait(false))
+		{
+			return await legacy.GetLayersAsync().ConfigureAwait(false);
+		}
+
 		var layers = (await ReadPreferencesAsync().ConfigureAwait(false))?.MapLayers;
-		return layers is null ? await legacy.GetLayersAsync().ConfigureAwait(false) : new LayerSettings(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers);
+		return layers is null ? new LayerSettings() : new LayerSettings(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers);
 	}
 
 	/// <inheritdoc />
@@ -288,10 +293,15 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task<AppearanceMode> GetAppearanceAsync()
 	{
+		if (!await configuration.IsOnAsync().ConfigureAwait(false))
+		{
+			return await legacy.GetAppearanceAsync().ConfigureAwait(false);
+		}
+
 		var stored = (await ReadPreferencesAsync().ConfigureAwait(false))?.Appearance;
 		return stored is not null && Enum.TryParse<AppearanceMode>(stored, ignoreCase: false, out var mode) && Enum.IsDefined(mode)
 			? mode
-			: await legacy.GetAppearanceAsync().ConfigureAwait(false);
+			: AppearanceMode.FollowPhone;
 	}
 
 	/// <inheritdoc />
@@ -309,10 +319,15 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task<NavigationApp> GetNavigationAppAsync()
 	{
+		if (!await configuration.IsOnAsync().ConfigureAwait(false))
+		{
+			return await legacy.GetNavigationAppAsync().ConfigureAwait(false);
+		}
+
 		var stored = (await ReadPreferencesAsync().ConfigureAwait(false))?.NavigationApp;
 		return stored is not null && Enum.TryParse<NavigationApp>(stored, ignoreCase: false, out var app) && Enum.IsDefined(app)
 			? app
-			: await legacy.GetNavigationAppAsync().ConfigureAwait(false);
+			: NavigationApp.Waze;
 	}
 
 	/// <inheritdoc />
@@ -359,8 +374,8 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	}
 
 	/// <summary>
-	/// Reads the preferences of the account: from memory, or from the server. A value that cannot be loaded gives <see langword="null"/>, so that
-	/// the value kept on the phone by the previous release answers, as it does while the flag is off.
+	/// Reads the preferences of the account: from memory, or from the server. A value that cannot be loaded gives <see langword="null"/>, and the
+	/// caller answers the default: once the server holds the data, nothing of it is read from the phone (rule R13).
 	/// </summary>
 	/// <returns>A task with the preferences, or <see langword="null"/>.</returns>
 	private async Task<PreferencesDocument?> ReadPreferencesAsync()

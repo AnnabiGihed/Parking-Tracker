@@ -45,7 +45,7 @@ public sealed class RecurringJobSyncTests
 
 	#region Synchronization Tests
 	/// <summary>
-	/// Verifies that the host registers exactly the 24 recurring jobs in Brussels time with the cron of the area schedules.
+	/// Verifies that the host registers exactly the 25 recurring jobs in Brussels time with the cron of the area schedules.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -55,7 +55,7 @@ public sealed class RecurringJobSyncTests
 
 		await harness.StartAsync();
 
-		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
 		(await FieldAsync(harness, "check:city-documents", "Cron")).Should().Be("20 */6 * * *");
 		(await FieldAsync(harness, "refresh:bruxelles", "Cron")).Should().Be("45 2 * * *");
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("30 2 * * *");
@@ -85,7 +85,7 @@ public sealed class RecurringJobSyncTests
 
 		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
-		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
 	}
 
 	/// <summary>
@@ -103,7 +103,7 @@ public sealed class RecurringJobSyncTests
 		var act = () => harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
 		_ = await act.Should().NotThrowAsync();
-		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("15 3 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
 	}
@@ -141,7 +141,7 @@ public sealed class RecurringJobSyncTests
 		await harness.StartAsync();
 
 		(await Registered(harness)).Where(id => id.Contains("document", StringComparison.Ordinal)).Should().Equal("check:city-documents");
-		(await Registered(harness)).Should().HaveCount(24);
+		(await Registered(harness)).Should().HaveCount(25);
 	}
 	#endregion
 

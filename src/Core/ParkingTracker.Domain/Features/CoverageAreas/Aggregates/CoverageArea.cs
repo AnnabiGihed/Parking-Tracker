@@ -44,10 +44,11 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	private static readonly SourceKind[] RegionDailySources = [SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles];
 
 	/// <summary>
-	/// The reference data the region publishes outside any refresh job: seeded once, then changed by a reviewed seed version or a
-	/// job of its own (ADR-0043). No daily run requires them, so a run never waits for them and the freshness reports skip them.
+	/// The reference data the region publishes outside any refresh job: seeded once, then changed by a reviewed seed version
+	/// (ADR-0043). No run requires them, so a run never waits for them and the freshness reports skip them. The City sectors are not
+	/// here: <see cref="RefreshJob.CitySectors"/> rebuilds them.
 	/// </summary>
-	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.CitySectors, SourceKind.ToleranceSectors];
+	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.ToleranceSectors];
 	#endregion
 
 	#region Fields
@@ -84,11 +85,11 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	public IReadOnlyDictionary<RefreshJob, RefreshSchedule> Schedules => schedules.AsReadOnly();
 
 	/// <summary>
-	/// Gets the refresh jobs of the area: daily for every area, roadworks for the region, the City documents for Bruxelles.
+	/// Gets the refresh jobs of the area: daily for every area, roadworks and the City sectors for the region, the City documents for Bruxelles.
 	/// </summary>
 	public IReadOnlyList<RefreshJob> Jobs => Kind switch
 	{
-		AreaKind.Region => [RefreshJob.Daily, RefreshJob.Roadworks],
+		AreaKind.Region => [RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors],
 		_ when string.Equals(Code.Value, CityOfBrusselsCode, StringComparison.Ordinal) => [RefreshJob.Daily, RefreshJob.CityDocuments],
 		_ => [RefreshJob.Daily],
 	};
@@ -376,6 +377,7 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 		{
 			RefreshJob.Roadworks => [SourceKind.Works],
 			RefreshJob.CityDocuments => [SourceKind.CityDocuments],
+			RefreshJob.CitySectors => [SourceKind.CitySectors],
 			_ => Kind == AreaKind.Region ? RegionDailySources : MunicipalityDailySources,
 		};
 	}

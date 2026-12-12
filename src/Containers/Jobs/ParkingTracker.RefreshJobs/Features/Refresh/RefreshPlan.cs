@@ -11,12 +11,12 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : What one refresh job does: the area, the job of the area, the sources in the order they are downloaded, and the key
-///              of its dead-man check. The region has two plans, the daily one and the roadworks one; a municipality has its daily plan and, for the City of Brussels, the check of its City documents.
+///              of its dead-man check. The region has three plans, the daily one, the roadworks one and the City sectors one; a municipality has its daily plan and, for the City of Brussels, the check of its City documents.
 /// </summary>
 /// <param name="AreaCode">The code of the area.</param>
 /// <param name="Job">The refresh job of the area.</param>
 /// <param name="Sources">The sources, in download order.</param>
-/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c>, <c>Roadworks</c>, <c>CityDocuments</c> or the area code of a municipality.</param>
+/// <param name="DeadManKey">The key of the dead-man check, <c>Region</c>, <c>Roadworks</c>, <c>CitySectors</c>, <c>CityDocuments</c> or the area code of a municipality.</param>
 public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<SourceKind> Sources, string DeadManKey)
 {
 	#region Static Instances
@@ -34,6 +34,11 @@ public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<
 	/// The hourly refresh of the roadworks and traffic events of the region.
 	/// </summary>
 	public static readonly RefreshPlan Roadworks = new(RegionArea.RegionValue, RefreshJob.Roadworks, [SourceKind.Works], "Roadworks");
+
+	/// <summary>
+	/// The daily rebuild of the City of Brussels sectors from their documents (ADR-0043); it has no dead-man check of its own.
+	/// </summary>
+	public static readonly RefreshPlan CitySectors = new(RegionArea.RegionValue, RefreshJob.CitySectors, [SourceKind.CitySectors], nameof(RefreshJob.CitySectors));
 	#endregion
 
 	#region Factory Methods

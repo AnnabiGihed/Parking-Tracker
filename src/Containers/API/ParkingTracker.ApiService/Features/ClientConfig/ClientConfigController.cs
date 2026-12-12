@@ -36,6 +36,11 @@ public sealed class ClientConfigController : ApiController
 	/// The shared allow-list check.
 	/// </summary>
 	private readonly AdminAllowListCheck allowListCheck;
+
+	/// <summary>
+	/// The clock that decides whether a dated minimum version applies.
+	/// </summary>
+	private readonly TimeProvider clock;
 	#endregion
 
 	#region Constructors
@@ -45,14 +50,17 @@ public sealed class ClientConfigController : ApiController
 	/// <param name="sender">Sends the queries to their handlers.</param>
 	/// <param name="options">The client settings.</param>
 	/// <param name="allowListCheck">The shared allow-list check.</param>
+	/// <param name="clock">The clock that decides whether a dated minimum version applies.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, AdminAllowListCheck allowListCheck)
+	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, AdminAllowListCheck allowListCheck, TimeProvider clock)
 		: base(sender)
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		ArgumentNullException.ThrowIfNull(allowListCheck);
+		ArgumentNullException.ThrowIfNull(clock);
 		this.options = options.Value;
 		this.allowListCheck = allowListCheck;
+		this.clock = clock;
 	}
 	#endregion
 
@@ -65,7 +73,7 @@ public sealed class ClientConfigController : ApiController
 	[HttpGet]
 	[EndpointName("getClientConfig")]
 	[EndpointSummary("Get the configuration of the phone")]
-	[EndpointDescription("Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version, the maximum age in seconds of each source and accountResources, which is true because this server holds the card, places, parking session and preferences of the account (ADR-0043). The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns the data source mode (Upstream, ApiWithUpstreamFallback or Api), the minimum app version in force today (a dated minimum applies from its day, ADR-0043), the maximum age in seconds of each source and accountResources, which is true because this server holds the card, places, parking session and preferences of the account (ADR-0043). The mode depends on the account; the answer says nothing about why. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<ClientConfigResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
@@ -75,7 +83,7 @@ public sealed class ClientConfigController : ApiController
 		var maximumAges = FreshnessPolicy.Default.MaximumAges.ToDictionary(pair => pair.Key.ToString(), pair => (int)pair.Value.TotalSeconds, StringComparer.Ordinal);
 		Response.Headers.CacheControl = "private, no-cache";
 		Response.Headers.Vary = "Authorization";
-		return Ok(new ClientConfigResponse(owner ? options.OwnerDataSourceMode : options.DataSourceMode, options.MinimumAppVersion, maximumAges, AccountResources: true));
+		return Ok(new ClientConfigResponse(owner ? options.OwnerDataSourceMode : options.DataSourceMode, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true));
 	}
 	#endregion
 }

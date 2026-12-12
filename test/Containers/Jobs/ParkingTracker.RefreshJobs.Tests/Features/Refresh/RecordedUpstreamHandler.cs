@@ -206,6 +206,32 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	}
 
 	/// <summary>
+	/// Records the real City documents of the City sector builder: every document the check reads, the recorded PDF of that file.
+	/// </summary>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler WithRecordedCityPdfs()
+	{
+		foreach (var url in TodaysCityDocuments.Urls)
+		{
+			_ = DocumentBytes(FileOf(new Uri(url)), CitySectors.RecordedCityDocuments.Read(url));
+		}
+
+		return this;
+	}
+
+	/// <summary>
+	/// Records a successful answer with binary content for a City document.
+	/// </summary>
+	/// <param name="file">The file name of the document.</param>
+	/// <param name="content">The bytes of the document.</param>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler DocumentBytes(string file, byte[] content)
+	{
+		documents[file] = new Reply(HttpStatusCode.OK, string.Empty, TimeSpan.Zero, content);
+		return this;
+	}
+
+	/// <summary>
 	/// Records a successful answer for a City document.
 	/// </summary>
 	/// <param name="file">The file name of the document.</param>
@@ -293,7 +319,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	{
 		var file = FileOf(address);
 		var reply = documents.GetValueOrDefault(file, new Reply(HttpStatusCode.NotFound, string.Empty, TimeSpan.Zero));
-		var response = new HttpResponseMessage(reply.Status) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(reply.Body)) };
+		var response = new HttpResponseMessage(reply.Status) { Content = new ByteArrayContent(reply.Bytes ?? Encoding.UTF8.GetBytes(reply.Body)) };
 		response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
 		response.Headers.TryAddWithoutValidation("ETag", $"\"tag-{file}\"");
 		response.Content.Headers.TryAddWithoutValidation("Last-Modified", "Mon, 09 Feb 2026 10:31:20 GMT");
@@ -367,6 +393,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <param name="Status">The status.</param>
 	/// <param name="Body">The body.</param>
 	/// <param name="Delay">How long the service takes.</param>
-	private sealed record Reply(HttpStatusCode Status, string Body, TimeSpan Delay);
+	/// <param name="Bytes">The binary body, which replaces <paramref name="Body"/> when set, or <see langword="null"/>.</param>
+	private sealed record Reply(HttpStatusCode Status, string Body, TimeSpan Delay, byte[]? Bytes = null);
 	#endregion
 }

@@ -96,4 +96,72 @@ public sealed class ClientConfigOptionsValidatorTests
 		result.Failures.Should().ContainSingle().Which.Should().Contain("must not be above");
 	}
 	#endregion
+
+	#region Dated Minimum Tests
+	/// <summary>
+	/// Verifies that a dated minimum above the previous one is accepted, with the pair of the release of ADR-0043.
+	/// </summary>
+	[Fact]
+	public void Validate_DatedMinimumAbovePrevious_ShouldSucceed()
+	{
+		var options = new ClientConfigOptions
+		{
+			PreviousMinimumAppVersion = "1.0.0",
+			MinimumAppVersion = "1.0.203",
+			MinimumAppVersionEffectiveOn = new DateOnly(2026, 12, 25),
+			LatestAppVersion = "1.0.203",
+		};
+
+		new ClientConfigOptionsValidator().Validate(null, options).Succeeded.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a date without a version above the previous minimum is refused, because it would take effect on nothing.
+	/// </summary>
+	/// <param name="minimum">The minimum version.</param>
+	[Theory]
+	[InlineData("0.0.0")]
+	[InlineData("1.0.0")]
+	public void Validate_DateWithoutANewerVersion_ShouldFailNamingTheDate(string minimum)
+	{
+		var options = new ClientConfigOptions
+		{
+			PreviousMinimumAppVersion = "1.0.0",
+			MinimumAppVersion = minimum,
+			MinimumAppVersionEffectiveOn = new DateOnly(2026, 12, 25),
+			LatestAppVersion = "1.0.203",
+		};
+
+		var result = new ClientConfigOptionsValidator().Validate(null, options);
+
+		result.Failed.Should().BeTrue();
+		result.Failures.Should().Contain(failure => failure.Contains("ClientConfig:MinimumAppVersionEffectiveOn", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// Verifies that a previous minimum above the minimum is refused.
+	/// </summary>
+	[Fact]
+	public void Validate_PreviousAboveMinimum_ShouldFail()
+	{
+		var options = new ClientConfigOptions { PreviousMinimumAppVersion = "1.0.9", MinimumAppVersion = "1.0.5", LatestAppVersion = "1.0.9" };
+
+		var result = new ClientConfigOptionsValidator().Validate(null, options);
+
+		result.Failures.Should().ContainSingle().Which.Should().Contain("PreviousMinimumAppVersion must not be above");
+	}
+
+	/// <summary>
+	/// Verifies that a previous minimum that is not a version is refused and names its key.
+	/// </summary>
+	[Fact]
+	public void Validate_UnparseablePreviousMinimum_ShouldFailNamingTheKey()
+	{
+		var options = new ClientConfigOptions { PreviousMinimumAppVersion = "soon" };
+
+		var result = new ClientConfigOptionsValidator().Validate(null, options);
+
+		result.Failures.Should().Contain(failure => failure.Contains("ClientConfig:PreviousMinimumAppVersion", StringComparison.Ordinal));
+	}
+	#endregion
 }

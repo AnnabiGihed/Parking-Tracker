@@ -106,10 +106,12 @@ registered in the project of the Web client the build uses. Read the APK's finge
 `keytool -printcert -jarfile <apk>` (or from `META-INF/*.RSA` inside it) and compare.
 
 It creates two more secrets for the encrypted account profiles (ADR-0032), owner uid 1654, mode 0400:
-`secrets/app/profile_key_current` (32 random bytes in base64, `Profiles__Keys__Current`) and `secrets/app/profile_key_previous`
+`secrets/app/profile_key_current` (32 random bytes in base64, `Profiles__Keys__Current`) and
+`secrets/app/profile_key_previous`
 (empty, `Profiles__Keys__Previous`; there is no rotation of the profile key yet). In Production the API refuses to start
 without
-the current key. **Copy `profile_key_current` on paper now and keep it offline:** losing it makes every stored profile unreadable.
+the current key. **Copy `profile_key_current` on paper now and keep it offline:** losing it makes every stored profile
+unreadable.
 The same rule holds as for the other secrets: run `provision.sh` from the branch on the server before the pull request
 is merged.
 
@@ -117,7 +119,8 @@ For the admin web app (S8) it also creates, each once, `secrets/postgres/pt_admi
 the connection string `secrets/app/admin_hangfire_connection` (role `pt_admin_hangfire`, pool 3) and the empty
 `secrets/app/admin_oidc_client_id` and `admin_oidc_client_secret` that the owner fills (see "Admin web app").
 
-It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords `secrets/postgres/pt_jobs_password`
+It creates the secrets of the jobs host (S6 pull request 6), each once: the passwords
+`secrets/postgres/pt_jobs_password`
 and `pt_shadow_password` (owner uid 999), the connection strings `secrets/app/jobs_connection` (role `pt_jobs`, pool 4,
 read by the jobs host as `ConnectionStrings__ParkingData`) and `secrets/app/shadow_connection` (role `pt_shadow`, which
 cannot sign in until pull request 9), and the empty dead-man files `secrets/app/deadman_refresh_region_url`,
@@ -165,6 +168,11 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://api.parking.pivotsoftwares.com
   `api.parking.pivotsoftwares.com` on SSL Labs.
 
 ## Deploy
+
+The APK release waits for this deploy (ADR-0043, step 13): the `release` job of `android.yml` runs
+`tools/ci/backend-deploy-gate.sh`, which publishes only when the `Deploy to the server` job of the same commit
+succeeded. When the deploy was refused in the 02:30 to 05:00 window, re-run the deploy job after 05:00, then the
+release job. When a newer push cancelled it, release the newer commit instead.
 
 Every push to `main` that changes more than Markdown runs `backend.yml`: build, smoke test, publish, then `deploy` in
 the `production` environment. The deploy job calls `ssh parking-deploy@api.parking.pivotsoftwares.com deploy
@@ -251,7 +259,8 @@ docker compose exec -T postgres psql -U postgres -d parkingdata -c   "SELECT fie
 ```
 
 A server named `jobs-<release>:...` with a heartbeat under a minute old is alive; the `heartbeat` job runs every five
-minutes. When there is none, read `docker compose logs jobs`: a refused start-up (a missing connection string, a role that
+minutes. When there is none, read `docker compose logs jobs`: a refused start-up (a missing connection string, a role
+that
 cannot sign in, the `hangfire` schema missing) ends the host, and Docker restarts it. At start-up the host marks runs
 left `Running` as `Abandoned`, seeds the areas `region`, `bruxelles` and the 18 other municipalities with their
 schedules when they are missing (it never overwrites an area or schedule the admin changed) and registers the
@@ -281,7 +290,8 @@ change sets up.
 
 Every run writes one log line when it ends, with the area, the job, the attempt, the status, the failure codes, the
 duration, the rows per source and `memory.peak`. `memory.peak` is the peak of the container's memory
-(`/sys/fs/cgroup/memory.peak`) in MiB, or `n/a` outside a container; compare it with the 288 MB limit. The run history is
+(`/sys/fs/cgroup/memory.peak`) in MiB, or `n/a` outside a container; compare it with the 288 MB limit. The run history
+is
 in the database:
 
 ```bash
@@ -317,7 +327,8 @@ next run.
 ### The City documents check
 
 `check:city-documents` (every 6 hours at :20, Brussels time) downloads the ten official PDF documents of the City of
-Brussels listed in the published City sectors (the table `reference_city_sectors`, seeded from `city-sectors.json` at the
+Brussels listed in the published City sectors (the table `reference_city_sectors`, seeded from `city-sectors.json` at
+the
 jobs host's start) and publishes their fingerprints (address, `ETag`, size, `Last-Modified` and
 SHA-256) as the `CityDocuments` source of `bruxelles`; `GET /official-documents` reads them. The data is stale after 7
 hours. A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
@@ -332,8 +343,9 @@ To read a failure, look at the run line (`docker compose logs jobs | grep "CityD
 of the source: `City.Unavailable` or `City.Timeout` is retried twice (after 5 and 15 minutes); `City.Refused` (the
 address answers 404 or 403, so the City moved or removed a document) and `City.BadResponse` (the address answers a page
 that is not a PDF) are not retried. Both leave the previous dataset published until it goes stale, so open the address
-in a browser and, if the document really moved, update `Seeding/city-sectors.json` of the persistence project with
-`tools/build_city_sectors.py`. The seed does not replace a source that is already published, and the versioned seed
+in a browser and, if the document really moved, the `refresh:city-sectors` job rebuilds the City sectors from the new
+address once the published sectors point to it; the seed `Seeding/city-sectors.json` of the persistence project is then
+edited by hand. The seed does not replace a source that is already published, and the versioned seed
 that does is not built yet, so a change of the file needs that step first. The
 check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the
 refresh"); it has no alert yet.
@@ -349,7 +361,8 @@ is never logged: the HTTP client of the ping has its logging removed. Restart th
 files are mounted into the container by the egress firewall change (pull request 7a).
 
 The municipalities other than Bruxelles share one check, `refresh-municipalities`, with the file
-`deadman_refresh_municipalities_url`. The run of a municipality that ends `Succeeded` asks whether every municipality with
+`deadman_refresh_municipalities_url`. The run of a municipality that ends `Succeeded` asks whether every municipality
+with
 an enabled daily schedule has a `Succeeded` daily run for that Brussels date; the run that completes the set pings the
 file (a manual rerun later in the day pings again, which is harmless). Create the check in the dead-man service with
 period 1 day, grace 3 hours and time zone Europe/Brussels: a night without a ping means that at least one municipality
@@ -371,7 +384,8 @@ is `Daily`, `Roadworks` or `CityDocuments`; `Roadworks` and `CityDocuments` exis
 `requestId`; send the same value again after a lost answer and the answer is `202` again without a second run. A new run
 needs a new GUID. The answer `202` carries `Location`, the run list of the area
 (`GET /api/v1/admin/refresh-runs?area=<code>`); the run appears there within seconds with the trigger `Manual`, because
-the jobs host starts it when it drains the outbox. Caveat (ADR-0037): the idempotency check is not atomic, so two requests
+the jobs host starts it when it drains the outbox. Caveat (ADR-0037): the idempotency check is not atomic, so two
+requests
 with the same `requestId` sent at the same moment can start two runs; a retry after the first answer is always safe.
 The admin web app ("Admin web app" below) makes this call with its Run now button. The call needs an access token of
 an admin session, which only a sign-in with the admin Web client starts (ADR-0038: a token from the phone's sign-in has
@@ -408,11 +422,16 @@ file mode 0400 and owner 1654.
 
 `GET /api/v1/client-config` gives each phone its data source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`). The
 accounts on the admin allow-list (see above) get `ClientConfig:OwnerDataSourceMode`, every other account gets
-`ClientConfig:DataSourceMode`; both are `Upstream` until you change them (ADR-0039). Switch the owner's account only after
-the shadow comparison passes. Either way, `api` must restart; the phones read the new value the next time they refresh
+`ClientConfig:DataSourceMode`; both are `Upstream` in the code and `Api` in `appsettings.Production.json` since the
+release
+of ADR-0043 (step 10), so every account reads the API and the upstream fallback is dormant. Merge that release only
+after
+the shadow comparison of 2026-12-18 passes. Either way, `api` must restart; the phones read the new value the next time
+they refresh
 their configuration.
 
-1. Edit `ClientConfig` in `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, open a pull request
+1. Edit `ClientConfig` in `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, open a pull
+   request
    and merge it; the deployment restarts `api`. Or, for a switch without a merge, add the override under `environment:`
    of the `api` service in `deploy/compose.yaml` on the server, for example
    `ClientConfig__OwnerDataSourceMode: ApiWithUpstreamFallback`, and run `docker compose up -d api`.
@@ -420,11 +439,26 @@ their configuration.
    `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` answers `200`.
    A value that is not one of the three modes, a version that is not `major.minor.build` or a minimum above the latest
    version stops the start.
-3. To go back, set the value to `Upstream` the same way. No release is needed.
+3. To go back, set the value to `ApiWithUpstreamFallback` (the API first, upstream when the API fails) or `Upstream`
+   the same
+   way. That is the kill switch when the VPS is down for long: with `Api` every phone answers CAN'T VERIFY while it is.
+   No release is needed.
 
 `ClientConfig:MinimumAppVersion` locks every older phone out of the app. Raise it only after the release it names is
-published (the GitHub release exists and the APK can be installed), and raise `LatestAppVersion` to that release first or
+published (the GitHub release exists and the APK can be installed), and raise `LatestAppVersion` to that release first
+or
 in the same change, because the API refuses a minimum above the latest version.
+
+A minimum can be dated, so a phone has time to update (ADR-0043 step 7). Set `ClientConfig:MinimumAppVersion` to the new
+version, `ClientConfig:PreviousMinimumAppVersion` to the minimum in force today and
+`ClientConfig:MinimumAppVersionEffectiveOn`
+to the first UTC day (`yyyy-mm-dd`) on which the new minimum applies. Until that day `GET /client-config` answers the
+previous minimum; from its first moment, the new one. The API refuses to start with a date and no minimum above the
+previous one, or with a previous minimum above the minimum. The release of ADR-0043 ships `1.0.203` from `2026-12-25`
+(previous `1.0.0`): if the merge is later than 2026-12-18, move the date to the merge day plus 7 days in the same pull
+request, and check before the date that release `1.0.203` exists on the GitHub Releases page; otherwise phones are
+locked out
+of an app they cannot download. Remove the date and the previous minimum from the file once the date has passed.
 
 ### Change a schedule
 
@@ -433,14 +467,16 @@ enabled. The API refuses an expression with `400` unless it has exactly five num
 day of month 1-31, month 1-12, day of week 0-7), each `*` or a comma list of `n`, `a-b`, `*/s` or `a-b/s`; month and day
 names and `?`, `L`, `W` and `#` are not accepted. It also refuses a minute field whose runs, the wrap to the next hour
 included, are less than 5 minutes apart (`*/2 * * * *`, `0,3 * * * *`); the check looks at the minute field only, so it
-is stricter than needed for an expression that runs in a few hours of the day. The jobs host applies a valid change within
+is stricter than needed for an expression that runs in a few hours of the day. The jobs host applies a valid change
+within
 seconds; a stored expression Hangfire still refuses (an old row) is logged as a warning with its area, job and
 cron, skipped, and the job keeps the registration it had.
 
 ### Approve or discard a rejected dataset
 
 A snapshot that the publication guard rejected stays stored until an admin approves or discards it
-(`POST /api/v1/admin/datasets/{id}/approval`, `DELETE /api/v1/admin/datasets/{id}`). Approval publishes it in place of the
+(`POST /api/v1/admin/datasets/{id}/approval`, `DELETE /api/v1/admin/datasets/{id}`). Approval publishes it in place of
+the
 dataset that is published now. It is refused with `409` (`DatasetSnapshot.OlderThanPublished`) when the snapshot was
 fetched before the published dataset, because that would put older data over newer data; discard such a snapshot
 instead. A snapshot that is not rejected, or whose area is gone, is refused as well.
@@ -475,7 +511,8 @@ The `memory.peak` of each municipal run line in `docker compose logs jobs` must 
 
 The `shadow` service (`ParkingTracker.ShadowCompare`, 128 MB, networks `data` and `egress`, role `pt_shadow`, no
 inbound port, ADR-0037) runs hourly at :35 from 07:00 to 22:00 Brussels time. Each run takes the next 10 points of
-`shadow-points.json` in rotation, adds up to 3 current roadworks sites, and for each point and each of three cards (none,
+`shadow-points.json` (seed data of the persistence project, ADR-0043 step 12) in rotation, adds up to 3 current
+roadworks sites, and for each point and each of three cards (none,
 Bruxelles, Ixelles) asks the phone's engine twice: once on the live upstream services and once on the published data.
 One row per question goes into `shadow.comparisons`, then the host pings `deadman_shadow_url`. A run takes a few
 minutes. Check that it works:
@@ -516,7 +553,8 @@ FROM shadow.comparisons
 WHERE \"RunAtUtc\" > now() - interval '14 days'"
 ```
 
-The pass needs `comparable_pct` of 90 or more, `different` of 0 and `last_run` minus `first_run` of 14 days. Read the pairs
+The pass needs `comparable_pct` of 90 or more, `different` of 0 and `last_run` minus `first_run` of 14 days. Read the
+pairs
 that need a decision:
 
 ```bash
@@ -529,7 +567,8 @@ ORDER BY \"RunAtUtc\" DESC, \"PointId\", \"Card\""
 ```
 
 A `Different` row is a defect of the server data or of the engine wiring: compare `UpstreamDetail` with `ServerDetail`,
-`UpstreamZoneId` with `ServerZoneId`, and the dataset age in `ServerVerifiedAtUtc`. A `Lag` is a source that moved between
+`UpstreamZoneId` with `ServerZoneId`, and the dataset age in `ServerVerifiedAtUtc`. A `Lag` is a source that moved
+between
 the two reads (read the notes) or a note that the two sides word differently; write the reviewed ones in the pull
 request. Many `NotComparable` rows mean a source is not published or not fresh: read `/health/data`.
 
@@ -727,8 +766,10 @@ release (Google Play services and a Google account needed):
 3. Open the Account tab and tap "Sign out". The app returns to the sign-in screen, and signing in again works.
 4. Switch the phone to airplane mode while signed in and restart the app: it opens on the main screen, with no
    sign-in screen.
-5. Set `ClientConfig:OwnerDataSourceMode` to `ApiWithUpstreamFallback` (see "Switch the data source mode"), restart
-   `api`, reopen the app on the owner's phone and ask for a spot: the answer is the same as in `Upstream`.
+5. With the release of ADR-0043 the mode is `Api` for every account (see "Switch the data source mode"): reopen the
+   app on
+   the owner's phone and ask for a spot: the answer is the same as before. To rehearse the kill switch, set
+   `ClientConfig:OwnerDataSourceMode` to `ApiWithUpstreamFallback`, restart `api` and ask again.
 
 ## Admin web app
 
@@ -811,7 +852,8 @@ is restarted by Docker; raising a limit is an owner decision, not a fix.
   the API holds the old key, forwarded client addresses are ignored and callers share one rate-limit bucket.
 - **Token signing key:** run `sudo bash deploy/server/provision.sh --rotate-signing-key`. It rotates the files and
   recreates the API container of the current release (`docker compose ... up -d --force-recreate --no-deps api`, the
-  invocation of `pt-deploy-root`), so the API reads the new keys at once; before the first deployment there is nothing to
+  invocation of `pt-deploy-root`), so the API reads the new keys at once; before the first deployment there is nothing
+  to
   recreate. If the recreate fails the script says so after the rotation: deploy the current tag or restart the API. The
   old current key becomes the previous one and is still accepted,
   so nobody is signed out; new tokens carry the new key id. The key before the previous one is dropped, so wait 15

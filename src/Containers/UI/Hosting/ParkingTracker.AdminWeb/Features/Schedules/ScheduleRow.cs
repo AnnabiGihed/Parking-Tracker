@@ -16,7 +16,7 @@ public sealed class ScheduleRow
 	public string AreaCode { get; }
 
 	/// <summary>
-	/// Gets the refresh job: Daily, Roadworks or CityDocuments.
+	/// Gets the refresh job: Daily, Roadworks, CityDocuments or CitySectors.
 	/// </summary>
 	public string Job { get; }
 

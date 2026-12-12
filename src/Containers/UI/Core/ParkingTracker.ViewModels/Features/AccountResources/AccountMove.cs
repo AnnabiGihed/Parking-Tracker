@@ -5,7 +5,9 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.AccountResources;
+using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Profiles;
+using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using Pivot.Framework.Domain.Shared;
@@ -25,7 +27,9 @@ namespace ParkingTracker.ViewModels.Features.AccountResources;
 ///              when the server holds none with the same label within about a metre, so a move run twice never doubles them. Home and work are
 ///              uploaded only when the phone changed them since the last sync or never synced; the server already holds the rest from the profile. A section
 ///              that the phone cleared on purpose (a cleared marker that is not older than the last change of the section) is deleted on the server
-///              when the server holds a copy, with <c>If-Match</c> and the revision read just before.
+///              when the server holds a copy, with <c>If-Match</c> and the revision read just before. The appearance, the navigation app and the map layers
+///              (<c>pt.appearance</c>, <c>pt.navigationApp</c>, <c>pt.layers</c>, plain preferences that no lost key can make unreadable) are sent
+///              first, field by field and only where the server holds no value, and read back; they are deleted with the rest.
 /// </summary>
 public sealed partial class AccountMove : IAccountMove
 {
@@ -93,9 +97,19 @@ public sealed partial class AccountMove : IAccountMove
 	private readonly IKeyValueStorage preferences;
 
 	/// <summary>
+	/// The port of the preferences of the account.
+	/// </summary>
+	private readonly IPreferencesClient accountPreferences;
+
+	/// <summary>
 	/// Deletes the local copy.
 	/// </summary>
 	private readonly ILocalDataRemover remover;
+
+	/// <summary>
+	/// Tells the stores to forget what they hold in memory, so that they read the preferences the move wrote.
+	/// </summary>
+	private readonly DeviceDataResetNotice resetNotice;
 
 	/// <summary>
 	/// The log.
@@ -114,7 +128,9 @@ public sealed partial class AccountMove : IAccountMove
 	/// <param name="places">The port of the places.</param>
 	/// <param name="sessions">The port of the parking session.</param>
 	/// <param name="preferences">The preferences that hold the marker.</param>
+	/// <param name="accountPreferences">The port of the preferences of the account.</param>
 	/// <param name="remover">Deletes the local copy.</param>
+	/// <param name="resetNotice">Tells the stores to forget what they hold in memory after the preferences were moved.</param>
 	/// <param name="logger">The log.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
 	public AccountMove(
@@ -125,7 +141,9 @@ public sealed partial class AccountMove : IAccountMove
 		IPlacesClient places,
 		IParkingSessionClient sessions,
 		IKeyValueStorage preferences,
+		IPreferencesClient accountPreferences,
 		ILocalDataRemover remover,
+		DeviceDataResetNotice resetNotice,
 		ILogger<AccountMove> logger)
 	{
 		ArgumentNullException.ThrowIfNull(local);
@@ -135,7 +153,9 @@ public sealed partial class AccountMove : IAccountMove
 		ArgumentNullException.ThrowIfNull(places);
 		ArgumentNullException.ThrowIfNull(sessions);
 		ArgumentNullException.ThrowIfNull(preferences);
+		ArgumentNullException.ThrowIfNull(accountPreferences);
 		ArgumentNullException.ThrowIfNull(remover);
+		ArgumentNullException.ThrowIfNull(resetNotice);
 		ArgumentNullException.ThrowIfNull(logger);
 		this.local = local;
 		this.legacySettings = legacySettings;
@@ -144,7 +164,9 @@ public sealed partial class AccountMove : IAccountMove
 		this.places = places;
 		this.sessions = sessions;
 		this.preferences = preferences;
+		this.accountPreferences = accountPreferences;
 		this.remover = remover;
+		this.resetNotice = resetNotice;
 		this.logger = logger;
 	}
 	#endregion
@@ -262,6 +284,12 @@ public sealed partial class AccountMove : IAccountMove
 		if (await ReadTriesAsync(ownerHash).ConfigureAwait(false) >= MaximumPermanentTries)
 		{
 			return Step.Permanent;
+		}
+
+		var moved = await MovePreferencesAsync(cancellationToken).ConfigureAwait(false);
+		if (moved != Step.Done)
+		{
+			return moved;
 		}
 
 		var snapshot = await local.ReadAsync(cancellationToken).ConfigureAwait(false);
@@ -595,6 +623,68 @@ public sealed partial class AccountMove : IAccountMove
 			&& (profile.Work is null || read.Work is not null)
 			&& profile.Favourites.Places.All(place => IsKnown(read, place));
 		return complete ? Step.Done : Step.Transient;
+	}
+
+	/// <summary>
+	/// Moves the appearance, the navigation app and the map layers that the phone kept in its preferences: a field goes to the server only
+	/// when the server holds no value for it, then the server is read again and must hold every field. Nothing kept means nothing to do.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the move.</param>
+	/// <returns>A task with how the step went.</returns>
+	private async Task<Step> MovePreferencesAsync(CancellationToken cancellationToken)
+	{
+		var appearance = await preferences.ReadAsync(SettingsJson.AppearanceKey).ConfigureAwait(false);
+		var navigation = await preferences.ReadAsync(SettingsJson.NavigationAppKey).ConfigureAwait(false);
+		var layers = await preferences.ReadAsync(SettingsJson.LayersKey).ConfigureAwait(false);
+		if (appearance is null && navigation is null && layers is null)
+		{
+			return Step.Done;
+		}
+
+		var server = await accountPreferences.GetAsync(cancellationToken).ConfigureAwait(false);
+		if (server.IsFailure)
+		{
+			return Step.Transient;
+		}
+
+		var change = new PreferencesDocument(
+			null,
+			appearance is not null && server.Value.Appearance is null ? SettingsJson.ParseAppearance(appearance).ToString() : null,
+			navigation is not null && server.Value.NavigationApp is null ? SettingsJson.ParseNavigationApp(navigation).ToString() : null,
+			layers is not null && server.Value.MapLayers is null ? ToDocument(SettingsJson.ParseLayers(layers)) : null);
+		if (change.Appearance is null && change.NavigationApp is null && change.MapLayers is null)
+		{
+			return Step.Done;
+		}
+
+		if ((await accountPreferences.SaveAsync(change, cancellationToken).ConfigureAwait(false)).IsFailure)
+		{
+			return Step.Transient;
+		}
+
+		var back = await accountPreferences.GetAsync(cancellationToken).ConfigureAwait(false);
+		var complete = back.IsSuccess
+			&& (appearance is null || back.Value.Appearance is not null)
+			&& (navigation is null || back.Value.NavigationApp is not null)
+			&& (layers is null || back.Value.MapLayers is not null);
+		if (!complete)
+		{
+			return Step.Transient;
+		}
+
+		// The settings store may hold the answer it read before the move (no values): it must read the server again.
+		resetNotice.Raise();
+		return Step.Done;
+	}
+
+	/// <summary>
+	/// Builds the document of the map layers.
+	/// </summary>
+	/// <param name="layers">The layers.</param>
+	/// <returns>The document.</returns>
+	private static MapLayersDocument ToDocument(LayerSettings layers)
+	{
+		return new MapLayersDocument(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers);
 	}
 
 	/// <summary>

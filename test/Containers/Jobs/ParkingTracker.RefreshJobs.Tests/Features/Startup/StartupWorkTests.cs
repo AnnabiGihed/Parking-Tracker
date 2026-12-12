@@ -97,7 +97,7 @@ public sealed class StartupWorkTests
 		var areas = read.GetRequiredService<ICoverageAreaRepository>();
 		var region = (await areas.FindByCodeAsync(AreaCode.Region))!;
 		region.Kind.Should().Be(AreaKind.Region);
-		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks]);
+		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors]);
 		var city = (await areas.FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
 		city.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.CityDocuments]);
 		foreach (var seed in SeededCoverageAreas.All)

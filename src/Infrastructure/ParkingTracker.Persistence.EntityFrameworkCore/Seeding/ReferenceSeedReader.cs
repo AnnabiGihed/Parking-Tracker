@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
@@ -19,11 +18,6 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 public static class ReferenceSeedReader
 {
 	#region Constants
-	/// <summary>
-	/// The prefix of the embedded resource names; it must match the <c>LogicalName</c> of the seed files in the project file.
-	/// </summary>
-	private const string ResourcePrefix = "ParkingTracker.Persistence.Seeding.";
-
 	/// <summary>
 	/// The file name of the municipalities.
 	/// </summary>
@@ -98,8 +92,7 @@ public static class ReferenceSeedReader
 	/// <exception cref="InvalidDataException">The file is missing or malformed.</exception>
 	private static List<T> Read<T>(string fileName, Func<JsonElement, List<T>> convert)
 	{
-		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourcePrefix + fileName)
-			?? throw new InvalidDataException($"The seed file '{fileName}' is not embedded in the persistence assembly.");
+		using var stream = SeedFile.OpenRead(fileName);
 		try
 		{
 			using var document = JsonDocument.Parse(stream);

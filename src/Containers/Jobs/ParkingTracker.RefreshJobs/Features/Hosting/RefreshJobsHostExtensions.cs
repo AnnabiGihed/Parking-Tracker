@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.Events;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 using ParkingTracker.RefreshJobs.Features.Cleanup;
+using ParkingTracker.RefreshJobs.Features.CitySectors;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
 using ParkingTracker.RefreshJobs.Features.Events;
 using ParkingTracker.RefreshJobs.Features.Heartbeat;
@@ -146,6 +147,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddSingleton<UpstreamPageReader>();
 		_ = services.AddSingleton<ReferenceDataSeeder>();
 		_ = services.AddSingleton<CityDocumentSources>();
+		_ = services.AddSingleton<PublishedCitySectors>();
 		_ = services.AddSingleton<SourceDownloads>();
 		_ = services.AddSingleton<DeadManPinger>();
 		_ = services.AddSingleton<RefreshPipeline>();
@@ -154,6 +156,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddTransient<MunicipalityRefreshJob>();
 		_ = services.AddTransient<RoadworksRefreshJob>();
 		_ = services.AddTransient<CityDocumentsCheckJob>();
+		_ = services.AddTransient<CitySectorsRefreshJob>();
 		_ = services.AddTransient<SnapshotCleanupJob>();
 		_ = services.AddSingleton<RecurringJobSynchronizer>();
 		_ = services.AddTransient<INotificationHandler<DomainEventNotification<RefreshRequestedDomainEvent>>, RefreshRequestedHandler>();
