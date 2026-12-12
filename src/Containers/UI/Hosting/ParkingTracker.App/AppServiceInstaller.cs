@@ -147,10 +147,18 @@ public sealed class AppServiceInstaller : IServiceInstaller
 			provider.GetRequiredService<DeviceDataResetNotice>(),
 			provider.GetRequiredService<IProfileChangeTracker>()));
 
-		// The account resources (ADR-0043): the card, the places, the parked car, the vehicle and the preferences come from the server and
-		// are the ports the screens use. The device stores above stay as the readers of the old local data for the move, and as the answer
-		// while the server does not set accountResources. The preferences hold the marker of the move; the remover deletes the local copy
-		// once the server confirmed it.
+		AddAccountResources(services);
+	}
+
+	/// <summary>
+	/// Registers the account resources (ADR-0043): the card, the places, the parked car, the vehicle and the preferences come from the server
+	/// and are the ports the screens use. The device stores stay as the readers of the old local data for the move, and as the answer while
+	/// the server does not set accountResources. The preferences hold the marker of the move; the remover deletes the local copy once the
+	/// server confirmed it.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	private static void AddAccountResources(IServiceCollection services)
+	{
 		services.AddSingleton<IKeyValueStorage>(new PreferencesValueStorage());
 		services.AddSingleton<ILocalDataRemover>(provider => new LocalDataRemover(
 			Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName),
