@@ -225,7 +225,8 @@ public sealed class DetectionDiagnosticsViewModelTests : IDisposable
 
 		DetectionDiagnosticsTexts.ResourceManager.GetString(nameof(DetectionDiagnosticsTexts.Title), culture).Should().Be(title);
 		var template = DetectionDiagnosticsTexts.ResourceManager.GetString(nameof(DetectionDiagnosticsTexts.EventVehicleOther), culture);
-		string.Format(culture, template!, 800).Should().Be(vehicle);
+		template.Should().NotBeNull($"the vehicle event must have a translation in '{language}'");
+		string.Format(culture, template, 800).Should().Be(vehicle);
 	}
 	#endregion
 }

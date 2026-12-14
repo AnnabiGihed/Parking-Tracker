@@ -110,12 +110,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(StatusBar);
 		AddLanguageServices();
 		AddDetectionServices();
-
-		// The migration of the previous version's data has finished before a screen is shown, unless a test says otherwise.
-		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
-		var legacy = new LegacyDataMigration(LegacyReader, Settings, LegacyPlain, Clock, NullLogger<LegacyDataMigration>.Instance);
-		Services.AddSingleton(legacy);
-		Services.AddSingleton(CreateStartupGate(legacy));
+		AddStartupMigrationServices();
 		var configuration = new ConfigurationBuilder().Build();
 		new global::ParkingTracker.ViewModels.UiServiceInstaller().Install(Services, configuration);
 		new global::ParkingTracker.Shared.UiServiceInstaller().Install(Services, configuration);
@@ -338,6 +333,17 @@ public abstract class UiTestContext : BunitContext
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Registers the startup gate with a completed legacy migration so screens can render unless a test changes the marker.
+	/// </summary>
+	private void AddStartupMigrationServices()
+	{
+		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
+		var legacy = new LegacyDataMigration(LegacyReader, Settings, LegacyPlain, Clock, NullLogger<LegacyDataMigration>.Instance);
+		Services.AddSingleton(legacy);
+		Services.AddSingleton(CreateStartupGate(legacy));
+	}
+
 	/// <summary>
 	/// Replaces the real profile sync, which the installers registered, with a substitute that says everything is saved, and gives the account
 	/// view model a profile that holds something. It runs after the installers, so that these registrations win.
