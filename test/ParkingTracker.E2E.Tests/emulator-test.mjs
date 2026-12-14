@@ -176,12 +176,17 @@ async function main() {
 
   stepTo('no embedded data');
   // Rule R13: the phone carries no data files. The sector, municipality and tolerance JSON files are served by the API now.
-  const listing = spawnSync('unzip', ['-Z1', apkArgument(APK, 'The test APK')], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  if (listing.status === 0) {
+  const apkPath = apkArgument(APK, 'The test APK');
+  // Use the system executable on Unix so the runner's PATH cannot select a different program.
+  const listing = process.platform === 'win32' ? null : spawnSync('/usr/bin/unzip', ['-Z1', apkPath], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (listing?.status === 0) {
     const embedded = listing.stdout.split('\n').filter((name) => /(city-sectors|tolerance-sectors|municipalities)\.json$/i.test(name));
     check('The APK embeds no reference data files', embedded.length === 0, embedded.join(', '));
   } else {
-    console.log('NOTE  the APK listing was not checked: unzip is not available here');
+    console.log('NOTE  the APK listing was not checked: system unzip could not list the APK');
   }
 
   stepTo('install');
