@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Vernieuwingsruns</value>
+    <comment>The title of the run list.</comment>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Runs laden...</value>
+    <comment>Shown while the runs are read.</comment>
+  </data>
+  <data name="ColumnJob" xml:space="preserve">
+    <value>Taak</value>
+    <comment>The column of the job.</comment>
+  </data>
+  <data name="ColumnTrigger" xml:space="preserve">
+    <value>Aanleiding</value>
+    <comment>The column of what started the run.</comment>
+  </data>
+  <data name="ColumnStarted" xml:space="preserve">
+    <value>Gestart</value>
+    <comment>The column of the start of the run.</comment>
+  </data>
+  <data name="ColumnFinished" xml:space="preserve">
+    <value>Beëindigd</value>
+    <comment>The column of the end of the run.</comment>
+  </data>
+  <data name="ColumnDetails" xml:space="preserve">
+    <value>Details</value>
+    <comment>The column of the link to the run.</comment>
+  </data>
+  <data name="From" xml:space="preserve">
+    <value>Van</value>
+    <comment>The label of the earliest start date.</comment>
+  </data>
+  <data name="To" xml:space="preserve">
+    <value>Tot</value>
+    <comment>The label of the latest start date.</comment>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>Vorige</value>
+    <comment>The button to the previous page.</comment>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Volgende</value>
+    <comment>The button to the next page.</comment>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Openen</value>
+    <comment>The link to the detail of a run.</comment>
+  </data>
+  <data name="PageOf" xml:space="preserve">
+    <value>Pagina {0} van {1} ({2} runs)</value>
+    <comment>The position in the list. {0} is the page, {1} the number of pages, {2} the number of runs.</comment>
+  </data>
+  <data name="DetailTitle" xml:space="preserve">
+    <value>Vernieuwingsrun</value>
+    <comment>The title of the run detail.</comment>
+  </data>
+  <data name="DetailLoading" xml:space="preserve">
+    <value>Run laden...</value>
+    <comment>Shown while the run is read.</comment>
+  </data>
+  <data name="BackToRuns" xml:space="preserve">
+    <value>Terug naar de runs</value>
+    <comment>The link from the detail to the list.</comment>
+  </data>
+  <data name="TriggerAttempt" xml:space="preserve">
+    <value>{0} (poging {1})</value>
+    <comment>The trigger with the attempt number. {0} is the trigger, {1} the attempt.</comment>
+  </data>
+  <data name="ScheduledFor" xml:space="preserve">
+    <value>Gepland voor</value>
+    <comment>The label of the scheduled date.</comment>
+  </data>
+  <data name="Fetches" xml:space="preserve">
+    <value>Bronophalingen</value>
+    <comment>The title of the table of source fetches.</comment>
+  </data>
+  <data name="ColumnOutcome" xml:space="preserve">
+    <value>Uitkomst</value>
+    <comment>The column of the outcome of a fetch.</comment>
+  </data>
+  <data name="ColumnRequests" xml:space="preserve">
+    <value>Verzoeken</value>
+    <comment>The column of the number of requests.</comment>
+  </data>
+  <data name="ColumnBytes" xml:space="preserve">
+    <value>Bytes</value>
+    <comment>The column of the number of bytes.</comment>
+  </data>
+  <data name="ColumnDuration" xml:space="preserve">
+    <value>Duur (ms)</value>
+    <comment>The column of the duration in milliseconds.</comment>
+  </data>
+</root>

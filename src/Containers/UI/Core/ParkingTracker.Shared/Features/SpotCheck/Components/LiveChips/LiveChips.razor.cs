@@ -19,8 +19,8 @@ public sealed partial class LiveChips : ViewModelComponent<SpotCheckViewModel>
 	/// <returns>The classes: <c>chip</c>, which the tests and the styles read, and the kind of the chip.</returns>
 	private static string ChipClass(StatusChip chip) => chip.Kind switch
 	{
-		ChipKind.Live => "chip live",
-		ChipKind.Zone => "chip zone-chip",
+		ChipKind.Live => "chip live", // not-user-text: CSS classes
+		ChipKind.Zone => "chip zone-chip", // not-user-text: CSS classes
 		_ => "chip",
 	};
 	#endregion

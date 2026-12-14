@@ -1,15 +1,15 @@
-using System.Globalization;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 
 namespace ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Whether the user's residents' card can be used today, and when not, why, in words for the user.
+/// Purpose     : Whether the user's residents' card can be used today, and when not, why, as a reason the Application layer writes in the language of the user.
 /// </summary>
 /// <param name="IsValid">Whether the card is set up and valid today.</param>
 /// <param name="Reason">Why the card cannot be used; <see langword="null"/> when it is valid.</param>
-public sealed record CardState(bool IsValid, string? Reason)
+public sealed record CardState(bool IsValid, DecisionReason? Reason)
 {
 	#region Factory Methods
 	/// <summary>
@@ -34,29 +34,20 @@ public sealed record CardState(bool IsValid, string? Reason)
 	{
 		if (card is null)
 		{
-			return new CardState(false, "No parking card set up yet — tap 🪪.");
+			return new CardState(false, DecisionReason.Of(ReasonCode.NoCardYet));
 		}
 
 		if (card.ValidFrom is { } from && today < from)
 		{
-			return new CardState(false, $"Your card is only valid from {Format(from)}.");
+			return new CardState(false, DecisionReason.Of(ReasonCode.CardNotValidYet, ReasonArgument.Date(from)));
 		}
 
 		if (card.ValidTo is { } to && today > to)
 		{
-			return new CardState(false, $"Your card expired on {Format(to)}.");
+			return new CardState(false, DecisionReason.Of(ReasonCode.CardExpired, ReasonArgument.Date(to)));
 		}
 
 		return new CardState(true, null);
 	}
-	#endregion
-
-	#region Private Helpers
-	/// <summary>
-	/// Formats a date the way the web app shows it (day, month, year).
-	/// </summary>
-	/// <param name="date">Date to display.</param>
-	/// <returns>The formatted date.</returns>
-	private static string Format(DateOnly date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 	#endregion
 }

@@ -4,6 +4,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ShadowCompare.Features.Points;
 
 namespace ParkingTracker.ShadowCompare.Features.Engines;
@@ -42,7 +43,7 @@ public static class ShadowEngine
 		var result = await handler.Handle(new DecideSpotQuery(point.Latitude, point.Longitude, null), cancellationToken).ConfigureAwait(false);
 		var decision = result.IsSuccess
 			? result.Value
-			: new SpotDecision(Verdict.CantVerify, result.Error.Message, [], null, null, null);
+			: SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.UnexpectedError));
 		return new EngineAnswer(decision, [.. ports.Failures]);
 	}
 	#endregion

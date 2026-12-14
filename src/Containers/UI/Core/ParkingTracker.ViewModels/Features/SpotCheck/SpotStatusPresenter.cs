@@ -1,10 +1,9 @@
 using System.Globalization;
-using ParkingTracker.Domain.Features.PaidHours.Services;
-using ParkingTracker.Domain.Features.SpotDecisions.Services.Texts;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
-using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
 
@@ -18,11 +17,6 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck;
 public static class SpotStatusPresenter
 {
 	#region Constants
-	/// <summary>
-	/// The "why" line of the banner when the check failed for lack of a network.
-	/// </summary>
-	private const string OfflineWhy = "No connection. The app never guesses free.";
-
 	/// <summary>
 	/// The colour of a zone chip when the zone colour is not known.
 	/// </summary>
@@ -56,21 +50,23 @@ public static class SpotStatusPresenter
 	public static SpotStatusView Present(SpotDecision decision, DateTimeOffset? now = null)
 	{
 		ArgumentNullException.ThrowIfNull(decision);
-		var look = LookOf(decision);
+		var culture = CultureInfo.CurrentUICulture;
+		var look = LookOf(decision, culture);
 		var isFree = decision.Status == SpotStatus.Free;
-		var showTariff = decision.Tariff is not null && (!isFree || decision.Verdict == Verdict.FreeNow);
-		var detail = decision.IsOffline ? OfflineWhy : decision.Detail;
+		var tariff = DecisionTextFormatter.Tariff(decision, culture);
+		var showTariff = tariff is not null && (!isFree || decision.Verdict == Verdict.FreeNow);
+		var detail = decision.IsOffline ? SpotCheckTexts.OfflineWhy : DecisionTextFormatter.Detail(decision, culture);
 		return new SpotStatusView(
 			look.Title,
 			look.Icon,
 			detail,
 			look.Tone,
-			decision.Notes,
-			showTariff ? decision.Tariff : null,
+			DecisionTextFormatter.Notes(decision, culture),
+			showTariff ? tariff : null,
 			isFree,
 			decision.Status == SpotStatus.Pay && decision.Zone is not null && decision.ReservedSpace is null,
 			false,
-			UntilOf(decision),
+			UntilOf(decision, culture),
 			now is { } moment ? FreshnessText(decision, moment) : null,
 			CanRetry: decision.IsOffline);
 	}
@@ -83,7 +79,7 @@ public static class SpotStatusPresenter
 	public static string HeadlineOf(SpotDecision decision)
 	{
 		ArgumentNullException.ThrowIfNull(decision);
-		return decision.Headline;
+		return DecisionTextFormatter.Headline(decision, CultureInfo.CurrentUICulture);
 	}
 
 	/// <summary>
@@ -98,7 +94,7 @@ public static class SpotStatusPresenter
 	{
 		ArgumentNullException.ThrowIfNull(decision);
 		var live = decision.Zone is not null;
-		List<StatusChip> chips = [new($"{(live ? "Live" : "Checked")} · {ClockText.Time(now)}", "live", live ? ChipKind.Live : ChipKind.Plain)];
+		List<StatusChip> chips = [new(ResourceText.Format(live ? SpotCheckTexts.ChipLiveAt : SpotCheckTexts.ChipCheckedAt, ClockText.Time(now)), "live", live ? ChipKind.Live : ChipKind.Plain)];
 		chips.Add(SourceChip(source, accuracyMetres));
 		if (decision.Zone is { } zone)
 		{
@@ -116,7 +112,7 @@ public static class SpotStatusPresenter
 	public static string ToneOf(SpotDecision decision)
 	{
 		ArgumentNullException.ThrowIfNull(decision);
-		return LookOf(decision).Tone;
+		return LookOf(decision, CultureInfo.CurrentUICulture).Tone;
 	}
 
 	/// <summary>
@@ -138,44 +134,46 @@ public static class SpotStatusPresenter
 	{
 		if (source == CheckSource.Pin)
 		{
-			return new StatusChip("Pin", "pin", ChipKind.Plain);
+			return new StatusChip(SpotCheckTexts.ChipPin, "pin", ChipKind.Plain);
 		}
 
 		var accuracy = accuracyMetres is { } metres ? string.Create(CultureInfo.InvariantCulture, $" ±{Math.Round(metres, MidpointRounding.AwayFromZero)} m") : string.Empty;
-		return new StatusChip("My position" + accuracy, "navigation", ChipKind.Plain);
+		return new StatusChip(SpotCheckTexts.MyPosition + accuracy, "navigation", ChipKind.Plain);
 	}
 
 	/// <summary>
 	/// Gets the tone, icon and title of the verdict of a decision, following the table of ui-design.md section 4.1.
 	/// </summary>
 	/// <param name="decision">The decision from the Domain.</param>
+	/// <param name="culture">The language of the title.</param>
 	/// <returns>How the verdict looks on the banner.</returns>
-	private static VerdictLook LookOf(SpotDecision decision) => decision.Verdict switch
+	private static VerdictLook LookOf(SpotDecision decision, CultureInfo culture) => decision.Verdict switch
 	{
-		Verdict.Free or Verdict.FreeNow => new VerdictLook(SpotStatusView.FreeTone, "check", VerdictWords.TitleOf(decision)),
-		Verdict.TimeLimited => new VerdictLook(SpotStatusView.FreeTone, "timer", VerdictWords.TitleOf(decision)),
-		Verdict.Pay => new VerdictLook(SpotStatusView.PayTone, "euro", VerdictWords.TitleOf(decision)),
-		Verdict.Reserved => new VerdictLook(SpotStatusView.PayTone, "block", VerdictWords.TitleOf(decision)),
-		Verdict.ParkingDisc => new VerdictLook(SpotStatusView.CheckTone, "timer", VerdictWords.TitleOf(decision)),
-		Verdict.CheckNumber or Verdict.CheckCard or Verdict.CheckSigns => new VerdictLook(SpotStatusView.CheckTone, "warning", VerdictWords.TitleOf(decision)),
-		_ => new VerdictLook(SpotStatusView.UnknownTone, "cloud-off", VerdictWords.TitleOf(decision)),
+		Verdict.Free or Verdict.FreeNow => new VerdictLook(SpotStatusView.FreeTone, "check", DecisionTextFormatter.BannerTitle(decision, culture)),
+		Verdict.TimeLimited => new VerdictLook(SpotStatusView.FreeTone, "timer", DecisionTextFormatter.BannerTitle(decision, culture)),
+		Verdict.Pay => new VerdictLook(SpotStatusView.PayTone, "euro", DecisionTextFormatter.BannerTitle(decision, culture)),
+		Verdict.Reserved => new VerdictLook(SpotStatusView.PayTone, "block", DecisionTextFormatter.BannerTitle(decision, culture)),
+		Verdict.ParkingDisc => new VerdictLook(SpotStatusView.CheckTone, "timer", DecisionTextFormatter.BannerTitle(decision, culture)),
+		Verdict.CheckNumber or Verdict.CheckCard or Verdict.CheckSigns => new VerdictLook(SpotStatusView.CheckTone, "warning", DecisionTextFormatter.BannerTitle(decision, culture)),
+		_ => new VerdictLook(SpotStatusView.UnknownTone, "cloud-off", DecisionTextFormatter.BannerTitle(decision, culture)),
 	};
 
 	/// <summary>
 	/// Gets the "until" line where the decision carries the information: the paid hours, or the time limit.
 	/// </summary>
 	/// <param name="decision">The decision from the Domain.</param>
+	/// <param name="culture">The language of the weekday names and durations.</param>
 	/// <returns>The line, or <see langword="null"/> when the decision does not carry it.</returns>
-	private static string? UntilOf(SpotDecision decision)
+	private static string? UntilOf(SpotDecision decision, CultureInfo culture)
 	{
 		var rule = decision.Zone?.Rule;
-		var paidHours = rule is { PaidDays.Count: > 0 } ? $"Paid hours: {TariffText.Schedule(rule)}" : null;
+		var paidHours = rule is { PaidDays.Count: > 0 } ? ResourceText.Format(SpotCheckTexts.UntilPaidHours, DecisionTextFormatter.Schedule(rule, culture)) : null;
 		return decision.Verdict switch
 		{
 			Verdict.Free or Verdict.FreeNow or Verdict.Pay => paidHours,
-			Verdict.TimeLimited => TariffText.Minutes(MaxStayOf(decision)) is { } limit ? $"Limit {limit}" : null,
-			Verdict.ParkingDisc => TariffText.Minutes(MaxStayOf(decision)) is { } limit ? $"Disc limit {limit}" : null,
-			Verdict.CantVerify => "Read the street signs to be sure",
+			Verdict.TimeLimited => DecisionTextFormatter.Minutes(MaxStayOf(decision), culture) is { } limit ? ResourceText.Format(SpotCheckTexts.UntilLimit, limit) : null,
+			Verdict.ParkingDisc => DecisionTextFormatter.Minutes(MaxStayOf(decision), culture) is { } limit ? ResourceText.Format(SpotCheckTexts.UntilDiscLimit, limit) : null,
+			Verdict.CantVerify => SpotCheckTexts.ReadStreetSigns,
 			_ => null,
 		};
 	}
@@ -195,7 +193,7 @@ public static class SpotStatusPresenter
 	/// <returns>For example <c>Live · 14:05</c> or <c>Checked · 14:05</c>.</returns>
 	private static string FreshnessText(SpotDecision decision, DateTimeOffset now)
 	{
-		return $"{(decision.Zone is not null ? "Live" : "Checked")} · {ClockText.ShortTime(now)}";
+		return ResourceText.Format(decision.Zone is not null ? SpotCheckTexts.ChipLiveAt : SpotCheckTexts.ChipCheckedAt, ClockText.ShortTime(now));
 	}
 
 	/// <summary>
@@ -208,7 +206,7 @@ public static class SpotStatusPresenter
 		var municipality = zone.Surface.Municipality.ToLowerInvariant();
 		var capitalised = municipality.Length == 0 ? municipality : char.ToUpperInvariant(municipality[0]) + municipality[1..];
 		var colour = zone.Surface.ColourCode is { } code && ZoneColours.TryGetValue(code, out var known) ? known : UnknownZoneColour;
-		return new StatusChip($"{ZoneNames.Of(zone.Surface.ColourCode) ?? "unknown"} zone · {capitalised}", string.Empty, ChipKind.Zone, colour);
+		return new StatusChip($"{DecisionTextFormatter.ZoneName(zone.Surface.ColourCode, CultureInfo.CurrentUICulture)} · {capitalised}", string.Empty, ChipKind.Zone, colour);
 	}
 	#endregion
 

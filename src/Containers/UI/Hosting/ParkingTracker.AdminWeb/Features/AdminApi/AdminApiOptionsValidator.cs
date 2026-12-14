@@ -40,7 +40,7 @@ public sealed class AdminApiOptionsValidator : IValidateOptions<AdminApiOptions>
 
 		return Uri.TryCreate(options.BaseAddress, UriKind.Absolute, out _)
 			? ValidateOptionsResult.Success
-			: ValidateOptionsResult.Fail($"The address of the API '{AdminApiOptions.SectionName}:BaseAddress' is not configured or is not an absolute address.");
+			: ValidateOptionsResult.Fail($"The address of the API '{AdminApiOptions.SectionName}:BaseAddress' is not configured or is not an absolute address."); // not-user-text: a configuration error for the operator, written to the log
 	}
 	#endregion
 }

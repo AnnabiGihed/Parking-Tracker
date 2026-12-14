@@ -46,7 +46,7 @@ public sealed class FindFreeSpotsQueryHandlerTests
 
 		var result = await handler.Handle(new FindFreeSpotsQuery(50.825, 4.3606), CancellationToken.None);
 
-		result.Error.Should().Be(SpotSearchErrors.Unavailable(SpotDecision.NoCardDetail));
+		result.Error.Should().Be(SpotSearchErrors.Unavailable("Add your residents' parking card first (Menu > Account > Parking card)."));
 		await areas.DidNotReceiveWithAnyArgs().LoadAsync(default!, default, default, default, default);
 	}
 

@@ -177,7 +177,7 @@ public sealed class PublishDatasetCommandHandler : ICommandHandler<PublishDatase
 			return Result.Failure<PublishedStep>(decided.Error, decided.ResultExceptionType);
 		}
 
-		var recorded = run.RecordFetch(decided.Value, fetchStartedAt, clock);
+		var recorded = run?.RecordFetch(decided.Value, fetchStartedAt, clock) ?? Result.Success();
 		if (recorded.IsFailure)
 		{
 			return Result.Failure<PublishedStep>(recorded.Error, recorded.ResultExceptionType);
@@ -203,6 +203,11 @@ public sealed class PublishDatasetCommandHandler : ICommandHandler<PublishDatase
 	/// <returns>The failed step, or the failure.</returns>
 	private async Task<Result<PublishedStep>> RecordAreaBusyAsync(PublishDatasetCommand request, AreaCode code, DateTimeOffset fetchStartedAt, CancellationToken cancellationToken)
 	{
+		if (request.RunId is null)
+		{
+			return Result.Failure<PublishedStep>(PublicationErrors.AreaBusy, ResultExceptionType.Conflict);
+		}
+
 		var loaded = await LoadAsync(request.RunId, code, cancellationToken).ConfigureAwait(false);
 		if (loaded.IsFailure)
 		{
@@ -211,7 +216,7 @@ public sealed class PublishDatasetCommandHandler : ICommandHandler<PublishDatase
 
 		var busy = FailureCode.Create(PublicationErrors.AreaBusyCode).Value;
 		var report = SourceFetchReport.Failed(request.Download.Source, FetchVolume.None, busy, PublicationErrors.AreaBusy.Message);
-		var recorded = loaded.Value.Run.RecordFetch(report, fetchStartedAt, clock);
+		var recorded = loaded.Value.Run!.RecordFetch(report, fetchStartedAt, clock); // the run is present: a seed returned above
 		if (recorded.IsFailure)
 		{
 			return Result.Failure<PublishedStep>(recorded.Error, recorded.ResultExceptionType);
@@ -224,28 +229,32 @@ public sealed class PublishDatasetCommandHandler : ICommandHandler<PublishDatase
 	}
 
 	/// <summary>
-	/// Loads the running run and the area, after the lock on the area, so both are current.
+	/// Loads the running run, when the publication has one, and the area, after the lock on the area, so both are current.
 	/// </summary>
-	/// <param name="runId">The identifier of the run.</param>
+	/// <param name="runId">The identifier of the run, or <see langword="null"/> for a seed.</param>
 	/// <param name="code">The code of the area.</param>
 	/// <param name="cancellationToken">Cancels the reads.</param>
-	/// <returns>The run and the area, or the failure.</returns>
-	private async Task<Result<(RefreshRun Run, CoverageArea Area)>> LoadAsync(Guid runId, AreaCode code, CancellationToken cancellationToken)
+	/// <returns>The run (<see langword="null"/> for a seed) and the area, or the failure.</returns>
+	private async Task<Result<(RefreshRun? Run, CoverageArea Area)>> LoadAsync(Guid? runId, AreaCode code, CancellationToken cancellationToken)
 	{
-		var run = await runs.FindByIdAsync(new RefreshRunId(runId), cancellationToken).ConfigureAwait(false);
-		if (run is null)
+		RefreshRun? run = null;
+		if (runId is { } id)
 		{
-			return Result.Failure<(RefreshRun, CoverageArea)>(PublicationErrors.RunNotFound, ResultExceptionType.NotFound);
-		}
+			run = await runs.FindByIdAsync(new RefreshRunId(id), cancellationToken).ConfigureAwait(false);
+			if (run is null)
+			{
+				return Result.Failure<(RefreshRun?, CoverageArea)>(PublicationErrors.RunNotFound, ResultExceptionType.NotFound);
+			}
 
-		if (run.Status != RunStatus.Running)
-		{
-			return Result.Failure<(RefreshRun, CoverageArea)>(PublicationErrors.RunNotRunning, ResultExceptionType.Conflict);
+			if (run.Status != RunStatus.Running)
+			{
+				return Result.Failure<(RefreshRun?, CoverageArea)>(PublicationErrors.RunNotRunning, ResultExceptionType.Conflict);
+			}
 		}
 
 		var area = await areas.FindByCodeAsync(code, cancellationToken).ConfigureAwait(false);
 		return area is null
-			? Result.Failure<(RefreshRun, CoverageArea)>(PublicationErrors.AreaNotFound, ResultExceptionType.NotFound)
+			? Result.Failure<(RefreshRun?, CoverageArea)>(PublicationErrors.AreaNotFound, ResultExceptionType.NotFound)
 			: Result.Success((run, area));
 	}
 

@@ -1,10 +1,11 @@
 @namespace ParkingTracker.Shared.Features.Shared.Components
+@using ParkingTracker.ViewModels.Resources
 <div id="updateRequiredScreen" class="sign-in">
     <RadzenStack class="sign-in-body" Gap="0.75rem" AlignItems="AlignItems.Stretch">
         <div class="hero-logo"><Icon Name="parking" /></div>
-        <h1 class="view-title">Update to keep parking right</h1>
-        <p id="updateRequiredText" class="muted">@MessageText</p>
-        <p class="muted small">Your card and places stay as they are when you update.</p>
-        <RadzenButton id="updateRequiredButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Text="Get the update" Click="OnUpdateAsync" />
+        <h1 class="view-title">@UpdateRequiredTexts.Title</h1>
+        <p id="updateRequiredText" class="muted">@UpdateRequiredTexts.Message</p>
+        <p class="muted small">@UpdateRequiredTexts.Note</p>
+        <RadzenButton id="updateRequiredButton" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Text="@UpdateRequiredTexts.Button" Click="OnUpdateAsync" />
     </RadzenStack>
 </div>

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Account</value>
+    <comment>The title of the account sheet and the heading of the Account tab.</comment>
+  </data>
+  <data name="SessionEnded" xml:space="preserve">
+    <value>Your session ended. Sign in again.</value>
+    <comment>The message in the Account tab when the server ended the session.</comment>
+  </data>
+  <data name="Deleted" xml:space="preserve">
+    <value>Account deleted.</value>
+    <comment>The toast after the account was deleted.</comment>
+  </data>
+  <data name="WipeFailed" xml:space="preserve">
+    <value>Your account was deleted, but its data could not be removed from this phone. Try again, or clear the app data in the phone settings.</value>
+    <comment>The message in the account sheet when the account was deleted but its data stayed on the phone.</comment>
+  </data>
+  <data name="OwnerChangeFailed" xml:space="preserve">
+    <value>The data of the other account could not be removed from this phone. Try again.</value>
+    <comment>The message in the account sheet when the data of the previous account could not be removed, so the new account is not bound.</comment>
+  </data>
+  <data name="OwnerUnknown" xml:space="preserve">
+    <value>This phone could not check which account its saved data belongs to. Sign in again.</value>
+    <comment>The message on the sign-in screen and in the account sheet when the phone could not tell which account its data belongs to.</comment>
+  </data>
+  <data name="SignOutWipeFailed" xml:space="preserve">
+    <value>You are signed out, but your saved places, vehicle and card could not be removed from this phone. Clear the app data in the phone settings.</value>
+    <comment>The message in the account sheet when the phone was signed out but its saved data could not be removed.</comment>
+  </data>
+  <data name="LocalRemovalNote" xml:space="preserve">
+    <value>You are signed out. Some of your latest changes were not saved to your account. Remove your places, vehicle and card from this phone, or keep them on this phone?</value>
+    <comment>The question in the signed-out account sheet when changes were saved on the phone after the last sync.</comment>
+  </data>
+  <data name="SecureStorageFailed" xml:space="preserve">
+    <value>Your sign-in details could not be saved or removed securely. Restart the app and try again.</value>
+    <comment>The message in the account sheet when the secure storage of the phone refused to keep or remove the session.</comment>
+  </data>
+  <data name="SignedIn" xml:space="preserve">
+    <value>Signed in</value>
+    <comment>The line under the account title in the Account tab while signed in and the account id is not known yet.</comment>
+  </data>
+  <data name="Synced" xml:space="preserve">
+    <value>Saved to your account</value>
+    <comment>The sync line of the Account tab when the profile is saved to the account.</comment>
+  </data>
+  <data name="Saving" xml:space="preserve">
+    <value>Saving…</value>
+    <comment>The sync line of the Account tab while a change is waiting to be saved or is being saved.</comment>
+  </data>
+  <data name="WaitingForNetwork" xml:space="preserve">
+    <value>Waiting for network</value>
+    <comment>The sync line of the Account tab while the server cannot be reached.</comment>
+  </data>
+  <data name="NotSaved" xml:space="preserve">
+    <value>Not saved, try later</value>
+    <comment>The sync line of the Account tab after the sync stopped on a failure.</comment>
+  </data>
+  <data name="DetailAccount" xml:space="preserve">
+    <value>Account</value>
+    <comment>The label of the short account id in the account sheet.</comment>
+  </data>
+  <data name="DetailCreated" xml:space="preserve">
+    <value>Created on</value>
+    <comment>The label of the creation date in the account sheet.</comment>
+  </data>
+  <data name="DetailLastSeen" xml:space="preserve">
+    <value>Last seen on</value>
+    <comment>The label of the last seen date in the account sheet.</comment>
+  </data>
+  <data name="DetailSessions" xml:space="preserve">
+    <value>Active sessions</value>
+    <comment>The label of the number of active sessions in the account sheet.</comment>
+  </data>
+  <data name="KeepOnPhone" xml:space="preserve">
+    <value>Keep on this phone</value>
+    <comment>The button of the signed-out account sheet that keeps the data on the phone.</comment>
+  </data>
+  <data name="RemoveFromPhone" xml:space="preserve">
+    <value>Remove from this phone</value>
+    <comment>The button of the signed-out account sheet that removes the data from the phone.</comment>
+  </data>
+  <data name="RemoveDataFromPhone" xml:space="preserve">
+    <value>Remove data from this phone</value>
+    <comment>The button of the account sheet that retries the removal of the data of a deleted account.</comment>
+  </data>
+  <data name="OwnerChangeNote" xml:space="preserve">
+    <value>This phone holds the places, vehicle and card of another account. Remove them to continue with this account?</value>
+    <comment>The question of the account sheet after a sign-in with another account than the one the data on the phone belongs to.</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>The button of the account sheet that leaves the other account unbound.</comment>
+  </data>
+  <data name="RemoveAndContinue" xml:space="preserve">
+    <value>Remove and continue</value>
+    <comment>The button of the account sheet that removes the data of the other account and binds the new one.</comment>
+  </data>
+  <data name="SignOutNote" xml:space="preserve">
+    <value>Your latest changes are not saved to your account yet. If you sign out now they are removed from this phone.</value>
+    <comment>The warning of the account sheet when signing out would lose changes that were not synced.</comment>
+  </data>
+  <data name="StaySignedIn" xml:space="preserve">
+    <value>Stay signed in</value>
+    <comment>The button of the account sheet that cancels a sign-out with unsaved changes.</comment>
+  </data>
+  <data name="SignOutAnyway" xml:space="preserve">
+    <value>Sign out anyway</value>
+    <comment>The button of the account sheet that signs out and drops the unsaved changes.</comment>
+  </data>
+  <data name="DeleteNote" xml:space="preserve">
+    <value>This deletes your account on the server, removes its data from this phone and signs this phone out.</value>
+    <comment>The warning of the account sheet before the account is deleted.</comment>
+  </data>
+  <data name="KeepAccount" xml:space="preserve">
+    <value>Keep account</value>
+    <comment>The button of the account sheet that cancels the deletion of the account.</comment>
+  </data>
+  <data name="DeleteForGood" xml:space="preserve">
+    <value>Delete for good</value>
+    <comment>The button of the account sheet that confirms the deletion of the account.</comment>
+  </data>
+  <data name="SignOut" xml:space="preserve">
+    <value>Sign out</value>
+    <comment>The sign-out button of the account sheet and the sign-out row of the Account tab.</comment>
+  </data>
+  <data name="DeleteAccount" xml:space="preserve">
+    <value>Delete account</value>
+    <comment>The delete button of the account sheet and the delete row of the Account tab.</comment>
+  </data>
+  <data name="CardRow" xml:space="preserve">
+    <value>Residents' card</value>
+    <comment>The title of the residents' card row of the Account tab, and of the card page it opens.</comment>
+  </data>
+  <data name="VehicleRow" xml:space="preserve">
+    <value>Vehicle</value>
+    <comment>The title of the vehicle row of the Account tab, and of the vehicle page it opens.</comment>
+  </data>
+  <data name="NotificationsRow" xml:space="preserve">
+    <value>Notifications</value>
+    <comment>The title of the notifications row of the Account tab.</comment>
+  </data>
+  <data name="NotificationsSubtitle" xml:space="preserve">
+    <value>Parking alerts and reminders</value>
+    <comment>The line under the notifications row of the Account tab.</comment>
+  </data>
+  <data name="PrivacyRow" xml:space="preserve">
+    <value>Privacy and data</value>
+    <comment>The title of the privacy row of the Account tab.</comment>
+  </data>
+</root>

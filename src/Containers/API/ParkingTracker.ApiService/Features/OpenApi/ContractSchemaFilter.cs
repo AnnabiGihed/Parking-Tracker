@@ -2,10 +2,12 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
+using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Profiles;
+using ParkingTracker.Contracts.Features.ReferenceData;
 using ParkingTracker.Contracts.Features.Sessions;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -28,11 +30,11 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 	private static readonly Dictionary<Type, JsonObject> Examples = new()
 	{
 		[typeof(SignInChallengeResponse)] = new JsonObject { ["nonce"] = "q7Zx0mR2oVwq3k8c4yT1bN5hJd9sLpEa6uFgXzCvWiM", ["expiresAt"] = "2026-11-20T10:05:00+00:00" },
-		[typeof(CreateSessionRequest)] = new JsonObject { ["idToken"] = "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>" },
+		[typeof(CreateSessionRequest)] = new JsonObject { ["idToken"] = "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>" }, // not-user-text: example value of the OpenAPI document, English by design
 		[typeof(RefreshSessionRequest)] = new JsonObject { ["refreshToken"] = "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE" },
 		[typeof(SessionResponse)] = new JsonObject
 		{
-			["accessToken"] = "eyJhbGciOiJFUzI1NiIsImtpZCI6Ij....<API access token>",
+			["accessToken"] = "eyJhbGciOiJFUzI1NiIsImtpZCI6Ij....<API access token>", // not-user-text: example value of the OpenAPI document, English by design
 			["accessTokenExpiresAt"] = "2026-11-20T10:15:00+00:00",
 			["refreshToken"] = "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE",
 		},
@@ -41,7 +43,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 		[typeof(ProfileDocument)] = new JsonObject
 		{
 			["schemaVersion"] = 1,
-			["home"] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = "Rue de la Loi 16, 1000 Bruxelles", ["updatedAt"] = "2026-11-20T10:00:00+00:00" },
+			["home"] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = "Rue de la Loi 16, 1000 Bruxelles", ["updatedAt"] = "2026-11-20T10:00:00+00:00" }, // not-user-text: example value of the OpenAPI document, English by design
 			["work"] = null,
 			["favourites"] = new JsonObject
 			{
@@ -64,6 +66,48 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["card"] = null,
 			["cleared"] = new JsonObject { ["work"] = "2026-11-20T09:00:00+00:00" },
 		},
+		[typeof(PreferencesDocument)] = new JsonObject
+		{
+			["language"] = "fr",
+			["appearance"] = "Dark",
+			["navigationApp"] = "Waze",
+			["mapLayers"] = new JsonObject { ["streets"] = true, ["spaces"] = true, ["works"] = false, ["carParks"] = true, ["chargers"] = false },
+		},
+		[typeof(ResourceRevisionResponse)] = new JsonObject { ["revision"] = 3 },
+		[typeof(FavouriteCreatedResponse)] = new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["revision"] = 4 },
+		[typeof(CardDocument)] = new JsonObject
+		{
+			["municipality"] = "ixelles",
+			["sector"] = "A",
+			["validFrom"] = "2026-01-01",
+			["validTo"] = "2026-12-31",
+			["tolerances"] = new JsonArray(),
+			["mailles"] = new JsonArray("A1"),
+			["lims"] = new JsonArray(),
+			["number"] = "123456",
+			["plate"] = null,
+		},
+		[typeof(PlaceDocument)] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = "Rue de la Loi 16, 1000 Bruxelles" }, // not-user-text: example value of the OpenAPI document, English by design
+		[typeof(FavouriteDocument)] = new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["label"] = "Gym", ["latitude"] = 50.8503, ["longitude"] = 4.3517, ["addressText"] = null }, // not-user-text: example value of the OpenAPI document, English by design
+		[typeof(PlacesDocument)] = new JsonObject
+		{
+			["home"] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = null }, // not-user-text: example value of the OpenAPI document, English by design
+			["work"] = null,
+			["favourites"] = new JsonArray(new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["label"] = "Gym", ["latitude"] = 50.8503, ["longitude"] = 4.3517, ["addressText"] = null }), // not-user-text: example value of the OpenAPI document, English by design
+		},
+		[typeof(TimerDocument)] = new JsonObject { ["end"] = "2026-12-11T12:00:00+00:00", ["minutes"] = 120 },
+		[typeof(ReasonArgumentDocument)] = new JsonObject { ["kind"] = "Hours", ["value"] = "2" },
+		[typeof(DecisionCodeDocument)] = new JsonObject { ["verdict"] = "Allowed", ["reasonKey"] = "PaidUntil", ["arguments"] = new JsonArray(new JsonObject { ["kind"] = "Hours", ["value"] = "2" }) },
+		[typeof(ParkingSessionDocument)] = new JsonObject
+		{
+			["parkedAt"] = "2026-12-11T10:00:00+00:00",
+			["latitude"] = 50.8467,
+			["longitude"] = 4.3525,
+			["accuracyMeters"] = 12.5,
+			["placeLabel"] = null,
+			["decision"] = new JsonObject { ["verdict"] = "Allowed", ["reasonKey"] = "PaidUntil", ["arguments"] = new JsonArray(new JsonObject { ["kind"] = "Hours", ["value"] = "2" }) },
+			["timer"] = new JsonObject { ["end"] = "2026-12-11T12:00:00+00:00", ["minutes"] = 120 },
+		},
 		[typeof(FreshnessEntryResponse)] = FreshnessEntry("ixelles", "Zones"),
 		[typeof(FreshnessReportResponse)] = new JsonObject { ["entries"] = new JsonArray(FreshnessEntry("ixelles", "Zones"), FreshnessEntry("region", "Works")) },
 		[typeof(ZonesResponse)] = new JsonObject
@@ -71,7 +115,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["zones"] = new JsonArray(new JsonObject
 			{
 				["id"] = "Z-1",
-				["frenchName"] = "Rue de la Loi",
+				["frenchName"] = "Rue de la Loi", // not-user-text: example value of the OpenAPI document, English by design
 				["dutchName"] = "Wetstraat",
 				["municipality"] = "Bruxelles",
 				["colourCode"] = 3,
@@ -81,16 +125,16 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Zones")),
 		},
 		[typeof(ReservedSpacesResponse)] = new JsonObject { ["spaces"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["reservationType"] = 4 }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Spaces")) },
-		[typeof(MaillesResponse)] = new JsonObject { ["mailles"] = new JsonArray(new JsonObject { ["zoneCode"] = "A1", ["nameFrench"] = "Maille A1", ["polygons"] = Polygon() }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Mailles")) },
-		[typeof(MailleOptionsResponse)] = new JsonObject { ["options"] = new JsonArray(new JsonObject { ["zoneCode"] = "A1", ["nameFrench"] = "Maille A1" }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Mailles")) },
-		[typeof(AddressPointsResponse)] = new JsonObject { ["addressPoints"] = new JsonArray(new JsonObject { ["text"] = "Rue de la Loi", ["houseNumber"] = 16, ["houseLetter"] = string.Empty, ["x"] = 484600.5, ["y"] = 6593000.25 }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "AddressPoints")) },
+		[typeof(MaillesResponse)] = new JsonObject { ["mailles"] = new JsonArray(new JsonObject { ["zoneCode"] = "A1", ["nameFrench"] = "Maille A1", ["polygons"] = Polygon() }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Mailles")) }, // not-user-text: example value of the OpenAPI document, English by design
+		[typeof(MailleOptionsResponse)] = new JsonObject { ["options"] = new JsonArray(new JsonObject { ["zoneCode"] = "A1", ["nameFrench"] = "Maille A1" }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "Mailles")) }, // not-user-text: example value of the OpenAPI document, English by design
+		[typeof(AddressPointsResponse)] = new JsonObject { ["addressPoints"] = new JsonArray(new JsonObject { ["text"] = "Rue de la Loi", ["houseNumber"] = 16, ["houseLetter"] = string.Empty, ["x"] = 484600.5, ["y"] = 6593000.25 }), ["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "AddressPoints")) }, // not-user-text: example value of the OpenAPI document, English by design
 		[typeof(ParkingRulesResponse)] = new JsonObject
 		{
 			["rules"] = new JsonArray(new JsonObject
 			{
 				["code"] = "A1",
 				["zoneType"] = "Payable",
-				["name"] = "Zone A1",
+				["name"] = "Zone A1", // not-user-text: example value of the OpenAPI document, English by design
 				["paidDays"] = new JsonArray("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"),
 				["startHour"] = "09:00",
 				["endHour"] = "18:00",
@@ -111,10 +155,10 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 				["points"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525 }),
 				["polygons"] = null,
 				["title"] = "Resurfacing",
-				["where"] = "Rue de la Loi",
+				["where"] = "Rue de la Loi", // not-user-text: example value of the OpenAPI document, English by design
 				["to"] = "2026-12-20",
 				["from"] = "2026-12-01",
-				["by"] = "Brussels Mobility",
+				["by"] = "Brussels Mobility", // not-user-text: example value of the OpenAPI document, English by design
 				["link"] = string.Empty,
 			}),
 			["at"] = "2026-12-02T09:30:00+01:00",
@@ -122,13 +166,13 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 		},
 		[typeof(CarParksResponse)] = new JsonObject
 		{
-			["carParks"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["name"] = "Parking Centre", ["address"] = "Place de la Bourse 1", ["capacity"] = "500", ["disabledCapacity"] = "10", ["operator"] = "Interparking", ["phone"] = null, ["maxHeight"] = "2.0 m" }),
+			["carParks"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["name"] = "Parking Centre", ["address"] = "Place de la Bourse 1", ["capacity"] = "500", ["disabledCapacity"] = "10", ["operator"] = "Interparking", ["phone"] = null, ["maxHeight"] = "2.0 m" }), // not-user-text: example value of the OpenAPI document, English by design
 			["asOf"] = "2026-12-02T03:00:00+00:00",
 			["freshness"] = new JsonArray(FreshnessEntry("region", "CarParks")),
 		},
 		[typeof(ChargingPointsResponse)] = new JsonObject
 		{
-			["chargingPoints"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["operator"] = "Blue Corner", ["points"] = "2", ["power"] = "22 kW", ["standard"] = "Type 2", ["type"] = "AC" }),
+			["chargingPoints"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["operator"] = "Blue Corner", ["points"] = "2", ["power"] = "22 kW", ["standard"] = "Type 2", ["type"] = "AC" }), // not-user-text: example value of the OpenAPI document, English by design
 			["asOf"] = "2026-12-02T03:00:00+00:00",
 			["freshness"] = new JsonArray(FreshnessEntry("region", "Chargers")),
 		},
@@ -137,6 +181,23 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["documents"] = new JsonArray(new JsonObject { ["url"] = "https://www.bruxelles.be/sector-list.pdf", ["eTag"] = "\"abc\"", ["length"] = 123456, ["lastModified"] = "Tue, 01 Dec 2026 08:00:00 GMT", ["sha256"] = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }),
 			["checkedAt"] = "2026-12-02T06:00:00+00:00",
 			["freshness"] = new JsonArray(FreshnessEntry("bruxelles", "CityDocuments")),
+		},
+		[typeof(ReferenceDataResponse)] = new JsonObject
+		{
+			["municipalities"] = new JsonArray(new JsonObject { ["id"] = "auderghem", ["name"] = "Auderghem", ["nameNl"] = "Oudergem", ["mu"] = "AUDERGHEM", ["kind"] = "Mailles", ["prefixes"] = new JsonArray("AUDR", "OUDR"), ["lims"] = new JsonArray("LIM_AUD_WABO"), ["noteKey"] = null }), // not-user-text: example value of the OpenAPI document, English by design
+			["citySectors"] = new JsonArray(new JsonObject
+			{
+				["id"] = "pentagone",
+				["name"] = "Pentagone",
+				["nameNl"] = "Vijfhoek",
+				["municipality"] = "bruxelles",
+				["area"] = null,
+				["sources"] = new JsonArray(new JsonObject { ["url"] = "https://www.bruxelles.be/sites/default/files/bxl/PENTAGONE.pdf", ["eTag"] = "\"6989b778-10cbd\"", ["length"] = 68797, ["lastModified"] = "Mon, 09 Feb 2026 10:31:20 GMT", ["sha256"] = "a1ebcd91e7dcd6585a7670398a9de59f4a491021774e39ca38f3f4c95ecccbb9" }),
+				["streets"] = new JsonArray(new JsonObject { ["frenchName"] = "Avenue de la Toison d'Or", ["dutchName"] = "Gulden Vlieslaan", ["odd"] = "hors", ["even"] = "46-50", ["postcode"] = null }), // not-user-text: example value of the OpenAPI document, English by design
+				["tolerances"] = new JsonArray(),
+			}),
+			["toleranceSectors"] = new JsonArray(),
+			["asOf"] = new JsonObject { ["municipalities"] = "2026-12-11T03:00:00+00:00", ["citySectors"] = "2026-12-11T03:00:00+00:00", ["toleranceSectors"] = "2026-12-11T03:00:00+00:00" },
 		},
 		[typeof(AdminScheduleResponse)] = ScheduleExample(),
 		[typeof(AdminAreaResponse)] = AreaExample(),
@@ -153,7 +214,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 		[typeof(SourceHealthReportResponse)] = new JsonObject { ["days"] = 30, ["sources"] = new JsonArray(HealthExample()) },
 		[typeof(AdminAlertResponse)] = AlertExample(),
 		[typeof(AdminAlertsResponse)] = new JsonObject { ["alerts"] = new JsonArray(AlertExample()) },
-		[typeof(ProblemDetails)] = new JsonObject { ["type"] = "Error.Code", ["title"] = "Short title of the problem", ["status"] = 400, ["detail"] = "What went wrong, without private data." },
+		[typeof(ProblemDetails)] = new JsonObject { ["type"] = "Error.Code", ["title"] = "Short title of the problem", ["status"] = 400, ["detail"] = "What went wrong, without private data." }, // not-user-text: example value of the OpenAPI document, English by design
 	};
 	#endregion
 
@@ -302,7 +363,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["source"] = "Zones",
 			["job"] = null,
 			["reference"] = "9a7e3d20-61b8-4f0c-b2d5-0c4e8a1f7b36",
-			["detail"] = "The Zones snapshot of 120 rows was refused (Refresh.GuardRejected); approve or discard it.",
+			["detail"] = "The Zones snapshot of 120 rows was refused (Refresh.GuardRejected); approve or discard it.", // not-user-text: example value of the OpenAPI document, English by design
 			["since"] = "2026-12-04T01:30:40+00:00",
 		};
 	}

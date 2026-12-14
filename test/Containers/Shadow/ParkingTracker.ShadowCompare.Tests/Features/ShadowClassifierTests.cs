@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ShadowCompare.Features.Comparison;
 using ParkingTracker.ShadowCompare.Features.Engines;
 
@@ -93,7 +94,7 @@ public sealed class ShadowClassifierTests
 	[Fact]
 	public void From_ShouldRecordWhetherASourceFailed()
 	{
-		var decision = SpotDecision.CantVerify("Could not reach X (down).");
+		var decision = SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable));
 
 		ShadowView.From(new EngineAnswer(decision, ["down"]), ["down"]).CannotVerifyBecauseOfASource.Should().BeTrue();
 		ShadowView.From(new EngineAnswer(decision, []), []).CannotVerifyBecauseOfASource.Should().BeFalse();

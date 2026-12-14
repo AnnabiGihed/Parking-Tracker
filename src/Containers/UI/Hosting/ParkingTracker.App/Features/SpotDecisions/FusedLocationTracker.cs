@@ -146,11 +146,11 @@ public sealed partial class FusedLocationTracker : ILocationTracker
 		}
 		catch (Java.Lang.SecurityException exception)
 		{
-			Fail("location not allowed", attempt, exception);
+			Fail("location not allowed", attempt, exception); // not-user-text: a diagnostic for the log; the screen words its own message
 		}
 		catch (Exception exception)
 		{
-			Fail("location could not be started", attempt, exception);
+			Fail("location could not be started", attempt, exception); // not-user-text: a diagnostic for the log; the screen words its own message
 		}
 	}
 
@@ -188,7 +188,7 @@ public sealed partial class FusedLocationTracker : ILocationTracker
 		cancellationToken.ThrowIfCancellationRequested();
 		if (GoogleApiAvailability.Instance.IsGooglePlayServicesAvailable(Platform.AppContext) != ConnectionResult.Success)
 		{
-			Fail("Google Play services are not available on this device", attempt);
+			Fail("Google Play services are not available on this device", attempt); // not-user-text: a diagnostic for the log; the screen words its own message
 			return;
 		}
 
@@ -196,7 +196,7 @@ public sealed partial class FusedLocationTracker : ILocationTracker
 		var status = await MainThread.InvokeOnMainThreadAsync(Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>).ConfigureAwait(false);
 		if (status != PermissionStatus.Granted)
 		{
-			Fail("location not allowed", attempt);
+			Fail("location not allowed", attempt); // not-user-text: a diagnostic for the log; the screen words its own message
 			return;
 		}
 
@@ -276,7 +276,7 @@ public sealed partial class FusedLocationTracker : ILocationTracker
 
 		// A gap (before the first fix, a provider that toggles) is not the end: the provider keeps delivering when it is back.
 		LogInterrupted(logger);
-		ErrorOccurred?.Invoke(this, new LocationErrorEventArgs("no position available", LocationErrorKind.Interrupted));
+		ErrorOccurred?.Invoke(this, new LocationErrorEventArgs("no position available", LocationErrorKind.Interrupted)); // not-user-text: a diagnostic for the log; the screen words its own message
 	}
 
 	/// <summary>

@@ -2,6 +2,7 @@ using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Pivot.Framework.Domain.Shared;
@@ -209,7 +210,7 @@ public sealed class PlacesViewTests : UiTestContext
 	[Fact]
 	public async Task Render_OffStreetWithASpot_ShouldShowTheNearbySpotInTheNote()
 	{
-		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		AnswerSearches(new FreeSpot(Centre, 119.6, "Rue de la Gare", "ETTERBEEK", "Rue de la Gare"));
 
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
@@ -228,7 +229,7 @@ public sealed class PlacesViewTests : UiTestContext
 	[Fact]
 	public async Task Render_OffStreetWithNoSpot_ShouldSayNoFreeSpot()
 	{
-		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		AnswerSearches();
 
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Favourite, "Gym", Centre, "Rue Neuve 1"));
@@ -246,11 +247,11 @@ public sealed class PlacesViewTests : UiTestContext
 	[Fact]
 	public async Task Chip_Retry_ShouldBeAButtonThatDoesNotOpenThePicker()
 	{
-		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
 		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Retry"));
-		cut.Find("#placeHome .row-note").TextContent.Should().Be(SpotDecision.OfflineDetail);
-		cut.Find("#placeHome ~ button.verdict-chip").GetAttribute("aria-label").Should().Be(SpotDecision.OfflineDetail);
+		cut.Find("#placeHome .row-note").TextContent.Should().Be("No internet connection. The app only answers with live data.");
+		cut.Find("#placeHome ~ button.verdict-chip").GetAttribute("aria-label").Should().Be("No internet connection. The app only answers with live data.");
 
 		await cut.Find("#placeHome ~ .verdict-chip").ClickAsync();
 
@@ -264,7 +265,7 @@ public sealed class PlacesViewTests : UiTestContext
 	[Fact]
 	public async Task Chip_CantVerify_ShouldDecideTheSameAgain()
 	{
-		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OfflineDetail));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.Offline)));
 		var cut = await RenderWithAsync(new PlaceShortcut(SavedPlaceId.New(), PlaceKind.Home, "Home", Centre, "Grand-Place"));
 		await cut.WaitForAssertionAsync(() => cut.Find("#placeHome ~ .verdict-chip").TextContent.Should().Be("Retry"));
 		AnswerChecks(InZone(Verdict.Free));

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Media;
 using Microsoft.Maui.Storage;
+using ParkingTracker.App.Resources;
 using ParkingTracker.Application.Features.Cards.Abstractions;
 using Pivot.Framework.Domain.Shared;
 using Xamarin.Google.MLKit.Vision.Common;
@@ -30,11 +31,6 @@ namespace ParkingTracker.App.Features.Cards;
 public sealed partial class MlKitCardTextReader : ICardTextReader
 {
 	#region Constants
-	/// <summary>
-	/// The title of the camera and picker screens where the system shows one.
-	/// </summary>
-	private const string PickerTitle = "Parking card";
-
 	/// <summary>
 	/// The prefix of the private cache file that holds the photo while it is read.
 	/// </summary>
@@ -81,12 +77,12 @@ public sealed partial class MlKitCardTextReader : ICardTextReader
 		catch (Exception exception) when (exception is PermissionException or FeatureNotSupportedException)
 		{
 			LogNoPhotoSource(logger, exception);
-			return Result.Failure<string>(CardScanErrors.Unavailable("The camera and the photo picker cannot be used. Check the permissions of the app, or type the fields."));
+			return Result.Failure<string>(CardScanErrors.Unavailable(CardScanTexts.CameraUnavailable));
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			LogRecognitionFailed(logger, exception);
-			return Result.Failure<string>(CardScanErrors.Failed(exception.Message));
+			return Result.Failure<string>(CardScanErrors.Failed(CardScanTexts.PhotoUnreadable));
 		}
 
 		if (photo is null)
@@ -103,7 +99,7 @@ public sealed partial class MlKitCardTextReader : ICardTextReader
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			LogRecognitionFailed(logger, exception);
-			return Result.Failure<string>(CardScanErrors.Failed(exception is TimeoutException ? "Reading the photo took too long." : "The photo could not be read."));
+			return Result.Failure<string>(CardScanErrors.Failed(exception is TimeoutException ? CardScanTexts.PhotoTooSlow : CardScanTexts.PhotoUnreadable));
 		}
 		finally
 		{
@@ -122,7 +118,7 @@ public sealed partial class MlKitCardTextReader : ICardTextReader
 	/// <exception cref="FeatureNotSupportedException">Thrown when the device has no picker.</exception>
 	private async Task<FileResult?> TakeOrPickPhotoAsync()
 	{
-		var options = new MediaPickerOptions { Title = PickerTitle };
+		var options = new MediaPickerOptions { Title = CardScanTexts.PickerTitle };
 		if (MediaPicker.Default.IsCaptureSupported)
 		{
 			try
@@ -188,7 +184,7 @@ public sealed partial class MlKitCardTextReader : ICardTextReader
 		try
 		{
 			recognizer = TextRecognition.GetClient(TextRecognizerOptions.DefaultOptions);
-			var uri = AndroidUri.FromFile(new Java.IO.File(path)) ?? throw new InvalidOperationException("The photo file has no address.");
+			var uri = AndroidUri.FromFile(new Java.IO.File(path)) ?? throw new InvalidOperationException("The photo file has no address."); // not-user-text: the failure is logged and the user reads PhotoUnreadable
 			image = InputImage.FromFilePath(Platform.AppContext, uri);
 			listener = new RecognitionListener();
 			recognizer.Process(image).AddOnSuccessListener(listener).AddOnFailureListener(listener);
@@ -217,7 +213,7 @@ public sealed partial class MlKitCardTextReader : ICardTextReader
 		}
 		catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
 		{
-			throw new TimeoutException("The text recognition did not answer in time.", exception);
+			throw new TimeoutException("The text recognition did not answer in time.", exception); // not-user-text: the failure is logged and the user reads PhotoTooSlow
 		}
 	}
 

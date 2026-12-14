@@ -15,6 +15,16 @@ public sealed class TimerTextTests
 	/// The moment the tests start at.
 	/// </summary>
 	private static readonly DateTimeOffset Now = new(2026, 11, 17, 10, 0, 0, TimeSpan.Zero);
+
+	/// <summary>
+	/// UTC, for the tests whose moments are already in it.
+	/// </summary>
+	private static readonly TimeZoneInfo Utc = TimeZoneInfo.Utc;
+
+	/// <summary>
+	/// The phone's zone in Brussels, with its summer time.
+	/// </summary>
+	private static readonly TimeZoneInfo Brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
 	#endregion
 
 	#region Compact Tests
@@ -54,23 +64,47 @@ public sealed class TimerTextTests
 	}
 	#endregion
 
-	#region Until Tests
+	#region EndsAt Tests
 	/// <summary>
-	/// Verifies the line under the ring while time is left.
+	/// Verifies the line beside the ring while time is left.
 	/// </summary>
 	[Fact]
-	public void Until_TimeLeft_ShouldSayUntilWhen()
+	public void EndsAt_TimeLeft_ShouldSayEndsAtWhen()
 	{
-		TimerText.Until(new ParkingTimer(Now.AddMinutes(90), 90), Now).Should().Be("Until 11:30");
+		TimerText.EndsAt(new ParkingTimer(Now.AddMinutes(90), 90), Now, Utc).Should().Be("Ends at 11:30");
 	}
 
 	/// <summary>
-	/// Verifies the line under the ring once the end passed.
+	/// Verifies that a timer read back from the store in UTC shows its end in the phone's offset, not one hour behind.
 	/// </summary>
 	[Fact]
-	public void Until_EndPassed_ShouldSayTheTimeIsOver()
+	public void EndsAt_TimerStoredInUtc_ShouldShowTheEndInTheOffsetOfNow()
 	{
-		TimerText.Until(new ParkingTimer(Now.AddMinutes(-1), 90), Now).Should().Be("Your parking time is over.");
+		var now = new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.FromHours(1));
+		var storedEnd = new DateTimeOffset(2026, 12, 10, 11, 30, 0, TimeSpan.Zero);
+
+		TimerText.EndsAt(new ParkingTimer(storedEnd, 30), now, Brussels).Should().Be("Ends at 12:30");
+	}
+
+	/// <summary>
+	/// Verifies that a timer set before the change to summer time shows its end in summer time: 22:00 plus 8 hours on the
+	/// night of 28 to 29 March 2026 ends at 07:00 in Brussels, not 06:00.
+	/// </summary>
+	[Fact]
+	public void EndsAt_EndAfterTheChangeToSummerTime_ShouldShowTheEndInSummerTime()
+	{
+		var now = new DateTimeOffset(2026, 3, 28, 22, 0, 0, TimeSpan.FromHours(1));
+
+		TimerText.EndsAt(new ParkingTimer(now.AddHours(8), 480), now, Brussels).Should().Be("Ends at 07:00");
+	}
+
+	/// <summary>
+	/// Verifies the line beside the ring once the end passed.
+	/// </summary>
+	[Fact]
+	public void EndsAt_EndPassed_ShouldSayTheTimeIsOver()
+	{
+		TimerText.EndsAt(new ParkingTimer(Now.AddMinutes(-1), 90), Now, Utc).Should().Be("Your parking time is over.");
 	}
 	#endregion
 
@@ -96,11 +130,22 @@ public sealed class TimerTextTests
 	/// Verifies that a missing timer is rejected.
 	/// </summary>
 	[Fact]
-	public void Until_NullTimer_ShouldThrowArgumentNullException()
+	public void EndsAt_NullTimer_ShouldThrowArgumentNullException()
 	{
-		var until = () => TimerText.Until(null!, Now); // null on purpose: proves the guard clause rejects it
+		var endsAt = () => TimerText.EndsAt(null!, Now, Utc); // null on purpose: proves the guard clause rejects it
 
-		until.Should().Throw<ArgumentNullException>();
+		endsAt.Should().Throw<ArgumentNullException>();
+	}
+
+	/// <summary>
+	/// Verifies that a missing time zone is rejected.
+	/// </summary>
+	[Fact]
+	public void EndsAt_NullZone_ShouldThrowArgumentNullException()
+	{
+		var endsAt = () => TimerText.EndsAt(new ParkingTimer(Now.AddMinutes(90), 90), Now, null!); // null on purpose: proves the guard clause rejects it
+
+		endsAt.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

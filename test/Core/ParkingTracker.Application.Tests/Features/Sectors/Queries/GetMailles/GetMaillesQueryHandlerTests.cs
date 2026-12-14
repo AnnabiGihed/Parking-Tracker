@@ -29,7 +29,7 @@ public sealed class GetMaillesQueryHandlerTests
 		parking.GetMailleOptionsAsync(Arg.Any<CancellationToken>()).Returns(options);
 		var data = Substitute.For<IReferenceData>();
 		var ixelles = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, ["IXLR", "ELSR"], ["LIM_X"], null);
-		data.GetReferenceData().Returns(Result.Success(new ReferenceDataSet([ixelles], [], [])));
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([ixelles], [], [])));
 		return new GetMaillesQueryHandler(parking, data);
 	}
 	#endregion

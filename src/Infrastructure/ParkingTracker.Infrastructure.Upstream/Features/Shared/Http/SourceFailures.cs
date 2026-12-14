@@ -17,7 +17,7 @@ public static class SourceFailures
 	/// <param name="source">The service that answered.</param>
 	/// <param name="what">The name of the data in messages, for example <c>parking.brussels</c>.</param>
 	/// <returns>The error, coded <c>&lt;Source&gt;.BadResponse</c>.</returns>
-	public static Error BadResponse(UpstreamService source, string what) => new($"{source}.BadResponse", $"{what}: unexpected answer");
+	public static Error BadResponse(UpstreamService source, string what) => new($"{source}.BadResponse", $"{what}: unexpected answer"); // not-user-text: failure message for the log, the app shows its own text for the error code
 
 	/// <summary>
 	/// Builds the failure for an HTTP error status.
@@ -34,7 +34,7 @@ public static class SourceFailures
 	/// <param name="source">The service that did not answer.</param>
 	/// <param name="what">The name of the data in messages.</param>
 	/// <returns>The error, coded <c>&lt;Source&gt;.Timeout</c>.</returns>
-	public static Error TimedOut(UpstreamService source, string what) => new($"{source}.Timeout", $"{what} timed out");
+	public static Error TimedOut(UpstreamService source, string what) => new($"{source}.Timeout", $"{what} timed out"); // not-user-text: failure message for the log, the app shows its own text for the error code
 
 	/// <summary>
 	/// Builds the failure for a request that could not reach the service or lost the connection while reading the answer.

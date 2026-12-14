@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
@@ -30,7 +31,7 @@ public sealed class SearchViewModelTests
 	public async Task Submit_OneMatch_ShouldZoomDropThePinAndCheck()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var match = new AddressMatch(new GeoPoint(50.8503, 4.3517), "Grand-Place");
 		AnswerMatches(ui, match);
 		MapViewRequest? view = null;
@@ -117,7 +118,7 @@ public sealed class SearchViewModelTests
 	public async Task Pick_Match_ShouldShowItAndCloseTheList()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var picked = new AddressMatch(new GeoPoint(50.84, 4.38), "B");
 		AnswerMatches(ui, new AddressMatch(new GeoPoint(50.85, 4.35), "A"), picked);
 		MapViewRequest? view = null;
@@ -237,7 +238,7 @@ public sealed class SearchViewModelTests
 		ui.Sender.Send(Arg.Any<SuggestAddressesQuery>(), Arg.Any<CancellationToken>()).Returns(late.Task);
 		var found = new AddressMatch(new GeoPoint(50.8503, 4.3517), "Grand-Place");
 		AnswerMatches(ui, found);
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		ui.Search.Text = "Grand";
 		ui.Clock.Advance(TimeSpan.FromMilliseconds(300));
 
@@ -273,7 +274,7 @@ public sealed class SearchViewModelTests
 	public async Task PickAsync_Suggestion_ShouldDropThePinAndCloseTheList()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var picked = new AddressMatch(new GeoPoint(50.85, 4.35), "Rue Neuve 1");
 		AnswerSuggestions(ui, picked, new AddressMatch(new GeoPoint(1, 1), "Other"));
 		ui.Search.Text = "Rue Neuve";

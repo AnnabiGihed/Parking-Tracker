@@ -73,7 +73,7 @@ public static class Program
 		var api = builder.AddProject<Projects.ParkingTracker_ApiService>("api")
 			.WithReference(parkingData, connectionName: ConnectionName)
 			.WaitForCompletion(migrate)
-			.WithUrlForEndpoint("https", endpoint => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
+			.WithUrlForEndpoint("https", endpoint => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" }); // not-user-text: label of a developer link in the Aspire dashboard, not shown to a driver
 
 		var jobs = builder.AddProject<Projects.ParkingTracker_RefreshJobs>("jobs")
 			.WithReference(parkingData, connectionName: ConnectionName)

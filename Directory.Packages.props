@@ -27,6 +27,13 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.0.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Security pins of transitive packages">
+    <!-- Microsoft.Data.SqlClient 7.1.2 (through EF Core SqlServer in Pivot's EF persistence) brings 10.0.2, which is open to
+         CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, a denial of service, published 2026-12-10); 10.0.16 is the first patched 10.x.
+         Remove the pin once SqlClient itself depends on a patched version. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
   <ItemGroup Label="Sign-in and API tokens (ADR-0014): the versions Pivot.Framework.Containers.API 3.0.0 already brings, declared because the API calls them">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
@@ -46,6 +53,11 @@
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <!-- The serialiser of Hangfire (11.0.1 or later) and of the Pivot.Framework outbox; the spike needs 13.0.4. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup Label="City sector builder (ADR-0043 step 11)">
+    <!-- Reads the text of the City of Brussels PDFs in managed code, Apache-2.0: the jobs image is chiseled and has no pdftotext. -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
   <ItemGroup Label="Service defaults and local composition (Aspire, development only)">
@@ -84,6 +96,8 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <!-- Syntax-only parsing in the architecture tests (ADR-0044); on the nuget.org feed, checked 2026-12-10. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
   </ItemGroup>
 
   <ItemGroup Label="Phone screens (ADR-0020)">

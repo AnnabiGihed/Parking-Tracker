@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Detection diagnostics</value>
+    <comment>The title of the diagnostics view, its Account row and its back header.</comment>
+  </data>
+  <data name="RowOff" xml:space="preserve">
+    <value>Off</value>
+    <comment>The secondary line of the Account row while the recording is off.</comment>
+  </data>
+  <data name="RowOn" xml:space="preserve">
+    <value>On, {0} events</value>
+    <comment>The secondary line of the Account row while the recording is on; {0} is how many events are kept.</comment>
+  </data>
+  <data name="SwitchLabel" xml:space="preserve">
+    <value>Record detection events</value>
+    <comment>The label of the switch that starts and stops the recording.</comment>
+  </data>
+  <data name="SwitchHint" xml:space="preserve">
+    <value>Kept in memory only, without any position. Nothing is sent or saved, and closing the app erases it.</value>
+    <comment>The note under the switch: what is kept and where.</comment>
+  </data>
+  <data name="StateLabel" xml:space="preserve">
+    <value>State now</value>
+    <comment>The label of the line that shows the current mobility state.</comment>
+  </data>
+  <data name="EventsHeading" xml:space="preserve">
+    <value>Events, newest first</value>
+    <comment>The heading of the list of recorded events.</comment>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>No event recorded yet.</value>
+    <comment>Shown while the recording is on and the list is empty.</comment>
+  </data>
+  <data name="OffNote" xml:space="preserve">
+    <value>The recording is off.</value>
+    <comment>Shown instead of the list while the recording is off.</comment>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+    <comment>The button that empties the list of events.</comment>
+  </data>
+  <data name="StateUnknown" xml:space="preserve">
+    <value>Unknown</value>
+    <comment>The mobility state before anything was seen.</comment>
+  </data>
+  <data name="StateWalking" xml:space="preserve">
+    <value>On foot or still</value>
+    <comment>The mobility state of a phone that is not in a motor vehicle.</comment>
+  </data>
+  <data name="StateStarting" xml:space="preserve">
+    <value>A trip may be starting</value>
+    <comment>The mobility state while a vehicle trip is not yet confirmed.</comment>
+  </data>
+  <data name="StateDriving" xml:space="preserve">
+    <value>In your car</value>
+    <comment>The mobility state of a confirmed trip in the car of the user.</comment>
+  </data>
+  <data name="StateRiding" xml:space="preserve">
+    <value>In another vehicle</value>
+    <comment>The mobility state of a confirmed trip in a vehicle that is not the car of the user, such as a bus.</comment>
+  </data>
+  <data name="StateParked" xml:space="preserve">
+    <value>Car parked</value>
+    <comment>The mobility state while a car is saved and the user is out of it.</comment>
+  </data>
+  <data name="ActivityInVehicle" xml:space="preserve">
+    <value>In a vehicle</value>
+    <comment>The name of the in-vehicle activity of the phone.</comment>
+  </data>
+  <data name="ActivityOnBicycle" xml:space="preserve">
+    <value>On a bicycle</value>
+    <comment>The name of the bicycle activity of the phone.</comment>
+  </data>
+  <data name="ActivityWalking" xml:space="preserve">
+    <value>Walking</value>
+    <comment>The name of the walking activity of the phone.</comment>
+  </data>
+  <data name="ActivityRunning" xml:space="preserve">
+    <value>Running</value>
+    <comment>The name of the running activity of the phone.</comment>
+  </data>
+  <data name="ActivityStill" xml:space="preserve">
+    <value>Standing still</value>
+    <comment>The name of the still activity of the phone.</comment>
+  </data>
+  <data name="ModeIdle" xml:space="preserve">
+    <value>Idle</value>
+    <comment>The name of the tracking mode in which no close position following runs.</comment>
+  </data>
+  <data name="ModeActive" xml:space="preserve">
+    <value>Following closely</value>
+    <comment>The name of the tracking mode in which the position is followed closely.</comment>
+  </data>
+  <data name="EventStateChanged" xml:space="preserve">
+    <value>State: {0} (was {1})</value>
+    <comment>An event line: the state changed; {0} is the new state, {1} the old one.</comment>
+  </data>
+  <data name="EventActivityEntered" xml:space="preserve">
+    <value>Activity started: {0}</value>
+    <comment>An event line: an activity started; {0} is its name.</comment>
+  </data>
+  <data name="EventActivityLeft" xml:space="preserve">
+    <value>Activity ended: {0}</value>
+    <comment>An event line: an activity ended; {0} is its name.</comment>
+  </data>
+  <data name="EventModeChanged" xml:space="preserve">
+    <value>Tracking: {0}</value>
+    <comment>An event line: the tracking mode changed; {0} is its name.</comment>
+  </data>
+  <data name="EventTripConfirmed" xml:space="preserve">
+    <value>Trip confirmed</value>
+    <comment>An event line: a trip was confirmed.</comment>
+  </data>
+  <data name="EventVehicleCar" xml:space="preserve">
+    <value>Vehicle: your car (the trip began {0} m from it)</value>
+    <comment>An event line: the trip began at the saved car; {0} is the distance in metres.</comment>
+  </data>
+  <data name="EventVehicleOther" xml:space="preserve">
+    <value>Vehicle: not your car (the trip began {0} m from it)</value>
+    <comment>An event line: the trip began away from the saved car; {0} is the distance in metres.</comment>
+  </data>
+  <data name="EventParkingFound" xml:space="preserve">
+    <value>Parking found</value>
+    <comment>An event line: a parking was found and handed on.</comment>
+  </data>
+  <data name="EventRideEnded" xml:space="preserve">
+    <value>Ride in another vehicle ended: nothing saved</value>
+    <comment>An event line: a stop at the end of a ride in another vehicle saved no parking.</comment>
+  </data>
+  <data name="EventDepartureSuppressed" xml:space="preserve">
+    <value>Departure not checked: the trip began away from your car</value>
+    <comment>An event line: the question whether the user drove away was not asked.</comment>
+  </data>
+  <data name="EventDepartureAnswered" xml:space="preserve">
+    <value>Departure check: {0}</value>
+    <comment>An event line: the departure question was answered; {0} is the outcome.</comment>
+  </data>
+  <data name="OutcomeStillParked" xml:space="preserve">
+    <value>still parked</value>
+    <comment>The outcome of a departure check that found the car still parked.</comment>
+  </data>
+  <data name="OutcomeNotified" xml:space="preserve">
+    <value>you drove away, notified</value>
+    <comment>The outcome of a departure check that ended the parked state with a notification.</comment>
+  </data>
+  <data name="OutcomeOnScreen" xml:space="preserve">
+    <value>you drove away, shown on screen</value>
+    <comment>The outcome of a departure check that ended the parked state with a message on screen.</comment>
+  </data>
+</root>

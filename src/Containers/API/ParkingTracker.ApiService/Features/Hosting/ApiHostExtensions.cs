@@ -4,6 +4,7 @@ using Microsoft.OpenApi;
 using ParkingTracker.ApiService.Features.Authentication;
 using ParkingTracker.ApiService.Features.ClientConfig;
 using ParkingTracker.ApiService.Features.Health;
+using ParkingTracker.ApiService.Features.Localization;
 using ParkingTracker.ApiService.Features.OpenApi;
 using ParkingTracker.ApiService.Features.Profiles;
 using ParkingTracker.ApiService.Features.RateLimiting;
@@ -27,7 +28,7 @@ namespace ParkingTracker.ApiService.Features.Hosting;
 ///              connection string (from configuration or the server's secret file), the database context, the readiness check on
 ///              the database, the use cases of the server (with the inbox that makes a command with an idempotency key run once), the sign-in (settings, ports, JWT bearer, fallback policy), API versioning,
 ///              controllers and the OpenAPI document "v1". The pipeline: Pivot's exception handler first, the answer to a request the server refused while reading it (a body over its limit), the proxy-key filter and
-///              the forwarded headers (ADR-0029), routing, authentication, the rate limiter (after authentication, so the
+///              the forwarded headers (ADR-0029), routing, authentication, the request language (ADR-0044: the header, then the language stored with the account, then English), the rate limiter (after authentication, so the
 ///              per-account limit sees the user), authorization, the two health endpoints in every environment under their rate
 ///              limit and anonymous, the controllers, an anonymous fallback that keeps an unknown path a 404, and the interactive
 ///              reference (OpenAPI document and Scalar) in Development only. No transaction middleware is in the pipeline: the
@@ -85,6 +86,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddParkingAuthentication(builder.Configuration);
 		_ = builder.Services.AddParkingProfiles(builder.Configuration);
 		_ = builder.Services.AddParkingClientConfig(builder.Configuration);
+		_ = builder.Services.AddParkingLocalization();
 		_ = builder.Services.AddPivotApiVersioning();
 		_ = builder.Services.AddControllers();
 		_ = builder.Services.AddSwaggerGen(ConfigureOpenApi);
@@ -107,6 +109,7 @@ public static class ApiHostExtensions
 		_ = app.UseReverseProxyTrust();
 		_ = app.UseRouting();
 		_ = app.UseAuthentication();
+		_ = app.UseParkingLocalization();
 		_ = app.UseRateLimiter();
 		_ = app.UseAuthorization();
 		var health = app.MapGroup(string.Empty).RequireRateLimiting(RateLimitSettings.HealthPolicyName).AllowAnonymous();
@@ -133,7 +136,7 @@ public static class ApiHostExtensions
 	/// <param name="options">The generator options.</param>
 	private static void ConfigureOpenApi(SwaggerGenOptions options)
 	{
-		options.SwaggerDoc(DocumentName, new OpenApiInfo { Title = "Parking Tracker API", Version = DocumentName });
+		options.SwaggerDoc(DocumentName, new OpenApiInfo { Title = "Parking Tracker API", Version = DocumentName }); // not-user-text: text of the OpenAPI document, English by design
 		options.SupportNonNullableReferenceTypes();
 		options.AddSecurityDefinition(
 			BearerSecurityOperationFilter.SchemeName,
@@ -142,7 +145,7 @@ public static class ApiHostExtensions
 				Type = SecuritySchemeType.Http,
 				Scheme = "bearer",
 				BearerFormat = "JWT",
-				Description = "The access token of POST /api/v1/sessions (ES256, 15 minutes).",
+				Description = "The access token of POST /api/v1/sessions (ES256, 15 minutes).", // not-user-text: text of the OpenAPI document, English by design
 			});
 		options.OperationFilter<BearerSecurityOperationFilter>();
 		options.SchemaFilter<ContractSchemaFilter>();

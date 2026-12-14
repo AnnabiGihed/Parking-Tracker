@@ -2,6 +2,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
@@ -42,7 +43,7 @@ public sealed class CarViewModelTests
 	public async Task SaveHere_WithPin_ShouldSaveTheCarWithTheHeadline()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		var saved = await ui.Car.SaveHereAsync();
@@ -106,6 +107,21 @@ public sealed class CarViewModelTests
 		car.Car.Should().BeNull();
 		car.PopupHtml.Should().BeEmpty();
 	}
+
+	/// <summary>
+	/// Verifies that a car read back from the store in UTC shows its parked time in the phone's time zone; the emulator run
+	/// of 2026-12-10 showed it one hour behind the phone's clock in Brussels.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ParkedText_CarStoredInUtc_ShouldShowThePhonesLocalTime()
+	{
+		using var ui = SavedCarFixture();
+		ui.Clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("UTC+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1"));
+		var car = await BuildCarViewModelAsync(ui);
+
+		car.ParkedText.Should().Be("Parked 17/11/2026 11:00");
+	}
 	#endregion
 
 	#region Private Helpers
@@ -125,7 +141,7 @@ public sealed class CarViewModelTests
 	/// <returns>A task with the car view model, after it read the saved car.</returns>
 	private static async Task<CarViewModel> BuildCarViewModelAsync(UiFixture ui)
 	{
-		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions);
+		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher);
 		await car.LoadAsync().ConfigureAwait(false);
 		return car;
 	}

@@ -73,10 +73,10 @@ public static class PaidHours
 	/// <param name="rule">The rule of the zone, or <see langword="null"/>.</param>
 	/// <param name="instant">The instant to start from.</param>
 	/// <returns>
-	/// A label such as <c>today 09:00</c>, <c>tomorrow 09:00</c> or <c>Monday 09:00</c>; <see langword="null"/> when the rule
+	/// The moment, for example today at 09:00, tomorrow at 09:00 or Monday at 09:00; <see langword="null"/> when the rule
 	/// has no start hour or no paid day comes within 9 days.
 	/// </returns>
-	public static string? NextPaid(ParkingRule? rule, DateTimeOffset instant)
+	public static PaidMoment? NextPaid(ParkingRule? rule, DateTimeOffset instant)
 	{
 		var start = Minutes(rule?.StartHour);
 		if (rule is null || start is null)
@@ -94,13 +94,7 @@ public static class PaidHours
 				continue;
 			}
 
-			var when = offset switch
-			{
-				0 => "today",
-				1 => "tomorrow",
-				_ => time.Day.ToString(),
-			};
-			return $"{when} {Truncate(rule.StartHour, HourTextLength)}";
+			return new PaidMoment(offset, time.Day, Truncate(rule.StartHour, HourTextLength));
 		}
 
 		return null;

@@ -1,5 +1,7 @@
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
@@ -17,7 +19,7 @@ namespace ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstracti
 ///              with no published dataset for the source answers with no rows and no source, which the caller treats as missing data
 ///              and not as an empty answer. Methods with a bounding box use the spatial index of the geometry column.
 ///              A read with the areas of a query reads only the published datasets of those areas.
-///              Parking rules and official documents have no geometry and ignore the box.
+///              Parking rules, official documents and the reference data have no geometry and ignore the box.
 /// </summary>
 public interface IPublishedDataReader
 {
@@ -93,6 +95,31 @@ public interface IPublishedDataReader
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>The rows and the datasets they came from.</returns>
 	Task<PublishedRows<SourceFingerprint>> ReadOfficialDocumentsAsync(DataQuery query, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the published municipalities.
+	/// </summary>
+	/// <param name="query">The area to read; the box is ignored.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows and the datasets they came from.</returns>
+	Task<PublishedRows<Municipality>> ReadMunicipalitiesAsync(DataQuery query, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the published sectors of the City of Brussels. A street reads an empty side cell as the whole side; a tolerance
+	/// agreement of a sector reads it as not covered.
+	/// </summary>
+	/// <param name="query">The area to read; the box is ignored.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows and the datasets they came from.</returns>
+	Task<PublishedRows<SectorDefinition>> ReadCitySectorsAsync(DataQuery query, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the published sectors that carry tolerance agreements, read as <see cref="ReadCitySectorsAsync"/> reads a sector.
+	/// </summary>
+	/// <param name="query">The area to read; the box is ignored.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows and the datasets they came from.</returns>
+	Task<PublishedRows<SectorDefinition>> ReadToleranceSectorsAsync(DataQuery query, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Finds the areas whose outline a bounding box touches. The box grows by 50 metres first, so a feature that sits just over the

@@ -1,6 +1,7 @@
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
@@ -38,12 +39,12 @@ public sealed class SpotStatusPresenterTests
 	[InlineData(Verdict.CantVerify, "Can't check right now", "cloud-off", "unknown")]
 	public void Present_Verdict_ShouldGiveTitleIconAndTone(Verdict verdict, string title, string icon, string tone)
 	{
-		var view = SpotStatusPresenter.Present(SpotDecision.Create(verdict, "explanation"));
+		var view = SpotStatusPresenter.Present(SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 
 		view.Title.Should().Be(title);
 		view.IconName.Should().Be(icon);
 		view.ColourKey.Should().Be(tone);
-		view.Detail.Should().Be("explanation");
+		view.Detail.Should().Be("The street list of your sector is not available.");
 		view.IsIdle.Should().BeFalse();
 	}
 
@@ -56,7 +57,7 @@ public sealed class SpotStatusPresenterTests
 	[MemberData(nameof(AllVerdicts))]
 	public void Present_EveryVerdict_ShouldHaveAKnownToneIconAndTitle(Verdict verdict)
 	{
-		var view = SpotStatusPresenter.Present(SpotDecision.Create(verdict, "explanation"));
+		var view = SpotStatusPresenter.Present(SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 
 		view.ColourKey.Should().BeOneOf(SpotStatusView.FreeTone, SpotStatusView.PayTone, SpotStatusView.CheckTone, SpotStatusView.UnknownTone);
 		view.IconName.Should().NotBeNullOrWhiteSpace().And.NotBe("help");
@@ -72,7 +73,7 @@ public sealed class SpotStatusPresenterTests
 	{
 		var rule = new ParkingRule(ZoneType.Payable, null, new HashSet<DayOfWeek> { DayOfWeek.Monday, DayOfWeek.Tuesday }, "09:00", "18:00", false, 3m, null, 120, null);
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		SpotDecision At(Verdict verdict) => SpotDecision.Create(verdict, "x", new ZoneReading(surface, rule, null));
+		SpotDecision At(Verdict verdict) => SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, rule, null));
 
 		var limited = SpotStatusPresenter.Present(At(Verdict.TimeLimited));
 		limited.Title.Should().Be("Free for 2 h");
@@ -81,7 +82,7 @@ public sealed class SpotStatusPresenterTests
 		SpotStatusPresenter.Present(At(Verdict.ParkingDisc)).Until.Should().Be("Disc limit 2 h");
 		SpotStatusPresenter.Present(At(Verdict.CantVerify)).Until.Should().Be("Read the street signs to be sure");
 		SpotStatusPresenter.Present(At(Verdict.CheckCard)).Until.Should().BeNull();
-		SpotStatusPresenter.Present(SpotDecision.Create(Verdict.Pay, "x")).Until.Should().BeNull("a decision without a rule carries no hours");
+		SpotStatusPresenter.Present(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable))).Until.Should().BeNull("a decision without a rule carries no hours");
 	}
 
 	/// <summary>
@@ -92,25 +93,25 @@ public sealed class SpotStatusPresenterTests
 	{
 		SpotStatusPresenter.Present(UiFixture.InZone(Verdict.Pay)).Freshness.Should().BeNull();
 		SpotStatusPresenter.Present(UiFixture.InZone(Verdict.Pay), UiFixture.Start).Freshness.Should().Be("Live · 10:00");
-		SpotStatusPresenter.Present(SpotDecision.CantVerify("x"), UiFixture.Start).Freshness.Should().Be("Checked · 10:00");
+		SpotStatusPresenter.Present(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable)), UiFixture.Start).Freshness.Should().Be("Checked · 10:00");
 	}
 
 	/// <summary>
 	/// Verifies that a check that failed for lack of a network says so, never guesses free, and offers "Try again"; other failures do not.
 	/// </summary>
-	/// <param name="detail">The explanation of the answer.</param>
+	/// <param name="code">The reason of the answer.</param>
 	/// <param name="retry">Whether "Try again" is expected.</param>
 	[Theory]
-	[InlineData(SpotDecision.OfflineDetail, true)]
-	[InlineData(SpotDecision.ConnectionLostDetail, true)]
-	[InlineData("Could not read parking.brussels.", false)]
-	public void Present_CantVerify_ShouldOfferTryAgainOnlyForALostNetwork(string detail, bool retry)
+	[InlineData(ReasonCode.Offline, true)]
+	[InlineData(ReasonCode.ConnectionLost, true)]
+	[InlineData(ReasonCode.SourceUnreachable, false)]
+	public void Present_CantVerify_ShouldOfferTryAgainOnlyForALostNetwork(ReasonCode code, bool retry)
 	{
-		var view = SpotStatusPresenter.Present(SpotDecision.CantVerify(detail));
+		var view = SpotStatusPresenter.Present(SpotDecision.CantVerify(DecisionReason.Of(code)));
 
 		view.ColourKey.Should().Be("unknown");
 		view.CanRetry.Should().Be(retry);
-		view.Detail.Should().Be(retry ? "No connection. The app never guesses free." : detail);
+		view.Detail.Should().Be(retry ? "No connection. The app never guesses free." : "Could not reach parking.brussels.");
 	}
 
 	/// <summary>
@@ -139,10 +140,10 @@ public sealed class SpotStatusPresenterTests
 	[Fact]
 	public void Present_Tariff_ShouldShowForPayAndFreeNowOnly()
 	{
-		static SpotDecision With(Verdict verdict) => SpotDecision.Create(verdict, "x") with { Tariff = "€3 per hour" };
+		static SpotDecision With(Verdict verdict) => SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable)) with { TariffRule = new ParkingRule(ZoneType.Payable, null, new HashSet<DayOfWeek> { DayOfWeek.Monday }, null, null, false, 3m, null, null, null) };
 
-		SpotStatusPresenter.Present(With(Verdict.Pay)).Tariff.Should().Be("€3 per hour");
-		SpotStatusPresenter.Present(With(Verdict.FreeNow)).Tariff.Should().Be("€3 per hour");
+		SpotStatusPresenter.Present(With(Verdict.Pay)).Tariff.Should().Be("€3,00/h · Mon");
+		SpotStatusPresenter.Present(With(Verdict.FreeNow)).Tariff.Should().Be("€3,00/h · Mon");
 		SpotStatusPresenter.Present(With(Verdict.Free)).Tariff.Should().BeNull();
 	}
 
@@ -157,7 +158,7 @@ public sealed class SpotStatusPresenterTests
 		SpotStatusPresenter.Present(UiFixture.InZone(Verdict.Free)).ShowParkedHere.Should().BeTrue();
 		SpotStatusPresenter.Present(UiFixture.InZone(Verdict.Pay)).ShowPayApps.Should().BeTrue();
 		SpotStatusPresenter.Present(reserved).ShowPayApps.Should().BeFalse();
-		SpotStatusPresenter.Present(SpotDecision.Create(Verdict.Pay, "x")).ShowPayApps.Should().BeFalse();
+		SpotStatusPresenter.Present(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable))).ShowPayApps.Should().BeFalse();
 	}
 	#endregion
 
@@ -170,7 +171,7 @@ public sealed class SpotStatusPresenterTests
 	[MemberData(nameof(AllVerdicts))]
 	public void ToneOf_EveryVerdict_ShouldBeTheToneOfTheBanner(Verdict verdict)
 	{
-		var decision = SpotDecision.Create(verdict, "explanation");
+		var decision = SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable));
 
 		SpotStatusPresenter.ToneOf(decision).Should().Be(SpotStatusPresenter.Present(decision).ColourKey);
 	}
@@ -196,7 +197,7 @@ public sealed class SpotStatusPresenterTests
 	[Fact]
 	public void Chips_AnswerWithoutZoneForPin_ShouldShowCheckedAndPin()
 	{
-		var chips = SpotStatusPresenter.Chips(SpotDecision.CantVerify("x"), CheckSource.Pin, null, UiFixture.Start);
+		var chips = SpotStatusPresenter.Chips(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable)), CheckSource.Pin, null, UiFixture.Start);
 
 		chips.Select(chip => chip.Text).Should().Equal("Checked · 10:00:00", "Pin");
 		chips[0].Kind.Should().Be(ChipKind.Plain);

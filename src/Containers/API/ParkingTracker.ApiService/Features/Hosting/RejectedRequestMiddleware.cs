@@ -49,7 +49,7 @@ public sealed class RejectedRequestMiddleware
 			var problem = new ProblemDetails
 			{
 				Status = refusal.StatusCode,
-				Title = refusal.StatusCode == StatusCodes.Status413PayloadTooLarge ? "Request body too large" : "Bad request",
+				Title = refusal.StatusCode == StatusCodes.Status413PayloadTooLarge ? "Request body too large" : "Bad request", // not-user-text: written outside MVC; the client shows its own text (ADR-0044, section 5)
 			};
 
 			// Not the request token: a client that dropped the connection mid-body would otherwise turn the 4xx into an exception.

@@ -15,7 +15,8 @@ namespace ParkingTracker.Application.Features.ClientConfig.Abstractions;
 /// <param name="Mode">The data source mode.</param>
 /// <param name="MinimumAppVersion">The oldest app version that may run; <c>0.0.0</c> for none.</param>
 /// <param name="MaximumAges">The maximum age of the data of each source, keyed by the name of the source (<see cref="SourceKind"/>).</param>
-public sealed record ClientConfigSnapshot(DataSourceMode Mode, Version MinimumAppVersion, IReadOnlyDictionary<string, TimeSpan> MaximumAges)
+/// <param name="AccountResources">Whether the server holds the account resources of ADR-0043; the phone moves its data and uses its API stores only then.</param>
+public sealed record ClientConfigSnapshot(DataSourceMode Mode, Version MinimumAppVersion, IReadOnlyDictionary<string, TimeSpan> MaximumAges, bool AccountResources = false)
 {
 	#region Static Instances
 	/// <summary>

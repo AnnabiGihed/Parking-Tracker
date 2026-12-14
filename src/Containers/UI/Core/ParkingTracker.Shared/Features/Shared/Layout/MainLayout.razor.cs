@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Shared.Features.Appearance.Services;
 using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.FirstRun;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
@@ -28,7 +29,8 @@ namespace ParkingTracker.Shared.Features.Shared.Layout;
 ///              a refresh token the server rejected) and to the configuration, and draws again on the UI thread. Swapping the page out
 ///              disposes its components, which cancels their work in flight. After a sign-in and before the tabs it shows the first-run flow
 ///              until the user went through it once (ui-design.md section 5.1). After a sign-in and at start-up it refreshes the
-///              configuration in the background. It puts the chosen colour scheme on the page and on the status bar of the phone, and returns the
+///              configuration in the background. It puts the language of the app on the page (<c>lang</c>) and loads the page again when a
+///              language is applied, so that every screen reads its texts in it (ADR-0044). It puts the chosen colour scheme on the page and on the status bar of the phone, and returns the
 ///              tab shell to the Here tab when the session changes.
 /// </summary>
 public sealed partial class MainLayout : LayoutComponentBase, IDisposable
@@ -63,6 +65,18 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public AppearanceViewModel Appearance { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the language of the app, which the page is loaded again for when it changes.
+	/// </summary>
+	[Inject]
+	public LanguageViewModel Language { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the navigation of the page, which reloads it after a change of language.
+	/// </summary>
+	[Inject]
+	public NavigationManager Pages { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the script that puts the colour scheme on the page.
@@ -142,10 +156,13 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 		Config.Changed += OnConfigChanged;
 		Appearance.Changed += OnAppearanceChanged;
 		FirstRun.Changed += OnFirstRunChanged;
+		Language.LanguageApplied += OnLanguageApplied;
 		subscribed = true;
 		isSignedIn = await ReadSessionAsync();
 		isUpdateRequired = Config.IsUpdateRequired;
 		await Appearance.LoadAsync();
+		await Language.LoadAsync();
+		await ApplyLanguageToPageAsync();
 		await Navigation.LoadAsync();
 		if (isSignedIn)
 		{
@@ -171,6 +188,7 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 			Config.Changed -= OnConfigChanged;
 			Appearance.Changed -= OnAppearanceChanged;
 			FirstRun.Changed -= OnFirstRunChanged;
+			Language.LanguageApplied -= OnLanguageApplied;
 		}
 
 		lifetime.Cancel();
@@ -189,6 +207,20 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 		if (!disposed)
 		{
 			_ = InvokeAsync(ApplyAppearanceAsync);
+		}
+	}
+
+	/// <summary>
+	/// Loads the page again after the language was applied, because the texts of every screen are read once when the screen is drawn. The
+	/// event can come from any thread, so the work moves to the UI thread. The start of the next load sets the language of the page.
+	/// </summary>
+	/// <param name="sender">The language view model.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnLanguageApplied(object? sender, EventArgs e)
+	{
+		if (!disposed)
+		{
+			_ = InvokeAsync(() => Pages.NavigateTo(Pages.Uri, forceLoad: true));
 		}
 	}
 
@@ -248,6 +280,26 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 		catch (JSException)
 		{
 			// The colour scheme is cosmetic: the page keeps the scheme of the phone.
+		}
+		catch (InvalidOperationException)
+		{
+			// The page is not connected yet or any more.
+		}
+	}
+
+	/// <summary>
+	/// Sets the <c>lang</c> attribute of the page. A page that cannot be reached keeps the static <c>en</c> of the start page.
+	/// </summary>
+	/// <returns>A task that completes when the attribute was set.</returns>
+	private async Task ApplyLanguageToPageAsync()
+	{
+		try
+		{
+			await Theme.SetLanguageAsync(Language.Current.Code);
+		}
+		catch (JSException)
+		{
+			// The attribute only helps assistive technology; the screens already show the language.
 		}
 		catch (InvalidOperationException)
 		{

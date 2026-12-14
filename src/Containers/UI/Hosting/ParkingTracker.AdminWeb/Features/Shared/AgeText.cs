@@ -1,12 +1,13 @@
 using System.Globalization;
+using ParkingTracker.AdminWeb.Resources;
 
 namespace ParkingTracker.AdminWeb.Features.Shared;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Words for how long ago something happened, for the freshness board and the run lists: "never", "just now", "5 min ago",
-///              "3 h ago", "2 d ago". The age is text, so it reads the same without colour.
+/// Purpose     : Words for how long ago something happened, for the freshness board and the run lists ("never", "just now", "5 min ago", "3 h ago",
+///              "2 d ago" in English), written in the language of the app. The age is text, so it reads the same without colour.
 /// </summary>
 public static class AgeText
 {
@@ -21,23 +22,23 @@ public static class AgeText
 	{
 		if (moment is null)
 		{
-			return "never";
+			return SharedTexts.AgeNever;
 		}
 
 		var age = now - moment.Value;
 		if (age < TimeSpan.FromMinutes(1))
 		{
-			return "just now";
+			return SharedTexts.AgeJustNow;
 		}
 
 		if (age < TimeSpan.FromHours(1))
 		{
-			return string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalMinutes} min ago");
+			return ResourceText.Format(SharedTexts.AgeMinutes, (int)age.TotalMinutes);
 		}
 
 		return age < TimeSpan.FromDays(1)
-			? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours} h ago")
-			: string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d ago");
+			? ResourceText.Format(SharedTexts.AgeHours, (int)age.TotalHours)
+			: ResourceText.Format(SharedTexts.AgeDays, (int)age.TotalDays);
 	}
 
 	/// <summary>
@@ -47,7 +48,7 @@ public static class AgeText
 	/// <returns>The text, or a dash when there is none.</returns>
 	public static string Stamp(DateTimeOffset? moment)
 	{
-		return moment is null ? "-" : moment.Value.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+		return moment is null ? "-" : moment.Value.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture); // not-user-text: a date format, the same in every language
 	}
 	#endregion
 }

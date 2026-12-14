@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ParkingTracker.AdminWeb.Resources;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Features.AdminApi;
@@ -91,7 +92,7 @@ public static class ApiAnswers
 	/// <returns>The text to show, never empty.</returns>
 	private static async Task<string> ProblemTextAsync(HttpResponseMessage response, CancellationToken cancellationToken)
 	{
-		const string fallback = "The API refused the request as invalid.";
+		var fallback = ApiErrorTexts.InvalidRequest;
 		try
 		{
 			using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), cancellationToken: cancellationToken).ConfigureAwait(false);

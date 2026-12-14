@@ -20,7 +20,7 @@ public sealed class ReverseProxyKeyMiddleware
 	/// <summary>
 	/// The header in which the shared proxy sends the key.
 	/// </summary>
-	public const string KeyHeaderName = "X-PT-Proxy-Key";
+	public const string KeyHeaderName = "X-PT-Proxy-Key"; // not-user-text: an HTTP header name
 	#endregion
 
 	#region Fields

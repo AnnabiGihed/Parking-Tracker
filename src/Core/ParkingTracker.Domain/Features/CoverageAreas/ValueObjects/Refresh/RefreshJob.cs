@@ -24,4 +24,9 @@ public enum RefreshJob
 	/// The check of the City of Brussels sector documents, every six hours.
 	/// </summary>
 	CityDocuments = 3,
+
+	/// <summary>
+	/// The rebuild of the City of Brussels sectors from the official sector documents, a region reference dataset (ADR-0043).
+	/// </summary>
+	CitySectors = 4,
 }

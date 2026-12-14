@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The reference data seed files (ADR-0043): the one place R13 allows data files. The phone project embeds the same files from here until step 5 of ADR-0043 removes them from the phone. -->
+    <EmbeddedResource Include="Seeding\*.json" LogicalName="ParkingTracker.Persistence.Seeding.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />
   </ItemGroup>
 

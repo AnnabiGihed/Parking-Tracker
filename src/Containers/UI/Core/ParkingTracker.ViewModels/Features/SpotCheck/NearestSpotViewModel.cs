@@ -3,9 +3,13 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
+using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
 
@@ -92,14 +96,14 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// </summary>
 	public string BestSubtitle => Best is null
 		? string.Empty
-		: string.Create(CultureInfo.InvariantCulture, $"Free with your card · {Round(Best.Metres)} m · about {WalkMinutes(Best.Metres)} min on foot");
+		: ResourceText.Format(SpotCheckTexts.NearbyBestSubtitle, Round(Best.Metres), WalkMinutes(Best.Metres));
 
 	/// <summary>
 	/// Gets the line that lists the other spots, or an empty text when there are none.
 	/// </summary>
 	public string OthersText => Others.Count == 0
 		? string.Empty
-		: "Also nearby: " + string.Join(" · ", Others.Select(spot => string.Create(CultureInfo.InvariantCulture, $"{spot.Label} ({Round(spot.Metres)} m)")));
+		: ResourceText.Format(SpotCheckTexts.NearbyOthers, string.Join(" · ", Others.Select(spot => ResourceText.Format(SpotCheckTexts.NearbyOtherItem, spot.Label, Round(spot.Metres)))));
 	#endregion
 
 	#region Public Methods
@@ -138,7 +142,7 @@ public sealed class NearestSpotViewModel : ViewModelBase
 		if (result.IsFailure)
 		{
 			State = NearestSpotState.Failed;
-			FailureMessage = $"Could not search right now ({result.Error.Message}).";
+			FailureMessage = ResourceText.Format(SpotCheckTexts.NearbySearchFailed, FailureReason(result.Error));
 		}
 		else
 		{
@@ -225,5 +229,15 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// <param name="metres">The distance.</param>
 	/// <returns>The minutes.</returns>
 	private static double WalkMinutes(double metres) => Math.Max(1, Round(metres / WalkingMetresPerMinute));
+
+	/// <summary>
+	/// Gets the reason of a failed search in the language of the phone: the sentence of the search itself when the card or the lists cannot be used, otherwise the reason that the error code stands for, never the message of a source.
+	/// </summary>
+	/// <param name="error">The error of the search.</param>
+	/// <returns>The text to show.</returns>
+	private static string FailureReason(Error error)
+	{
+		return string.Equals(error.Code, SpotSearchErrors.UnavailableCode, StringComparison.Ordinal) ? error.Message : MapFailureTexts.Reason(error.Code);
+	}
 	#endregion
 }

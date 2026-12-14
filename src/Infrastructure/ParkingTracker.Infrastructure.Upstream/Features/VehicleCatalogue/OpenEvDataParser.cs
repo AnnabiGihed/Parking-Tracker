@@ -24,7 +24,7 @@ public static class OpenEvDataParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	public const string What = "Open EV Data";
+	public const string What = "Open EV Data"; // not-user-text: name of the source data in failure messages, logged and never shown
 
 	/// <summary>
 	/// The vehicle type that is imported.

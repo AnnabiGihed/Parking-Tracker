@@ -1,4 +1,5 @@
 using ParkingTracker.AdminWeb.Features.AdminApi;
+using ParkingTracker.AdminWeb.Features.Shared;
 using ParkingTracker.AdminWeb.Features.Shared.Components;
 using ParkingTracker.Contracts.Features.Admin;
 
@@ -15,9 +16,9 @@ public sealed partial class RunsPage : AdminPageBase
 {
 	#region Static Instances
 	/// <summary>
-	/// The statuses of a run, for the filter.
+	/// The status codes of a run, for the filter.
 	/// </summary>
-	private static readonly string[] Statuses = ["Running", "Succeeded", "Failed", "Abandoned"];
+	private static readonly string[] Statuses = ["Running", "Succeeded", "Failed", "Abandoned"]; // not-user-text: status codes of the API, the filter sends them as they are
 	#endregion
 
 	#region Fields
@@ -48,6 +49,11 @@ public sealed partial class RunsPage : AdminPageBase
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets the entries of the status filter, labelled in the language of the app.
+	/// </summary>
+	private static IReadOnlyList<StatusOption> StatusOptions => StatusOption.For(Statuses);
+
 	/// <summary>
 	/// Gets the number of pages of the last answer, at least 1.
 	/// </summary>

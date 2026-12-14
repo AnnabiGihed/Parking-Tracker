@@ -6,8 +6,10 @@ using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.FirstRun;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Navigation;
+using ParkingTracker.ViewModels.Features.ParkingDetection;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -68,6 +70,11 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<LayersSheetViewModel>();
 		services.AddScoped<SpotDetailsViewModel>();
 		services.AddScoped<AppearanceViewModel>();
+		services.AddScoped<DetectionDiagnosticsViewModel>();
+
+		// One instance behind two names: the Account tab and the shell use the view model, the sign-in and the triggers the rule.
+		services.AddScoped<LanguageViewModel>();
+		services.AddScoped<ILanguageSync>(provider => provider.GetRequiredService<LanguageViewModel>());
 		services.AddScoped<NavigationAppViewModel>();
 		services.AddScoped<PlaceVerdictsViewModel>();
 	}

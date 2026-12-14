@@ -37,7 +37,7 @@ public sealed class HangfireStorageHealthCheck : IHealthCheck
 		var connectionString = options.Value.ConnectionString;
 		if (string.IsNullOrWhiteSpace(connectionString))
 		{
-			return HealthCheckResult.Unhealthy("No Hangfire connection string.");
+			return HealthCheckResult.Unhealthy("No Hangfire connection string."); // not-user-text: the description of a health check, read by the operator
 		}
 
 		try
@@ -57,7 +57,7 @@ public sealed class HangfireStorageHealthCheck : IHealthCheck
 		}
 		catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or TimeoutException)
 		{
-			return HealthCheckResult.Unhealthy("The Hangfire storage does not answer.");
+			return HealthCheckResult.Unhealthy("The Hangfire storage does not answer."); // not-user-text: the description of a health check, read by the operator
 		}
 	}
 	#endregion

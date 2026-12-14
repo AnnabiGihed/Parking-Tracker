@@ -11,6 +11,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using NSubstitute;
 using ParkingTracker.AdminWeb.Features.AdminApi;
 using ParkingTracker.AdminWeb.Features.Authentication;
+using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Sessions;
 using Pivot.Framework.Domain.Shared;
 
@@ -78,6 +79,11 @@ public sealed class AdminWebFactory : WebApplicationFactory<Program>
 	public ISessionApi Sessions { get; } = Substitute.For<ISessionApi>();
 
 	/// <summary>
+	/// Gets the substitute for the preferences endpoint of the API; by default no language is stored and a save works.
+	/// </summary>
+	public IPreferencesApi Preferences { get; } = Substitute.For<IPreferencesApi>();
+
+	/// <summary>
 	/// Gets the allow-list the host reads.
 	/// </summary>
 	public MutableAllowList AllowList { get; } = new();
@@ -122,6 +128,8 @@ public sealed class AdminWebFactory : WebApplicationFactory<Program>
 		Sessions.RefreshAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
 			.Returns(_ => Result.Success(new SessionResponse("access-2", DateTimeOffset.UtcNow.AddMinutes(15), "refresh-2")));
 		Sessions.RevokeCurrentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		Preferences.GetAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(_ => Result.Success(new PreferencesDocument(null)));
+		Preferences.SaveLanguageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		AllowList.Add(AdminSubject);
 	}
 	#endregion
@@ -184,6 +192,8 @@ public sealed class AdminWebFactory : WebApplicationFactory<Program>
 		{
 			services.RemoveAll<ISessionApi>();
 			_ = services.AddSingleton(Sessions);
+			services.RemoveAll<IPreferencesApi>();
+			_ = services.AddSingleton(Preferences);
 			services.RemoveAll<IAdminAllowList>();
 			_ = services.AddSingleton<IAdminAllowList>(AllowList);
 			_ = services.AddSingleton<IStartupFilter, TestEndpointsFilter>();

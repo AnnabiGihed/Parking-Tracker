@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+    <comment>The accessible name of the back button of the first-run header.</comment>
+  </data>
+  <data name="StepOfCount" xml:space="preserve">
+    <value>Step {0} of {1}</value>
+    <comment>The accessible name of the step dots of the first-run header; {0} is the current step and {1} the number of steps.</comment>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Skip</value>
+    <comment>The skip button of the Welcome step.</comment>
+  </data>
+  <data name="WelcomeTitle" xml:space="preserve">
+    <value>Park free with your residents' card</value>
+    <comment>The title of the Welcome step.</comment>
+  </data>
+  <data name="WelcomeIntro" xml:space="preserve">
+    <value>The app checks, live, whether your Brussels &lt;em&gt;carte riverain&lt;/em&gt; covers the spot where you are.</value>
+    <comment>The line under the title of the Welcome step; it holds HTML (an emphasised term) and is written as markup.</comment>
+  </data>
+  <data name="BenefitFreeTitle" xml:space="preserve">
+    <value>Free or pay?</value>
+    <comment>The title of the first benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitFreeText" xml:space="preserve">
+    <value>A clear answer for the spot you're on</value>
+    <comment>The line under the first benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNearestTitle" xml:space="preserve">
+    <value>Nearest free spot</value>
+    <comment>The title of the second benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNearestText" xml:space="preserve">
+    <value>With directions in Waze or Google Maps</value>
+    <comment>The line under the second benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNoSurprisesTitle" xml:space="preserve">
+    <value>No bad surprises</value>
+    <comment>The title of the third benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNoSurprisesText" xml:space="preserve">
+    <value>Delivery bays, works and red zones</value>
+    <comment>The line under the third benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitFindCarTitle" xml:space="preserve">
+    <value>Find your car</value>
+    <comment>The title of the fourth benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitFindCarText" xml:space="preserve">
+    <value>And get a reminder before paid time ends</value>
+    <comment>The line under the fourth benefit of the Welcome step.</comment>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Next</value>
+    <comment>The primary button of the Welcome step.</comment>
+  </data>
+  <data name="LocationTitle" xml:space="preserve">
+    <value>Allow your location</value>
+    <comment>The title of the Location step.</comment>
+  </data>
+  <data name="LocationIntro" xml:space="preserve">
+    <value>The app needs your position to check the spot where you park. It works best when you allow location &lt;b&gt;all the time&lt;/b&gt;, so it can tell you where you parked.</value>
+    <comment>The explanation of the Location step; it holds HTML (a bold phrase) and is written as markup.</comment>
+  </data>
+  <data name="LocationStepTap" xml:space="preserve">
+    <value>Tap &lt;b&gt;Allow location&lt;/b&gt;.</value>
+    <comment>The first instruction of the Location step; it holds HTML (the bold name of the button) and is written as markup.</comment>
+  </data>
+  <data name="LocationStepChoose" xml:space="preserve">
+    <value>Choose &lt;b&gt;While using the app&lt;/b&gt; when Android asks.</value>
+    <comment>The second instruction of the Location step; it holds HTML (the bold name of the Android choice) and is written as markup.</comment>
+  </data>
+  <data name="LocationStepAlways" xml:space="preserve">
+    <value>Open the location settings of the app and choose &lt;b&gt;Allow all the time&lt;/b&gt;.</value>
+    <comment>The third instruction of the Location step; it holds HTML (the bold name of the Android choice) and is written as markup.</comment>
+  </data>
+  <data name="AllowLocation" xml:space="preserve">
+    <value>Allow location</value>
+    <comment>The primary button of the Location step.</comment>
+  </data>
+  <data name="NotNow" xml:space="preserve">
+    <value>Not now</value>
+    <comment>The secondary button of the Location step.</comment>
+  </data>
+  <data name="CardTitle" xml:space="preserve">
+    <value>Your residents' card</value>
+    <comment>The title of the card step.</comment>
+  </data>
+  <data name="CardIntro" xml:space="preserve">
+    <value>The card stays on this phone. You can change it later in Account.</value>
+    <comment>The line under the title of the card step.</comment>
+  </data>
+  <data name="StartParking" xml:space="preserve">
+    <value>Start parking</value>
+    <comment>The save button of the card form in the card step.</comment>
+  </data>
+  <data name="OrEnterIt" xml:space="preserve">
+    <value>or enter it</value>
+    <comment>The line between the scan button and the fields of the card form in the card step.</comment>
+  </data>
+  <data name="NoCard" xml:space="preserve">
+    <value>I don't have a card</value>
+    <comment>The button of the card step that ends the flow without a card.</comment>
+  </data>
+</root>

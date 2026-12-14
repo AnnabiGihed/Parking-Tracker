@@ -15,7 +15,7 @@ public sealed partial class PermissionBanner : ViewModelComponent<LocationPermis
 	/// <summary>
 	/// Gets the CSS classes of the row, which is hidden when there is nothing to ask.
 	/// </summary>
-	private string BannerClass => ViewModel.Banner == PermissionBannerKind.None ? "perm-row hidden" : "perm-row";
+	private string BannerClass => ViewModel.Banner == PermissionBannerKind.None ? "perm-row hidden" : "perm-row"; // not-user-text: CSS classes
 	#endregion
 
 	#region Event Handlers

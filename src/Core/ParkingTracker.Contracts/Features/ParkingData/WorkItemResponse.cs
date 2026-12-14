@@ -8,7 +8,7 @@ namespace ParkingTracker.Contracts.Features.ParkingData;
 /// <param name="Kind">Works or Event.</param>
 /// <param name="Points">The positions of a point item, or <see langword="null"/> for a surface.</param>
 /// <param name="Polygons">The surface of a surface item in EPSG:3857, or <see langword="null"/> for points.</param>
-/// <param name="Title">The title.</param>
+/// <param name="Title">The title in the language of the source, or an empty text when the source gives none; the client shows a title of its own by <paramref name="Kind"/> then. Snapshots stored before this rule may still hold the English words until the next daily refresh.</param>
 /// <param name="Where">Where it takes place.</param>
 /// <param name="To">Until when, as upstream wrote it, or <see langword="null"/>.</param>
 /// <param name="From">From when, as upstream wrote it, or <see langword="null"/>.</param>

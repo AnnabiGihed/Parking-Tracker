@@ -33,7 +33,7 @@ internal sealed class DatasetSnapshotConfiguration : IEntityTypeConfiguration<Da
 		builder.Property(snapshot => snapshot.Source).HasConversion<string>().HasColumnType("text");
 		builder.Property(snapshot => snapshot.Status).HasConversion<string>().HasColumnType("text");
 		builder.Property(snapshot => snapshot.ContentHash).HasConversion(ParkingDataConverters.ContentHashText).HasColumnType("text").HasMaxLength(HashLength);
-		builder.Property(snapshot => snapshot.FetchedAtUtc).HasColumnType("timestamp with time zone");
+		builder.Property(snapshot => snapshot.FetchedAtUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
 		builder.Property(snapshot => snapshot.RejectionCode).HasConversion(ParkingDataConverters.FailureCodeText).HasColumnType("text");
 		builder.Property(snapshot => snapshot.Version).IsConcurrencyToken();
 		builder.HasIndex(snapshot => new { snapshot.AreaCode, snapshot.Source, snapshot.Status });

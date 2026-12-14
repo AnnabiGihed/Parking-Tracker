@@ -38,7 +38,7 @@ public sealed class HangfireStorageOptionsValidator : IValidateOptions<HangfireS
 		}
 
 		return ValidateOptionsResult.Fail(
-			$"The connection string 'ConnectionStrings:{HangfireStorageOptions.ConnectionName}' is not configured: mount it as the file ConnectionStrings__{HangfireStorageOptions.ConnectionName} in the secrets folder.");
+			$"The connection string 'ConnectionStrings:{HangfireStorageOptions.ConnectionName}' is not configured: mount it as the file ConnectionStrings__{HangfireStorageOptions.ConnectionName} in the secrets folder."); // not-user-text: a configuration error for the operator, written to the log
 	}
 	#endregion
 }

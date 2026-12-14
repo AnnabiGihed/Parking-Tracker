@@ -1,3 +1,4 @@
+using System.Globalization;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
@@ -18,6 +19,17 @@ namespace ParkingTracker.ViewModels.Tests.Features.Account;
 public sealed class AccountViewModelTests : IDisposable
 {
 	#region Test Infrastructure
+	/// <summary>
+	/// Gets the states of the profile sync with a reader of the line each one shows; the line is read when the test runs, in the language of the test.
+	/// </summary>
+	public static TheoryData<ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState, Func<string>> SyncLines => new()
+	{
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Synced, () => AccountViewModel.SyncedText },
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Offline, () => AccountViewModel.WaitingForNetworkText },
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Error, () => AccountViewModel.NotSavedText },
+		{ ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Pending, () => AccountViewModel.SavingText },
+	};
+
 	/// <summary>
 	/// The account the API returns.
 	/// </summary>
@@ -84,13 +96,10 @@ public sealed class AccountViewModelTests : IDisposable
 	/// Verifies that the sync line follows the state of the profile sync and that a change of that state is passed on.
 	/// </summary>
 	/// <param name="state">The state of the sync.</param>
-	/// <param name="expected">The expected line.</param>
+	/// <param name="expected">Reads the expected line, which depends on the language of the test.</param>
 	[Theory]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Synced, AccountViewModel.SyncedText)]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Offline, AccountViewModel.WaitingForNetworkText)]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Error, AccountViewModel.NotSavedText)]
-	[InlineData(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState.Pending, AccountViewModel.SavingText)]
-	public void SyncText_State_ShouldWriteTheLineAndPassTheChangeOn(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState state, string expected)
+	[MemberData(nameof(SyncLines))]
+	public void SyncText_State_ShouldWriteTheLineAndPassTheChangeOn(ParkingTracker.ViewModels.Features.ProfileSync.ProfileSyncState state, Func<string> expected)
 	{
 		var account = Create(signedIn: true);
 		var raised = 0;
@@ -99,7 +108,7 @@ public sealed class AccountViewModelTests : IDisposable
 
 		ui.Sync.Changed += Raise.Event();
 
-		account.SyncText.Should().Be(expected);
+		account.SyncText.Should().Be(expected());
 		raised.Should().Be(1);
 	}
 
@@ -138,6 +147,35 @@ public sealed class AccountViewModelTests : IDisposable
 		account.AccountIdText.Should().Be("0f3c2a1b");
 		account.IsOpen.Should().BeFalse();
 		raised.Should().BeGreaterThan(0);
+	}
+
+	/// <summary>
+	/// Verifies that a refresh that verifies the owner settles the language, since the language sync of a start waits for that check.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshStateAsync_OwnerVerified_ShouldSettleTheLanguage()
+	{
+		var account = Create(signedIn: true);
+
+		await account.RefreshStateAsync();
+
+		account.IsOwnerVerified.Should().BeTrue();
+		ui.LanguageSync.Received(1).RequestSync();
+	}
+
+	/// <summary>
+	/// Verifies that a refresh while signed out leaves the language as it is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshStateAsync_SignedOut_ShouldNotSettleTheLanguage()
+	{
+		var account = Create(signedIn: false);
+
+		await account.RefreshStateAsync();
+
+		ui.LanguageSync.DidNotReceive().RequestSync();
 	}
 
 	/// <summary>
@@ -279,6 +317,30 @@ public sealed class AccountViewModelTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that the dates of the account follow the language of the screen: the month name is French.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task OpenAsync_InFrench_ShouldWriteTheDatesWithFrenchMonthNames()
+	{
+		var original = CultureInfo.CurrentUICulture;
+		CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr");
+		try
+		{
+			var account = Create(signedIn: true);
+
+			await account.OpenAsync();
+
+			account.CreatedText.Should().StartWith("3 nov");
+			account.LastSeenText.Should().StartWith("17 nov");
+		}
+		finally
+		{
+			CultureInfo.CurrentUICulture = original;
+		}
+	}
+
+	/// <summary>
 	/// Verifies that a session the API ended is shown as signed out with a reason.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -346,6 +408,37 @@ public sealed class AccountViewModelTests : IDisposable
 		account.IsSignedIn.Should().BeTrue();
 		account.Account.Should().Be(Me);
 		account.Error.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a successful sign-in settles the language of the phone against the one of the account once the owner was checked.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignInAsync_Succeeds_ShouldSettleTheLanguage()
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+
+		await account.SignInAsync();
+
+		await ui.LanguageSync.Received(1).SyncAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a sign-in that was undone because the owner could not be read does not change the language of the phone.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignInAsync_OwnerUnreadable_ShouldNotSettleTheLanguage()
+	{
+		var account = Create();
+		client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(new Error("x", "x")));
+
+		await account.SignInAsync();
+
+		await ui.LanguageSync.DidNotReceive().SyncAsync(Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -1331,12 +1424,13 @@ public sealed class AccountViewModelTests : IDisposable
 	[Fact]
 	public void Constructor_NullArguments_ShouldThrowArgumentNullException()
 	{
-		var noClient = () => new AccountViewModel(null!, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noGoogle = () => new AccountViewModel(client, null!, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new AccountViewModel(client, google, null!, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noOwner = () => new AccountViewModel(client, google, ui.Toast, null!, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noEraser = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, null!, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens); // null on purpose: proves the guard clause rejects it
-		var noTokens = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, null!); // null on purpose: proves the guard clause rejects it
+		var noClient = () => new AccountViewModel(null!, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noGoogle = () => new AccountViewModel(client, null!, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new AccountViewModel(client, google, null!, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noOwner = () => new AccountViewModel(client, google, ui.Toast, null!, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noEraser = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, null!, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noTokens = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, null!, ui.LanguageSync); // null on purpose: proves the guard clause rejects it
+		var noLanguage = () => new AccountViewModel(client, google, ui.Toast, ui.Owner, ui.Eraser, ui.Verification, ui.Sync, ui.LocalProfile, ui.Clock, ui.Tokens, null!); // null on purpose: proves the guard clause rejects it
 
 		noClient.Should().Throw<ArgumentNullException>();
 		noGoogle.Should().Throw<ArgumentNullException>();
@@ -1344,6 +1438,7 @@ public sealed class AccountViewModelTests : IDisposable
 		noOwner.Should().Throw<ArgumentNullException>();
 		noEraser.Should().Throw<ArgumentNullException>();
 		noTokens.Should().Throw<ArgumentNullException>();
+		noLanguage.Should().Throw<ArgumentNullException>();
 	}
 	#endregion
 }

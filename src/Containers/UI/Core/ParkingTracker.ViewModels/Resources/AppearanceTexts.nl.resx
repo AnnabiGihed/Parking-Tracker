@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Weergave</value>
+    <comment>The title of the appearance sheet, its choices label, and the appearance row of the Account tab.</comment>
+  </data>
+  <data name="FollowPhone" xml:space="preserve">
+    <value>Telefooninstelling volgen</value>
+    <comment>The appearance choice that follows the colour scheme of the phone.</comment>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Licht</value>
+    <comment>The appearance choice of the light colour scheme.</comment>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Donker</value>
+    <comment>The appearance choice of the dark colour scheme.</comment>
+  </data>
+</root>

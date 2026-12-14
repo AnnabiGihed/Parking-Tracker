@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using Pivot.Framework.Domain.Shared;
 
@@ -70,7 +71,7 @@ public sealed class DecideSpotQueryHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Verdict.Should().Be(Verdict.CantVerify);
-		result.Value.Detail.Should().Be("Could not reach parking.brussels (parking.brussels HTTP 500).");
+		result.Value.Reason.Should().Be(DecisionReason.Of(ReasonCode.SourceUnreachable));
 	}
 
 	/// <summary>
@@ -84,7 +85,7 @@ public sealed class DecideSpotQueryHandlerTests
 
 		var result = await handler.Handle(new DecideSpotQuery(50.825, 4.3606, 5), CancellationToken.None);
 
-		result.Value.Detail.Should().Be("No internet connection. The app only answers with live data.");
+		result.Value.Reason.Should().Be(DecisionReason.Of(ReasonCode.Offline));
 		await parkingBrussels.DidNotReceiveWithAnyArgs().GetZonesAsync(default, default);
 	}
 
@@ -100,7 +101,7 @@ public sealed class DecideSpotQueryHandlerTests
 		var result = await handler.Handle(new DecideSpotQuery(50.825, 4.3606, 5), CancellationToken.None);
 
 		result.Value.Verdict.Should().Be(Verdict.CantVerify);
-		result.Value.Detail.Should().StartWith("Add your residents' parking card first");
+		result.Value.Reason.Should().Be(DecisionReason.Of(ReasonCode.NoCard));
 	}
 
 	/// <summary>
@@ -139,7 +140,7 @@ public sealed class DecideSpotQueryHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Verdict.Should().Be(Verdict.CantVerify);
-		result.Value.Detail.Should().Be(SavedDataUnreadableException.CardMessage);
+		result.Value.Reason.Should().Be(DecisionReason.Of(ReasonCode.SavedDataUnreadable, ReasonArgument.Raw(SavedDataUnreadableException.CardMessage)));
 		await runner.DidNotReceiveWithAnyArgs().RunAsync(default!, default, default);
 	}
 	#endregion

@@ -1,5 +1,8 @@
 using Android.App;
+using System.Globalization;
 using Android.Content;
+using ParkingTracker.App.Resources;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 
 namespace ParkingTracker.App.Features.ParkingDetection;
@@ -39,8 +42,8 @@ public sealed class TimerAlarmReceiver : BroadcastReceiver
 		}
 
 		var id = intent.GetIntExtra(IdExtra, ParkingTimer.EndId);
-		var body = intent.GetStringExtra(BodyExtra) ?? ParkingTimer.EndText;
-		ParkingNotifications.Show(context, id, ParkingNotifications.TimerChannelId, ParkingNotifications.TimerTitle, body);
+		var body = intent.GetStringExtra(BodyExtra) ?? TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture);
+		ParkingNotifications.Show(context, id, ParkingNotifications.TimerChannelId, NotificationTexts.TimerTitle, body);
 	}
 	#endregion
 }

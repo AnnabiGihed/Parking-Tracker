@@ -1,33 +1,35 @@
 @namespace ParkingTracker.Shared.Features.SpotCheck.Components
 @inherits ViewModelComponent<NearestSpotViewModel>
+@using ParkingTracker.ViewModels.Resources
 <RadzenCard Variant="Variant.Outlined" id="nearest" class="@BlockClass">
-    @switch (ViewModel.State)
+    @if (ViewModel.State == NearestSpotState.Loading)
     {
-        case NearestSpotState.Loading:
-            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="10px" class="spot-loading"><span class="spinner"></span>Looking for the nearest spot your card covers…</RadzenStack>
-            break;
-        case NearestSpotState.Failed:
-            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-loading">@ViewModel.FailureMessage</RadzenText>
-            break;
-        case NearestSpotState.NoneFound:
-            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-loading">No spot covered by your card within ~400 m right now.</RadzenText>
-            break;
-        case NearestSpotState.Found:
-            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="10px" class="spot-head">
-                <div class="spot-icon"><Icon Name="parking" /></div>
-                <div>
-                    <RadzenText TextStyle="TextStyle.Body1" TagName="TagName.Div" class="spot-title">@ViewModel.Best!.Label</RadzenText>
-                    <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-sub">@ViewModel.BestSubtitle</RadzenText>
-                </div>
-            </RadzenStack>
-            <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" class="nav-row">
-                <RadzenButton id="goThere" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Click="OnGoThereAsync"><Icon Name="directions" />Go there</RadzenButton>
-                <RadzenButton id="goThereOther" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Click="OnGoThereOtherAsync">@OtherText</RadzenButton>
-            </RadzenStack>
-            @if (ViewModel.Others.Count > 0)
-            {
-                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div" class="spot-more">@ViewModel.OthersText</RadzenText>
-            }
-            break;
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="10px" class="spot-loading"><span class="spinner"></span>@SpotCheckTexts.NearbyLoading</RadzenStack>
+    }
+    else if (ViewModel.State == NearestSpotState.Failed)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-loading">@ViewModel.FailureMessage</RadzenText>
+    }
+    else if (ViewModel.State == NearestSpotState.NoneFound)
+    {
+        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-loading">@SpotCheckTexts.NearbyNoneFound</RadzenText>
+    }
+    else if (ViewModel.State == NearestSpotState.Found)
+    {
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="10px" class="spot-head">
+            <div class="spot-icon"><Icon Name="parking" /></div>
+            <div>
+                <RadzenText TextStyle="TextStyle.Body1" TagName="TagName.Div" class="spot-title">@BestLabel</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-sub">@ViewModel.BestSubtitle</RadzenText>
+            </div>
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" class="nav-row">
+            <RadzenButton id="goThere" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Click="OnGoThereAsync"><Icon Name="directions" />@SpotCheckTexts.GoThere</RadzenButton>
+            <RadzenButton id="goThereOther" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Click="OnGoThereOtherAsync">@OtherText</RadzenButton>
+        </RadzenStack>
+        @if (ViewModel.Others.Count > 0)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div" class="spot-more">@ViewModel.OthersText</RadzenText>
+        }
     }
 </RadzenCard>

@@ -233,7 +233,7 @@ public sealed class PaidHoursTests
 	[InlineData("2026-11-10T19:00:00Z", "Thursday 09:00")]
 	public void NextPaid_StandardRule_ShouldLabelTheNextStart(string instant, string expected)
 	{
-		PaidHoursCalculator.NextPaid(RuleBuilder.Create(), RuleBuilder.At(instant)).Should().Be(expected);
+		Label(PaidHoursCalculator.NextPaid(RuleBuilder.Create(), RuleBuilder.At(instant))).Should().Be(expected);
 	}
 
 	/// <summary>
@@ -273,7 +273,7 @@ public sealed class PaidHoursTests
 	{
 		var instant = RuleBuilder.At("2026-03-28T22:30:00Z");
 
-		PaidHoursCalculator.NextPaid(RuleBuilder.Create(), instant).Should().Be("Monday 09:00");
+		Label(PaidHoursCalculator.NextPaid(RuleBuilder.Create(), instant)).Should().Be("Monday 09:00");
 	}
 
 	/// <summary>
@@ -286,7 +286,7 @@ public sealed class PaidHoursTests
 		var rule = RuleBuilder.Create(paidDays: new HashSet<DayOfWeek> { DayOfWeek.Sunday });
 		var instant = RuleBuilder.At("2026-03-28T22:30:00Z");
 
-		PaidHoursCalculator.NextPaid(rule, instant).Should().Be("tomorrow 09:00");
+		Label(PaidHoursCalculator.NextPaid(rule, instant)).Should().Be("tomorrow 09:00");
 	}
 
 	/// <summary>
@@ -298,7 +298,7 @@ public sealed class PaidHoursTests
 		var rule = RuleBuilder.Create(paidDays: new HashSet<DayOfWeek> { DayOfWeek.Monday });
 		var instant = RuleBuilder.At("2026-10-24T22:30:00Z");
 
-		PaidHoursCalculator.NextPaid(rule, instant).Should().Be("tomorrow 09:00");
+		Label(PaidHoursCalculator.NextPaid(rule, instant)).Should().Be("tomorrow 09:00");
 	}
 
 	/// <summary>
@@ -310,7 +310,7 @@ public sealed class PaidHoursTests
 		var rule = RuleBuilder.Create(paidDays: new HashSet<DayOfWeek> { DayOfWeek.Sunday });
 		var instant = RuleBuilder.At("2026-10-24T22:30:00Z");
 
-		PaidHoursCalculator.NextPaid(rule, instant).Should().Be("today 09:00");
+		Label(PaidHoursCalculator.NextPaid(rule, instant)).Should().Be("today 09:00");
 	}
 
 	/// <summary>
@@ -321,7 +321,7 @@ public sealed class PaidHoursTests
 	{
 		var rule = RuleBuilder.Create(paidDays: new HashSet<DayOfWeek> { DayOfWeek.Sunday });
 
-		PaidHoursCalculator.NextPaid(rule, RuleBuilder.At("2026-11-16T09:00:00Z")).Should().Be("Sunday 09:00");
+		Label(PaidHoursCalculator.NextPaid(rule, RuleBuilder.At("2026-11-16T09:00:00Z"))).Should().Be("Sunday 09:00");
 	}
 	#endregion
 
@@ -335,6 +335,18 @@ public sealed class PaidHoursTests
 		var act = () => PaidHoursCalculator.AppliesOn(null!, BrusselsTime.At(RuleBuilder.At("2026-11-16T09:00:00Z"))); // exercising the guard clause
 
 		act.Should().Throw<ArgumentNullException>();
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Writes a moment as the label the tests compare with: today, tomorrow or the weekday, then the hour.
+	/// </summary>
+	/// <param name="moment">The moment, or <see langword="null"/>.</param>
+	/// <returns>The label, or <see langword="null"/> for no moment.</returns>
+	private static string? Label(PaidMoment? moment)
+	{
+		return moment is null ? null : $"{(moment.DaysAhead switch { 0 => "today", 1 => "tomorrow", _ => moment.Day.ToString() })} {moment.Hour}";
 	}
 	#endregion
 }

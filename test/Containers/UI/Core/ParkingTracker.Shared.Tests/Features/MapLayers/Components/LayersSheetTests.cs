@@ -151,9 +151,9 @@ public sealed class LayersSheetTests : UiTestContext
 	{
 		var cut = await OpenAsync();
 
-		await RefreshAsync(cut, failures: new Dictionary<string, string>(StringComparer.Ordinal) { ["works"] = "roadworks HTTP 500" });
+		await RefreshAsync(cut, failures: new Dictionary<string, string>(StringComparer.Ordinal) { ["works"] = "Mobility.Unavailable" });
 
-		cut.Find("#layerState").TextContent.Should().Be("some layers failed: works: roadworks HTTP 500");
+		cut.Find("#layerState").TextContent.Should().Be("some layers failed: Roadworks & events: unavailable");
 	}
 	#endregion
 

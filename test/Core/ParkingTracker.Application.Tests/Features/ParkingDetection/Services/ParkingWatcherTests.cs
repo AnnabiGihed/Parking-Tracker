@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -5,6 +6,9 @@ using NSubstitute;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Tests.Features.ParkingDetection.TestDoubles;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects.Motion;
@@ -73,6 +77,21 @@ public sealed class ParkingWatcherTests : IDisposable
 	private readonly ServiceProvider provider;
 
 	/// <summary>
+	/// The saved settings the watcher reads the car from; no car is saved unless a test saves one.
+	/// </summary>
+	private readonly ISettingsStore settings = Substitute.For<ISettingsStore>();
+
+	/// <summary>
+	/// The diagnostics buffer, switched on, so that the tests can read what the watcher recorded.
+	/// </summary>
+	private readonly DetectionDiagnostics diagnostics;
+
+	/// <summary>
+	/// What the watcher writes to the log.
+	/// </summary>
+	private readonly RecordingLogger<ParkingWatcher> log = new();
+
+	/// <summary>
 	/// The watcher under test.
 	/// </summary>
 	private readonly ParkingWatcher watcher;
@@ -94,7 +113,9 @@ public sealed class ParkingWatcherTests : IDisposable
 		var services = new ServiceCollection();
 		services.AddScoped(_ => sender);
 		provider = services.BuildServiceProvider(validateScopes: true);
-		watcher = new ParkingWatcher(provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<ParkingWatcher>.Instance);
+		diagnostics = new DetectionDiagnostics(clock);
+		diagnostics.SetEnabled(true);
+		watcher = new ParkingWatcher(provider.GetRequiredService<IServiceScopeFactory>(), clock, log, settings, diagnostics);
 	}
 	#endregion
 
@@ -188,7 +209,7 @@ public sealed class ParkingWatcherTests : IDisposable
 	[Fact]
 	public void Observe_FixesOlderThanThirtySeconds_ShouldBeDroppedButObserveCachedKeepsThem()
 	{
-		var kept = new ParkingWatcher(provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<ParkingWatcher>.Instance);
+		var kept = new ParkingWatcher(provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<ParkingWatcher>.Instance, settings, diagnostics);
 		for (var second = 0; second < 120; second += 2)
 		{
 			var point = new GeoPoint(Origin.Latitude + (second * CarSpeed * DegreesPerMetre), Origin.Longitude);
@@ -656,7 +677,206 @@ public sealed class ParkingWatcherTests : IDisposable
 	}
 	#endregion
 
+	#region Mobility Tests
+	/// <summary>
+	/// Verifies that boarding a bus far from the saved car does not put the question whether the user drove away: the false "You
+	/// drove away" of the first version of the departure rule.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_BusBoardedFarFromTheCar_ShouldNotAskWhetherTheUserDroveAway()
+	{
+		SaveCarAtTheOrigin();
+		travelledMetres = 1_000;
+		Move(10, 0);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(60, CarSpeed);
+
+		await watcher.CheckAsync();
+		Move(20, CarSpeed);
+		await watcher.CheckAsync();
+
+		await sender.DidNotReceiveWithAnyArgs().Send(default(HandleDroveAwayCommand)!, default);
+		diagnostics.Snapshot().Should().Contain(entry => entry.Kind == DetectionEventKind.VehicleKindDecided && entry.Subject == nameof(VehicleKind.Other));
+		diagnostics.Snapshot().Count(entry => entry.Kind == DetectionEventKind.DepartureSuppressed).Should().Be(1);
+	}
+
+	/// <summary>
+	/// Verifies that boarding at the saved car is still put to the departure question.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_BoardedAtTheCar_ShouldAskWhetherTheUserDroveAway()
+	{
+		SaveCarAtTheOrigin();
+		Move(10, 0);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(60, CarSpeed);
+
+		await watcher.CheckAsync();
+
+		await sender.Received(1).Send(Arg.Any<HandleDroveAwayCommand>(), Arg.Any<CancellationToken>());
+		diagnostics.Snapshot().Should().Contain(entry => entry.Kind == DetectionEventKind.VehicleKindDecided && entry.Subject == nameof(VehicleKind.Car));
+	}
+
+	/// <summary>
+	/// Verifies that a stop at the end of a bus ride saves nothing, is acknowledged so that the service stops following the position,
+	/// and leaves the car that was saved before in place.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_RideInAnotherVehicleEndsWithAStop_ShouldSaveNothingAndStayParked()
+	{
+		SaveCarAtTheOrigin();
+		var states = new List<MobilityState>();
+		watcher.StateChanged += (_, e) => states.Add(e.To);
+		var reported = 0;
+		watcher.ParkingReported += (_, _) => reported++;
+		travelledMetres = 1_000;
+		Move(10, 0);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(120, CarSpeed);
+		await watcher.CheckAsync();
+		Move(200, 0);
+		LeaveTheVehicleAndWalk();
+
+		var found = await watcher.CheckAsync();
+
+		found.Should().BeFalse();
+		reported.Should().Be(1);
+		await sender.DidNotReceiveWithAnyArgs().Send(default(HandleParkedCommand)!, default);
+		states.Should().Contain(MobilityState.Riding);
+		watcher.State.Should().Be(MobilityState.Parked);
+		diagnostics.Snapshot().Should().Contain(entry => entry.Kind == DetectionEventKind.RideEnded);
+		watcher.DecideMode(null).Should().Be(ParkingTrackingMode.Idle);
+	}
+
+	/// <summary>
+	/// Verifies that a trip made at the saved car is still found and saved, and that the state goes through the whole story.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_CarTripFromTheSavedCar_ShouldSaveTheParkingAndRaiseEachState()
+	{
+		SaveCarAtTheOrigin();
+		var raised = new List<MobilityStateChangedEventArgs>();
+		watcher.StateChanged += (_, e) => raised.Add(e);
+		await watcher.CheckAsync();
+		Move(10, 0);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(120, CarSpeed);
+		await watcher.CheckAsync();
+		Move(200, 0);
+		LeaveTheVehicleAndWalk();
+
+		var found = await watcher.CheckAsync();
+
+		found.Should().BeTrue();
+		raised.Select(change => change.To).Should().Equal(MobilityState.Parked, MobilityState.Starting, MobilityState.Driving, MobilityState.Parked);
+		raised[0].From.Should().Be(MobilityState.Unknown);
+		raised[0].Trigger.Should().Be(MobilityTrigger.Look);
+		raised[1].Trigger.Should().Be(MobilityTrigger.Transition);
+		await sender.Received(1).Send(Arg.Any<HandleParkedCommand>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that without a saved car the vehicle stays unknown and a trip is treated as the car, as before.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_NoSavedCar_ShouldTreatTheTripAsTheCar()
+	{
+		travelledMetres = 1_000;
+		Move(10, 0);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(120, CarSpeed);
+		await watcher.CheckAsync();
+
+		watcher.State.Should().Be(MobilityState.Driving);
+		Move(200, 0);
+		LeaveTheVehicleAndWalk();
+		(await watcher.CheckAsync()).Should().BeTrue();
+		await sender.Received(1).Send(Arg.Any<HandleParkedCommand>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a saved car that cannot be read is logged and treated as no car, so that the look goes on.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_SavedCarCannotBeRead_ShouldGoOnAndLogIt()
+	{
+		settings.GetCarAsync().Returns(Task.FromException<ParkedCar?>(new IOException("store down")));
+		Move(120, CarSpeed);
+		Move(200, 0);
+		LeaveTheVehicleAndWalk();
+
+		var found = await watcher.CheckAsync();
+
+		found.Should().BeTrue();
+		log.Messages.Should().Contain(message => message.Contains("Reading the saved car failed", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// Verifies that a reset puts the state back to unknown and forgets the vehicle of the trip.
+	/// </summary>
+	[Fact]
+	public void Reset_AfterEvidence_ShouldRaiseUnknown()
+	{
+		var raised = new List<MobilityStateChangedEventArgs>();
+		Move(10, 0);
+		watcher.StateChanged += (_, e) => raised.Add(e);
+
+		watcher.Reset();
+
+		watcher.State.Should().Be(MobilityState.Unknown);
+		raised.Should().ContainSingle().Which.Trigger.Should().Be(MobilityTrigger.Reset);
+	}
+
+	/// <summary>
+	/// Verifies that neither the log nor the diagnostics buffer holds any part of a position, after a whole trip and its stop.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_WholeTrip_ShouldPutNoCoordinateInTheLogOrTheBuffer()
+	{
+		SaveCarAtTheOrigin();
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, clock.GetUtcNow()));
+		Move(120, CarSpeed);
+		await watcher.CheckAsync();
+		Move(200, 0);
+		LeaveTheVehicleAndWalk();
+		await watcher.CheckAsync();
+		watcher.NoteAppliedMode(ParkingTrackingMode.Active, "test");
+
+		var everything = string.Join('\n', log.Messages.Concat(diagnostics.Snapshot().Select(entry => entry.ToString())));
+
+		everything.Should().NotBeEmpty();
+		everything.Should().NotContain(Origin.Latitude.ToString("0.00", CultureInfo.InvariantCulture));
+		everything.Should().NotContain(Origin.Longitude.ToString("0.00", CultureInfo.InvariantCulture));
+		log.Messages.Should().Contain(message => message.StartsWith("Parking found", StringComparison.Ordinal));
+	}
+	#endregion
+
 	#region Private Helpers
+	/// <summary>
+	/// Tells the watcher that the user left the vehicle and walks, which the activity path of the detector needs to find a stop.
+	/// </summary>
+	private void LeaveTheVehicleAndWalk()
+	{
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, clock.GetUtcNow()));
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.Walking, true, clock.GetUtcNow()));
+	}
+
+	/// <summary>
+	/// Saves a car at the origin of the trip, an hour before the clock, in the settings the watcher reads.
+	/// </summary>
+	private void SaveCarAtTheOrigin()
+	{
+		var car = new ParkedCar(Origin, clock.GetUtcNow().AddHours(-1), "Paid parking", string.Empty);
+		settings.GetCarAsync().Returns(Task.FromResult<ParkedCar?>(car));
+	}
+
 	/// <summary>
 	/// Moves the test phone north at a speed while the clock runs, handing the watcher a fix every 2 seconds.
 	/// </summary>

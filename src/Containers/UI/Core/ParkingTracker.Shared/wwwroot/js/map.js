@@ -40,8 +40,8 @@ const groups = {};
 const drawn = {};
 let renderer = null;
 
-const svg = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATH[name]}"/></svg>`;
-const divIcon = (cls, html, size, anchor) => L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: size, iconAnchor: anchor });
+const svg = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATH[name]}"/></svg>`; // not-user-text: SVG markup of an icon
+const divIcon = (cls, html, size, anchor) => L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: size, iconAnchor: anchor }); // not-user-text: markup of a marker; the content is set by the caller
 /** The label comes from a service: it is set as text on a created element, never parsed as HTML. */
 const poiIcon = (label) => {
   const content = document.createElement('div');
@@ -55,7 +55,7 @@ function loadScript(src) {
     const script = document.createElement('script');
     script.src = src;
     script.onload = resolve;
-    script.onerror = () => reject(new Error(`Could not load ${src}`));
+    script.onerror = () => reject(new Error(`Could not load ${src}`)); // not-user-text: a diagnostic of a failed script load, which init rethrows to the caller
     document.head.appendChild(script);
   });
 }
@@ -141,7 +141,7 @@ export async function init(element, view, callbackTarget) {
   renderer = L.canvas();
   map = L.map(element, { zoomControl: false, preferCanvas: true, renderer, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
   L.tileLayer(TILE_URL, {
-    maxZoom: 19, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · parking.brussels',
+    maxZoom: 19, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · parking.brussels', // not-user-text: the licence credit of the tile server, made of brand names
   }).addTo(map);
   zonesWms = L.tileLayer.wms(WMS_URL, {
     layers: 'ParkingBrussels:regulation_zones', format: 'image/png', transparent: true, opacity: 0.75, maxZoom: 19, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4, attribution: 'zones © parking.brussels',

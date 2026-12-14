@@ -1,3 +1,5 @@
+using ParkingTracker.ViewModels.Resources;
+
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
 
 /// <summary>
@@ -57,11 +59,12 @@ public sealed record SpotStatusView(
 	public const string UnknownTone = "unknown";
 	#endregion
 
-	#region Static Instances
+	#region Properties
 	/// <summary>
-	/// The invitation shown before the first check. Its explanation says how to start.
+	/// Gets the invitation shown before the first check. Its explanation says how to start. It is built on each read, so that it
+	/// is written in the language the phone shows now.
 	/// </summary>
-	public static readonly SpotStatusView Idle = new("Find a spot", "pin", "Tap the map, search a street, or press my location. The app tells you if your residents' card covers it.", UnknownTone, [], null, false, false, true);
+	public static SpotStatusView Idle => new(SpotCheckTexts.IdleTitle, "pin", SpotCheckTexts.IdleDetail, UnknownTone, [], null, false, false, true);
 	#endregion
 
 	#region Factory Methods
@@ -72,7 +75,7 @@ public sealed record SpotStatusView(
 	/// <returns>The view with the unknown tone and a spinner.</returns>
 	public static SpotStatusView Checking(string detail)
 	{
-		return new SpotStatusView("Checking this spot", "pin", detail, UnknownTone, [], null, false, false, false, IsBusy: true);
+		return new SpotStatusView(SpotCheckTexts.CheckingTitle, "pin", detail, UnknownTone, [], null, false, false, false, IsBusy: true);
 	}
 	#endregion
 }

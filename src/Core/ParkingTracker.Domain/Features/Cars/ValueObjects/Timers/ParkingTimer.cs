@@ -5,7 +5,7 @@ namespace ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 /// Date        : 11-2026
 /// Purpose     : The parking timer of the user: when the paid time ends and how many minutes were asked for. It is saved as the
 ///              <c>pt.timer</c> value of the first version of the app and plans the two reminders: 10 minutes before the end and at
-///              the end, with the texts of the first version.
+///              the end. The reminders carry a kind, not a text: the Application layer writes it in the language of the user.
 /// </summary>
 /// <param name="End">When the parking time ends.</param>
 /// <param name="Minutes">The number of minutes the timer was started with.</param>
@@ -31,16 +31,6 @@ public sealed record ParkingTimer(DateTimeOffset End, int Minutes)
 	/// The longest timer a user can start, in minutes (one day).
 	/// </summary>
 	public const int MaximumMinutes = 1440;
-
-	/// <summary>
-	/// The text of the reminder 10 minutes before the end.
-	/// </summary>
-	public const string WarningText = "10 minutes left on your parking";
-
-	/// <summary>
-	/// The text of the reminder at the end.
-	/// </summary>
-	public const string EndText = "Your parking time is over.";
 	#endregion
 
 	#region Static Instances
@@ -89,24 +79,17 @@ public sealed record ParkingTimer(DateTimeOffset End, int Minutes)
 	/// Plans the reminders still worth showing: the warning and the end, each only when it is more than 5 seconds away.
 	/// </summary>
 	/// <param name="now">The current moment.</param>
-	/// <param name="street">Where the car stands, written after the time left; nothing is added when it is empty.</param>
+	/// <param name="street">Where the car stands, shown after the sentence; nothing is added when it is empty.</param>
 	/// <returns>The reminders, earliest first; empty when both are too close or past.</returns>
 	public IReadOnlyList<TimerReminder> Plan(DateTimeOffset now, string street = "")
 	{
-		TimerReminder[] all = [new(WarningId, End - WarningBefore, ReminderText(WarningText, street)), new(EndId, End, ReminderText(EndText, street))];
+		var where = street.Trim();
+		TimerReminder[] all =
+		[
+			new(WarningId, End - WarningBefore, ReminderKind.Warning, WarningBefore, where),
+			new(EndId, End, ReminderKind.End, TimeSpan.Zero, where),
+		];
 		return all.Where(reminder => reminder.At > now + MinimumLead).ToArray();
-	}
-
-	/// <summary>
-	/// Writes the text of a reminder: the time left, then the street when it is known, so that the user sees which car it is about.
-	/// </summary>
-	/// <param name="timeLeft">The sentence about the time.</param>
-	/// <param name="street">Where the car stands, or empty.</param>
-	/// <returns>The text of the reminder.</returns>
-	public static string ReminderText(string timeLeft, string street)
-	{
-		ArgumentNullException.ThrowIfNull(timeLeft);
-		return string.IsNullOrWhiteSpace(street) ? timeLeft : $"{timeLeft} · {street.Trim()}";
 	}
 	#endregion
 }

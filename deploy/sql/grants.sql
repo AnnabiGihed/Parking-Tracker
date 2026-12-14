@@ -16,9 +16,12 @@ ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON SEQUEN
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow, pt_admin_hangfire;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
 
--- API: the accounts, sessions, sign-in challenges, erasure log and encrypted profiles it keeps (ADR-0014, ADR-0032).
+-- API: the accounts, sessions, sign-in challenges, erasure log, encrypted profiles and preferences it keeps (ADR-0014, ADR-0032, ADR-0044),
+-- and the encrypted card, places and parking session (ADR-0043). The jobs role has no right on any of them: the split of the profiles and
+-- the daily clean-up of the account resources run in the API host, which holds the profile key.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles
+	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles, account_preferences,
+	account_cards, account_places, account_parking_sessions
 	TO pt_api;
 
 -- API: the parking data it serves and the history of the runs it lists (ADR-0011).
@@ -27,6 +30,9 @@ GRANT SELECT ON TABLE
 	zone_surfaces, reserved_spaces, sector_mailles, address_points, parking_rules, works, car_parks, charging_points,
 	official_documents, area_outlines
 	TO pt_api;
+
+-- API: the reference data it serves to the phone (ADR-0043).
+GRANT SELECT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors TO pt_api;
 
 -- API: the admin endpoints (S6 PR 9): change a schedule, approve a rejected snapshot (the area publishes it) or discard one, and
 -- raise the events that the jobs host drains. Never a DELETE on the published rows or the runs, never a change to the outbox
@@ -48,6 +54,11 @@ GRANT SELECT, INSERT ON TABLE source_fetches TO pt_jobs;
 -- role needs no DELETE or SELECT on the row tables.
 GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_outlines, sector_mailles,
 	zone_surfaces, reserved_spaces, address_points, official_documents TO pt_jobs;
+
+-- Jobs host, reference data (ADR-0043): the seeder copies the municipalities and the two sector sets, and the City documents
+-- check reads the addresses of the documents from the published City sectors, the one row table the jobs role may read.
+GRANT INSERT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors TO pt_jobs;
+GRANT SELECT ON TABLE reference_city_sectors TO pt_jobs;
 
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;

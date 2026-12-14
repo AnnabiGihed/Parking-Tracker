@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
+using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.SaveProfile;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
@@ -343,7 +345,18 @@ public sealed class ProfileHandlerTests
 	/// <returns>The handler.</returns>
 	private GetProfileQueryHandler NewGetHandler()
 	{
-		return new GetProfileQueryHandler(accounts, profiles, cipher, NullLogger<GetProfileQueryHandler>.Instance);
+		return new GetProfileQueryHandler(accounts, profiles, cipher, NewResourceStore<AccountCard>(), NewResourceStore<AccountPlaces>(), NullLogger<GetProfileQueryHandler>.Instance);
+	}
+
+	/// <summary>
+	/// Builds the store of an account resource on empty fake ports: the account has no row, which is the case of a profile that was never split.
+	/// </summary>
+	/// <typeparam name="TResource">The resource.</typeparam>
+	/// <returns>The store.</returns>
+	private ResourceStore<TResource> NewResourceStore<TResource>()
+		where TResource : EncryptedAccountResource, IEncryptedAccountResource<TResource>
+	{
+		return new ResourceStore<TResource>(accounts, Substitute.For<IAccountResourceRepository<TResource>>(), Substitute.For<IAccountResourceCipher>(), unitOfWork, clock, NullLogger<ResourceStore<TResource>>.Instance);
 	}
 
 	/// <summary>

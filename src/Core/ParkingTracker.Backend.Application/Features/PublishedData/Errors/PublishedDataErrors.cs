@@ -34,7 +34,7 @@ public static class PublishedDataErrors
 	/// <summary>
 	/// The reason an <c>at</c> is refused, in the validator and in the error; it never repeats the value.
 	/// </summary>
-	public const string MomentMessage = "The at value must be an ISO 8601 moment, for example 2026-12-02T09:30:00+01:00.";
+	public const string MomentMessage = "The at value must be an ISO 8601 moment, for example 2026-12-02T09:30:00+01:00."; // not-user-text: the message of the error, never sent; the answer text is in ErrorTexts and ValidationTexts
 	#endregion
 
 	#region Static Instances

@@ -19,11 +19,6 @@ public sealed partial class UpdateRequiredScreen : ComponentBase
 	/// </summary>
 	public const string LatestReleaseUrl = "https://github.com/AnnabiGihed/Parking-Tracker/releases/latest";
 #pragma warning restore S1075
-
-	/// <summary>
-	/// What the screen tells the user.
-	/// </summary>
-	public const string MessageText = "This version of Parking Tracker is too old to keep working. Install the latest version, then open the app again.";
 	#endregion
 
 	#region Injected Services

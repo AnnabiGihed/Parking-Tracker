@@ -183,14 +183,14 @@ public sealed class MapLayersViewModelTests
 	[Fact]
 	public async Task Refresh_LayerFails_ShouldNameItInTheStatusLine()
 	{
-		using var ui = FixtureWithCard(new Dictionary<string, string>(StringComparer.Ordinal) { ["works"] = "roadworks HTTP 500" });
+		using var ui = FixtureWithCard(new Dictionary<string, string>(StringComparer.Ordinal) { ["works"] = "Mobility.Timeout" });
 		var published = new List<string>();
 		ui.Layers.LayerUpdated += (_, e) => published.Add(e.Layer);
 		ui.Layers.HandleViewChanged(Bounds, 16);
 
 		await ui.Layers.RefreshAsync();
 
-		ui.Layers.StatusText.Should().Be("some layers failed: works: roadworks HTTP 500");
+		ui.Layers.StatusText.Should().Be("some layers failed: Roadworks & events: timed out");
 		published.Should().Contain(["streets", "spaces", "works"]);
 	}
 
@@ -207,7 +207,7 @@ public sealed class MapLayersViewModelTests
 
 		await ui.Layers.RefreshAsync();
 
-		ui.Layers.StatusText.Should().Be("some layers failed: streets: parking.brussels HTTP 500");
+		ui.Layers.StatusText.Should().Be("some layers failed: Where my card works: unavailable");
 	}
 
 	/// <summary>

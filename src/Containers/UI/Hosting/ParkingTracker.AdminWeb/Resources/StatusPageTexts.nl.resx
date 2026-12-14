@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AccessDeniedTitle" xml:space="preserve">
+    <value>Toegang geweigerd</value>
+    <comment>The title of the page of an account that may not use the app.</comment>
+  </data>
+  <data name="AccessDeniedMessage" xml:space="preserve">
+    <value>Dit account heeft geen toegang tot de beheerapp van Parking Tracker.</value>
+    <comment>The sentence of the page of an account that may not use the app.</comment>
+  </data>
+  <data name="SignedOutTitle" xml:space="preserve">
+    <value>Afgemeld</value>
+    <comment>The title of the page after signing out.</comment>
+  </data>
+  <data name="SignedOutMessage" xml:space="preserve">
+    <value>Je bent afgemeld bij de beheerapp van Parking Tracker.</value>
+    <comment>The sentence of the page after signing out.</comment>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>Aanmelden</value>
+    <comment>The link back to the start on both pages.</comment>
+  </data>
+</root>

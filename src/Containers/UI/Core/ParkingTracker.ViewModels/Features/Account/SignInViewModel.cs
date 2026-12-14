@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Account;
 
@@ -27,47 +28,7 @@ public sealed class SignInViewModel : ViewModelBase
 	/// <summary>
 	/// The name of the app, as the screen shows it.
 	/// </summary>
-	public const string AppName = "Parking Tracker";
-
-	/// <summary>
-	/// The line under the name that says what the app does.
-	/// </summary>
-	public const string PurposeText = "Know in a second whether your residents' card covers the spot where you park.";
-
-	/// <summary>
-	/// Why the app asks for a sign-in.
-	/// </summary>
-	public const string ReasonText = "Sign in with your Google account. Your places, vehicle and card are saved to your account and follow you to a new phone.";
-
-	/// <summary>
-	/// What is shown when Google sign-in cannot run on this phone.
-	/// </summary>
-	public const string PlayServicesText = "Parking Tracker needs Google Play services to sign in. Install or update Google Play services on this phone, then try again.";
-
-	/// <summary>
-	/// What is shown when the server could not be reached.
-	/// </summary>
-	public const string NoNetworkText = "Parking Tracker could not reach the server. Check your connection and try again.";
-
-	/// <summary>
-	/// What is shown when the user closed the account chooser.
-	/// </summary>
-	public const string CancelledText = "Sign-in was cancelled. Sign in to continue.";
-
-	/// <summary>
-	/// What is shown when the phone has no Google account.
-	/// </summary>
-	public const string NoGoogleAccountText = "There is no Google account on this phone. Add one in the phone settings, then try again.";
-
-	/// <summary>
-	/// What is shown when the server refused the sign-in.
-	/// </summary>
-	public const string RefusedText = "The server refused the sign-in. Try again.";
-
-	/// <summary>
-	/// What is shown after any other failure.
-	/// </summary>
-	public const string FailedText = "Signing in did not work. Try again.";
+	public const string AppName = "Parking Tracker"; // not-user-text: the brand name is not translated
 	#endregion
 
 	#region Fields
@@ -118,6 +79,46 @@ public sealed class SignInViewModel : ViewModelBase
 
 	#region Properties
 	/// <summary>
+	/// Gets the line under the name that says what the app does. Written in the language of the screen.
+	/// </summary>
+	public static string PurposeText => SignInTexts.Purpose;
+
+	/// <summary>
+	/// Gets why the app asks for a sign-in. Written in the language of the screen.
+	/// </summary>
+	public static string ReasonText => SignInTexts.Reason;
+
+	/// <summary>
+	/// Gets what is shown when Google sign-in cannot run on this phone. Written in the language of the screen.
+	/// </summary>
+	public static string PlayServicesText => SignInTexts.PlayServices;
+
+	/// <summary>
+	/// Gets what is shown when the server could not be reached. Written in the language of the screen.
+	/// </summary>
+	public static string NoNetworkText => SignInTexts.NoNetwork;
+
+	/// <summary>
+	/// Gets what is shown when the user closed the account chooser. Written in the language of the screen.
+	/// </summary>
+	public static string CancelledText => SignInTexts.Cancelled;
+
+	/// <summary>
+	/// Gets what is shown when the phone has no Google account. Written in the language of the screen.
+	/// </summary>
+	public static string NoGoogleAccountText => SignInTexts.NoGoogleAccount;
+
+	/// <summary>
+	/// Gets what is shown when the server refused the sign-in. Written in the language of the screen.
+	/// </summary>
+	public static string RefusedText => SignInTexts.Refused;
+
+	/// <summary>
+	/// Gets what is shown after any other failure. Written in the language of the screen.
+	/// </summary>
+	public static string FailedText => SignInTexts.Failed;
+
+	/// <summary>
 	/// Gets a value indicating whether a sign-in is running, so that a second tap does nothing.
 	/// </summary>
 	public bool IsBusy { get; private set; }
@@ -145,7 +146,7 @@ public sealed class SignInViewModel : ViewModelBase
 	/// <summary>
 	/// Gets the label of the button: "Continue with Google", or "Try again" after a failure.
 	/// </summary>
-	public string ButtonText => Failure == SignInFailure.None ? "Continue with Google" : "Try again";
+	public string ButtonText => Failure == SignInFailure.None ? SignInTexts.ContinueWithGoogle : SignInTexts.TryAgain;
 	#endregion
 
 	#region Public Methods

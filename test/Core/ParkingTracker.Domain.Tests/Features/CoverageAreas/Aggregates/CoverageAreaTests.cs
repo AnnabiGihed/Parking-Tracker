@@ -46,7 +46,8 @@ public sealed class CoverageAreaTests
 		var ixelles = Municipality("ixelles");
 		var bruxelles = Municipality(CoverageArea.CityOfBrusselsCode);
 
-		region.Jobs.Should().Equal(RefreshJob.Daily, RefreshJob.Roadworks);
+		region.Jobs.Should().Equal(RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors);
+		region.RequiredSourcesOf(RefreshJob.CitySectors).Value.Should().Equal(SourceKind.CitySectors);
 		region.RequiredSourcesOf(RefreshJob.Daily).Value.Should().Equal(SourceKind.Rules, SourceKind.CarParks, SourceKind.Chargers, SourceKind.AreaOutlines, SourceKind.Mailles);
 		region.RequiredSourcesOf(RefreshJob.Roadworks).Value.Should().Equal(SourceKind.Works);
 		ixelles.Jobs.Should().Equal(RefreshJob.Daily);
@@ -238,6 +239,40 @@ public sealed class CoverageAreaTests
 		var result = area.PublishDataset(SourceKind.Rules, DatasetSnapshotId.New(), 10, Hash('a'), PublicationGuard.Default, Night);
 
 		result.Error.Should().Be(CoverageAreaErrors.SourceNotServed(SourceKind.Rules, AreaKind.Municipality));
+	}
+
+	/// <summary>
+	/// Verifies that the region serves the three reference data sources without a job, for the seed of ADR-0043.
+	/// </summary>
+	/// <param name="source">The reference source.</param>
+	[Theory]
+	[InlineData(SourceKind.Municipalities)]
+	[InlineData(SourceKind.CitySectors)]
+	[InlineData(SourceKind.ToleranceSectors)]
+	public void PublishDataset_ReferenceSourceOnTheRegion_ShouldPublish(SourceKind source)
+	{
+		var area = CoverageArea.Create(AreaCode.Region, AreaKind.Region).Value;
+
+		var result = area.PublishDataset(source, DatasetSnapshotId.New(), 10, Hash('a'), PublicationGuard.Default, Night);
+
+		result.Value.Should().Be(PublicationOutcome.Published);
+	}
+
+	/// <summary>
+	/// Verifies that a municipality refuses the reference data sources: they belong to the region only.
+	/// </summary>
+	/// <param name="source">The reference source.</param>
+	[Theory]
+	[InlineData(SourceKind.Municipalities)]
+	[InlineData(SourceKind.CitySectors)]
+	[InlineData(SourceKind.ToleranceSectors)]
+	public void PublishDataset_ReferenceSourceOnAMunicipality_ShouldFail(SourceKind source)
+	{
+		var area = Municipality("ixelles");
+
+		var result = area.PublishDataset(source, DatasetSnapshotId.New(), 10, Hash('a'), PublicationGuard.Default, Night);
+
+		result.Error.Should().Be(CoverageAreaErrors.SourceNotServed(source, AreaKind.Municipality));
 	}
 
 	/// <summary>

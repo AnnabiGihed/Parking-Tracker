@@ -120,6 +120,7 @@ public sealed class DataHealthEndpointTests
 			await seeder.PublishMapLayersAsync(now).ConfigureAwait(false);
 			await seeder.PublishOutlinesAsync(now, "bruxelles").ConfigureAwait(false);
 			await seeder.PublishMaillesAsync(AreaCode.RegionValue, now).ConfigureAwait(false);
+			await seeder.PublishCitySectorsAsync(now).ConfigureAwait(false);
 			if (withWorks)
 			{
 				await seeder.PublishWorksAsync(now).ConfigureAwait(false);

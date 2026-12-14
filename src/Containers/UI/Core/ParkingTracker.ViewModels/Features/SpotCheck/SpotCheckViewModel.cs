@@ -1,6 +1,6 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -433,7 +433,7 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	{
 		if (CurrentPosition is not { } from)
 		{
-			toast.Show("Turn on my location, or tap the map first");
+			toast.Show(SpotCheckTexts.TurnOnLocationFirst);
 			if (!IsTracking)
 			{
 				await StartTrackingAsync(cancellationToken).ConfigureAwait(false);
@@ -510,11 +510,11 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	{
 		if (isOnline)
 		{
-			toast.Show("Back online");
+			toast.Show(SpotCheckTexts.BackOnline);
 			return RecheckAsync();
 		}
 
-		checker.ShowCantVerify(SpotDecision.ConnectionLostDetail, IsTracking ? CheckSource.Me : CheckSource.Pin);
+		checker.ShowCantVerify(DecisionReason.Of(ReasonCode.ConnectionLost), IsTracking ? CheckSource.Me : CheckSource.Pin);
 		Nearest.Hide();
 		return Task.CompletedTask;
 	}
@@ -630,11 +630,11 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 
 		if (hasPin)
 		{
-			toast.Show("No GPS: showing the pin you dropped");
+			toast.Show(SpotCheckTexts.NoGpsPin);
 		}
 		else
 		{
-			checker.ShowCantVerify($"No GPS position: {e.Message}. Allow location for this app, or tap the map.", CheckSource.Me);
+			checker.ShowCantVerify(DecisionReason.Of(ReasonCode.NoPosition), CheckSource.Me);
 		}
 
 		NotifyChanged();

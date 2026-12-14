@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.ProfileSync.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using Pivot.Framework.Domain.Shared;
 
@@ -63,6 +64,16 @@ public sealed partial class ProfileSyncService : IProfileSync
 	private readonly IScreenReloader screens;
 
 	/// <summary>
+	/// The one-time move of the data to the account resources, which replaces the profile rounds once the server holds them.
+	/// </summary>
+	private readonly IAccountMove move;
+
+	/// <summary>
+	/// Tells whether the server holds the driver's data (the flag <c>accountResources</c> or the marker of the move).
+	/// </summary>
+	private readonly AccountResourcesSwitch configuration;
+
+	/// <summary>
 	/// The start-up gate: the old data is moved into the database before the first sync reads it.
 	/// </summary>
 	private readonly IStartupGate gate;
@@ -103,9 +114,11 @@ public sealed partial class ProfileSyncService : IProfileSync
 	/// <param name="verification">Whether the bound account is the signed-in one.</param>
 	/// <param name="screens">Makes the screens show data that came from the account.</param>
 	/// <param name="gate">The start-up gate.</param>
+	/// <param name="move">The one-time move of the data to the account resources.</param>
+	/// <param name="configuration">Tells whether the server holds the driver's data (the flag <c>accountResources</c> or the marker of the move).</param>
 	/// <param name="logger">The log.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ProfileSyncService(IProfileClient client, IProfileLocalStore local, IDeviceOwnerStore owner, OwnerVerification verification, IScreenReloader screens, IStartupGate gate, ILogger<ProfileSyncService> logger)
+	public ProfileSyncService(IProfileClient client, IProfileLocalStore local, IDeviceOwnerStore owner, OwnerVerification verification, IScreenReloader screens, IStartupGate gate, IAccountMove move, AccountResourcesSwitch configuration, ILogger<ProfileSyncService> logger)
 	{
 		ArgumentNullException.ThrowIfNull(client);
 		ArgumentNullException.ThrowIfNull(local);
@@ -113,6 +126,8 @@ public sealed partial class ProfileSyncService : IProfileSync
 		ArgumentNullException.ThrowIfNull(verification);
 		ArgumentNullException.ThrowIfNull(screens);
 		ArgumentNullException.ThrowIfNull(gate);
+		ArgumentNullException.ThrowIfNull(move);
+		ArgumentNullException.ThrowIfNull(configuration);
 		ArgumentNullException.ThrowIfNull(logger);
 		this.client = client;
 		this.local = local;
@@ -120,6 +135,8 @@ public sealed partial class ProfileSyncService : IProfileSync
 		this.verification = verification;
 		this.screens = screens;
 		this.gate = gate;
+		this.move = move;
+		this.configuration = configuration;
 		this.logger = logger;
 	}
 	#endregion
@@ -142,6 +159,13 @@ public sealed partial class ProfileSyncService : IProfileSync
 	/// <param name="code">The code of the error.</param>
 	[LoggerMessage(Level = LogLevel.Warning, Message = "The profile sync stopped ({Code})")]
 	private static partial void LogStopped(ILogger logger, string code);
+
+	/// <summary>
+	/// Logs the answer 409 <c>profile-moved</c>: the profile now lives in the account resources.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The profile moved to the account resources of the server; the changes stay on the phone and are not saved")]
+	private static partial void LogMoved(ILogger logger);
 
 	/// <summary>
 	/// Logs a refusal of the server that a retry would not change.
@@ -262,7 +286,9 @@ public sealed partial class ProfileSyncService : IProfileSync
 		try
 		{
 			await gate.RunOnceAsync().ConfigureAwait(false);
-			result = await RunRoundsAsync().ConfigureAwait(false);
+			result = await configuration.IsOnAsync().ConfigureAwait(false) && verification.VerifiedHash is { } verified
+				? await move.RunAsync(verified).ConfigureAwait(false)
+				: await RunRoundsAsync().ConfigureAwait(false);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -476,6 +502,10 @@ public sealed partial class ProfileSyncService : IProfileSync
 				return await MarkSavedAsync(put.Value.Revision, times).ConfigureAwait(false);
 			case ProfilePutOutcome.Stale:
 				return Round.Stale;
+			case ProfilePutOutcome.Moved:
+				// The server's truth is now in the account resources: the edit stays dirty and is shown as not saved, nothing is lost silently.
+				LogMoved(logger);
+				return Round.Failed;
 			default:
 				LogRejected(logger, put.Value.Status);
 				return Round.Failed;

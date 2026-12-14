@@ -7,7 +7,13 @@ name: Android APK
 #   1. build        - the Release APK signed with the release key, the same code with the test hooks (-p:EnableTestHooks=true,
 #                     signed with the debug key), and the guards: the Release assemblies hold no session test hook, the versionCode is
 #                     higher than the latest release's and the signing certificate is the same, so that the phones accept the update
-#   2. release      - publish the signed APK on the Releases page; only on a push to main, only after the build passed
+#   2. release      - publish the signed APK on the Releases page; only on a push to main, only after the build passed and
+#                     only after the server runs the same commit (ADR-0043): tools/ci/backend-deploy-gate.sh waits for the
+#                     backend.yml push run of the commit (the push trigger skips documentation-only changes, so every run
+#                     here has a backend twin) and passes only when its job "Deploy to the server" succeeded. A skipped,
+#                     cancelled or failed deploy, such as one refused in the 02:30-05:00 Brussels window, or a timeout fails
+#                     the release: re-run the backend deploy job after 05:00, then re-run the release job. The gate also
+#                     refuses a re-run once a newer release exists, so that --latest never moves back to an older APK.
 # No job starts the app: the emulator test, the upgrade test and the cold-start budget run on a developer PC with the APKs
 # of the apks artifact (test/ParkingTracker.E2E.Tests/README.md).
 # Pull requests never use the release key: they are signed with the debug key and the certificate guard is skipped (the
@@ -15,6 +21,8 @@ name: Android APK
 on:
   push:
     branches: [main]
+    # Documentation-only pushes do not run backend.yml, so they must not wait for it here.
+    paths-ignore: ["**/*.md", "docs/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -173,15 +181,30 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 50
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: Check out the gate script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+
       - name: Download the APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: apks
           path: apk
+
+      - name: Wait for the server deploy of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT: ${{ github.sha }}
+        run: bash tools/ci/backend-deploy-gate.sh
 
       - name: Publish as a GitHub Release
         env:

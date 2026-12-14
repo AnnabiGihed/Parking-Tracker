@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
+using ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 
 namespace ParkingTracker.ShadowCompare.Features.Points;
 
@@ -13,11 +13,6 @@ namespace ParkingTracker.ShadowCompare.Features.Points;
 public static class ShadowPointCatalog
 {
 	#region Constants
-	/// <summary>
-	/// The name of the embedded points file.
-	/// </summary>
-	public const string ResourceName = "ParkingTracker.ShadowCompare.Data.shadow-points.json";
-
 	/// <summary>
 	/// The southern edge of the Bruxelles box, in degrees of latitude.
 	/// </summary>
@@ -48,14 +43,14 @@ public static class ShadowPointCatalog
 
 	#region Public Methods
 	/// <summary>
-	/// Loads the points embedded in this assembly.
+	/// Loads the points of the seed file <see cref="SeedFile.ShadowPoints"/> (ADR-0043, step 12), read like every other seed.
 	/// </summary>
 	/// <returns>The valid points, in file order.</returns>
-	/// <exception cref="InvalidOperationException">The file is missing or invalid.</exception>
-	public static IReadOnlyList<ShadowPoint> LoadEmbedded()
+	/// <exception cref="InvalidDataException">The seed file is not embedded in the persistence assembly.</exception>
+	/// <exception cref="InvalidOperationException">The file is invalid.</exception>
+	public static IReadOnlyList<ShadowPoint> LoadSeed()
 	{
-		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
-			?? throw new InvalidOperationException($"The embedded file {ResourceName} is missing.");
+		using var stream = SeedFile.OpenRead(SeedFile.ShadowPoints);
 		return Parse(stream);
 	}
 

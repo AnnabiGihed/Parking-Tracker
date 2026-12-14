@@ -6,19 +6,182 @@
 
   <ItemGroup>
     <!-- The strongly typed class is generated at build time into obj, so no designer file is checked in. -->
+    <!-- Public, because the Razor components of the feature read the texts directly. -->
     <EmbeddedResource Update="Resources\PlacesTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)PlacesTexts.g.cs"
                       StronglyTypedLanguage="CSharp"
                       StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
-                      StronglyTypedClassName="PlacesTexts" />
+                      StronglyTypedClassName="PlacesTexts"
+                      PublicClass="true" />
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the feature read the texts directly. -->
     <EmbeddedResource Update="Resources\SpotCheckTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)SpotCheckTexts.g.cs"
                       StronglyTypedLanguage="CSharp"
                       StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
-                      StronglyTypedClassName="SpotCheckTexts" />
+                      StronglyTypedClassName="SpotCheckTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the Car tab read the labels directly. -->
+    <EmbeddedResource Update="Resources\CarTabTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CarTabTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="CarTabTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the language row and sheet read the labels directly. -->
+    <EmbeddedResource Update="Resources\LanguageTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)LanguageTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="LanguageTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the tests of the error texts read the keys. -->
+    <EmbeddedResource Update="Resources\ErrorCodeTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ErrorCodeTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="ErrorCodeTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the map and its layers sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\MapTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)MapTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="MapTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the card form read the texts directly. -->
+    <EmbeddedResource Update="Resources\CardTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CardTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="CardTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the vehicle form read the texts directly. -->
+    <EmbeddedResource Update="Resources\VehicleTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)VehicleTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="VehicleTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the first-run flow read the texts directly. -->
+    <EmbeddedResource Update="Resources\WelcomeTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)WelcomeTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="WelcomeTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the account sheet, the Account tab and its rows read the texts directly. -->
+    <EmbeddedResource Update="Resources\AccountTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AccountTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AccountTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the sign-in screen read the texts directly. -->
+    <EmbeddedResource Update="Resources\SignInTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)SignInTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="SignInTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the appearance sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\AppearanceTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AppearanceTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AppearanceTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor component of the detection diagnostics view reads the texts directly. -->
+    <EmbeddedResource Update="Resources\DetectionDiagnosticsTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)DetectionDiagnosticsTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="DetectionDiagnosticsTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the navigation app sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\NavigationAppTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)NavigationAppTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="NavigationAppTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the tab bar and the back button read the texts directly. -->
+    <EmbeddedResource Update="Resources\ShellTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)ShellTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="ShellTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the address results list read the texts directly. -->
+    <EmbeddedResource Update="Resources\AddressSearchTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AddressSearchTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AddressSearchTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public, because the Razor components of the update screen read the texts directly. -->
+    <EmbeddedResource Update="Resources\UpdateRequiredTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)UpdateRequiredTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="UpdateRequiredTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Internal: only LocationPermissionViewModel and the view model tests read these texts. -->
+    <EmbeddedResource Update="Resources\LocationPermissionTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)LocationPermissionTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="LocationPermissionTexts" />
   </ItemGroup>
 
   <ItemGroup>

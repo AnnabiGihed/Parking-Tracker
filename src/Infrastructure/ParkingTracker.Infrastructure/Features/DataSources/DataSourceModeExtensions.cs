@@ -8,6 +8,7 @@ using ParkingTracker.Infrastructure.Features.ClientConfig;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Features.Sectors;
+using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Features.Zones;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 
@@ -20,7 +21,7 @@ namespace ParkingTracker.Infrastructure.Features.DataSources;
 ///              five upstream clients and the parking data API client as concrete typed clients, the mode-switching clients as the five
 ///              source ports, and the configuration provider that holds the mode. The shadow comparison does not call this; it keeps the
 ///              ports on the upstream clients (<see cref="UpstreamSourceClientsExtensions.AddUpstreamSourceClients"/>). The host provides
-///              <see cref="IClientConfigCache"/>, <see cref="IAppVersion"/> and the Application layer's choice and log.
+///              <see cref="IAppVersion"/> and the Application layer's choice and log.
 /// </summary>
 internal static class DataSourceModeExtensions
 {
@@ -41,8 +42,8 @@ internal static class DataSourceModeExtensions
 	public static IServiceCollection AddDataSourceModeClients(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
-		services.TryAddSingleton<IReferenceData, ReferenceDataProvider>();
 		_ = services.AddSingleton(SourceTimeouts.Default);
+		services.TryAddTransient<LanguageHeaderHandler>();
 		InfrastructureServiceInstaller.AddSourceClient<ParkingBrusselsClient>(services);
 		InfrastructureServiceInstaller.AddSourceClient<AddressPointsClient>(services);
 		InfrastructureServiceInstaller.AddSourceClient<ParkingRulesClient>(services);
@@ -51,7 +52,7 @@ internal static class DataSourceModeExtensions
 
 		// Transient, like every typed client: one instance per port that uses it, and no state is kept between calls (the official
 		// documents are read on every call), so that its lifetime does not matter.
-		_ = services.AddHttpClient<ParkingDataApiClient>(InfrastructureServiceInstaller.ConfigureParkingApiClient).AddHttpMessageHandler<AuthenticatedHandler>();
+		_ = services.AddHttpClient<ParkingDataApiClient>(InfrastructureServiceInstaller.ConfigureParkingApiClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 
 		services.AddSingleton<DataSourceRouter>();
 		services.AddTransient<IParkingBrusselsClient>(provider => new ModeSwitchingParkingBrusselsClient(
@@ -68,7 +69,7 @@ internal static class DataSourceModeExtensions
 		// One instance for the whole app: the configuration in force and the load of the kept copy are shared.
 		services.AddSingleton<ClientConfigProvider>();
 		services.AddSingleton<IClientConfigProvider>(provider => provider.GetRequiredService<ClientConfigProvider>());
-		_ = services.AddHttpClient(ClientConfigProvider.ClientName, InfrastructureServiceInstaller.ConfigureAccountClient).AddHttpMessageHandler<AuthenticatedHandler>();
+		_ = services.AddHttpClient(ClientConfigProvider.ClientName, InfrastructureServiceInstaller.ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		return services;
 	}
 	#endregion

@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -64,14 +65,14 @@ public static class AreaDecider
 	/// </summary>
 	/// <param name="context">The card and its street lists.</param>
 	/// <param name="today">The local calendar day.</param>
-	/// <returns>The reason in words, or <see langword="null"/> when the search can give an answer.</returns>
+	/// <returns>The reason, or <see langword="null"/> when the search can give an answer.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
-	public static string? SearchProblem(DecisionContext context, DateOnly today)
+	public static DecisionReason? SearchProblem(DecisionContext context, DateOnly today)
 	{
 		ArgumentNullException.ThrowIfNull(context);
 		if (context.Card is null)
 		{
-			return SpotDecision.NoCardDetail;
+			return DecisionReason.Of(ReasonCode.NoCard);
 		}
 
 		var card = CardState.Evaluate(context.Card.Period, today);

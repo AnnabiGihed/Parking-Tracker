@@ -38,14 +38,14 @@ public sealed class ProfileOptionsValidator : IValidateOptions<ProfileOptions>
 		var failures = new List<string>();
 		if (string.IsNullOrWhiteSpace(options.Keys.Current) && !environment.IsDevelopment())
 		{
-			failures.Add($"The profile key {ProfileOptions.SectionName}:Keys:Current is not configured: mount it as the file Profiles__Keys__Current in the secrets folder.");
+			failures.Add($"The profile key {ProfileOptions.SectionName}:Keys:Current is not configured: mount it as the file Profiles__Keys__Current in the secrets folder."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		CheckKey(options.Keys.Current, "Current", failures);
 		CheckKey(options.Keys.Previous, "Previous", failures);
 		if (failures.Count == 0 && IsSameKey(options.Keys.Current, options.Keys.Previous))
 		{
-			failures.Add($"The profile key {ProfileOptions.SectionName}:Keys:Previous is the same key as {ProfileOptions.SectionName}:Keys:Current; leave it empty or give the key of the rotation before.");
+			failures.Add($"The profile key {ProfileOptions.SectionName}:Keys:Previous is the same key as {ProfileOptions.SectionName}:Keys:Current; leave it empty or give the key of the rotation before."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
@@ -81,7 +81,7 @@ public sealed class ProfileOptionsValidator : IValidateOptions<ProfileOptions>
 		var bytes = new byte[ProfileOptions.KeyBytes];
 		if (!Convert.TryFromBase64String(key, bytes, out var written) || written != ProfileOptions.KeyBytes)
 		{
-			failures.Add($"The profile key {ProfileOptions.SectionName}:Keys:{which} must be base64 of {ProfileOptions.KeyBytes} bytes.");
+			failures.Add($"The profile key {ProfileOptions.SectionName}:Keys:{which} must be base64 of {ProfileOptions.KeyBytes} bytes."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 	}
 	#endregion

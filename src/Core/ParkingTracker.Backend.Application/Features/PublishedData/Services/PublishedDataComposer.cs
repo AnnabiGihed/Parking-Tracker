@@ -91,7 +91,7 @@ public sealed class PublishedDataComposer
 		ArgumentNullException.ThrowIfNull(variant);
 		if (read.Count == 0)
 		{
-			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"No {source} data is published."));
+			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {source} {FreshnessStatus.Missing}.")); // not-user-text: only the identifiers after the colon reach the answer; the sentence comes from ErrorTexts
 		}
 
 		var knownAreas = (await areas.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(area => area.Code);
@@ -101,7 +101,7 @@ public sealed class PublishedDataComposer
 		if (notFresh.Count > 0)
 		{
 			var names = string.Join(", ", notFresh.Select(entry => $"{entry.Area} {entry.Source} {entry.Status}"));
-			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {names}."));
+			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {names}.")); // not-user-text: only the identifiers after the colon reach the answer; the sentence comes from ErrorTexts
 		}
 
 		return new DataAnswer<TRow>(rows, freshness, TagOf(read, variant), at);
@@ -132,7 +132,7 @@ public sealed class PublishedDataComposer
 		ArgumentNullException.ThrowIfNull(variant);
 		if (touched.Outlines is null)
 		{
-			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"No {SourceKind.AreaOutlines} data is published."));
+			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {SourceKind.AreaOutlines} {FreshnessStatus.Missing}.")); // not-user-text: only the identifiers after the colon reach the answer; the sentence comes from ErrorTexts
 		}
 
 		var knownAreas = (await areas.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(area => area.Code);
@@ -156,7 +156,7 @@ public sealed class PublishedDataComposer
 		if (notFresh.Count > 0)
 		{
 			var names = string.Join(", ", notFresh.Select(entry => $"{entry.Area} {entry.Source} {entry.Status}"));
-			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {names}."));
+			return Result.Failure<DataAnswer<TRow>>(PublishedDataErrors.Stale($"Parking data is out of date: {names}.")); // not-user-text: only the identifiers after the colon reach the answer; the sentence comes from ErrorTexts
 		}
 
 		return new DataAnswer<TRow>(touched.Areas.Count == 0 ? [] : rows, freshness, TagOf(served, variant), null);

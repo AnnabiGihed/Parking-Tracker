@@ -1,17 +1,16 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
-using ParkingTracker.Application.Features.ProfileSync.Abstractions;
-using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.ParkingSessions.Abstractions;
+using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.ResidentCards.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -19,6 +18,8 @@ using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
@@ -29,17 +30,20 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.Appearance.Services;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.ProfileSync;
-using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
+using ParkingTracker.ViewModels.Features.Shell;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 using Radzen.Blazor;
@@ -78,7 +82,7 @@ public abstract class UiTestContext : BunitContext
 		Network.IsOnline.Returns(true);
 		Permissions.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(new LocationPermissionStatus(PermissionState.Unknown, PermissionState.Unknown));
 		Settings.GetLayersAsync().Returns(new LayerSettings());
-		ReferenceData.GetReferenceData().Returns(Result.Success(Data()));
+		ReferenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(Data()));
 		Services.AddSingleton<TimeProvider>(Clock);
 		Services.AddSingleton(Sender);
 		Services.AddSingleton(Tracker);
@@ -93,7 +97,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(ReferenceData);
 		Services.AddSingleton(Network);
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
-		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<TimerReminder>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
+		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		Settings.GetAlertsEnabledAsync().Returns(true);
 		Google.IsAvailable.Returns(false);
 		Services.AddSingleton(Google);
@@ -104,12 +108,9 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(AlertCoordinator);
 		Services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		Services.AddSingleton(StatusBar);
-
-		// The migration of the previous version's data has finished before a screen is shown, unless a test says otherwise.
-		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
-		var legacy = new LegacyDataMigration(LegacyReader, Settings, LegacyPlain, Clock, NullLogger<LegacyDataMigration>.Instance);
-		Services.AddSingleton(legacy);
-		Services.AddSingleton(CreateStartupGate(legacy));
+		AddLanguageServices();
+		AddDetectionServices();
+		AddStartupMigrationServices();
 		var configuration = new ConfigurationBuilder().Build();
 		new global::ParkingTracker.ViewModels.UiServiceInstaller().Install(Services, configuration);
 		new global::ParkingTracker.Shared.UiServiceInstaller().Install(Services, configuration);
@@ -132,6 +133,21 @@ public abstract class UiTestContext : BunitContext
 	/// Gets the substitute for the status bar of the phone, whose <c>Apply</c> calls a test can read.
 	/// </summary>
 	protected IStatusBarStyle StatusBar { get; } = Substitute.For<IStatusBarStyle>();
+
+	/// <summary>
+	/// Gets the substitute for the copy of the language the phone keeps; nothing is kept until a test says otherwise.
+	/// </summary>
+	protected ILanguageStore LanguageStore { get; } = Substitute.For<ILanguageStore>();
+
+	/// <summary>
+	/// Gets the substitute for the preferences endpoint of the account, which holds no language and stores every write.
+	/// </summary>
+	protected IPreferencesClient Preferences { get; } = Substitute.For<IPreferencesClient>();
+
+	/// <summary>
+	/// Gets the substitute for what the phone does when the language changes.
+	/// </summary>
+	protected ILanguageApplier LanguageApplier { get; } = Substitute.For<ILanguageApplier>();
 
 	/// <summary>
 	/// Gets the substitute for the notification settings of the phone, whose <c>Open</c> calls a test can read.
@@ -307,16 +323,27 @@ public abstract class UiTestContext : BunitContext
 	/// Builds a decision for a spot that is in a zone.
 	/// </summary>
 	/// <param name="verdict">The verdict of the decision.</param>
-	/// <param name="detail">The explanation.</param>
+	/// <param name="reason">The explanation; the unavailable street list when omitted.</param>
 	/// <returns>The decision.</returns>
-	protected static SpotDecision InZone(Verdict verdict, string detail = "detail")
+	protected static SpotDecision InZone(Verdict verdict, DecisionReason? reason = null)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		return SpotDecision.Create(verdict, detail, new ZoneReading(surface, null, null));
+		return SpotDecision.Create(verdict, reason ?? DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, null, null));
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Registers the startup gate with a completed legacy migration so screens can render unless a test changes the marker.
+	/// </summary>
+	private void AddStartupMigrationServices()
+	{
+		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
+		var legacy = new LegacyDataMigration(LegacyReader, Settings, LegacyPlain, Clock, NullLogger<LegacyDataMigration>.Instance);
+		Services.AddSingleton(legacy);
+		Services.AddSingleton(CreateStartupGate(legacy));
+	}
+
 	/// <summary>
 	/// Replaces the real profile sync, which the installers registered, with a substitute that says everything is saved, and gives the account
 	/// view model a profile that holds something. It runs after the installers, so that these registrations win.
@@ -328,6 +355,37 @@ public abstract class UiTestContext : BunitContext
 		LocalProfile.ReadAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ProfileSnapshot(new ProfileDocument(ProfileDocument.SupportedSchemaVersion, new ProfilePlaceSection("Home", 50.85, 4.35, "Rue", DateTimeOffset.UnixEpoch), null, new ProfileFavouritesSection(DateTimeOffset.UnixEpoch, []), null, null), SyncState.Empty)));
 		Services.AddScoped(_ => Sync);
 		Services.AddSingleton(LocalProfile);
+	}
+
+	/// <summary>
+	/// Registers the ports of the language: nothing is kept, the account holds no language and accepts every write, the phone offers only
+	/// English, and applying a language does nothing.
+	/// </summary>
+	private void AddLanguageServices()
+	{
+		Preferences.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new PreferencesDocument(null)));
+		Preferences.SaveAsync(Arg.Any<PreferencesDocument>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		var locales = Substitute.For<IPhoneLocales>();
+		locales.PreferredTags().Returns([]);
+		Services.AddSingleton(LanguageStore);
+		Services.AddSingleton(Preferences);
+		Services.AddSingleton(LanguageApplier);
+		Services.AddSingleton(locales);
+	}
+
+	/// <summary>
+	/// Registers the detection diagnostics memory, switched off, and a watcher that reads no saved car, which the diagnostics view of the
+	/// Account tab needs.
+	/// </summary>
+	private void AddDetectionServices()
+	{
+		Services.AddSingleton<DetectionDiagnostics>();
+		Services.AddSingleton(provider => new ParkingWatcher(
+			provider.GetRequiredService<IServiceScopeFactory>(),
+			Clock,
+			NullLogger<ParkingWatcher>.Instance,
+			Settings,
+			provider.GetRequiredService<DetectionDiagnostics>()));
 	}
 
 	/// <summary>
@@ -351,6 +409,8 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(LaunchRequests);
 		Services.AddSingleton(Tokens);
 		Services.AddSingleton(Config);
+		Services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		Services.AddSingleton(Owner);
 		Services.AddSingleton(Wiper);
 		Services.AddSingleton<DeviceDataResetNotice>();
@@ -394,6 +454,7 @@ public abstract class UiTestContext : BunitContext
 		// The shell puts the colour scheme on the page through appearance.js; the theme names it was called with are kept for the tests.
 		Appearance = JSInterop.SetupModule(AppearanceScript.ModulePath);
 		Appearance.SetupVoid("apply", _ => true).SetVoidResult();
+		Appearance.SetupVoid("setLang", _ => true).SetVoidResult();
 	}
 
 	/// <summary>

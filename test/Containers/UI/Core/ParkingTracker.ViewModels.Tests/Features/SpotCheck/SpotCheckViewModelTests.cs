@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ViewModels.Features.MapLayers;
@@ -60,14 +61,14 @@ public sealed class SpotCheckViewModelTests
 	public async Task FixReceived_WhileFollowing_ShouldCheckAndShowTheAnswer()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 
 		ui.RaiseFix(ui.FixNow(accuracy: 12));
 
 		await ui.Sender.Received(1).Send(Arg.Is<DecideSpotQuery>(q => Math.Abs((q.AccuracyMeters ?? 0) - 12) < 0.001 && Math.Abs(q.Latitude - UiFixture.Here.Latitude) < 0.000001), Arg.Any<CancellationToken>());
 		ui.Spot.Status.Title.Should().Be("Pay here");
-		ui.Spot.Status.Detail.Should().Be("Paid here.");
+		ui.Spot.Status.Detail.Should().Be("The street list of your sector is not available.");
 		ui.Spot.Chips.Select(chip => chip.Text).Should().Contain("My position ±12 m");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
@@ -96,7 +97,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task FixReceived_FollowingSuspended_ShouldKeepThePositionButNotMoveTheMap()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		var requests = 0;
 		ui.Spot.ViewRequested += (_, _) => requests++;
@@ -124,7 +125,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task FixReceived_SmallThenBigMove_ShouldCheckOnlyAfterTheBigMove()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
 
@@ -143,7 +144,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task FixReceived_AccuracyImproves_ShouldCheckAgain()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.CantVerify("GPS is not precise enough yet."));
+		ui.AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SourceUnreachable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow(accuracy: 60));
 
@@ -162,7 +163,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task Tick_ThirtySecondsWithoutCheck_ShouldCheckAgain()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
 		ui.Clock.Advance(TimeSpan.FromSeconds(25));
@@ -184,7 +185,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task Fix_FirstFixAfterAPause_ShouldCheckAgain()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
 		ui.Clock.Advance(TimeSpan.FromSeconds(31));
@@ -205,7 +206,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task Tick_LastFixOlderThanFifteenSeconds_ShouldKeepTheAnswerAndNotCheck()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
 		var answer = ui.Spot.Status;
@@ -226,7 +227,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task StartTracking_Timer_ShouldLookEveryFiveSeconds()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
 		ui.Clock.Advance(TimeSpan.FromSeconds(16));
@@ -256,7 +257,7 @@ public sealed class SpotCheckViewModelTests
 
 		ui.RaiseLocationError("location not allowed");
 
-		ui.Spot.Status.Detail.Should().Be("No GPS position: location not allowed. Allow location for this app, or tap the map.");
+		ui.Spot.Status.Detail.Should().Be("No GPS position. Allow location for this app, or tap the map.");
 		ui.Spot.IsTracking.Should().BeFalse();
 		failed.Should().BeTrue();
 	}
@@ -281,7 +282,7 @@ public sealed class SpotCheckViewModelTests
 		ui.Spot.Status.Detail.Should().Be(SpotCheckTexts.FindingPosition);
 		ui.Spot.Status.IsBusy.Should().BeTrue();
 
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		ui.RaiseFix(ui.FixNow());
 
 		ui.Spot.Status.Title.Should().Be("Pay here");
@@ -296,7 +297,7 @@ public sealed class SpotCheckViewModelTests
 	{
 		using var ui = new UiFixture();
 		await ui.Spot.StartTrackingAsync();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		ui.RaiseFix(ui.FixNow());
 
 		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
@@ -314,12 +315,12 @@ public sealed class SpotCheckViewModelTests
 	{
 		using var ui = new UiFixture();
 		await ui.Spot.StartTrackingAsync();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		ui.RaiseFix(ui.FixNow());
 
 		ui.RaiseLocationError("location not allowed");
 
-		ui.Spot.Status.Detail.Should().Be("No GPS position: location not allowed. Allow location for this app, or tap the map.");
+		ui.Spot.Status.Detail.Should().Be("No GPS position. Allow location for this app, or tap the map.");
 		ui.Spot.IsTracking.Should().BeFalse();
 	}
 
@@ -333,7 +334,7 @@ public sealed class SpotCheckViewModelTests
 	{
 		using var ui = new UiFixture();
 		await ui.Spot.StartTrackingAsync();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		ui.RaiseFix(ui.FixNow());
 		await ui.Spot.StopTrackingAsync();
 		await ui.Spot.StartTrackingAsync();
@@ -353,7 +354,7 @@ public sealed class SpotCheckViewModelTests
 	{
 		using var ui = new UiFixture();
 		await ui.Spot.StartTrackingAsync();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		ui.RaiseFix(ui.FixNow());
 		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
 		ui.Spot.Status.Title.Should().Be("Pay here");
@@ -373,7 +374,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task LocationError_InterruptedWithPin_ShouldShowNothing()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		ui.RaiseLocationError("no position available", LocationErrorKind.Interrupted);
@@ -390,7 +391,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task LocationError_WithPin_ShouldKeepTheAnswerAndToast()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		ui.RaiseLocationError("no signal");
@@ -412,7 +413,7 @@ public sealed class SpotCheckViewModelTests
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		ui.Spot.Status.Title.Should().Be("Can't check right now");
-		ui.Spot.Status.Detail.Should().Be("Unexpected error: latitude out of range");
+		ui.Spot.Status.Detail.Should().Be("Unexpected error.");
 	}
 
 	/// <summary>
@@ -423,7 +424,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task HandleConnectivityChange_OfflineThenOnline_ShouldSayCantVerifyThenCheckAgain()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		await ui.Spot.HandleConnectivityChangeAsync(false);
@@ -445,7 +446,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task RecheckAsync_CardAnnouncedBeforeFirstFix_ShouldStillShowPositionAndAnswerForTheFix()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, "Free here."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 
 		await ui.Spot.RecheckAsync();
@@ -469,12 +470,13 @@ public sealed class SpotCheckViewModelTests
 		var pending = HoldChecks(ui);
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow(accuracy: 5));
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, "Free with the new card."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.Offline)));
 
 		await ui.Spot.RecheckAsync();
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, "Paid, no card yet.")));
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.OffStreet))));
 
-		ui.Spot.Status.Detail.Should().Be("Free with the new card.");
+		ui.Spot.Status.Detail.Should().Be("No internet connection. The app only answers with live data.");
+		ui.Spot.Status.Title.Should().NotBe("Pay here");
 		ui.Spot.Chips.Select(chip => chip.Text).Should().Contain("My position ±5 m");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
@@ -494,9 +496,9 @@ public sealed class SpotCheckViewModelTests
 		ui.RaiseFix(ui.FixNow());
 
 		ui.RaiseLocationError("location not allowed");
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "Free here.")));
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable))));
 
-		ui.Spot.Status.Detail.Should().Contain("No GPS position: location not allowed");
+		ui.Spot.Status.Detail.Should().Contain("No GPS position.");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
 
@@ -512,7 +514,7 @@ public sealed class SpotCheckViewModelTests
 		var check = ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		await ui.Spot.HandleConnectivityChangeAsync(false);
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "Free here.")));
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable))));
 		await check;
 
 		ui.Spot.Status.Detail.Should().Be("No connection. The app never guesses free.");
@@ -532,9 +534,9 @@ public sealed class SpotCheckViewModelTests
 		ui.RaiseFix(ui.FixNow());
 
 		ui.RaiseLocationError("no signal");
-		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "Free here.")));
+		pending.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable))));
 
-		ui.Spot.Status.Detail.Should().Be("No GPS position: no signal. Allow location for this app, or tap the map.");
+		ui.Spot.Status.Detail.Should().Be("No GPS position. Allow location for this app, or tap the map.");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
 
@@ -552,21 +554,21 @@ public sealed class SpotCheckViewModelTests
 
 		var first = ui.Spot.HandlePinMovedAsync(UiFixture.Here);
 		var second = ui.Spot.HandlePinMovedAsync(UiFixture.Here);
-		newer.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, "New answer.")));
-		older.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, "Old answer.")));
+		newer.SetResult(Result.Success(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.OffStreet))));
+		older.SetResult(Result.Success(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.Offline))));
 		await Task.WhenAll(first, second);
 
-		ui.Spot.Status.Detail.Should().Be("New answer.");
+		ui.Spot.Status.Detail.Should().Be("This point is not on a street with parking rules. Put the pin on the street, where you park.");
 	}
 	#endregion
 
 	#region Background Failure Tests
 	/// <summary>
-	/// Verifies that a check started by a fix that throws is told to the user as "can't verify" with the message.
+	/// Verifies that a check started by a fix that throws is told to the user as "can't verify" with a generic message, not the exception text.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task FixReceived_CheckThrows_ShouldSayCantVerifyWithTheMessage()
+	public async Task FixReceived_CheckThrows_ShouldSayCantVerifyWithAGenericMessage()
 	{
 		using var ui = new UiFixture();
 		ui.Sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
@@ -575,19 +577,19 @@ public sealed class SpotCheckViewModelTests
 		ui.RaiseFix(ui.FixNow());
 
 		ui.Spot.Status.Title.Should().Be("Can't check right now");
-		ui.Spot.Status.Detail.Should().Be("Unexpected error: boom");
+		ui.Spot.Status.Detail.Should().Be("Unexpected error.");
 		ui.Spot.IsChecking.Should().BeFalse();
 	}
 
 	/// <summary>
-	/// Verifies that a check started by the timer that throws is told to the user instead of being lost.
+	/// Verifies that a check started by the timer that throws is told to the user with a generic message instead of being lost.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Tick_RecheckThrows_ShouldSayCantVerifyWithTheMessage()
+	public async Task Tick_RecheckThrows_ShouldSayCantVerifyWithAGenericMessage()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 		ui.RaiseFix(ui.FixNow());
 		ui.Clock.Advance(TimeSpan.FromSeconds(25));
@@ -596,7 +598,7 @@ public sealed class SpotCheckViewModelTests
 
 		ui.Clock.Advance(TimeSpan.FromSeconds(5));
 
-		ui.Spot.Status.Detail.Should().Be("Unexpected error: boom");
+		ui.Spot.Status.Detail.Should().Be("Unexpected error.");
 	}
 
 	/// <summary>
@@ -665,7 +667,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task HandleMapClick_WhileFollowing_ShouldStopFollowingAndCheckThePin()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.StartTrackingAsync();
 
 		await ui.Spot.HandleMapClickAsync(new GeoPoint(50.83, 4.36));
@@ -684,7 +686,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task StartTracking_WithPin_ShouldDropThePin()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		await ui.Spot.StartTrackingAsync();
@@ -942,7 +944,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task FindFreeParking_WithPin_ShouldSearchAndAskToFitBothPlaces()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		var best = new FreeSpot(new GeoPoint(50.8252, 4.3608), 25, "Rue Test", "Ixelles", "Rue Test, Ixelles");
 		ui.AnswerSearches(best);
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
@@ -964,7 +966,7 @@ public sealed class SpotCheckViewModelTests
 	public async Task CheckParkedPlace_NotFollowing_ShouldCheckThePlace()
 	{
 		using var ui = new UiFixture();
-		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, "Paid."));
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 
 		await ui.Spot.CheckParkedPlaceAsync(UiFixture.Here, 6);
 

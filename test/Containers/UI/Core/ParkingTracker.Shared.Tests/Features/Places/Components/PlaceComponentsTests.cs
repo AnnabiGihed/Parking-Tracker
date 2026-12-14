@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.SavedPlaces.Aggregates;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Shared.Features.Places.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.MapLayers;
@@ -126,7 +127,7 @@ public sealed class PlaceComponentsTests : UiTestContext
 	[Fact]
 	public async Task PickerHeader_UseMyPosition_ShouldChooseThePositionOnScreen()
 	{
-		AnswerChecks(SpotDecision.Create(Verdict.Pay, "x"));
+		AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
 		await Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here);
 		var header = Render<PlacePickerHeader>();
 		Resolve<PlacePickerViewModel>().Start(PlaceKind.Home);
@@ -308,7 +309,7 @@ public sealed class PlaceComponentsTests : UiTestContext
 	[Fact]
 	public async Task ConfirmBar_PinOnABuilding_ShouldShowNoStreetStatusAndEnableSave()
 	{
-		AnswerChecks(SpotDecision.CantVerify(SpotDecision.OffStreetDetail));
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		var bar = Render<PlaceConfirmBar>();
 		var picker = Resolve<PlacePickerViewModel>();
 		await bar.InvokeAsync(() => picker.Start(PlaceKind.Home));

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.MapLayers.Components;
 
@@ -15,28 +16,29 @@ namespace ParkingTracker.Shared.Features.MapLayers.Components;
 /// </summary>
 public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 {
-	#region Static Instances
-	/// <summary>
-	/// The legend: each colour of the streets on the map, with the tone chip that carries its meaning in words.
-	/// </summary>
-	private static readonly IReadOnlyList<LegendEntry> Legend =
-	[
-		new("Free for you", SpotStatusView.FreeTone),
-		new("Free for all", SpotStatusView.FreeTone),
-		new("Free right now", SpotStatusView.FreeTone),
-		new("Check number", SpotStatusView.CheckTone),
-		new("Disc", SpotStatusView.CheckTone),
-		new("Pay", SpotStatusView.PayTone),
-		new("Red zone", SpotStatusView.PayTone),
-	];
-	#endregion
-
 	#region Injected Services
 	/// <summary>
 	/// Gets or sets the state of the sheet: whether it is open.
 	/// </summary>
 	[Inject]
 	public LayersSheetViewModel Sheet { get; set; } = null!;
+	#endregion
+
+	#region Properties
+	/// <summary>
+	/// Gets the legend: each colour of the streets on the map, with the tone chip that carries its meaning in words. It is built on each read,
+	/// so that the words follow the language the phone shows now.
+	/// </summary>
+	private static IReadOnlyList<LegendEntry> Legend =>
+	[
+		new(MapTexts.LegendFreeForYou, SpotStatusView.FreeTone),
+		new(MapTexts.LegendFreeForAll, SpotStatusView.FreeTone),
+		new(MapTexts.LegendFreeNow, SpotStatusView.FreeTone),
+		new(MapTexts.LegendCheckNumber, SpotStatusView.CheckTone),
+		new(MapTexts.LegendDisc, SpotStatusView.CheckTone),
+		new(MapTexts.LegendPay, SpotStatusView.PayTone),
+		new(MapTexts.LegendRedZone, SpotStatusView.PayTone),
+	];
 	#endregion
 
 	#region Event Handlers

@@ -7,6 +7,7 @@ using Microsoft.Maui.Storage;
 using ParkingTracker.App.Features.Accounts;
 using ParkingTracker.App.Features.Appearance;
 using ParkingTracker.App.Features.Cards;
+using ParkingTracker.App.Features.Localization;
 using ParkingTracker.App.Features.ParkingDetection;
 using ParkingTracker.App.Features.Shared;
 using ParkingTracker.App.Features.SpotDecisions;
@@ -26,7 +27,9 @@ using ParkingTracker.Infrastructure.Features.Shared.Legacy;
 using ParkingTracker.Persistence.Device;
 using ParkingTracker.Persistence.Device.Features.Shared.Encryption;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
@@ -103,7 +106,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 
 		// What the screens and handlers read: the card, car and timer from the database, the rest from the key-value store.
 		services.AddSingleton<DeviceDataResetNotice>();
-		services.AddSingleton<ISettingsStore>(provider => new DeviceSettingsStore(
+		services.AddSingleton(provider => new DeviceSettingsStore(
 			provider.GetRequiredService<SettingsStore>(),
 			provider.GetRequiredService<IResidentCardRepository>(),
 			provider.GetRequiredService<IParkingSessionRepository>(),
@@ -118,7 +121,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 			provider.GetRequiredService<IProfileChangeTracker>()));
 
 		// The Home and Work places of the shortcut chips, in the same database.
-		services.AddSingleton<IPlacesStore>(provider => new DevicePlacesStore(
+		services.AddSingleton(provider => new DevicePlacesStore(
 			provider.GetRequiredService<ISavedPlacesRepository>(),
 			provider.GetRequiredService<IResidentCardRepository>(),
 			provider.GetRequiredService<IVehicleRepository>(),
@@ -131,7 +134,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 			provider.GetRequiredService<IProfileChangeTracker>()));
 
 		// The vehicle profile of the My vehicle dialog, in the same database.
-		services.AddSingleton<IVehicleStore>(provider => new DeviceVehicleStore(
+		services.AddSingleton(provider => new DeviceVehicleStore(
 			provider.GetRequiredService<IVehicleRepository>(),
 			provider.GetRequiredService<ISavedPlacesRepository>(),
 			provider.GetRequiredService<IResidentCardRepository>(),
@@ -143,6 +146,26 @@ public sealed class AppServiceInstaller : IServiceInstaller
 			provider.GetRequiredService<ILogger<DeviceVehicleStore>>(),
 			provider.GetRequiredService<DeviceDataResetNotice>(),
 			provider.GetRequiredService<IProfileChangeTracker>()));
+
+		AddAccountResources(services);
+	}
+
+	/// <summary>
+	/// Registers the account resources (ADR-0043): the card, the places, the parked car, the vehicle and the preferences come from the server
+	/// and are the ports the screens use. The device stores stay as the readers of the old local data for the move, and as the answer while
+	/// the server does not set accountResources. The preferences hold the marker of the move; the remover deletes the local copy once the
+	/// server confirmed it.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	private static void AddAccountResources(IServiceCollection services)
+	{
+		services.AddSingleton<IKeyValueStorage>(new PreferencesValueStorage());
+		services.AddSingleton<ILocalDataRemover>(provider => new LocalDataRemover(
+			Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName),
+			new SecureValueStorage(provider.GetRequiredService<ILogger<SecureValueStorage>>()),
+			provider.GetRequiredService<IKeyValueStorage>(),
+			provider.GetRequiredService<ILogger<LocalDataRemover>>()));
+		services.AddAccountResourceStores();
 	}
 
 	/// <summary>
@@ -192,6 +215,11 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		// The colours of the status bar follow the colour scheme of the app.
 		services.AddSingleton<IStatusBarStyle, AndroidStatusBarStyle>();
 
+		// The language (ADR-0044): the copy kept in the plain preferences, the languages of the system, and what the phone does when it changes.
+		services.AddSingleton<ILanguageStore>(_ => new LanguageStore(new PreferencesValueStorage()));
+		services.AddSingleton<IPhoneLocales, AndroidPhoneLocales>();
+		services.AddSingleton<ILanguageApplier, AndroidLanguageApplier>();
+
 		// The "Notifications" row of the Account tab opens the notification settings of the phone.
 		services.AddSingleton<INotificationSettings, AndroidNotificationSettings>();
 
@@ -235,9 +263,8 @@ public sealed class AppServiceInstaller : IServiceInstaller
 			provider.GetRequiredService<ILogger<AndroidGoogleSignIn>>()));
 
 		// What the data source mode needs from the phone: the version of the app, which the minimum version of the server is compared
-		// with, and the preferences, where the last answer of the server is kept for an offline start.
+		// with. The last answer of the server is no longer kept on the phone (ADR-0043).
 		services.AddSingleton<IAppVersion, MauiAppVersion>();
-		services.AddSingleton<IClientConfigCache>(_ => new PreferencesClientConfigCache(new PreferencesValueStorage()));
 	}
 
 	/// <summary>
@@ -248,7 +275,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 	private static string LegacyStorageDirectory()
 	{
 		var dataDirectory = Path.GetDirectoryName(FileSystem.AppDataDirectory) ?? FileSystem.AppDataDirectory;
-		return Path.Combine(dataDirectory, "app_webview", "Default", "Local Storage", "leveldb");
+		return Path.Combine(dataDirectory, "app_webview", "Default", "Local Storage", "leveldb"); // not-user-text: a folder name of the web view storage, not a text
 	}
 	#endregion
 }

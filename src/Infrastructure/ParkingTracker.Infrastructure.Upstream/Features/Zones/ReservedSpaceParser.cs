@@ -18,7 +18,7 @@ public static class ReservedSpaceParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	public const string What = "parking.brussels spaces";
+	public const string What = "parking.brussels spaces"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Public Methods

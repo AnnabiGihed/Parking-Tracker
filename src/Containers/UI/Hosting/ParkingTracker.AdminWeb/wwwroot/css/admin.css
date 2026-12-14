@@ -25,3 +25,7 @@ body { font-family: var(--rz-text-font-family); font-size: var(--rz-body-font-si
 .run-summary dd { margin: 0; }
 .row-error, .row-notice { margin-top: 0.5rem; }
 .notice-page { padding: 1rem; }
+.admin-language { display: flex; gap: 0.25rem; }
+.admin-language button { background: none; border: 1px solid var(--rz-base-300); border-radius: 4px; padding: 0.25rem 0.5rem; cursor: pointer; font: inherit; }
+.admin-language button[aria-current="true"] { font-weight: 700; border-color: var(--rz-primary); }
+.admin-language button:focus-visible { outline: 2px solid var(--rz-primary); }

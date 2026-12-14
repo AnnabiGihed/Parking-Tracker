@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Sections" xml:space="preserve">
+    <value>Sections</value>
+    <comment>The accessible name of the tab bar at the bottom of the screen.</comment>
+  </data>
+  <data name="TabHere" xml:space="preserve">
+    <value>Ici</value>
+    <comment>The label of the Here tab (the map and the spot check).</comment>
+  </data>
+  <data name="TabCar" xml:space="preserve">
+    <value>Voiture</value>
+    <comment>The label of the Car tab.</comment>
+  </data>
+  <data name="TabPlaces" xml:space="preserve">
+    <value>Lieux</value>
+    <comment>The label of the Places tab.</comment>
+  </data>
+  <data name="TabAccount" xml:space="preserve">
+    <value>Compte</value>
+    <comment>The label of the Account tab.</comment>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Retour</value>
+    <comment>The accessible name and tooltip of the back button of a page opened from a tab.</comment>
+  </data>
+</root>

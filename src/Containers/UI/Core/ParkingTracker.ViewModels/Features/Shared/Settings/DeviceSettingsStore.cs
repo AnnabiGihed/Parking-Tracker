@@ -259,7 +259,7 @@ public sealed partial class DeviceSettingsStore : ISettingsStore, IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(card);
 		await EnsureReadyAsync().ConfigureAwait(false);
-		var aggregate = CreateCard(card);
+		var aggregate = await CreateCardAsync(card).ConfigureAwait(false);
 		var scope = await unitOfWork.BeginAsync().ConfigureAwait(false);
 		await using (scope.ConfigureAwait(false))
 		{
@@ -567,11 +567,11 @@ public sealed partial class DeviceSettingsStore : ISettingsStore, IDisposable
 	/// Builds the card aggregate against the municipality the card names.
 	/// </summary>
 	/// <param name="card">The card to save.</param>
-	/// <returns>The checked card.</returns>
+	/// <returns>A task with the checked card.</returns>
 	/// <exception cref="InvalidOperationException">The reference data is missing, or the card breaks a rule of its municipality.</exception>
-	private ResidentCard CreateCard(ParkingCard card)
+	private async Task<ResidentCard> CreateCardAsync(ParkingCard card)
 	{
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync().ConfigureAwait(false);
 		ThrowIfFailed(data);
 		var municipality = data.Value.Municipalities.FirstOrDefault(candidate => string.Equals(candidate.Id, card.Municipality, StringComparison.Ordinal))
 			?? throw new InvalidOperationException(ResidentCardErrors.MunicipalityMismatch.Message);

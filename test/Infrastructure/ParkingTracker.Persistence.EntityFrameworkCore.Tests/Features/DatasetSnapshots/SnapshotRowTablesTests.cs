@@ -44,7 +44,7 @@ public sealed class SnapshotRowTablesTests
 	/// <summary>
 	/// Every snapshot row table.
 	/// </summary>
-	private static readonly string[] AllTables = [.. GeometryTables, "parking_rules", "official_documents"];
+	private static readonly string[] AllTables = [.. GeometryTables, "parking_rules", "official_documents", "reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors"];
 	#endregion
 
 	#region Fields

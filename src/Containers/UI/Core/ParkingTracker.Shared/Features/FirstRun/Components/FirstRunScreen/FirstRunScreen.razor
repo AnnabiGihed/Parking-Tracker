@@ -1,10 +1,11 @@
 @namespace ParkingTracker.Shared.Features.FirstRun.Components
 @inherits ViewModelComponent<FirstRunViewModel>
+@using ParkingTracker.ViewModels.Resources
 <div id="firstRunScreen" class="first-run" data-step="@((int)ViewModel.Step)">
     <header class="first-run-head">
         @if (ViewModel.CanGoBack)
         {
-            <button id="firstRunBack" type="button" class="icon-btn first-run-side" aria-label="Back" @onclick="OnBackAsync"><Icon Name="back" /></button>
+            <button id="firstRunBack" type="button" class="icon-btn first-run-side" aria-label="@WelcomeTexts.Back" @onclick="OnBackAsync"><Icon Name="back" /></button>
         }
         else
         {
@@ -18,7 +19,7 @@
         </ol>
         @if (ViewModel.Step == FirstRunStep.Welcome)
         {
-            <RadzenButton id="firstRunSkip" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-side" Click="OnSkipAsync" Text="Skip" />
+            <RadzenButton id="firstRunSkip" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-side" Click="OnSkipAsync" Text="@WelcomeTexts.Skip" />
         }
         else
         {
@@ -26,39 +27,39 @@
         }
     </header>
     <div class="first-run-body">
-        @switch (ViewModel.Step)
+        @if (ViewModel.Step == FirstRunStep.Welcome)
         {
-            case FirstRunStep.Welcome:
-                <div class="hero-logo"><Icon Name="parking" /></div>
-                <h1 class="view-title">Park free with your residents' card</h1>
-                <p class="muted">The app checks, live, whether your Brussels <em>carte riverain</em> covers the spot where you are.</p>
-                <ul id="firstRunBenefits" class="rows">
-                    <ListRow IconName="check" Title="Free or pay?" Subtitle="A clear answer for the spot you're on" />
-                    <ListRow IconName="directions" Title="Nearest free spot" Subtitle="With directions in Waze or Google Maps" />
-                    <ListRow IconName="block" Title="No bad surprises" Subtitle="Delivery bays, works and red zones" />
-                    <ListRow IconName="timer" Title="Find your car" Subtitle="And get a reminder before paid time ends" />
-                </ul>
-                <RadzenButton id="firstRunNext" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Click="OnNextAsync" Text="Next" />
-                break;
-            case FirstRunStep.Location:
-                <div class="hero-logo"><Icon Name="locate" /></div>
-                <h1 class="view-title">Allow your location</h1>
-                <p class="muted">The app needs your position to check the spot where you park. It works best when you allow location <b>all the time</b>, so it can tell you where you parked.</p>
-                <ol id="firstRunAndroidSteps" class="android-steps">
-                    <li>Tap <b>Allow location</b>.</li>
-                    <li>Choose <b>While using the app</b> when Android asks.</li>
-                    <li>Open the location settings of the app and choose <b>Allow all the time</b>.</li>
-                </ol>
-                <p id="firstRunPermState" class="muted small" role="status">@ViewModel.Permission.WelcomeMessage</p>
-                <RadzenButton id="firstRunAllow" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Click="OnAllowAsync" Text="Allow location" />
-                <RadzenButton id="firstRunNotNow" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-primary" Click="OnNotNowAsync" Text="Not now" />
-                break;
-            default:
-                <h1 class="view-title">Your residents' card</h1>
-                <p class="muted">The card stays on this phone. You can change it later in Account.</p>
-                <CardForm SaveText="Start parking" EnterHint="or enter it" OnSaved="OnCardSavedAsync" />
-                <RadzenButton id="firstRunNoCard" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-primary" Click="OnNoCardAsync" Text="I don't have a card" />
-                break;
+            <div class="hero-logo"><Icon Name="parking" /></div>
+            <h1 class="view-title">@WelcomeTexts.WelcomeTitle</h1>
+            <p class="muted">@((MarkupString)WelcomeTexts.WelcomeIntro)</p>
+            <ul id="firstRunBenefits" class="rows">
+                <ListRow IconName="check" Title="@WelcomeTexts.BenefitFreeTitle" Subtitle="@WelcomeTexts.BenefitFreeText" />
+                <ListRow IconName="directions" Title="@WelcomeTexts.BenefitNearestTitle" Subtitle="@WelcomeTexts.BenefitNearestText" />
+                <ListRow IconName="block" Title="@WelcomeTexts.BenefitNoSurprisesTitle" Subtitle="@WelcomeTexts.BenefitNoSurprisesText" />
+                <ListRow IconName="timer" Title="@WelcomeTexts.BenefitFindCarTitle" Subtitle="@WelcomeTexts.BenefitFindCarText" />
+            </ul>
+            <RadzenButton id="firstRunNext" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Click="OnNextAsync" Text="@WelcomeTexts.Next" />
+        }
+        else if (ViewModel.Step == FirstRunStep.Location)
+        {
+            <div class="hero-logo"><Icon Name="locate" /></div>
+            <h1 class="view-title">@WelcomeTexts.LocationTitle</h1>
+            <p class="muted">@((MarkupString)WelcomeTexts.LocationIntro)</p>
+            <ol id="firstRunAndroidSteps" class="android-steps">
+                <li>@((MarkupString)WelcomeTexts.LocationStepTap)</li>
+                <li>@((MarkupString)WelcomeTexts.LocationStepChoose)</li>
+                <li>@((MarkupString)WelcomeTexts.LocationStepAlways)</li>
+            </ol>
+            <p id="firstRunPermState" class="muted small" role="status">@ViewModel.Permission.WelcomeMessage</p>
+            <RadzenButton id="firstRunAllow" ButtonStyle="ButtonStyle.Primary" class="first-run-primary" Click="OnAllowAsync" Text="@WelcomeTexts.AllowLocation" />
+            <RadzenButton id="firstRunNotNow" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-primary" Click="OnNotNowAsync" Text="@WelcomeTexts.NotNow" />
+        }
+        else
+        {
+            <h1 class="view-title">@WelcomeTexts.CardTitle</h1>
+            <p class="muted">@WelcomeTexts.CardIntro</p>
+            <CardForm SaveText="@WelcomeTexts.StartParking" EnterHint="@WelcomeTexts.OrEnterIt" OnSaved="OnCardSavedAsync" />
+            <RadzenButton id="firstRunNoCard" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="first-run-primary" Click="OnNoCardAsync" Text="@WelcomeTexts.NoCard" />
         }
     </div>
 </div>

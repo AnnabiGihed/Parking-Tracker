@@ -105,7 +105,7 @@ public sealed class LimitedStream : Stream
 		/// Initializes a new instance of the <see cref="LimitExceededException"/> class.
 		/// </summary>
 		public LimitExceededException()
-			: base("The stream is larger than the limit.")
+			: base("The stream is larger than the limit.") // not-user-text: diagnostic of the jobs host, logged and never shown
 		{
 		}
 		#endregion

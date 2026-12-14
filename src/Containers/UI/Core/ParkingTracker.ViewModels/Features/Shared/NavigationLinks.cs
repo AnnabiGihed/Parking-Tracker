@@ -74,7 +74,7 @@ public static class NavigationLinks
 	/// <returns>The <c>mailto</c> address with the subject filled in.</returns>
 	public static Uri Renewal(string? cardNumber)
 	{
-		return new Uri($"mailto:{RenewalAddress}?subject={Uri.EscapeDataString("Renouvellement carte riverain " + (cardNumber ?? string.Empty))}");
+		return new Uri($"mailto:{RenewalAddress}?subject={Uri.EscapeDataString("Renouvellement carte riverain " + (cardNumber ?? string.Empty))}"); // not-user-text: the subject of an e-mail to the City, which is always written in French
 	}
 
 	/// <summary>

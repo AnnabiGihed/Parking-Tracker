@@ -55,7 +55,7 @@ public sealed class SideRuleTests
 		var rule = Parse(raw);
 
 		rule.Kind.Should().Be(SideRuleKind.All);
-		rule.Text.Should().Be("whole side");
+		rule.Text.Should().BeEmpty();
 		rule.Covers(House("999")).Should().BeTrue();
 	}
 
@@ -71,7 +71,7 @@ public sealed class SideRuleTests
 		var rule = Parse(raw, EmptyCellMeaning.NotCovered);
 
 		rule.Kind.Should().Be(SideRuleKind.None);
-		rule.Text.Should().Be("not covered");
+		rule.Text.Should().BeEmpty();
 		rule.Covers(House("1")).Should().BeFalse();
 	}
 
@@ -97,7 +97,7 @@ public sealed class SideRuleTests
 		var rule = Parse(raw);
 
 		rule.Kind.Should().Be(SideRuleKind.None);
-		rule.Text.Should().Be("not covered");
+		rule.Text.Should().BeEmpty();
 		rule.Covers(House("2")).Should().BeFalse();
 	}
 	#endregion
@@ -141,7 +141,7 @@ public sealed class SideRuleTests
 	}
 
 	/// <summary>
-	/// Verifies <c>59 à fin</c>: from 59 on without end, shown as "→ end".
+	/// Verifies <c>59 à fin</c>: from 59 on without end, kept as written for the formatter to translate.
 	/// </summary>
 	[Fact]
 	public void Parse_ToTheEnd_ShouldCoverEverythingFromTheNumber()
@@ -149,7 +149,7 @@ public sealed class SideRuleTests
 		var rule = Parse("59 à fin");
 
 		rule.Ranges.Should().Equal(new HouseRange(5900, long.MaxValue));
-		rule.Text.Should().Be("59 → end");
+		rule.Text.Should().Be("59 à fin");
 		rule.Covers(House("59")).Should().BeTrue();
 		rule.Covers(House("1001")).Should().BeTrue();
 		rule.Covers(House("57")).Should().BeFalse();
@@ -269,7 +269,7 @@ public sealed class SideRuleTests
 	[Fact]
 	public void FindCovering_TwoSets_ShouldReturnTheFirstThatCovers()
 	{
-		var sector = new RuleSet("your sector", Parse("1-9"), Parse("hors"));
+		var sector = new RuleSet(null, Parse("1-9"), Parse("hors"));
 		var tolerance = new RuleSet("tolerance", Parse("hors"), Parse("2-8"));
 		var sets = new[] { sector, tolerance };
 
@@ -285,7 +285,7 @@ public sealed class SideRuleTests
 	[Fact]
 	public void FindCondition_ConditionOnOddSide_ShouldBeFoundOnlyThere()
 	{
-		var sets = new[] { new RuleSet("your sector", Parse("check: côté parc"), Parse("2-8")) };
+		var sets = new[] { new RuleSet(null, Parse("check: côté parc"), Parse("2-8")) };
 
 		RuleSet.FindCondition(sets, StreetSide.Odd)!.Text.Should().Be("côté parc");
 		RuleSet.FindCondition(sets, StreetSide.Even).Should().BeNull();
@@ -330,7 +330,7 @@ public sealed class SideRuleTests
 	[Fact]
 	public void RuleOf_EachSide_ShouldReturnThatSidesRule()
 	{
-		var set = new RuleSet("your sector", Parse("1-9"), Parse("hors"));
+		var set = new RuleSet(null, Parse("1-9"), Parse("hors"));
 
 		set.RuleOf(StreetSide.Odd).Should().BeSameAs(set.Odd);
 		set.RuleOf(StreetSide.Even).Should().BeSameAs(set.Even);

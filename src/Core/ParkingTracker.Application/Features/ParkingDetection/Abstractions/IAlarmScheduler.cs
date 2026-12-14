@@ -15,10 +15,10 @@ public interface IAlarmScheduler
 	/// <summary>
 	/// Schedules the reminders, replacing the ones scheduled before under the same ids.
 	/// </summary>
-	/// <param name="reminders">The reminders to show.</param>
+	/// <param name="reminders">The reminders to show, with their text already written.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task with how exactly the reminders will come; <see cref="AlarmPrecision.Exact"/> when there is nothing to schedule.</returns>
-	Task<AlarmPrecision> ScheduleAsync(IReadOnlyList<TimerReminder> reminders, CancellationToken cancellationToken = default);
+	Task<AlarmPrecision> ScheduleAsync(IReadOnlyList<ReminderAlarm> reminders, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Cancels the reminders of the timer; nothing happens when none is scheduled.

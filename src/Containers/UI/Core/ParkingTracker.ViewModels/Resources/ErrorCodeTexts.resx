@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ResidentCard.Municipality.Required" xml:space="preserve">
+    <value>Pick the municipality of the card.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Municipality.Required.</comment>
+  </data>
+  <data name="ResidentCard.Municipality.Mismatch" xml:space="preserve">
+    <value>The card names another municipality than the one it is checked against.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Municipality.Mismatch.</comment>
+  </data>
+  <data name="ResidentCard.Period.Reversed" xml:space="preserve">
+    <value>The card cannot be valid from a day after the day it is valid until.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Period.Reversed.</comment>
+  </data>
+  <data name="ResidentCard.Sector.NotAllowed" xml:space="preserve">
+    <value>Only a card of a municipality with street lists has a sector.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Sector.NotAllowed.</comment>
+  </data>
+  <data name="ResidentCard.Mailles.NotAllowed" xml:space="preserve">
+    <value>Only a card of a municipality that issues cards per area has areas.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Mailles.NotAllowed.</comment>
+  </data>
+  <data name="ResidentCard.Mailles.OutsideMunicipality" xml:space="preserve">
+    <value>An area of the card does not belong to the municipality of the card.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Mailles.OutsideMunicipality.</comment>
+  </data>
+  <data name="ResidentCard.Lims.NotListed" xml:space="preserve">
+    <value>A border zone of the card is not in the list of the municipality of the card.</value>
+    <comment>The text shown on a form for the error with the code ResidentCard.Lims.NotListed.</comment>
+  </data>
+  <data name="Vehicle.Make.Unknown" xml:space="preserve">
+    <value>Pick the make from the list, or Other.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Make.Unknown.</comment>
+  </data>
+  <data name="Vehicle.Model.TooLong" xml:space="preserve">
+    <value>The model can be at most 60 characters long.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Model.TooLong.</comment>
+  </data>
+  <data name="Vehicle.Fuel.Unknown" xml:space="preserve">
+    <value>Pick what the vehicle runs on from the list.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Fuel.Unknown.</comment>
+  </data>
+  <data name="Vehicle.EuroNorm.Unknown" xml:space="preserve">
+    <value>Pick the emission standard from the list.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.EuroNorm.Unknown.</comment>
+  </data>
+  <data name="Vehicle.Charging.NotAllowed" xml:space="preserve">
+    <value>Only an electric vehicle or a plug-in hybrid has plugs, a battery and a range.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Charging.NotAllowed.</comment>
+  </data>
+  <data name="Vehicle.Charging.ConnectorUnknown" xml:space="preserve">
+    <value>Pick the plugs from the list.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Charging.ConnectorUnknown.</comment>
+  </data>
+  <data name="Vehicle.Charging.BatteryOutOfRange" xml:space="preserve">
+    <value>The battery holds between 1 and 250 kWh.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Charging.BatteryOutOfRange.</comment>
+  </data>
+  <data name="Vehicle.Charging.RangeOutOfRange" xml:space="preserve">
+    <value>The range is between 10 and 1000 km.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Charging.RangeOutOfRange.</comment>
+  </data>
+  <data name="Vehicle.Year.OutOfRange" xml:space="preserve">
+    <value>The model year is 1950 or later, and not in the future.</value>
+    <comment>The text shown on a form for the error with the code Vehicle.Year.OutOfRange.</comment>
+  </data>
+  <data name="Unexpected" xml:space="preserve">
+    <value>Something went wrong ({0}).</value>
+    <comment>The text of an error that has no text of its own; {0} is the reason, such as unavailable or timed out.</comment>
+  </data>
+  <data name="SavedPlaces.Label.Required" xml:space="preserve">
+    <value>A saved place needs a name.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Label.Required.</comment>
+  </data>
+  <data name="SavedPlaces.Label.TooLong" xml:space="preserve">
+    <value>The name of the place is too long.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Label.TooLong.</comment>
+  </data>
+  <data name="SavedPlaces.Point.OutsideBrussels" xml:space="preserve">
+    <value>A saved place has to be inside the Brussels-Capital Region.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Point.OutsideBrussels.</comment>
+  </data>
+  <data name="SavedPlaces.Favourites.TooMany" xml:space="preserve">
+    <value>You have reached the maximum number of favourite places.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Favourites.TooMany.</comment>
+  </data>
+  <data name="SavedPlaces.Place.NotFound" xml:space="preserve">
+    <value>The saved place was not found.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Place.NotFound.</comment>
+  </data>
+  <data name="SavedPlaces.Place.Duplicated" xml:space="preserve">
+    <value>Your saved places contain a duplicate.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Place.Duplicated.</comment>
+  </data>
+  <data name="SavedPlaces.Kind.Unknown" xml:space="preserve">
+    <value>A saved place has an unknown kind.</value>
+    <comment>The text shown on a form for the error with the code SavedPlaces.Kind.Unknown.</comment>
+  </data>
+  <data name="ReferenceData.MunicipalityMissing" xml:space="preserve">
+    <value>The municipality or sector of the card is missing from the lists. Check the card.</value>
+    <comment>The text shown on a form for the error with the code ReferenceData.MunicipalityMissing.</comment>
+  </data>
+</root>

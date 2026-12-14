@@ -20,12 +20,119 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   the sign-in screen is shown), where it used to keep them.
 - With the data source mode `ApiWithUpstreamFallback`, the worst case before an answer from upstream is the 12 s
   timeout of the API call plus the upstream decision. The default mode is still `Upstream`.
+- Every account reads the parking data from the API (ADR-0043, step 7): `ClientConfig:DataSourceMode` and
+  `ClientConfig:OwnerDataSourceMode` are `Api` in production. The upstream fallback stays in the app, dormant, and comes
+  back by setting `dataSourceMode` again. While the server is down every phone answers CAN'T VERIFY.
+- A phone older than the release of this change is locked out of the app from 2026-12-25: the minimum app version of
+  `GET /client-config` becomes `1.0.203` on that day (`1.0.0` until then, so a phone has a week to update).
 
 ### Added
 
-- The parked car ends by itself when you drive away (rule R7, track T3): after an "in vehicle" transition that came after
+- Detection accuracy (T9, ADR-0046, Proposed). The detection derives a mobility state (unknown, walking, starting,
+  driving, riding, parked) with a pure rule, and tells the user's car from another vehicle by where the trip began
+  compared with the saved car. Boarding a bus or a tram more than 150 m from the car no longer says "You drove away",
+  and a stop at the end of that ride no longer saves a parking. Account has a "Detection diagnostics" row, in English,
+  French and Dutch, that records the last 500 detection events in memory only, without any position; nothing is stored
+  or sent, and it is off after every start. The field-test protocol and the accuracy measure are in
+  `docs/operations/detection-field-tests.md`.
+
+- The APK release waits for a successful server deploy of the same commit (ADR-0043, step 13), so a new app
+  never meets an old server; a deploy refused in the 02:30 to 05:00 window holds the release until it is re-run.
+- The City sectors are rebuilt by a job (ADR-0043, step 11). The recurring job `refresh:city-sectors` (daily at 04:30,
+  Europe/Brussels) downloads the ten official City documents, passes on a sector whose document did not change, and
+  reads a
+  changed document as text and publishes the sector again. It replaces the Python builder `tools/build_city_sectors.py`,
+  which is deleted. A document
+  that cannot be read, that is not a PDF or that lists more than 20 % fewer streets than the published sector fails the
+  source
+  and leaves the published sectors in place. The job is also an admin job (`CitySectors`) that can be run now. The PDFs
+  are
+  read in managed code (PdfPig, Apache-2.0), because the jobs image has no command line tools.
+- The minimum app version can be dated (ADR-0043, step 7). `ClientConfig:MinimumAppVersionEffectiveOn` (a UTC day) with
+  `ClientConfig:PreviousMinimumAppVersion`: `GET /client-config` answers the previous minimum until that day and the new
+  one from its first moment. The start-up check refuses a date without a newer minimum.
+- The phone takes the reference data from the API (ADR-0043, step 5). `IReferenceData` is asynchronous and
+  `ApiReferenceData`
+  reads `GET /api/v1/reference-data` with `ETag` revalidation and holds it in memory; the sector, municipality and
+  tolerance files are no longer embedded in the phone. When the data cannot be loaded the answer is the failure
+  `ReferenceData.Unavailable`, never an empty list.
+- The phone keeps the card, the places, the parked car with its timer, the vehicle, the map layers, the appearance and
+  the
+  navigation app on the server (ADR-0043, step 6, phone release A). The stores hold a copy in memory only; the parked
+  car
+  has one pending write that is retried; a card, place, vehicle or preference change without a network is refused with
+  "No connection - not saved". Once per device and account the old local data is moved to the server, read back, and
+  only
+  then deleted (marker `pt.accountMove`), including the web storage of the first version; a section the phone cleared on
+  purpose is deleted on the server too. A `409 profile-moved` answer keeps the edit and shows an error. "Server
+  unavailable" is told apart from "No connection" (English, French, Dutch). When the network returns, the pending write
+  of the parked car is written, and the parked place is checked again, so the headline of a car restored from the server
+  is rebuilt and a changed answer updates the notification. A car parked while offline is kept in memory only (nothing
+  of the driver's data is stored on the phone): it is lost if the app is killed before the network returns. All of this
+  applies only when `GET /client-config` says `accountResources: true` or the move already ran; without it the phone
+  behaves as before.
+- The server holds the card, the saved places and the parked car with its timer (ADR-0043, steps 3 and 4). New routes
+  `/api/v1/me/card`, `/me/places` (home, work and favourites one change at a time), `/me/parking-session` with its
+  timer and `/me/vehicle`, each encrypted (the card, the places and the session in their own table, migration
+  `AddAccountResources`; the vehicle in the kept payload of the profile) with a strong `ETag` and conditional writes.
+  A deleted card or a cleared session keeps its row as a tombstone, so a revision never repeats. `/me/preferences` also
+  keeps the appearance, the navigation app and the map layers, field by field. The old profile is split into the card
+  and the places on first access and by a daily maintenance pass in the API host, which runs on one instance at a time
+  and skips a profile that failed today. The pass also reduces the kept payload to the vehicle after 30 days (the
+  vehicle is never dropped) and clears parking sessions not written for 30 days. A key that is not configured leaves
+  the profile unsplit to be tried again. `PUT /me/profile` of a split profile is `409` with the problem type
+  `profile-moved`, and `GET /me/profile` takes a hash of the revisions as its `ETag`. `GET /client-config` answers
+  `accountResources: true`.
+- The test that fails on a user text written in code now scans all of `src/`, and its list of folders is gone (rule R11,
+  track T8, step 8 of ADR-0044). The texts it found outside the earlier folders were SQL statements, column types and
+  diagnostics of the infrastructure, jobs and comparison hosts, now marked `not-user-text`.
+- A roadworks site or event that the source gives no title is no longer stored with the English title `Roadworks` or
+  `Event`: the `title` of the work item in the parking data API is empty, and the map popup and the roadworks note of
+  the spot answer write `Roadworks` or `Event` in the language of the account. Snapshots stored before this change keep
+  the English word until the next daily refresh. The parking data API answers a title by kind in the language of the
+  request (`Accept-Language`) instead of an empty one, so a phone older than this change shows no empty title.
+- The status line of the map layers and the failed nearby search give the reason of a failure (out of date, timed out,
+  unexpected answer, unavailable) in the language of the account, from the error code; they no longer show the English
+  message of the source. The card and vehicle forms write the rules they refuse (the period, the areas, the make, the
+  model year and the others) from the error code in the three languages, and a failed source shows a general text with
+  its reason. The tag of a parking data answer now carries the language of the request and the answer says `Vary:
+  Accept-Language`, because the title of an untitled roadworks site is written in it.
+  The refusals of the saved places (name, number of favourites, unknown place) and a municipality missing from the lists
+  are written the same way.
+- The admin app is in English, French and Dutch (rule R10, track T8, step 7 of ADR-0044). It reads the language stored
+  with the account at sign-in, then the browser's `Accept-Language`, then English. A language menu in the header saves
+  the
+  choice with the account and reloads the page in it; when the API does not accept the language, the page stays as it
+  was, and a return address outside the site is ignored.
+- Reference data (municipalities, city sectors and tolerance sectors) is held on the server (ADR-0043, step 2). The jobs
+  host seeds it at start-up when no snapshot is published, and `GET /api/v1/reference-data` serves it to signed-in
+  users with the date of the data. The files that held it moved to the persistence project as seed data.
+- Language setting in the Account tab (rule R10, track T8, step 4 of ADR-0044): a "Language" row, shown when you are
+  signed in, opens a sheet with English, Français and Nederlands. The choice is saved with your account first and then
+  applied, so it needs a connection; the app reloads in the new language. The phone starts in the language of its
+  settings until you choose, follows a language chosen on another phone, keeps the language when it starts without a
+  network, sends it to the server as `Accept-Language`, and shows the names of the notification channels and the
+  permanent notice in it. The Car tab, Places, the spot check and the server's error texts already have the three
+  languages; the other screens and the text of the alerts and reminders stay English until the next steps.
+- `GET` and `PUT /api/v1/me/preferences` keep the account's language (`en`, `fr` or `nl`) on the server, erased with
+  the account (rule R10, track T8, step 3 of ADR-0044). The phone does not use it yet; any other language is refused
+  with `400` and the problem type `Account.Language.Unsupported`.
+- The API answers in French, English or Dutch (rule R10, track T8, step 3 of ADR-0044): the `title` and the `detail` of
+  every problem answer of a controller, and the messages of the validators, follow `Accept-Language`, then the language
+  stored with the account, then English. The `type` (the error code) is unchanged, English answers read as before, and
+  the
+  answers carry `Content-Language`. The rate limiter, the rejected request, the bearer challenge and the exception
+  handler
+  still answer in English. The API host and the server application are now scanned for user texts written in code.
+- French and Dutch texts for the Car tab, the places and the spot check (rules R10 and R11, track T8, step 2 of
+  ADR-0044),
+  and a test project that guards the resource files and scans the source for user texts written in code (no folder is
+  scanned yet).
+- The parked car ends by itself when you drive away (rule R7, track T3): after an "in vehicle" transition that came
+  after
   the car was saved, a position at vehicle speed or more than 150 m from the car clears the car, its timer and the timer
-  reminders, and the app says "You drove away" once (a notification, or a message when the app is open). A bus or another
+  reminders, and the app says "You drove away" once (a notification, or a message when the app is open). A bus or
+  another
   person's car counts as a vehicle too; with the parking alerts off nothing is detected, and "I left" still works. New
   emulator step "drove away".
 - Address suggestions while you type in the search box and in the place picker: from three characters, after a pause of
@@ -49,7 +156,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
     people who already saw the welcome do not see it.
   - The parking alert has a "Start timer" action that opens the Car tab with the timer sheet.
 - The sign-in screen (stage S9, pull request 2): Google sign-in, the reason for it, a message for a missing Google Play
-  services, no network, a cancel, no Google account or a refused sign-in, and a link to the privacy notice. The app reads
+  services, no network, a cancel, no Google account or a refused sign-in, and a link to the privacy notice. The app
+  reads
   only the keystore at start, so it also opens offline with an expired access token.
 - The data source mode on the phone: `Upstream` (as before), `Api` and `ApiWithUpstreamFallback`, from
   `GET /api/v1/client-config`, kept on the phone and refreshed after a sign-in, at start-up and on resume. A decision
@@ -62,8 +170,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   the test hooks `seedSession`, `clearSession`, `setClientConfig` and `dataSourceLog` (test-hooks build only), and a CI
   guard that fails a Release build that contains them.
 - `GET /api/v1/client-config` (stage S9, pull request 1), the configuration of the phone for a signed-in user: the data
-  source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`), the minimum app version and the maximum age in seconds of
-  each source, from the freshness policy. An account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every
+  source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`), the minimum app version and the maximum age in seconds
+  of
+  each source, from the freshness policy. An account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`,
+  every
   other account, also an unknown one, gets `ClientConfig:DataSourceMode`; both are `Upstream`, so no phone changes yet.
   The settings `ClientConfig:*` are checked at start (a wrong mode, an unparseable version or a minimum above the latest
   version stops the API), the answer is `Cache-Control: private, no-cache` with `Vary: Authorization`, and the
@@ -123,7 +233,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   filter on the municipality instead of a map box, and publishes them as the other datasets are published. The mailles
   move to the daily region job, because their codes cross the borders of the municipalities, so the mailles box answer
   and the card-form options now come from the region dataset. The City has its own dead-man check, the new secret file
-  `deadman_refresh_bruxelles_url`: run `provision.sh` from the branch on the server before the release. The phone app does
+  `deadman_refresh_bruxelles_url`: run `provision.sh` from the branch on the server before the release. The phone app
+  does
   not change yet, because it does not read the server data before stage S9.
 
 - The server now knows which municipalities a map box touches (stage S6, pull request 8a). The daily region job also
@@ -167,7 +278,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   account now also removes its data from the phone, and the account sheet shows a retry when that fails.
 - Step 3 of the phone database schema adds the `sync_state` table that the profile sync uses.
 - The server's jobs host, with its own container image: it runs Hangfire with two workers on PostgreSQL, drains the
-  outbox, marks runs left running as abandoned, seeds the pilot areas (the region and Bruxelles) with their schedules and
+  outbox, marks runs left running as abandoned, seeds the pilot areas (the region and Bruxelles) with their schedules
+  and
   runs a heartbeat job that the deployment waits for. It refreshes nothing yet, so the app sees no change. Each database
   role now gets rights per table after every migration, and the monthly restore test runs real checks (ADR-0035).
 - The API's read-only parking data endpoints, which the app will use from S9: `GET /api/v1/zones`,
@@ -191,7 +303,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   `POST /api/v1/sessions` (a Google ID token for an access token and a refresh token) and `GET /api/v1/me`. The server
   keeps only keyed hashes of the Google subject and of the refresh token. The provisioning script creates three new
   secrets and `--rotate-signing-key` rotates the signing key.
-- The API's refresh, sign-out and account deletion endpoints, used by the S5 account sheet: `POST /api/v1/sessions/refresh`
+- The API's refresh, sign-out and account deletion endpoints, used by the S5 account sheet: `POST
+  /api/v1/sessions/refresh`
   (a single-use refresh token for new tokens; reusing a rotated token revokes the device's whole family),
   `DELETE /api/v1/sessions/current` (signs out this device; access tokens already issued work until they expire, 15
   minutes at most) and `DELETE /api/v1/me` (deletes the account and its sessions and records its hash in the erasure
@@ -209,6 +322,28 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The shadow comparison reads its points from the seed file `shadow-points.json` of the persistence project, like the
+  other
+  seeds (ADR-0043, step 12; rule R13). It moved there from the shadow tool, and the comparison is the same.
+- The move also sends the appearance, the navigation app and the map layers that the phone kept (`pt.appearance`,
+  `pt.navigationApp`, `pt.layers`) to the server preferences, where the server holds no value, reads them back and then
+  deletes them; once the server holds the data the phone never reads those values from its own preferences, and a
+  value the server does not hold shows the default (ADR-0043, step 8, rule R13).
+- The phone also deletes the cached client configuration (`pt.clientConfig`) that the earlier release kept in its
+  preferences, when it deletes the moved data (ADR-0043, step 8). The code that reads the old data stays until the
+  follow-up that removes it.
+- Every screen of the app follows the chosen language (rule R10, track T8, step 6 of ADR-0044): the spot check, Car,
+  Places, the map, the card, the vehicle, the welcome screens, Account, sign-in, the tabs and the update screen read
+  French, English or Dutch. A failed card scan or area load shows a fixed text instead of the technical message. The
+  admin app got its three languages in a later step (see "Added").
+- Spot answers, municipality notes, tariffs, card messages and timer reminders follow the chosen language (rule R10,
+  track
+  T8, step 5 of ADR-0044). The answer no longer shows the technical cause of a failed source: it reads "Could not reach
+  parking.brussels." in all three languages and the cause goes to the log.
+- The Car tab was rebuilt: the address is one button that shows the car on the map, the timer has its own card with
+  the end time and the reminder time, "+30 min" appears only while a timer exists (it no longer starts a timer by
+  surprise), the timer sheet has a stepper of 15 minutes instead of a minutes field, and "I left, clear my car" can be
+  undone for 8 seconds.
 - Upgrade the Android app, server, and development tooling to .NET 11 and Pivot.Framework 3.0.0. The Android app
   still supports Android 7.0 (API 24) and later.
 - Places suggests where to park near each saved place: when the place itself is not free for your card, the chip shows
@@ -263,10 +398,20 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Removed
 
+- The phone no longer keeps the client configuration on the device (ADR-0043). An offline start uses the built-in
+  default
+  until the first answer; once the move ran, the stores stay on the server whatever the default says.
 - The side menu, the welcome dialog and the car, favourites, card and vehicle dialogs, replaced by the tabs, the views
   and the first-run flow.
 
 ### Security
+
+- The detection logs "Trip confirmed" and "Parking found" no longer write the latitude and longitude of the phone; they
+  write the accuracy of the fix (T9, ADR-0046).
+
+- `Microsoft.Bcl.Cryptography` is pinned to 10.0.16 for every project. `Microsoft.Data.SqlClient` 7.1.2 brings 10.0.2,
+  which is open to a denial of service (CVE-2026-128145, GHSA-jhxf-6qff-p2jg), and the build fails on that advisory.
+  The pin goes once SqlClient depends on a patched version.
 
 - A phone sign-in no longer carries the admin role, even for an account on the admin allow-list. Only a sign-in with an
   ID token issued to the admin web client (the new setting `Authentication:Google:AdminAudiences`, empty until the
@@ -296,6 +441,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The Car tab shows the time the car was parked, the reminder time and the end of the timer in the phone's time zone
+  (track T5). A car or timer read back from the phone's store showed them in UTC, one hour behind in Brussels in
+  winter; the end of a timer that crosses the change to or from summer time is shown in the new local time too.
+
 - The main screen no longer says "Lost the GPS signal" or "No GPS position right now" when fixes pause (track T4, rule
   R2): the answer stays and its time chip shows its age, and before the first fix the screen keeps "Finding your
   position…". The "Watching where you park" notice alerts only once and is not posted again at each activity change,
@@ -312,7 +461,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   selectable.
 - The Car tab shows the address of a car saved by the first version as plain text ("Avenue louise 218"), not as
   `<b>Avenue louise 218</b>`; phones that were migrated already are repaired when the car is read.
-- A short gap of the location (indoors, between fixes) no longer replaces a valid answer with "Can't verify: no GPS"; the
+- A short gap of the location (indoors, between fixes) no longer replaces a valid answer with "Can't verify: no GPS";
+  the
   message only shows while no position has arrived since the following started.
 - The admin web app uses the theme font instead of the browser default, and `admin.parking.pivotsoftwares.com` sends one
   `Strict-Transport-Security` header instead of two: the shared Caddy block now replaces the header the app sends. The
@@ -347,7 +497,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - A signed-in request with a body, such as a JSON `PUT`, is sent again once after the server refuses an expired access
   token, like requests without a body already were. Bodies over 64 KB, or streams that cannot be read twice, are sent
   once and the refusal is returned as before.
-- The Home and Work shortcuts on the map no longer sit on a dark rectangle: their shadow is smaller and no longer cut off
+- The Home and Work shortcuts on the map no longer sit on a dark rectangle: their shadow is smaller and no longer cut
+  off
   by the edge of the scrolling row.
 - The parking alert no longer fires in slow traffic or at a red light. The phone now counts as parked only when it
   stays within 15 m of the place where it stopped for 2 minutes, or when it stood still and then went no faster than

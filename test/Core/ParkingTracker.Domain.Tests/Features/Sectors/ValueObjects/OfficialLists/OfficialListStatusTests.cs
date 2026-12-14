@@ -1,5 +1,6 @@
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 
 namespace ParkingTracker.Domain.Tests.Features.Sectors.ValueObjects.OfficialLists;
 
@@ -41,7 +42,7 @@ public sealed class OfficialListStatusTests
 	{
 		var status = OfficialListStatus.ChangedDocument("https://example.test/a.pdf", "Mon, 02 Nov 2026 09:00:00 GMT", Now);
 
-		status.Problem.Should().Be("The City of Brussels changed its official sector document on Mon, 02 Nov 2026 09:00:00 GMT. This app's street list may be outdated: update the app before relying on it.");
+		status.Problem.Should().Be(DecisionReason.Of(ReasonCode.OfficialListChangedOn, ReasonArgument.Raw("Mon, 02 Nov 2026 09:00:00 GMT")));
 	}
 
 	/// <summary>
@@ -52,20 +53,22 @@ public sealed class OfficialListStatusTests
 	{
 		var status = OfficialListStatus.ChangedDocument("https://example.test/a.pdf", null, Now);
 
-		status.Problem.Should().StartWith("The City of Brussels changed its official sector document.");
+		status.Problem.Should().Be(DecisionReason.Of(ReasonCode.OfficialListChanged));
 	}
 
 	/// <summary>
-	/// Verifies that an unverified list gives the reason, or "not checked yet" without one.
+	/// Verifies that an unverified list gives the same reason whatever the cause, which is kept for the log only.
 	/// </summary>
-	/// <param name="why">The reason, possibly empty.</param>
-	/// <param name="expected">The expected reason in the sentence.</param>
+	/// <param name="why">The cause, possibly empty.</param>
 	[Theory]
-	[InlineData("bruxelles.be HTTP 404", "bruxelles.be HTTP 404")]
-	[InlineData("", "not checked yet")]
-	public void Problem_Unverified_ShouldGiveTheReason(string why, string expected)
+	[InlineData("bruxelles.be HTTP 404")]
+	[InlineData("")]
+	public void Problem_Unverified_ShouldNotShowTheCause(string why)
 	{
-		OfficialListStatus.CouldNotCheck(why, Now).Problem.Should().Be($"Could not confirm that the City's official sector list is unchanged ({expected}).");
+		var status = OfficialListStatus.CouldNotCheck(why, Now);
+
+		status.Problem.Should().Be(DecisionReason.Of(ReasonCode.OfficialListUnverified));
+		status.Why.Should().Be(why);
 	}
 	#endregion
 

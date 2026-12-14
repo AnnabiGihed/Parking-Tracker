@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.GetAreaStatuses;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.Parity;
 using ParkingTracker.Infrastructure.Tests.Features.SpotDecisions.TestDoubles;
 using ParkingTracker.Testing.PostgreSql;
@@ -30,6 +32,13 @@ public sealed class ApiModeParityTests
 	/// The reason given when two coordinates differ slightly.
 	/// </summary>
 	private const string CoordinateToleranceMessage = "the recorded and the computed positions differ by less than a micrometre of arc";
+	#endregion
+
+	#region Static Instances
+	/// <summary>
+	/// The language the recorded texts of <c>live.js</c> are in.
+	/// </summary>
+	private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en");
 	#endregion
 
 	#region Fields
@@ -119,10 +128,10 @@ public sealed class ApiModeParityTests
 		var decision = result.Value;
 		var data = harness.Data;
 		decision.Status.ToString().ToLowerInvariant().Should().Be(expected.GetProperty("status").GetString());
-		data.Normalise(decision.Title).Should().Be(data.Normalise(expected.GetProperty("title").GetString()));
-		data.Normalise(decision.Detail).Should().Be(data.Normalise(expected.GetProperty("detail").GetString()));
-		decision.Notes.Select(data.Normalise).Should().Equal(expected.GetProperty("notes").EnumerateArray().Select(note => data.Normalise(note.GetString())));
-		decision.Tariff.Should().Be(expected.GetProperty("tariff").GetString());
+		data.Normalise(DecisionTextFormatter.Title(decision, English)).Should().Be(data.Normalise(expected.GetProperty("title").GetString()));
+		data.Normalise(DecisionTextFormatter.Detail(decision, English)).Should().Be(data.Normalise(expected.GetProperty("detail").GetString()));
+		DecisionTextFormatter.Notes(decision, English).Select(data.Normalise).Should().Equal(expected.GetProperty("notes").EnumerateArray().Select(note => data.Normalise(note.GetString())));
+		DecisionTextFormatter.Tariff(decision, English).Should().Be(expected.GetProperty("tariff").GetString());
 		decision.Zone?.Surface.Id.Should().Be(IdentifierOf(expected.GetProperty("zoneId")));
 		decision.Zone?.Surface.FrenchName.Should().Be(expected.GetProperty("zoneStreet").GetString());
 		(decision.Zone is null).Should().Be(expected.GetProperty("zoneId").ValueKind == JsonValueKind.Null);

@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.Infrastructure.Upstream.Features.Zones;
 
 namespace ParkingTracker.Infrastructure.Upstream.Tests.Features.Zones;
@@ -71,7 +72,7 @@ public sealed class PointParsersTests
 		var result = ReservedSpaceParser.Parse(json);
 
 		result.Value.Select(space => space.ReservationType).Should().Equal(1, 1, 16, 0);
-		result.Value[0].Label.Should().Be("🚚 Delivery space");
+		ReservedSpaces.IsKnown(result.Value[0].ReservationType).Should().BeTrue();
 		result.Value[2].IsTimeLimited.Should().BeTrue();
 		result.Value[3].IsReserved.Should().BeFalse();
 	}

@@ -31,6 +31,7 @@ public static class TestHookScript
 		("screenState", "ScreenState"),
 		("startTimer", "StartTimer"),
 		("parseCardText", "ParseCardText"),
+		("seedReferenceData", "SeedReferenceData"),
 		("getCar", "GetCar"),
 		("migration", "Migration"),
 		("dbMigration", "DbMigration"),

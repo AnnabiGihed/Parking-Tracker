@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Places;
 
@@ -16,23 +17,6 @@ namespace ParkingTracker.ViewModels.Features.Places;
 /// </summary>
 public sealed class PlacesViewModel : ViewModelBase
 {
-	#region Constants
-	/// <summary>
-	/// What the user is told when the saved places could not be read for a reason other than unreadable data.
-	/// </summary>
-	public const string ReadFailedText = "Your places could not be read. Please try again.";
-
-	/// <summary>
-	/// What a row shows while its place is not set.
-	/// </summary>
-	public const string NotSetText = "Not set";
-
-	/// <summary>
-	/// What a place shows when it was saved from a position on the map and has no address in words.
-	/// </summary>
-	public const string PositionText = "Saved from the map";
-	#endregion
-
 	#region Fields
 	/// <summary>
 	/// Port to the saved places.
@@ -70,6 +54,21 @@ public sealed class PlacesViewModel : ViewModelBase
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets what the user is told when the saved places could not be read for a reason other than unreadable data.
+	/// </summary>
+	public static string ReadFailedText => PlacesTexts.ReadFailed;
+
+	/// <summary>
+	/// Gets what a row shows while its place is not set.
+	/// </summary>
+	public static string NotSetText => PlacesTexts.NotSet;
+
+	/// <summary>
+	/// Gets what a place shows when it was saved from a position on the map and has no address in words.
+	/// </summary>
+	public static string PositionText => PlacesTexts.SavedFromMap;
+
 	/// <summary>
 	/// Gets the saved home, or <see langword="null"/> when none is saved.
 	/// </summary>

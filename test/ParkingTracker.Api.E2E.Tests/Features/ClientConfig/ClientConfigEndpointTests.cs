@@ -97,6 +97,43 @@ public sealed class ClientConfigEndpointTests
 		var config = (await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!;
 		config.DataSourceMode.Should().Be(OrdinaryMode);
 		config.MinimumAppVersion.Should().Be("1.0.5");
+		config.AccountResources.Should().BeTrue("this server holds the card, the places and the parking session");
+	}
+
+	/// <summary>
+	/// Verifies that a dated minimum is not answered before its day: the previous minimum is, so no phone is locked out early.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetClientConfig_BeforeTheDateOfTheMinimum_ShouldAnswerThePreviousMinimum()
+	{
+		var settings = Settings();
+		settings["ClientConfig:PreviousMinimumAppVersion"] = "1.0.2";
+		settings["ClientConfig:MinimumAppVersionEffectiveOn"] = "2999-01-01";
+		await using var harness = await SignInHarness.StartAsync(server, settings: settings);
+		var driver = await harness.SignInAsync(DriverSubject);
+
+		var response = await GetAsync(harness, driver.AccessToken);
+
+		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.MinimumAppVersion.Should().Be("1.0.2");
+	}
+
+	/// <summary>
+	/// Verifies that a dated minimum is answered once its day has come.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetClientConfig_FromTheDateOfTheMinimum_ShouldAnswerTheMinimum()
+	{
+		var settings = Settings();
+		settings["ClientConfig:PreviousMinimumAppVersion"] = "1.0.2";
+		settings["ClientConfig:MinimumAppVersionEffectiveOn"] = "2000-01-01";
+		await using var harness = await SignInHarness.StartAsync(server, settings: settings);
+		var driver = await harness.SignInAsync(DriverSubject);
+
+		var response = await GetAsync(harness, driver.AccessToken);
+
+		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.MinimumAppVersion.Should().Be("1.0.5");
 	}
 
 	/// <summary>
@@ -217,6 +254,8 @@ public sealed class ClientConfigEndpointTests
 			["ClientConfig:DataSourceMode"] = OrdinaryMode,
 			["ClientConfig:OwnerDataSourceMode"] = OwnerMode,
 			["ClientConfig:MinimumAppVersion"] = "1.0.5",
+			["ClientConfig:PreviousMinimumAppVersion"] = "0.0.0",
+			["ClientConfig:MinimumAppVersionEffectiveOn"] = null,
 			["ClientConfig:LatestAppVersion"] = "1.0.9",
 		};
 	}

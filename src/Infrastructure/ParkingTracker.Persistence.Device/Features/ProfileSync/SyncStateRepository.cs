@@ -62,7 +62,7 @@ public sealed partial class SyncStateRepository : ISyncStateRepository
 		List<SyncStateRow> rows;
 		try
 		{
-			rows = await database.Connection.QueryAsync<SyncStateRow>("SELECT * FROM sync_state LIMIT 1").ConfigureAwait(false);
+			rows = await database.Connection.QueryAsync<SyncStateRow>("SELECT * FROM sync_state LIMIT 1").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 		}
 		catch (SQLiteException exception)
 		{
@@ -79,7 +79,7 @@ public sealed partial class SyncStateRepository : ISyncStateRepository
 		var column = ColumnOf(section);
 		var millis = at.ToUnixTimeMilliseconds();
 		DeviceChangeScope.From(scope).Stage(connection => connection.Execute(
-			$"INSERT INTO sync_state (id, dirty, {column}) VALUES (1, 1, ?) ON CONFLICT (id) DO UPDATE SET dirty = 1, {column} = excluded.{column}",
+			$"INSERT INTO sync_state (id, dirty, {column}) VALUES (1, 1, ?) ON CONFLICT (id) DO UPDATE SET dirty = 1, {column} = excluded.{column}", // not-user-text: SQL statement, never shown
 			millis));
 	}
 
@@ -88,7 +88,7 @@ public sealed partial class SyncStateRepository : ISyncStateRepository
 	{
 		ArgumentNullException.ThrowIfNull(state);
 		var times = state.Times;
-		DeviceChangeScope.From(scope).Stage(connection => connection.Execute(
+		DeviceChangeScope.From(scope).Stage(connection => connection.Execute( // not-user-text: SQL statement, never shown
 			"""
 			INSERT INTO sync_state (id, base_revision, dirty, home_updated_at, work_updated_at, favourites_updated_at, vehicle_updated_at, card_updated_at)
 			VALUES (1, ?, ?, ?, ?, ?, ?, ?)

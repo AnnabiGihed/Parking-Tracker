@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ParkingTracker.AdminWeb.Features.Localization;
 
 namespace ParkingTracker.AdminWeb.Features.AdminApi;
 
@@ -10,7 +12,8 @@ namespace ParkingTracker.AdminWeb.Features.AdminApi;
 /// Purpose     : Builds the requests of the admin app to the API: the bearer token when there is one, and X-Forwarded-For set to the
 ///              visitor's address so that the API's per-address limits (sign-in and refresh) count per visitor and not once for the
 ///              whole admin app. The proxy key is a default header of the HTTP client, set where the client is registered, because
-///              it never changes. A request is built anew for each send, since a message cannot be sent twice.
+///              it never changes. The request carries the language of the page in Accept-Language, so that the sentences of the API
+///              (a refused schedule, for example) come back in it. A request is built anew for each send, since a message cannot be sent twice.
 /// </summary>
 public static class ApiRequests
 {
@@ -18,7 +21,7 @@ public static class ApiRequests
 	/// <summary>
 	/// The header that carries the client address the API should count.
 	/// </summary>
-	public const string ForwardedForHeader = "X-Forwarded-For";
+	public const string ForwardedForHeader = "X-Forwarded-For"; // not-user-text: an HTTP header name
 
 	/// <summary>
 	/// The route prefix of version 1 of the API.
@@ -49,6 +52,12 @@ public static class ApiRequests
 		if (!string.IsNullOrEmpty(visitorAddress))
 		{
 			request.Headers.TryAddWithoutValidation(ForwardedForHeader, visitorAddress);
+		}
+
+		var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+		if (AdminLanguages.IsSupported(language))
+		{
+			request.Headers.AcceptLanguage.ParseAdd(language);
 		}
 
 		if (!string.IsNullOrEmpty(bearerToken))

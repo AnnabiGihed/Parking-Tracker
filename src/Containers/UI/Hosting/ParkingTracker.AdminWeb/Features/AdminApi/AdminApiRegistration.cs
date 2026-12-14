@@ -6,7 +6,7 @@ namespace ParkingTracker.AdminWeb.Features.AdminApi;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Registers the two typed clients of the API (the session endpoints and the admin endpoints) with the base address of
+/// Purpose     : Registers the three typed clients of the API (the session endpoints and the admin endpoints) with the base address of
 ///              the API and the proxy key as a default header, so the API honours the visitor address forwarded with each call
 ///              (ADR-0029). The standard retry handler that the service defaults add to every client is removed from both: a refresh
 ///              token is single use and the admin calls change data, so nothing here may be sent twice by a handler. A connection is
@@ -46,6 +46,7 @@ public static class AdminApiRegistration
 		// Rule EXTEXP0001, author Gihed Annabi, 12-2026; remove when the package makes the call stable.
 #pragma warning disable EXTEXP0001
 		_ = services.AddHttpClient<ISessionApi, SessionApiClient>(Configure).ConfigurePrimaryHttpMessageHandler(CreateHandler).RemoveAllResilienceHandlers();
+		_ = services.AddHttpClient<IPreferencesApi, PreferencesApiClient>(Configure).ConfigurePrimaryHttpMessageHandler(CreateHandler).RemoveAllResilienceHandlers();
 		_ = services.AddHttpClient<IAdminApiClient, AdminApiClient>(Configure).ConfigurePrimaryHttpMessageHandler(CreateHandler).RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 		return services;

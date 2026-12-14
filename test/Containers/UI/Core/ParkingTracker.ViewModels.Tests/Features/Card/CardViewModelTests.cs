@@ -364,7 +364,8 @@ public sealed class CardViewModelTests
 
 		await ui.Card.ScanAsync();
 
-		ui.Card.ScanStatus.Should().Be("Scan failed: boom");
+		ui.Card.ScanStatus.Should().Be("Scan failed. Try again, or type the fields.");
+		ui.Card.ScanStatus.Should().NotContain("boom");
 		ui.Card.IsScanning.Should().BeFalse();
 	}
 
@@ -401,6 +402,32 @@ public sealed class CardViewModelTests
 
 		ui.Card.ScanStatus.Should().BeEmpty();
 	}
+
+	/// <summary>
+	/// Verifies that a scan that found every field names the seven fields in the order of the first version.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Scan_EveryFieldFound_ShouldNameTheSevenFields()
+	{
+		using var ui = new UiFixture();
+		await ui.Card.OpenAsync();
+		ui.Sender.Send(Arg.Any<ReadCardQuery>(), Arg.Any<CancellationToken>())
+			.Returns(Result.Success(new ParsedCard("B012-345-678", "1ABC234", new DateOnly(2026, 3, 1), new DateOnly(2027, 2, 28), "bruxelles", "louise", ["BXL_LIM_IXL_LOUISE"])));
+
+		await ui.Card.ScanAsync();
+
+		ui.Card.ScanStatus.Should().Be("Filled: number, from, to, plate, municipality, sector, tolerances. Please double-check.");
+	}
+
+	/// <summary>
+	/// Verifies that an identifier of a scan field that is not known is written as it is.
+	/// </summary>
+	[Fact]
+	public void FieldName_UnknownIdentifier_ShouldBeReturnedAsItIs()
+	{
+		CardViewModel.FieldName("unknown").Should().Be("unknown");
+	}
 	#endregion
 
 	#region Area Tests
@@ -427,11 +454,11 @@ public sealed class CardViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that an area list that cannot be loaded shows the reason.
+	/// Verifies that an area list that cannot be loaded shows a fixed text without the diagnostic of the failure.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task SelectMunicipality_LoadFails_ShouldShowTheReason()
+	public async Task SelectMunicipality_LoadFails_ShouldShowAFixedText()
 	{
 		using var ui = new UiFixture();
 		ui.Sender.Send(Arg.Any<GetMaillesQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<GetMaillesResponse>(new Error("ParkingBrussels.Unavailable", "parking.brussels HTTP 500")));
@@ -439,7 +466,8 @@ public sealed class CardViewModelTests
 		await ui.Card.SelectMunicipalityAsync("ixelles");
 
 		ui.Card.MailleState.Should().Be(MailleLoadState.Failed);
-		ui.Card.MailleError.Should().Be("Could not load the areas (parking.brussels HTTP 500). Try again with internet.");
+		ui.Card.MailleError.Should().Be("Could not load the areas. Try again with internet.");
+		ui.Card.MailleError.Should().NotContain("HTTP 500");
 	}
 	#endregion
 

@@ -37,5 +37,11 @@ public static class ProfileErrors
 	/// The document, as it is stored, is larger than a profile may be.
 	/// </summary>
 	public static readonly Error TooLarge = new("Profile.TooLarge", "The profile document is too large.");
+
+	/// <summary>
+	/// The profile was split into the account resources (ADR-0043), so the document can no longer be written; the app writes the card
+	/// and the places through their own routes.
+	/// </summary>
+	public static readonly Error Moved = new("Profile.Moved", "The profile was moved to the card and the places of the account.");
 	#endregion
 }

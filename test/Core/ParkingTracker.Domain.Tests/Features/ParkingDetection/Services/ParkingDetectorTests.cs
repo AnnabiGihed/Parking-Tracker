@@ -864,4 +864,64 @@ public sealed class ParkingDetectorTests
 		detector.LastGoodFix.Should().NotBeNull();
 	}
 	#endregion
+
+	#region Trip Origin Tests
+	/// <summary>
+	/// Verifies that a new detector has no trip start and no attempt.
+	/// </summary>
+	[Fact]
+	public void TripOrigin_NewDetector_ShouldBeNullWithoutAnAttempt()
+	{
+		var detector = new ParkingDetector();
+
+		detector.TripOrigin.Should().BeNull();
+		detector.HasTripAttempt.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that an in-vehicle transition without a fix before it waits for a start, which is an attempt without an origin.
+	/// </summary>
+	[Fact]
+	public void HasTripAttempt_EnterWithoutAFix_ShouldBeTrueWithoutAnOrigin()
+	{
+		var detector = new ParkingDetector();
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start));
+
+		detector.HasTripAttempt.Should().BeTrue();
+		detector.TripOrigin.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that the origin is the last fix before the in-vehicle transition, the place where the user boarded.
+	/// </summary>
+	[Fact]
+	public void TripOrigin_EnterAfterAFix_ShouldBeThatFix()
+	{
+		var detector = new ParkingDetector();
+		var boarding = new GpsFix(new GeoPoint(Latitude, Longitude), 8, 0, Start);
+		detector.Observe(boarding);
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start.AddSeconds(20)));
+
+		detector.TripOrigin.Should().Be(boarding);
+		detector.HasTripAttempt.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that leaving the vehicle before the trip was confirmed drops the attempt and the origin.
+	/// </summary>
+	[Fact]
+	public void HasTripAttempt_ExitBeforeConfirmation_ShouldBeFalse()
+	{
+		var detector = new ParkingDetector();
+		detector.Observe(new GpsFix(new GeoPoint(Latitude, Longitude), 8, 0, Start));
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, Start.AddSeconds(20)));
+
+		detector.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, Start.AddSeconds(40)));
+
+		detector.HasTripAttempt.Should().BeFalse();
+		detector.TripOrigin.Should().BeNull();
+	}
+	#endregion
 }

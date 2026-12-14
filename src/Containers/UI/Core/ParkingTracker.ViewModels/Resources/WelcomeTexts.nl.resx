@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Back" xml:space="preserve">
+    <value>Terug</value>
+    <comment>The accessible name of the back button of the first-run header.</comment>
+  </data>
+  <data name="StepOfCount" xml:space="preserve">
+    <value>Stap {0} van {1}</value>
+    <comment>The accessible name of the step dots of the first-run header; {0} is the current step and {1} the number of steps.</comment>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Overslaan</value>
+    <comment>The skip button of the Welcome step.</comment>
+  </data>
+  <data name="WelcomeTitle" xml:space="preserve">
+    <value>Parkeer gratis met je bewonerskaart</value>
+    <comment>The title of the Welcome step.</comment>
+  </data>
+  <data name="WelcomeIntro" xml:space="preserve">
+    <value>De app controleert live of je Brusselse &lt;em&gt;bewonerskaart&lt;/em&gt; geldt op de plek waar je bent.</value>
+    <comment>The line under the title of the Welcome step; it holds HTML (an emphasised term) and is written as markup.</comment>
+  </data>
+  <data name="BenefitFreeTitle" xml:space="preserve">
+    <value>Gratis of betalen?</value>
+    <comment>The title of the first benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitFreeText" xml:space="preserve">
+    <value>Een duidelijk antwoord voor de plek waar je staat</value>
+    <comment>The line under the first benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNearestTitle" xml:space="preserve">
+    <value>Dichtstbijzijnde gratis plek</value>
+    <comment>The title of the second benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNearestText" xml:space="preserve">
+    <value>Met route in Waze of Google Maps</value>
+    <comment>The line under the second benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNoSurprisesTitle" xml:space="preserve">
+    <value>Geen onaangename verrassingen</value>
+    <comment>The title of the third benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitNoSurprisesText" xml:space="preserve">
+    <value>Laad- en loszones, werken en rode zones</value>
+    <comment>The line under the third benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitFindCarTitle" xml:space="preserve">
+    <value>Vind je auto terug</value>
+    <comment>The title of the fourth benefit of the Welcome step.</comment>
+  </data>
+  <data name="BenefitFindCarText" xml:space="preserve">
+    <value>En krijg een herinnering voor de betaaltijd afloopt</value>
+    <comment>The line under the fourth benefit of the Welcome step.</comment>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Volgende</value>
+    <comment>The primary button of the Welcome step.</comment>
+  </data>
+  <data name="LocationTitle" xml:space="preserve">
+    <value>Sta je locatie toe</value>
+    <comment>The title of the Location step.</comment>
+  </data>
+  <data name="LocationIntro" xml:space="preserve">
+    <value>De app heeft je positie nodig om de plek te controleren waar je parkeert. Ze werkt het best als je locatie &lt;b&gt;altijd&lt;/b&gt; toestaat, zodat ze kan zeggen waar je geparkeerd hebt.</value>
+    <comment>The explanation of the Location step; it holds HTML (a bold phrase) and is written as markup.</comment>
+  </data>
+  <data name="LocationStepTap" xml:space="preserve">
+    <value>Tik op &lt;b&gt;Locatie toestaan&lt;/b&gt;.</value>
+    <comment>The first instruction of the Location step; it holds HTML (the bold name of the button) and is written as markup.</comment>
+  </data>
+  <data name="LocationStepChoose" xml:space="preserve">
+    <value>Kies &lt;b&gt;Tijdens gebruik van de app&lt;/b&gt; wanneer Android erom vraagt.</value>
+    <comment>The second instruction of the Location step; it holds HTML (the bold name of the Android choice) and is written as markup.</comment>
+  </data>
+  <data name="LocationStepAlways" xml:space="preserve">
+    <value>Open de locatie-instellingen van de app en kies &lt;b&gt;Altijd toestaan&lt;/b&gt;.</value>
+    <comment>The third instruction of the Location step; it holds HTML (the bold name of the Android choice) and is written as markup.</comment>
+  </data>
+  <data name="AllowLocation" xml:space="preserve">
+    <value>Locatie toestaan</value>
+    <comment>The primary button of the Location step.</comment>
+  </data>
+  <data name="NotNow" xml:space="preserve">
+    <value>Niet nu</value>
+    <comment>The secondary button of the Location step.</comment>
+  </data>
+  <data name="CardTitle" xml:space="preserve">
+    <value>Je bewonerskaart</value>
+    <comment>The title of the card step.</comment>
+  </data>
+  <data name="CardIntro" xml:space="preserve">
+    <value>De kaart blijft op deze telefoon. Je kunt ze later wijzigen onder Account.</value>
+    <comment>The line under the title of the card step.</comment>
+  </data>
+  <data name="StartParking" xml:space="preserve">
+    <value>Begin met parkeren</value>
+    <comment>The save button of the card form in the card step.</comment>
+  </data>
+  <data name="OrEnterIt" xml:space="preserve">
+    <value>of vul ze in</value>
+    <comment>The line between the scan button and the fields of the card form in the card step.</comment>
+  </data>
+  <data name="NoCard" xml:space="preserve">
+    <value>Ik heb geen kaart</value>
+    <comment>The button of the card step that ends the flow without a card.</comment>
+  </data>
+</root>

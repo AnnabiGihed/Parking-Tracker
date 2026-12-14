@@ -482,7 +482,7 @@ public sealed partial class ProfileLocalStore : IProfileLocalStore
 			return Result.Success();
 		}
 
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
 		if (data.IsFailure)
 		{
 			return data;

@@ -200,7 +200,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 
 	#region Event Handlers
 	/// <summary>
-	/// Passes a change of the connection to the spot check.
+	/// Passes a change of the connection to the spot check and, when the network is back, to the parked car.
 	/// </summary>
 	/// <param name="sender">The connection status.</param>
 	/// <param name="e">Whether the device is online now.</param>
@@ -214,6 +214,11 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			}
 
 			await Spot.HandleConnectivityChangeAsync(e.Value).ConfigureAwait(false);
+			if (e.Value)
+			{
+				// The pending write of the parked car goes to the server, and the headline and the notification are rebuilt (ADR-0043 section 5).
+				await Car.HandleNetworkReturnedAsync().ConfigureAwait(false);
+			}
 		}
 		catch (Exception exception)
 		{

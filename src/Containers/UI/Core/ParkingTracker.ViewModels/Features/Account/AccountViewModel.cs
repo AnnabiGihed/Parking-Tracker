@@ -3,8 +3,10 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ViewModels.Features.Account;
@@ -35,74 +37,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 {
 	#region Constants
 	/// <summary>
-	/// What is shown when the API ended the session.
-	/// </summary>
-	public const string SessionEndedText = "Your session ended. Sign in again.";
-
-	/// <summary>
-	/// The toast after the account was deleted.
-	/// </summary>
-	public const string DeletedText = "Account deleted.";
-
-	/// <summary>
-	/// What is shown when the account was deleted but its data could not be removed from the phone.
-	/// </summary>
-	public const string WipeFailedText = "Your account was deleted, but its data could not be removed from this phone. Try again, or clear the app data in the phone settings.";
-
-	/// <summary>
-	/// What is shown when the data of the other account could not be removed, so that the new account is not bound.
-	/// </summary>
-	public const string OwnerChangeFailedText = "The data of the other account could not be removed from this phone. Try again.";
-
-	/// <summary>
-	/// What is shown when the phone could not tell which account its data belongs to.
-	/// </summary>
-	public const string OwnerUnknownText = "This phone could not check which account its saved data belongs to. Sign in again.";
-
-	/// <summary>
-	/// What is shown when the phone was signed out but its saved data could not be removed.
-	/// </summary>
-	public const string SignOutWipeFailedText = "You are signed out, but your saved places, vehicle and card could not be removed from this phone. Clear the app data in the phone settings.";
-
-	/// <summary>
-	/// What is shown when the phone was signed out but changes were saved on it after the last sync, so that nothing was removed.
-	/// </summary>
-	public const string LocalRemovalNoteText = "You are signed out. Some of your latest changes were not saved to your account. Remove your places, vehicle and card from this phone, or keep them on this phone?";
-
-	/// <summary>
 	/// The number of characters of the account id that are shown.
 	/// </summary>
 	public const int ShortIdLength = 8;
-
-	/// <summary>
-	/// The title of the account in the Account tab while signed in.
-	/// </summary>
-	public const string AccountTitleText = "Account";
-
-	/// <summary>
-	/// The text under the title while signed in and the account id is not known yet.
-	/// </summary>
-	public const string SignedInText = "Signed in";
-
-	/// <summary>
-	/// The sync line when the profile is saved to the account.
-	/// </summary>
-	public const string SyncedText = "Saved to your account";
-
-	/// <summary>
-	/// The sync line while a change is waiting to be saved or is being saved.
-	/// </summary>
-	public const string SavingText = "Saving…";
-
-	/// <summary>
-	/// The sync line while the server cannot be reached.
-	/// </summary>
-	public const string WaitingForNetworkText = "Waiting for network";
-
-	/// <summary>
-	/// The sync line after the sync stopped on a failure.
-	/// </summary>
-	public const string NotSavedText = "Not saved, try later";
 	#endregion
 
 	#region Static Instances
@@ -159,6 +96,11 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	private readonly TimeProvider clock;
 
 	/// <summary>
+	/// Settles the language of the phone against the one of the account after a sign-in.
+	/// </summary>
+	private readonly ILanguageSync language;
+
+	/// <summary>
 	/// The hash of the account that signed in while the phone held the data of another one; empty when no decision is pending.
 	/// </summary>
 	private string pendingOwnerHash = string.Empty;
@@ -198,8 +140,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// <param name="localProfile">Reads whether the phone holds any place, vehicle or card.</param>
 	/// <param name="clock">The clock of the bounded wait for the sync at sign-out.</param>
 	/// <param name="tokens">The session tokens on the phone, deleted locally when a rejected sign-in cannot be undone on the server.</param>
+	/// <param name="language">Settles the language of the phone against the one of the account after a sign-in.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public AccountViewModel(ISessionClient client, IGoogleSignIn google, ToastViewModel toast, IDeviceOwnerStore owner, LocalDataEraser eraser, OwnerVerification verification, IProfileSync sync, IProfileLocalStore localProfile, TimeProvider clock, ISessionTokenStore tokens)
+	public AccountViewModel(ISessionClient client, IGoogleSignIn google, ToastViewModel toast, IDeviceOwnerStore owner, LocalDataEraser eraser, OwnerVerification verification, IProfileSync sync, IProfileLocalStore localProfile, TimeProvider clock, ISessionTokenStore tokens, ILanguageSync language)
 	{
 		ArgumentNullException.ThrowIfNull(client);
 		ArgumentNullException.ThrowIfNull(google);
@@ -211,6 +154,8 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		ArgumentNullException.ThrowIfNull(localProfile);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(tokens);
+		ArgumentNullException.ThrowIfNull(language);
+		this.language = language;
 		this.client = client;
 		this.google = google;
 		this.toast = toast;
@@ -228,6 +173,71 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets what is shown when the API ended the session. Written in the language of the screen.
+	/// </summary>
+	public static string SessionEndedText => AccountTexts.SessionEnded;
+
+	/// <summary>
+	/// Gets the toast after the account was deleted. Written in the language of the screen.
+	/// </summary>
+	public static string DeletedText => AccountTexts.Deleted;
+
+	/// <summary>
+	/// Gets what is shown when the account was deleted but its data could not be removed from the phone. Written in the language of the screen.
+	/// </summary>
+	public static string WipeFailedText => AccountTexts.WipeFailed;
+
+	/// <summary>
+	/// Gets what is shown when the data of the other account could not be removed, so that the new account is not bound. Written in the language of the screen.
+	/// </summary>
+	public static string OwnerChangeFailedText => AccountTexts.OwnerChangeFailed;
+
+	/// <summary>
+	/// Gets what is shown when the phone could not tell which account its data belongs to. Written in the language of the screen.
+	/// </summary>
+	public static string OwnerUnknownText => AccountTexts.OwnerUnknown;
+
+	/// <summary>
+	/// Gets what is shown when the phone was signed out but its saved data could not be removed. Written in the language of the screen.
+	/// </summary>
+	public static string SignOutWipeFailedText => AccountTexts.SignOutWipeFailed;
+
+	/// <summary>
+	/// Gets what is shown when the phone was signed out but changes were saved on it after the last sync, so that nothing was removed. Written in the language of the screen.
+	/// </summary>
+	public static string LocalRemovalNoteText => AccountTexts.LocalRemovalNote;
+
+	/// <summary>
+	/// Gets the title of the account in the Account tab while signed in. Written in the language of the screen.
+	/// </summary>
+	public static string AccountTitleText => AccountTexts.Title;
+
+	/// <summary>
+	/// Gets the text under the title while signed in and the account id is not known yet. Written in the language of the screen.
+	/// </summary>
+	public static string SignedInText => AccountTexts.SignedIn;
+
+	/// <summary>
+	/// Gets the sync line when the profile is saved to the account. Written in the language of the screen.
+	/// </summary>
+	public static string SyncedText => AccountTexts.Synced;
+
+	/// <summary>
+	/// Gets the sync line while a change is waiting to be saved or is being saved. Written in the language of the screen.
+	/// </summary>
+	public static string SavingText => AccountTexts.Saving;
+
+	/// <summary>
+	/// Gets the sync line while the server cannot be reached. Written in the language of the screen.
+	/// </summary>
+	public static string WaitingForNetworkText => AccountTexts.WaitingForNetwork;
+
+	/// <summary>
+	/// Gets the sync line after the sync stopped on a failure. Written in the language of the screen.
+	/// </summary>
+	public static string NotSavedText => AccountTexts.NotSaved;
+
 	/// <inheritdoc />
 	public bool IsOpen { get; private set; }
 
@@ -792,7 +802,7 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		}
 		catch (IOException)
 		{
-			Error = "Your sign-in details could not be saved or removed securely. Restart the app and try again.";
+			Error = AccountTexts.SecureStorageFailed;
 		}
 		finally
 		{
@@ -912,8 +922,9 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 
 	/// <summary>
 	/// Runs wherever the state of the account becomes known: a removal that the server's deletion left unfinished is finished, and a
-	/// signed-in account is compared with the one the data of the phone belongs to. The owner row is the source of truth, so nothing is
-	/// remembered between calls that the next call could not find out again.
+	/// signed-in account is compared with the one the data of the phone belongs to, and a verified owner starts the profile sync and
+	/// settles the language. The owner row is the source of truth, so nothing is remembered between calls that the next call could not find
+	/// out again.
 	/// </summary>
 	/// <param name="freshSignIn">Whether the account signed in a moment ago, as opposed to being read again.</param>
 	/// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -933,9 +944,18 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 			await VerifyOwnerAsync(Account, freshSignIn, cancellationToken).ConfigureAwait(false);
 		}
 
-		if (IsOwnerVerified)
+		if (!IsOwnerVerified)
 		{
-			sync.Request();
+			return;
+		}
+
+		sync.Request();
+		if (!freshSignIn)
+		{
+			// The language sync waits for the owner check, so a start or return that ran before it settles the language here, in the
+			// background so that the account check is neither slowed nor broken by it. A fresh sign-in settles it once the sign-in is known
+			// not to be undone (SignInAndCheckOwnerAsync).
+			language.RequestSync();
 		}
 	}
 
@@ -1059,7 +1079,14 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 		IsSignInRejected = false;
 		await LoadAccountAsync(cancellationToken).ConfigureAwait(false);
 		await CheckAccountAsync(freshSignIn: true, cancellationToken).ConfigureAwait(false);
-		return IsSignInRejected ? Result.Failure(AccountErrors.OwnerUnknown()) : Result.Success();
+		if (IsSignInRejected)
+		{
+			return Result.Failure(AccountErrors.OwnerUnknown());
+		}
+
+		// After the owner check, so that a sign-in that was undone does not change the language of the phone (ADR-0044, section 3).
+		await language.SyncAsync(cancellationToken).ConfigureAwait(false);
+		return Result.Success();
 	}
 
 	/// <summary>
@@ -1186,8 +1213,12 @@ public sealed class AccountViewModel : ViewModelBase, IDialogViewModel, IDisposa
 	/// Formats a day for the sheet.
 	/// </summary>
 	/// <param name="day">The day.</param>
-	/// <returns>The day as "17 Nov 2026".</returns>
-	private static string Format(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+	/// <returns>The day as "17 Nov 2026", with the month name in the language of the screen.</returns>
+	private static string Format(DateOnly day)
+	{
+		var screenCulture = CultureInfo.CurrentUICulture;
+		return day.ToString("d MMM yyyy", screenCulture); // not-user-text: a date format string, not a text
+	}
 	#endregion
 
 	#region Nested Types

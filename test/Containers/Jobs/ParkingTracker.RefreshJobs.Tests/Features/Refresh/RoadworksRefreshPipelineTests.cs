@@ -14,6 +14,13 @@ namespace ParkingTracker.RefreshJobs.Tests.Features.Refresh;
 [Collection(PostgisServerGroup.Name)]
 public sealed class RoadworksRefreshPipelineTests
 {
+	#region Constants
+	/// <summary>
+	/// The reference data sets the start of the host publishes before any run.
+	/// </summary>
+	private const int ReferenceSets = 3;
+	#endregion
+
 	#region Fields
 	/// <summary>
 	/// The shared server.
@@ -53,7 +60,7 @@ public sealed class RoadworksRefreshPipelineTests
 		(await host.CountAsync("SELECT count(*) FROM works")).Should().BeGreaterThanOrEqualTo(3);
 		var requested = upstream.Requested.Select(address => address.Query).ToList();
 		requested.FindIndex(query => query.Contains("chantiers_actu", StringComparison.Ordinal)).Should().BeLessThan(requested.FindIndex(query => query.Contains("bm_traffic", StringComparison.Ordinal)));
-		(await host.OutboxAsync("DatasetPublished")).Should().Be(1);
+		(await host.OutboxAsync("DatasetPublished")).Should().Be(1 + ReferenceSets, "the works dataset and the three reference sets the start seeded");
 	}
 
 	/// <summary>
@@ -71,8 +78,8 @@ public sealed class RoadworksRefreshPipelineTests
 		result.Value.Status.Should().Be(RunStatus.Failed);
 		result.Value.StepFailures.Select(code => code.Value).Should().Equal("Mobility.Unavailable");
 		(await host.CountAsync("SELECT count(*) FROM works")).Should().Be(0);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(0);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(0);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(0);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(0);
 	}
 
 	/// <summary>

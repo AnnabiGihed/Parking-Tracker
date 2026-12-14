@@ -68,7 +68,7 @@ internal sealed class ExpiredDataCleaner : IExpiredDataCleaner
 	{
 		ArgumentNullException.ThrowIfNull(cutoffs);
 		var superseded = await InBatchesAsync(
-			() => dbContext.Database.ExecuteSqlAsync(
+			() => dbContext.Database.ExecuteSqlAsync( // not-user-text: SQL statement, never shown
 				$"""
 				DELETE FROM dataset_snapshots WHERE "Id" IN (
 				  SELECT s."Id" FROM dataset_snapshots s
@@ -82,15 +82,15 @@ internal sealed class ExpiredDataCleaner : IExpiredDataCleaner
 				""",
 				cancellationToken)).ConfigureAwait(false);
 		var rejected = await InBatchesAsync(
-			() => dbContext.Database.ExecuteSqlAsync(
+			() => dbContext.Database.ExecuteSqlAsync( // not-user-text: SQL statement, never shown
 				$"""DELETE FROM dataset_snapshots WHERE "Id" IN (SELECT "Id" FROM dataset_snapshots WHERE "Status" = 'Rejected' AND "FetchedAtUtc" < {cutoffs.RejectedBeforeUtc} LIMIT {BatchSize})""",
 				cancellationToken)).ConfigureAwait(false);
 		var staged = await InBatchesAsync(
-			() => dbContext.Database.ExecuteSqlAsync(
+			() => dbContext.Database.ExecuteSqlAsync( // not-user-text: SQL statement, never shown
 				$"""DELETE FROM dataset_snapshots WHERE "Id" IN (SELECT "Id" FROM dataset_snapshots WHERE "Status" IN ('Staged', 'Validated') AND "FetchedAtUtc" < {cutoffs.StagedBeforeUtc} LIMIT {BatchSize})""",
 				cancellationToken)).ConfigureAwait(false);
 		var runs = await InBatchesAsync(
-			() => dbContext.Database.ExecuteSqlAsync(
+			() => dbContext.Database.ExecuteSqlAsync( // not-user-text: SQL statement, never shown
 				$"""DELETE FROM refresh_runs WHERE "Id" IN (SELECT "Id" FROM refresh_runs WHERE "StartedAtUtc" < {cutoffs.RunsStartedBeforeUtc} AND "Status" <> 'Running' LIMIT {BatchSize})""",
 				cancellationToken)).ConfigureAwait(false);
 		return new CleanupCounts(superseded, rejected, staged, runs);

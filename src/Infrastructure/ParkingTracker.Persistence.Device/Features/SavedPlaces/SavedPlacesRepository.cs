@@ -100,7 +100,7 @@ public sealed partial class SavedPlacesRepository : ISavedPlacesRepository
 		List<SavedPlaceRow> rows;
 		try
 		{
-			rows = await database.Connection.QueryAsync<SavedPlaceRow>("SELECT * FROM saved_places ORDER BY position").ConfigureAwait(false);
+			rows = await database.Connection.QueryAsync<SavedPlaceRow>("SELECT * FROM saved_places ORDER BY position").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 		}
 		catch (SQLiteException exception)
 		{
@@ -127,7 +127,7 @@ public sealed partial class SavedPlacesRepository : ISavedPlacesRepository
 
 		return ListIdOf(rows) is { } listId
 			? PlaceList.Restore(new SavedPlacesId(listId), stored)
-			: Result.Failure<PlaceList>(DeviceDatabaseErrors.RowInvalid(Table, "the places do not belong to one list"));
+			: Result.Failure<PlaceList>(DeviceDatabaseErrors.RowInvalid(Table, "the places do not belong to one list")); // not-user-text: failure detail of a stored row, logged and never shown
 	}
 
 	/// <inheritdoc />
@@ -143,7 +143,7 @@ public sealed partial class SavedPlacesRepository : ISavedPlacesRepository
 
 		target.Stage(connection =>
 		{
-			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM saved_places") == 0)
+			if (connection.ExecuteScalar<int>("SELECT COUNT(*) FROM saved_places") == 0) // not-user-text: SQL statement, never shown
 			{
 				_ = connection.InsertAll(rows.Value, runInTransaction: false);
 			}
@@ -164,14 +164,14 @@ public sealed partial class SavedPlacesRepository : ISavedPlacesRepository
 
 		target.Stage(connection =>
 		{
-			_ = connection.Execute("DELETE FROM saved_places");
+			_ = connection.Execute("DELETE FROM saved_places"); // not-user-text: SQL statement, never shown
 			_ = connection.InsertAll(rows.Value, runInTransaction: false);
 		});
 		return Result.Success();
 	}
 
 	/// <inheritdoc />
-	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM saved_places"));
+	public void Remove(IDeviceChangeScope scope) => DeviceChangeScope.From(scope).Stage(connection => connection.Execute("DELETE FROM saved_places")); // not-user-text: SQL statement, never shown
 	#endregion
 
 	#region Private Helpers
@@ -218,7 +218,7 @@ public sealed partial class SavedPlacesRepository : ISavedPlacesRepository
 	{
 		if (!Guid.TryParse(row.Id, out var id) || id == Guid.Empty)
 		{
-			return Result.Failure<StoredPlace>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier of the place cannot be read"));
+			return Result.Failure<StoredPlace>(DeviceDatabaseErrors.RowInvalid(Table, "the identifier of the place cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 		}
 
 		var plain = await cipher.DecryptAsync(row.Coordinates, new FieldBinding(Table, CoordinatesColumn, row.Id), cancellationToken).ConfigureAwait(false);
@@ -230,7 +230,7 @@ public sealed partial class SavedPlacesRepository : ISavedPlacesRepository
 
 		return StoredText.TryParsePoint(plain.Value, out var point)
 			? new StoredPlace(new SavedPlaceId(id), (PlaceKind)row.Kind, row.Label, point, row.AddressText)
-			: Result.Failure<StoredPlace>(DeviceDatabaseErrors.RowInvalid(Table, "the coordinates cannot be read"));
+			: Result.Failure<StoredPlace>(DeviceDatabaseErrors.RowInvalid(Table, "the coordinates cannot be read")); // not-user-text: failure detail of a stored row, logged and never shown
 	}
 
 	/// <summary>

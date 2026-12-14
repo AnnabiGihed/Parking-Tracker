@@ -4,6 +4,8 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -122,5 +124,35 @@ public interface ISnapshotRowStager
 	/// <returns>The number of rows written and their hash.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
 	Task<StagedRows> StageAreaOutlinesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<AreaOutline> rows, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Writes the municipalities of a snapshot.
+	/// </summary>
+	/// <param name="snapshotId">The snapshot the rows belong to.</param>
+	/// <param name="rows">The rows, in the order to keep.</param>
+	/// <param name="cancellationToken">Cancels the copy.</param>
+	/// <returns>The number of rows written and their hash.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
+	Task<StagedRows> StageMunicipalitiesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<Municipality> rows, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Writes the sectors of the City of Brussels of a snapshot, each with its streets, its document fingerprints and its tolerance agreements.
+	/// </summary>
+	/// <param name="snapshotId">The snapshot the rows belong to.</param>
+	/// <param name="rows">The rows, in the order to keep.</param>
+	/// <param name="cancellationToken">Cancels the copy.</param>
+	/// <returns>The number of rows written and their hash.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
+	Task<StagedRows> StageCitySectorsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<SectorDefinition> rows, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Writes the sectors that carry tolerance agreements of a snapshot.
+	/// </summary>
+	/// <param name="snapshotId">The snapshot the rows belong to.</param>
+	/// <param name="rows">The rows, in the order to keep.</param>
+	/// <param name="cancellationToken">Cancels the copy.</param>
+	/// <returns>The number of rows written and their hash.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
+	Task<StagedRows> StageToleranceSectorsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<SectorDefinition> rows, CancellationToken cancellationToken = default);
 	#endregion
 }

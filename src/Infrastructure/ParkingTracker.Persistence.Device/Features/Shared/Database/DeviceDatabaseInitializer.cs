@@ -168,8 +168,8 @@ public sealed partial class DeviceDatabaseInitializer : IDeviceDatabaseInitializ
 		try
 		{
 			var connection = database.Connection;
-			_ = await connection.ExecuteAsync("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL PRIMARY KEY, applied_at INTEGER NOT NULL)").ConfigureAwait(false);
-			var current = await connection.ExecuteScalarAsync<int>("SELECT COALESCE(MAX(version), 0) FROM schema_version").ConfigureAwait(false);
+			_ = await connection.ExecuteAsync("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL PRIMARY KEY, applied_at INTEGER NOT NULL)").ConfigureAwait(false); // not-user-text: SQL statement, never shown
+			var current = await connection.ExecuteScalarAsync<int>("SELECT COALESCE(MAX(version), 0) FROM schema_version").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 			var known = steps.Count == 0 ? 0 : steps[^1].Version;
 			if (current > known)
 			{
@@ -214,7 +214,7 @@ public sealed partial class DeviceDatabaseInitializer : IDeviceDatabaseInitializ
 					_ = transaction.Execute(statement);
 				}
 
-				_ = transaction.Execute("INSERT INTO schema_version (version, applied_at) VALUES (?, ?)", step.Version, appliedAt);
+				_ = transaction.Execute("INSERT INTO schema_version (version, applied_at) VALUES (?, ?)", step.Version, appliedAt); // not-user-text: SQL statement, never shown
 			}).ConfigureAwait(false);
 		}
 		catch (SQLiteException exception)

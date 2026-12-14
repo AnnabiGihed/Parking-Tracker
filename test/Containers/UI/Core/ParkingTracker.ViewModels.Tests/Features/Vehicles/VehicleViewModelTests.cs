@@ -318,7 +318,7 @@ public sealed class VehicleViewModelTests
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Save_YearOutOfRange_ShouldShowTheMessageOfTheDomain()
+	public async Task Save_YearOutOfRange_ShouldShowTheTextOfTheCode()
 	{
 		var (vehicle, store, _) = Arrange();
 		store.SaveAsync(Arg.Any<VehicleDetails>(), Arg.Any<CancellationToken>()).Returns(Result.Failure(VehicleErrors.YearOutOfRange(2027)));
@@ -328,7 +328,7 @@ public sealed class VehicleViewModelTests
 
 		await vehicle.SaveAsync();
 
-		vehicle.FormError.Should().Be(VehicleErrors.YearOutOfRange(2027).Message);
+		vehicle.FormError.Should().Be("The model year is 1950 or later, and not in the future.");
 	}
 
 	/// <summary>

@@ -71,7 +71,7 @@ public sealed class DecisionContextFactory : IDecisionContextFactory
 	/// <inheritdoc />
 	public async Task<Result<DecisionContext>> CreateAsync(DateTimeOffset now, CancellationToken cancellationToken)
 	{
-		var data = referenceData.GetReferenceData();
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
 		if (data.IsFailure)
 		{
 			return Result.Failure<DecisionContext>(data.Error);

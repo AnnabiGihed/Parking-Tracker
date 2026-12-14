@@ -38,6 +38,13 @@ public sealed class FreshnessPolicy
 	public static readonly TimeSpan MapLayerMaximumAge = TimeSpan.FromDays(7);
 
 	/// <summary>
+	/// The maximum age of the reference data (municipalities, City sectors, tolerance sectors): they change a few times a year and
+	/// are published from seed files or after a review, so no age makes them stale in practice (ADR-0043). The answer carries
+	/// its <c>asOf</c> instead.
+	/// </summary>
+	public static readonly TimeSpan ReferenceDataMaximumAge = TimeSpan.FromDays(3650);
+
+	/// <summary>
 	/// The policy of the architecture: 36 hours for the daily layers, 3 hours for roadworks, 7 hours for the City documents and 7
 	/// days for car parks, chargers and the municipality outlines.
 	/// </summary>
@@ -53,6 +60,9 @@ public sealed class FreshnessPolicy
 		[SourceKind.Chargers] = MapLayerMaximumAge,
 		[SourceKind.CityDocuments] = CityDocumentsMaximumAge,
 		[SourceKind.AreaOutlines] = MapLayerMaximumAge,
+		[SourceKind.Municipalities] = ReferenceDataMaximumAge,
+		[SourceKind.CitySectors] = ReferenceDataMaximumAge,
+		[SourceKind.ToleranceSectors] = ReferenceDataMaximumAge,
 	});
 	#endregion
 

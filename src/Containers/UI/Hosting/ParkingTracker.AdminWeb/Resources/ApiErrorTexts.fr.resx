@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SignedOut" xml:space="preserve">
+    <value>Votre session est terminée. Reconnectez-vous.</value>
+    <comment>The failure of a call without a session.</comment>
+  </data>
+  <data name="Refused" xml:space="preserve">
+    <value>L'API a refusé ce compte.</value>
+    <comment>The failure of a call the API refused.</comment>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>L'API ne connaît pas cet élément.</value>
+    <comment>The failure of an unknown item.</comment>
+  </data>
+  <data name="Conflict" xml:space="preserve">
+    <value>Les données ont changé ou sont dans un autre état ; rechargez et réessayez.</value>
+    <comment>The failure of a request that conflicts with the data.</comment>
+  </data>
+  <data name="TooManyRequests" xml:space="preserve">
+    <value>Trop de requêtes ; patientez un instant et réessayez.</value>
+    <comment>The failure of a request beyond the rate limit.</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>L'API ne répond pas ; réessayez plus tard.</value>
+    <comment>The failure when the API does not answer.</comment>
+  </data>
+  <data name="InvalidRequest" xml:space="preserve">
+    <value>L'API a refusé la demande comme invalide.</value>
+    <comment>The sentence when the API says a request is invalid without saying why.</comment>
+  </data>
+</root>

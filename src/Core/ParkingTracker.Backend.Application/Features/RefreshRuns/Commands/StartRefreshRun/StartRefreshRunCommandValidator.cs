@@ -1,5 +1,6 @@
 using FluentValidation;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.RefreshRuns.Commands.StartRefreshRun;
 
@@ -23,11 +24,11 @@ public sealed class StartRefreshRunCommandValidator : AbstractValidator<StartRef
 		_ = RuleFor(command => command.Trigger)
 			.Equal(RunTrigger.Retry)
 			.When(command => command.RetryOfRunId is not null)
-			.WithMessage("A retry starts with the retry trigger.");
+			.WithMessage(_ => ValidationTexts.RetryTriggerRequired);
 		_ = RuleFor(command => command.Trigger)
 			.NotEqual(RunTrigger.Retry)
 			.When(command => command.RetryOfRunId is null)
-			.WithMessage("The retry trigger needs the run to retry.");
+			.WithMessage(_ => ValidationTexts.RetryRunRequired);
 	}
 	#endregion
 }

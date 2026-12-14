@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Language</value>
+    <comment>The title of the language row of the Account tab and of its small sheet.</comment>
+  </data>
+  <data name="NameEnglish" xml:space="preserve">
+    <value>English</value>
+    <comment>The name of English, always written in English so that a reader of any language finds it.</comment>
+  </data>
+  <data name="NameFrench" xml:space="preserve">
+    <value>Français</value>
+    <comment>The name of French, always written in French so that a reader of any language finds it.</comment>
+  </data>
+  <data name="NameDutch" xml:space="preserve">
+    <value>Nederlands</value>
+    <comment>The name of Dutch, always written in Dutch so that a reader of any language finds it.</comment>
+  </data>
+  <data name="OfflineReason" xml:space="preserve">
+    <value>You need a connection to change the language.</value>
+    <comment>The reason the choices are disabled while the phone has no connection: the language is saved with the account first.</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>The language could not be saved. Try again.</value>
+    <comment>The message when the server did not save the new language; the language stays as it was.</comment>
+  </data>
+</root>

@@ -1,9 +1,10 @@
 @namespace ParkingTracker.Shared.Features.Places.Components
+@using ParkingTracker.ViewModels.Resources
 @if (Verdict is { } verdict)
 {
     @if (verdict.IsLoading)
     {
-        <span class="chip verdict-chip tone-unknown" role="status" aria-label="Checking"><span class="spinner spinner-sm"></span></span>
+        <span class="chip verdict-chip tone-unknown" role="status" aria-label="@PlacesTexts.CheckingChip"><span class="spinner spinner-sm"></span></span>
     }
     else if (verdict.IsAction)
     {

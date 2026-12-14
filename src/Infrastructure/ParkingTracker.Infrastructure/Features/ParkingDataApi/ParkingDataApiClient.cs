@@ -52,7 +52,7 @@ internal sealed class ParkingDataApiClient : IParkingBrusselsClient, IAddressPoi
 	/// <summary>
 	/// The name of the roadworks and events in messages.
 	/// </summary>
-	public const string WorksWhat = "roadworks and traffic events";
+	public const string WorksWhat = "roadworks and traffic events"; // not-user-text: failure message for the log, the app shows its own text for the error code
 
 	/// <summary>
 	/// The problem type of data that is not fresh.

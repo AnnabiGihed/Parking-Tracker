@@ -1,11 +1,16 @@
+using System.Globalization;
+using System.Text;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Car;
 
@@ -13,9 +18,10 @@ namespace ParkingTracker.ViewModels.Features.Car;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The Car tab and its badge: saves where the user parked from the position or the pin that is on screen, shows it on the
-///              map, opens Google Maps with walking directions back to it, and forgets it. It also holds the parking alerts switch (which
-///              starts and stops the background service) and the parking timer (presets, start, stop, +30 minutes), with the texts of the
-///              ring and of the badge of the tab, which turn warn 15 minutes before the end. The texts refresh every 30 seconds. The sheet
+///              map, opens Google Maps with walking directions back to it, and forgets it (with an "Undo" for 8 seconds). It also holds the
+///              parking alerts switch (which starts and stops the background service) and the parking timer (presets, a stepper of 15
+///              minutes, start, stop, +30 minutes while a timer runs), with the texts of the ring, the reminder line, the timer sheet and
+///              the badge of the tab, which turn warn 15 minutes before the end. The texts refresh every 30 seconds. The sheet
 ///              that sets the timer is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so this class never references Radzen.
 /// </summary>
 public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
@@ -32,14 +38,19 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public const int ExtensionMinutes = 30;
 
 	/// <summary>
-	/// What the Car tab says while no car is saved.
+	/// The step of the length stepper of the timer sheet, in minutes.
 	/// </summary>
-	public const string EmptyText = "The app saves your car when you park. You can also save it yourself.";
+	public const int StepMinutes = 15;
 
 	/// <summary>
-	/// What the Car tab shows under the title while the car has no address in words.
+	/// The shortest length the stepper allows, in minutes.
 	/// </summary>
-	public const string PositionText = "Saved position";
+	public const int MinMinutes = 15;
+
+	/// <summary>
+	/// The longest length the stepper allows, in minutes (24 hours).
+	/// </summary>
+	public const int MaxMinutes = 1440;
 	#endregion
 
 	#region Static Instances
@@ -47,6 +58,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// The preset lengths of the timer in minutes: 30 minutes, 1, 2 and 3 hours.
 	/// </summary>
 	public static readonly IReadOnlyList<int> Presets = [30, 60, 120, 180];
+
+	/// <summary>
+	/// How long the "Undo" of a cleared car stays on screen.
+	/// </summary>
+	public static readonly TimeSpan UndoDuration = TimeSpan.FromSeconds(8);
 
 	/// <summary>
 	/// How often the time left is written again.
@@ -109,6 +125,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// Writes the time left again every 30 seconds.
 	/// </summary>
 	private readonly ITimer refreshTimer;
+
+	/// <summary>
+	/// Writes the pending change of the parked car when the network returns.
+	/// </summary>
+	private readonly IPendingWriteFlusher flusher;
 	#endregion
 
 	#region Constructors
@@ -124,8 +145,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="notifier">Asks for the permission to show notifications.</param>
 	/// <param name="alertCoordinator">Starts and stops the background service that follows the alerts switch.</param>
 	/// <param name="activity">Asks for the permission to read the physical activity.</param>
+	/// <param name="flusher">Writes the pending change of the parked car when the network returns.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -136,6 +158,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(notifier);
 		ArgumentNullException.ThrowIfNull(alertCoordinator);
 		ArgumentNullException.ThrowIfNull(activity);
+		ArgumentNullException.ThrowIfNull(flusher);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -145,6 +168,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.notifier = notifier;
 		this.alertCoordinator = alertCoordinator;
 		this.activity = activity;
+		this.flusher = flusher;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
@@ -176,9 +200,78 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public string TimeLeftText => Timer is null ? string.Empty : TimerText.Compact(Timer.Remaining(clock.GetLocalNow()));
 
 	/// <summary>
-	/// Gets the line under the ring: until when the paid time runs, or that it is over; <see langword="null"/> when no timer runs.
+	/// Gets the line beside the ring: when the paid time ends, or that it is over; <see langword="null"/> when no timer runs.
 	/// </summary>
-	public string? UntilText => Timer is null ? null : TimerText.Until(Timer, clock.GetLocalNow());
+	public string? EndsText => Timer is null ? null : TimerText.EndsAt(Timer, clock.GetLocalNow(), clock.LocalTimeZone);
+
+	/// <summary>
+	/// Gets the reminder line beside the ring: when the reminder comes, or that less than 15 minutes are left or that the time is over;
+	/// empty when no timer runs.
+	/// </summary>
+	public string ReminderText
+	{
+		get
+		{
+			if (Timer is null)
+			{
+				return string.Empty;
+			}
+
+			return Tone switch
+			{
+				TimerTone.Over => CarTabTexts.ReminderOver,
+				TimerTone.Warn => ResourceText.Format(CarTabTexts.ReminderWarn, (int)WarnBelow.TotalMinutes),
+				_ => ResourceText.Format(CarTabTexts.ReminderCalm, ClockText.ShortTime(ToLocal(Timer.End - ParkingTimer.WarningBefore))),
+			};
+		}
+	}
+
+	/// <summary>
+	/// Gets what the Car tab shows under the title while the car has no address in words.
+	/// </summary>
+	public static string PositionText => CarTabTexts.SavedPosition;
+
+	/// <summary>
+	/// Gets the line of the timer card while no timer runs, with the minutes before the end at which the reminder comes.
+	/// </summary>
+	public static string TimerNoneText => ResourceText.Format(CarTabTexts.TimerNoneLine, (int)ParkingTimer.WarningBefore.TotalMinutes);
+
+	/// <summary>
+	/// Gets a value indicating whether "+30 min" is offered: only while a timer exists, so that it never starts a timer by surprise.
+	/// </summary>
+	public bool CanAddTime => Timer is not null;
+
+	/// <summary>
+	/// Gets the title of the timer sheet: "Change the timer" while a timer runs, "Parking timer" otherwise.
+	/// </summary>
+	public string SheetTitle => Timer is null ? CarTabTexts.SheetTitleNew : CarTabTexts.SheetTitleChange;
+
+	/// <summary>
+	/// Gets the text of the primary button of the timer sheet: "Update timer" while a timer runs, "Start timer" otherwise.
+	/// </summary>
+	public string StartLabel => Timer is null ? CarTabTexts.StartTimer : CarTabTexts.UpdateTimer;
+
+	/// <summary>
+	/// Gets the line of the timer sheet with the end and the reminder of a timer that would start now with the length of the form.
+	/// </summary>
+	public string SheetEndsText
+	{
+		get
+		{
+			var end = clock.GetLocalNow().AddMinutes(Minutes);
+			return ResourceText.Format(CarTabTexts.SheetEnds, ClockText.ShortTime(end), ClockText.ShortTime(end - ParkingTimer.WarningBefore));
+		}
+	}
+
+	/// <summary>
+	/// Gets a value indicating whether the length of the form can still be made shorter by one step.
+	/// </summary>
+	public bool CanShorten => Minutes > MinMinutes;
+
+	/// <summary>
+	/// Gets a value indicating whether the length of the form can still be made longer by one step.
+	/// </summary>
+	public bool CanLengthen => Minutes < MaxMinutes;
 
 	/// <summary>
 	/// Gets how urgent the timer is: calm, warn below 15 minutes, over once the end passed.
@@ -239,10 +332,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		{
 			if (Timer is null)
 			{
-				return "car saved";
+				return CarTabTexts.BadgeCarSaved;
 			}
 
-			return Tone == TimerTone.Over ? "over" : "left";
+			return Tone == TimerTone.Over ? CarTabTexts.BadgeOver : CarTabTexts.TimerLeftWord;
 		}
 	}
 
@@ -256,10 +349,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			if (Timer is { } timer)
 			{
 				var left = timer.Remaining(clock.GetLocalNow());
-				return left <= TimeSpan.Zero ? "Car, time is over" : $"Car, {TimerText.Spoken(left)} left";
+				return left <= TimeSpan.Zero ? CarTabTexts.TabCarOver : ResourceText.Format(CarTabTexts.TabCarLeft, TimerText.Spoken(left));
 			}
 
-			return Car is null ? "Car" : "Car, saved";
+			return Car is null ? CarTabTexts.TabCar : CarTabTexts.TabCarSaved;
 		}
 	}
 
@@ -287,7 +380,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets when the car was parked, in words; empty when no car is saved.
 	/// </summary>
-	public string ParkedText => Car is null ? string.Empty : $"Parked {ClockText.DateTime(Car.Time)}";
+	public string ParkedText => Car is null ? string.Empty : ResourceText.Format(CarTabTexts.ParkedLine, ClockText.DateTime(ToLocal(Car.Time)));
 
 	/// <summary>
 	/// Gets what the app said when the car was parked; empty when unknown.
@@ -297,7 +390,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets the text of the popup of the car marker on the map, with the HTML escaped; empty when no car is saved.
 	/// </summary>
-	public string PopupHtml => Car is null ? string.Empty : $"<b>My car</b><br>Parked {System.Net.WebUtility.HtmlEncode(ClockText.DateTime(Car.Time))}";
+	public string PopupHtml => Car is null ? string.Empty : $"<b>{System.Net.WebUtility.HtmlEncode(CarTabTexts.PopupTitle)}</b><br>{System.Net.WebUtility.HtmlEncode(ResourceText.Format(CarTabTexts.PopupParked, ClockText.DateTime(ToLocal(Car.Time))))}";
 	#endregion
 
 	#region Events
@@ -315,10 +408,28 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task that completes when the values were read.</returns>
 	public async Task LoadAsync()
 	{
-		Car = await settings.GetCarOrNoneAsync().ConfigureAwait(false);
-		Timer = await settings.GetTimerOrNoneAsync().ConfigureAwait(false);
-		AlertsEnabled = await settings.GetAlertsEnabledAsync().ConfigureAwait(false);
-		NotifyChanged();
+		await ReadAsync().ConfigureAwait(false);
+		if (Car is { Status.Length: 0 } restored)
+		{
+			// A parked car restored from the server has no headline: the server keeps decision codes only (ADR-0043), so the place is checked again.
+			await RedecideAsync(restored, notify: false).ConfigureAwait(false);
+		}
+	}
+
+	/// <summary>
+	/// Handles the return of the network: writes the pending change of the parked car, reads the car again and checks its place again,
+	/// so that the headline is rebuilt and a changed answer updates the notification (ADR-0043 section 5).
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the pending write was tried and the place was checked again.</returns>
+	public async Task HandleNetworkReturnedAsync(CancellationToken cancellationToken = default)
+	{
+		_ = await flusher.FlushAsync(cancellationToken).ConfigureAwait(false);
+		await ReadAsync().ConfigureAwait(false);
+		if (Car is { } car)
+		{
+			await RedecideAsync(car, notify: true).ConfigureAwait(false);
+		}
 	}
 
 	/// <summary>
@@ -353,7 +464,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	{
 		if (spot.CurrentPosition is not { } at)
 		{
-			toast.Show("No position yet: turn on my location or tap the map");
+			toast.Show(CarTabTexts.ToastNoPosition);
 			return false;
 		}
 
@@ -361,7 +472,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		await settings.SaveCarAsync(car).ConfigureAwait(false);
 		Car = car;
 		NotifyChanged();
-		toast.Show("Car position saved");
+		toast.Show(CarTabTexts.ToastCarSaved);
 		return true;
 	}
 
@@ -389,14 +500,25 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
-	/// Forgets the saved car and stops the timer, as leaving the spot ends the parking time.
+	/// Stops the timer, then forgets the saved car, as leaving the spot ends the parking time, and offers "Undo" for
+	/// <see cref="UndoDuration"/> because the button sits where a thumb can hit it by mistake.
 	/// </summary>
 	/// <returns>A task that completes when the car was forgotten.</returns>
 	public async Task ForgetAsync()
 	{
+		var forgotten = Car;
+		var stopped = Timer;
+		await StopTimerAsync().ConfigureAwait(false);
 		await settings.ClearCarAsync().ConfigureAwait(false);
 		Car = null;
-		await StopTimerAsync().ConfigureAwait(false);
+		NotifyChanged();
+		if (forgotten is null)
+		{
+			return;
+		}
+
+		var message = stopped is null ? CarTabTexts.CarCleared : CarTabTexts.CarClearedTimerStopped;
+		toast.Show(message, UndoDuration, new ToastAction(CarTabTexts.Undo, () => UndoForgetAsync(forgotten, stopped)));
 	}
 
 	/// <summary>
@@ -421,16 +543,16 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		var running = await alertCoordinator.ApplyAsync().ConfigureAwait(false);
 		if (enabled && !running)
 		{
-			toast.Show("Allow location \u201Call the time\u201D so alerts also work in the background");
+			toast.Show(CarTabTexts.ToastAllowAlways);
 		}
 		else if (activityRefused)
 		{
-			toast.Show("Allow \u201CPhysical activity\u201D in the app settings so alerts use less battery");
+			toast.Show(CarTabTexts.ToastAllowActivity);
 		}
 	}
 
 	/// <summary>
-	/// Sets the length that the timer form holds, for example from a preset button or the minutes field.
+	/// Sets the length that the timer form holds, for example from a preset button.
 	/// </summary>
 	/// <param name="minutes">The length in minutes; it is limited only when the timer starts.</param>
 	public void SetMinutes(int minutes)
@@ -440,19 +562,35 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
+	/// Makes the length of the form one step (<see cref="StepMinutes"/>) shorter, not below <see cref="MinMinutes"/>.
+	/// </summary>
+	public void Shorten() => SetMinutes(Math.Clamp(Minutes - StepMinutes, MinMinutes, MaxMinutes));
+
+	/// <summary>
+	/// Makes the length of the form one step (<see cref="StepMinutes"/>) longer, not above <see cref="MaxMinutes"/>.
+	/// </summary>
+	public void Lengthen() => SetMinutes(Math.Clamp(Minutes + StepMinutes, MinMinutes, MaxMinutes));
+
+	/// <summary>
 	/// Starts a timer of the length the form holds, from now.
 	/// </summary>
 	/// <returns>A task with <see langword="true"/> when the timer started.</returns>
 	public Task<bool> StartTimerAsync() => ApplyTimerAsync(ParkingTimer.StartingAt(Minutes, clock.GetLocalNow()));
 
 	/// <summary>
-	/// Adds <see cref="ExtensionMinutes"/> to the end of the running timer; with no timer, or one that is over, it starts a new timer of that length.
+	/// Adds <see cref="ExtensionMinutes"/> to the end of the running timer; a timer that is over starts again for that length from now.
+	/// Without a timer nothing happens: the button is not offered then, and a timer must never start by surprise.
 	/// </summary>
 	/// <returns>A task with <see langword="true"/> when the timer was set.</returns>
 	public Task<bool> AddTimeAsync()
 	{
+		if (Timer is not { } running)
+		{
+			return Task.FromResult(false);
+		}
+
 		var now = clock.GetLocalNow();
-		var timer = Timer is { } running && running.Remaining(now) > TimeSpan.Zero
+		var timer = running.Remaining(now) > TimeSpan.Zero
 			? new ParkingTimer(running.End.AddMinutes(ExtensionMinutes), running.Minutes + ExtensionMinutes)
 			: ParkingTimer.StartingAt(ExtensionMinutes, now);
 		return ApplyTimerAsync(timer);
@@ -469,19 +607,15 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(timer);
 		if (!await notifier.RequestPermissionAsync().ConfigureAwait(false))
 		{
-			toast.Show("Allow notifications for the reminder.");
+			toast.Show(CarTabTexts.ToastAllowNotifications);
 			return false;
 		}
 
-		await alarms.CancelAsync().ConfigureAwait(false);
-		var precision = await alarms.ScheduleAsync(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty)).ConfigureAwait(false);
-		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
-		Timer = timer;
-		NotifyChanged();
-		var message = $"Timer set: {TimerText.Length(timer.Minutes)}";
+		var precision = await RunTimerAsync(timer).ConfigureAwait(false);
+		var message = ResourceText.Format(CarTabTexts.TimerSetToast, TimerText.Length(timer.Minutes));
 		if (precision == AlarmPrecision.Inexact)
 		{
-			toast.Show(message + ". Allow exact alarms so the reminders come on time.");
+			toast.Show($"{message}. {CarTabTexts.AllowExactAlarms}");
 			await alarms.OpenExactAlarmSettingsAsync().ConfigureAwait(false);
 			return true;
 		}
@@ -499,6 +633,109 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		await settings.ClearTimerAsync().ConfigureAwait(false);
 		await alarms.CancelAsync().ConfigureAwait(false);
 		Timer = null;
+		NotifyChanged();
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Reads the saved car, timer and alerts switch.
+	/// </summary>
+	/// <returns>A task that completes when the values were read.</returns>
+	private async Task ReadAsync()
+	{
+		Car = await settings.GetCarOrNoneAsync().ConfigureAwait(false);
+		Timer = await settings.GetTimerOrNoneAsync().ConfigureAwait(false);
+		AlertsEnabled = await settings.GetAlertsEnabledAsync().ConfigureAwait(false);
+		NotifyChanged();
+	}
+
+	/// <summary>
+	/// Checks the place of the parked car again and keeps the new headline in memory (it is not written to the server). A headline that
+	/// differs from an earlier one is announced as a notification when <paramref name="notify"/> is set.
+	/// </summary>
+	/// <param name="car">The parked car.</param>
+	/// <param name="notify">Whether a changed headline is announced.</param>
+	/// <returns>A task that completes when the check ended.</returns>
+	private async Task RedecideAsync(ParkedCar car, bool notify)
+	{
+		if (spot.IsTracking)
+		{
+			return;
+		}
+
+		await spot.CheckParkedPlaceAsync(car.Point, null).ConfigureAwait(false);
+		var headline = spot.LastHeadline;
+		if (string.IsNullOrEmpty(headline) || string.Equals(headline, car.Status, StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		Car = car with { Status = headline };
+		NotifyChanged();
+		if (notify && car.Status.Length > 0)
+		{
+			await notifier.NotifyAsync(CarTabTexts.StatusUpdatedTitle, headline).ConfigureAwait(false);
+		}
+	}
+
+	/// <summary>
+	/// Converts a moment to the phone's time zone. The store gives back the saved car and timer in UTC, and the driver
+	/// reads the times against the phone's clock.
+	/// </summary>
+	/// <param name="moment">The moment, in any offset.</param>
+	/// <returns>The same moment in the phone's local time.</returns>
+	private DateTimeOffset ToLocal(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, clock.LocalTimeZone);
+
+	/// <summary>
+	/// Replaces the scheduled reminders with those of the timer, saves it and makes it the running timer.
+	/// </summary>
+	/// <param name="timer">The timer to run.</param>
+	/// <returns>A task with how exact the alarms are.</returns>
+	private async Task<AlarmPrecision> RunTimerAsync(ParkingTimer timer)
+	{
+		await alarms.CancelAsync().ConfigureAwait(false);
+		var precision = await alarms.ScheduleAsync(TimerTextFormatter.Alarms(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty), CultureInfo.CurrentUICulture)).ConfigureAwait(false);
+		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
+		Timer = timer;
+		NotifyChanged();
+		return precision;
+	}
+
+	/// <summary>
+	/// Takes back "I left, clear my car": saves the car again and, when the timer has not ended yet, schedules its reminders again
+	/// without a message and without asking for permissions, which the first start already got. A car that was saved in the
+	/// meantime wins, so nothing is restored then. When the store or the scheduler refuses, the user is told and the screen keeps
+	/// what was really saved.
+	/// </summary>
+	/// <param name="car">The car that was cleared.</param>
+	/// <param name="stopped">The timer that was stopped with it, or <see langword="null"/> when none ran.</param>
+	/// <returns>A task that completes when the car and the timer are back.</returns>
+	private async Task UndoForgetAsync(ParkedCar car, ParkingTimer? stopped)
+	{
+		try
+		{
+			// The background watcher saves cars straight into the store without telling this view model, so the store is asked again.
+			if (Car is not null || await settings.GetCarOrNoneAsync().ConfigureAwait(false) is not null)
+			{
+				return;
+			}
+
+			await settings.SaveCarAsync(car).ConfigureAwait(false);
+			Car = car;
+			if (stopped is not null && stopped.Remaining(clock.GetLocalNow()) > TimeSpan.Zero)
+			{
+				await RunTimerAsync(stopped).ConfigureAwait(false);
+				return;
+			}
+		}
+		catch (InvalidOperationException)
+		{
+			// The store and the scheduler document InvalidOperationException for a refused write or a missing alarm service;
+			// a cancellation is no InvalidOperationException and keeps travelling to the caller.
+			toast.Show(CarTabTexts.UndoFailed);
+		}
+
 		NotifyChanged();
 	}
 	#endregion

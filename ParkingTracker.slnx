@@ -64,5 +64,6 @@
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/ParkingTracker.Api.E2E.Tests/ParkingTracker.Api.E2E.Tests.csproj" />
+    <Project Path="test/ParkingTracker.Architecture.Tests/ParkingTracker.Architecture.Tests.csproj" />
   </Folder>
 </Solution>

@@ -43,18 +43,18 @@ public sealed class GoogleAuthenticationOptionsValidator : IValidateOptions<Goog
 		var failures = new List<string>();
 		if (!string.Equals(options.MetadataAddress, GoogleAuthenticationOptions.GoogleMetadataAddress, StringComparison.Ordinal))
 		{
-			failures.Add($"{GoogleAuthenticationOptions.SectionName}:MetadataAddress must be the metadata address of Google outside Development.");
+			failures.Add($"{GoogleAuthenticationOptions.SectionName}:MetadataAddress must be the metadata address of Google outside Development."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		var expectedIssuers = new[] { GoogleAuthenticationOptions.GoogleIssuer, GoogleAuthenticationOptions.GoogleIssuerWithScheme };
 		if (!options.ValidIssuers.Order(StringComparer.Ordinal).SequenceEqual(expectedIssuers.Order(StringComparer.Ordinal), StringComparer.Ordinal))
 		{
-			failures.Add($"{GoogleAuthenticationOptions.SectionName}:ValidIssuers must be the issuers of Google outside Development.");
+			failures.Add($"{GoogleAuthenticationOptions.SectionName}:ValidIssuers must be the issuers of Google outside Development."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		if (!options.Audiences.Any(audience => !string.IsNullOrWhiteSpace(audience)))
 		{
-			failures.Add($"{GoogleAuthenticationOptions.SectionName}:Audiences needs at least one client identifier outside Development.");
+			failures.Add($"{GoogleAuthenticationOptions.SectionName}:Audiences needs at least one client identifier outside Development."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		failures.AddRange(AdminAudienceFailures(options));
@@ -73,13 +73,13 @@ public sealed class GoogleAuthenticationOptionsValidator : IValidateOptions<Goog
 	{
 		if (options.AdminAudiences.Any(string.IsNullOrWhiteSpace))
 		{
-			yield return $"{GoogleAuthenticationOptions.SectionName}:AdminAudiences must not hold a blank client identifier.";
+			yield return $"{GoogleAuthenticationOptions.SectionName}:AdminAudiences must not hold a blank client identifier."; // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		var phone = options.Audiences.Where(audience => !string.IsNullOrWhiteSpace(audience)).ToHashSet(StringComparer.Ordinal);
 		if (options.AdminAudiences.Any(audience => !string.IsNullOrWhiteSpace(audience) && phone.Contains(audience)))
 		{
-			yield return $"{GoogleAuthenticationOptions.SectionName}:AdminAudiences must not repeat a client identifier of Audiences.";
+			yield return $"{GoogleAuthenticationOptions.SectionName}:AdminAudiences must not repeat a client identifier of Audiences."; // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 	}
 	#endregion

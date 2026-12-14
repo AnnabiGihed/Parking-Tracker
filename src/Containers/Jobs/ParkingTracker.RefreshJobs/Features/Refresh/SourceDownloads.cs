@@ -12,6 +12,7 @@ using ParkingTracker.Infrastructure.Upstream.Features.Areas;
 using ParkingTracker.Infrastructure.Upstream.Features.PaidHours;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Zones;
+using ParkingTracker.RefreshJobs.Features.CitySectors;
 using ParkingTracker.RefreshJobs.Features.Hosting;
 using ParkingTracker.RefreshJobs.Features.Upstream;
 using Pivot.Framework.Domain.Shared;
@@ -54,6 +55,16 @@ public sealed class SourceDownloads
 	private readonly SourceTimeouts timeouts;
 
 	/// <summary>
+	/// Lists the City documents from the published City sectors.
+	/// </summary>
+	private readonly CityDocumentSources cityDocuments;
+
+	/// <summary>
+	/// Reads the published City sectors, which the City sector builder rebuilds.
+	/// </summary>
+	private readonly PublishedCitySectors citySectors;
+
+	/// <summary>
 	/// The settings of the upstream reads.
 	/// </summary>
 	private readonly RefreshJobsOptions.UpstreamSettings settings;
@@ -65,15 +76,21 @@ public sealed class SourceDownloads
 	/// </summary>
 	/// <param name="reader">Reads one page.</param>
 	/// <param name="timeouts">The limits of time of the sources.</param>
+	/// <param name="cityDocuments">Lists the City documents from the published City sectors.</param>
+	/// <param name="citySectors">Reads the published City sectors, which the City sector builder rebuilds.</param>
 	/// <param name="options">The settings of the host.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public SourceDownloads(UpstreamPageReader reader, SourceTimeouts timeouts, IOptions<RefreshJobsOptions> options)
+	public SourceDownloads(UpstreamPageReader reader, SourceTimeouts timeouts, CityDocumentSources cityDocuments, PublishedCitySectors citySectors, IOptions<RefreshJobsOptions> options)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
 		ArgumentNullException.ThrowIfNull(timeouts);
+		ArgumentNullException.ThrowIfNull(cityDocuments);
+		ArgumentNullException.ThrowIfNull(citySectors);
 		ArgumentNullException.ThrowIfNull(options);
 		this.reader = reader;
 		this.timeouts = timeouts;
+		this.cityDocuments = cityDocuments;
+		this.citySectors = citySectors;
 		settings = options.Value.Upstream;
 	}
 	#endregion
@@ -84,21 +101,28 @@ public sealed class SourceDownloads
 	/// </summary>
 	/// <param name="areaCode">The code of the area.</param>
 	/// <param name="source">The source.</param>
+	/// <param name="cancellationToken">Cancels the read of the City document list.</param>
 	/// <returns>The new download.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException">The source is not downloaded for the area, or the area is not the region or one of the 19 municipalities.</exception>
-	public IDatasetDownload Create(string areaCode, SourceKind source)
+	/// <exception cref="InvalidOperationException">The source is the City documents and no City sectors are published.</exception>
+	public async Task<IDatasetDownload> CreateAsync(string areaCode, SourceKind source, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(areaCode);
 		if (source == SourceKind.CityDocuments)
 		{
-			return CityDocuments(areaCode);
+			return await CityDocumentsAsync(areaCode, cancellationToken).ConfigureAwait(false);
 		}
 
 		var area = AreaCode.Create(areaCode);
 		if (area.IsFailure)
 		{
 			throw new ArgumentOutOfRangeException(nameof(areaCode), areaCode, "The area code is not valid.");
+		}
+
+		if (source == SourceKind.CitySectors)
+		{
+			return await CitySectorsAsync(area.Value, cancellationToken).ConfigureAwait(false);
 		}
 
 		return area.Value.IsRegion ? CreateRegion(source) : CreateMunicipality(area.Value, source);
@@ -110,13 +134,38 @@ public sealed class SourceDownloads
 	/// Creates the download of the City documents, the documents of the City of Brussels only.
 	/// </summary>
 	/// <param name="areaCode">The code of the area.</param>
+	/// <param name="cancellationToken">Cancels the read of the document list.</param>
 	/// <returns>The new download.</returns>
 	/// <exception cref="ArgumentOutOfRangeException">The area is not the City of Brussels.</exception>
-	private CityDocumentsDownload CityDocuments(string areaCode)
+	/// <exception cref="InvalidOperationException">No City sectors are published.</exception>
+	private async Task<CityDocumentsDownload> CityDocumentsAsync(string areaCode, CancellationToken cancellationToken)
 	{
-		return string.Equals(areaCode, BruxellesCode, StringComparison.Ordinal)
-			? new CityDocumentsDownload(CityDocumentSources.Urls, reader, timeouts.Download)
-			: throw new ArgumentOutOfRangeException(nameof(areaCode), areaCode, "The City documents are only downloaded for the City of Brussels.");
+		if (!string.Equals(areaCode, BruxellesCode, StringComparison.Ordinal))
+		{
+			throw new ArgumentOutOfRangeException(nameof(areaCode), areaCode, "The City documents are only downloaded for the City of Brussels.");
+		}
+
+		var urls = await cityDocuments.ReadUrlsAsync(cancellationToken).ConfigureAwait(false);
+		return new CityDocumentsDownload(urls, reader, timeouts.Download);
+	}
+
+	/// <summary>
+	/// Creates the download of the City sectors, which only the region has.
+	/// </summary>
+	/// <param name="area">The area.</param>
+	/// <param name="cancellationToken">Cancels the read of the published sectors.</param>
+	/// <returns>The new download.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The area is not the region.</exception>
+	/// <exception cref="InvalidOperationException">No City sectors are published.</exception>
+	private async Task<CitySectorsDownload> CitySectorsAsync(AreaCode area, CancellationToken cancellationToken)
+	{
+		if (!area.IsRegion)
+		{
+			throw new ArgumentOutOfRangeException(nameof(area), area.Value, "The City sectors are only rebuilt for the region.");
+		}
+
+		var published = await citySectors.ReadAsync(cancellationToken).ConfigureAwait(false);
+		return new CitySectorsDownload(published, reader, timeouts.Download);
 	}
 
 	/// <summary>

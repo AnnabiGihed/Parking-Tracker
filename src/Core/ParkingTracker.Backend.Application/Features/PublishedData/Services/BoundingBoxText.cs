@@ -53,14 +53,14 @@ public static class BoundingBoxText
 		problem = null;
 		if (string.IsNullOrWhiteSpace(text))
 		{
-			problem = "The bounding box is required: minLon,minLat,maxLon,maxLat in EPSG:4326.";
+			problem = "The bounding box is required: minLon,minLat,maxLon,maxLat in EPSG:4326."; // not-user-text: diagnostic reason of the error, never sent; the answer text is in ErrorTexts
 			return false;
 		}
 
 		var parts = text.Split(',', StringSplitOptions.TrimEntries);
 		if (parts.Length != ValueCount || !TryReadNumbers(parts, out var numbers))
 		{
-			problem = "The bounding box must be four finite decimal numbers: minLon,minLat,maxLon,maxLat.";
+			problem = "The bounding box must be four finite decimal numbers: minLon,minLat,maxLon,maxLat."; // not-user-text: diagnostic reason of the error, never sent; the answer text is in ErrorTexts
 			return false;
 		}
 
@@ -129,17 +129,17 @@ public static class BoundingBoxText
 	{
 		if (box.West >= box.East || box.South >= box.North)
 		{
-			return "The bounding box must have its minimum below its maximum on both axes.";
+			return "The bounding box must have its minimum below its maximum on both axes."; // not-user-text: diagnostic reason of the error, never sent; the answer text is in ErrorTexts
 		}
 
 		var brussels = SavedPlaces.BrusselsBox;
 		if (box.West < brussels.West || box.East > brussels.East || box.South < brussels.South || box.North > brussels.North)
 		{
-			return "The bounding box must lie inside the Brussels region.";
+			return "The bounding box must lie inside the Brussels region."; // not-user-text: diagnostic reason of the error, never sent; the answer text is in ErrorTexts
 		}
 
 		return box.East - box.West > MaximumLongitudeSpan + SpanTolerance || box.North - box.South > MaximumLatitudeSpan + SpanTolerance
-			? string.Create(CultureInfo.InvariantCulture, $"The bounding box is too large: at most {MaximumLongitudeSpan} degrees of longitude and {MaximumLatitudeSpan} degrees of latitude.")
+			? string.Create(CultureInfo.InvariantCulture, $"The bounding box is too large: at most {MaximumLongitudeSpan} degrees of longitude and {MaximumLatitudeSpan} degrees of latitude.") // not-user-text: diagnostic reason of the error, never sent; the answer text is in ErrorTexts
 			: null;
 	}
 	#endregion

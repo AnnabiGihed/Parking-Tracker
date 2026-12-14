@@ -1,12 +1,12 @@
 @if (failure is not null)
 {
     <RadzenAlert class="alerts-banner" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="cloud_off" role="status">
-        The alerts could not be read: @failure
+        @ResourceText.Format(AlertsTexts.BannerReadFailed, failure)
     </RadzenAlert>
 }
 else if (count > 0)
 {
     <RadzenAlert class="alerts-banner" AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" Icon="warning" role="status">
-        <strong>@count open @(count == 1 ? "alert" : "alerts")</strong>: <a href="alerts">see the list</a>
+        <strong>@(count == 1 ? AlertsTexts.BannerOpenOne : ResourceText.Format(AlertsTexts.BannerOpenMany, count))</strong>: <a href="alerts">@AlertsTexts.BannerSeeList</a>
     </RadzenAlert>
 }

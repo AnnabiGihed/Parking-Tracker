@@ -303,7 +303,7 @@ public sealed partial class LegacyDataMigration
 	{
 		try
 		{
-			return await RecordFailureAsync($"the migration took longer than {RunTimeout.TotalSeconds} seconds").WaitAsync(CountTimeout, clock).ConfigureAwait(false);
+			return await RecordFailureAsync($"the migration took longer than {RunTimeout.TotalSeconds} seconds").WaitAsync(CountTimeout, clock).ConfigureAwait(false); // not-user-text: the reason is written to the log of the migration and never shown
 		}
 		catch (TimeoutException)
 		{
@@ -391,7 +391,7 @@ public sealed partial class LegacyDataMigration
 
 		if (!allSaved)
 		{
-			return await FailAsync("a value could not be saved").ConfigureAwait(false);
+			return await FailAsync("a value could not be saved").ConfigureAwait(false); // not-user-text: the reason is written to the log of the migration and never shown
 		}
 
 		var outcome = found.Count > 0 ? LegacyMigrationOutcome.Migrated : LegacyMigrationOutcome.NothingFound;
@@ -486,7 +486,7 @@ public sealed partial class LegacyDataMigration
 	/// <returns>A task with <see cref="LegacyMigrationOutcome.WillRetry"/> or <see cref="LegacyMigrationOutcome.GaveUp"/>.</returns>
 	private async Task<LegacyMigrationOutcome> FailAsync(string problem)
 	{
-		return IsRunOver("counting the attempt")
+		return IsRunOver("counting the attempt") // not-user-text: the reason is written to the log of the migration and never shown
 			? LegacyMigrationOutcome.WillRetry
 			: await RecordFailureAsync(problem).ConfigureAwait(false);
 	}
@@ -531,7 +531,7 @@ public sealed partial class LegacyDataMigration
 	/// <returns>A task that completes when the marker is saved or skipped.</returns>
 	private async Task WriteMarkerAsync(string outcome, string readerName, IReadOnlyList<string> found)
 	{
-		if (!IsRunOver("writing the marker"))
+		if (!IsRunOver("writing the marker")) // not-user-text: the reason is written to the log of the migration and never shown
 		{
 			await StoreMarkerAsync(outcome, readerName, found).ConfigureAwait(false);
 		}

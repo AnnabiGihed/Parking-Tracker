@@ -28,7 +28,7 @@ The app keeps one route (`/`) and one Leaflet map (ADR-0030). Over it sits a she
 | Here | `pin` | Verdict banner, map, primary action, nearest free spot |
 | Car | `car` | The parked car, the timer and parking alerts. The label shows the time left while a timer runs |
 | Places | `star` | Home, Work and favourites, each with its live verdict |
-| Account | `person` | Account, residents' card, vehicle, notifications, appearance, privacy, sign-out |
+| Account | `person` | Account, residents' card, vehicle, notifications, appearance, language, privacy, sign-out |
 
 The map stays mounted under every tab. Car, Places and Account cover it with an opaque view. When Here comes back, the
 map is resized (`invalidateSize`) and keeps its position and layers.
@@ -232,14 +232,34 @@ button and "Later" as a text button.
 
 ### 5.3 Car
 
-- **13. Car parked.** The address, when it was parked, and the zone chip. The timer as a ring with the time left, in
-  `--warn` under 15 minutes and `--pay` once over. There is no second map: "Show on map" returns to Here and shows the
-  car on the one kept map (ADR-0030). The zone chip shows what the app said when the car was parked. "Walk to my car"
-  (primary), "+30 min" and "I left" (secondary), "Show on map" (text). Parking alerts as a switch row (`#alertsToggle`).
-- **14. No car saved** (empty state). "Save where you park", one line on the automatic save, "My car is here"
-  (`#carHere`, primary), and the parking alerts row.
+- **13. Car parked.** Top to bottom:
+  - A small label "Your car", then the address as one button (`#carShow`) with the address as its title, when it was
+    parked as its second line, and "Map" with a chevron on the right. It returns to Here and shows the car on the one
+    kept map (ADR-0030); there is no second map and no separate "Show on map" button. The zone chip (`#carZone`) shows
+    what the app said when the car was parked.
+  - The timer card (`#timerCard`, a `--surface-2` card). Without a timer: a timer icon, "No parking timer", "Get a
+    reminder 10 minutes before your time runs out." and the secondary button "Set a timer" (`#timerSet`). With a
+    timer: a ring of about 120 px (`#timerRing`) with the time left and "left", in `--warn` under 15 minutes and
+    `--pay` once over; beside it "Ends at HH:mm" (once over: "Your parking time is over."), the line "Reminder at
+    HH:mm, and at the end." (under 15 minutes: "Less than 15 minutes left."; once over: "The time is over."), and the
+    secondary buttons "+30 min" (`#carAdd`) and "Change" (`#timerChange`). "+30 min" exists only while a timer
+    exists.
+  - "Walk to my car" (`#carWalk`, the only primary button) with "Opens walking directions in Google Maps." under it.
+  - The alerts row (`#alertsToggle`): "Save my car automatically", "Tells you if the spot is free or paid. Needs
+    location “all the time”."
+  - At the bottom, the destructive text button "I left, clear my car" (`#carClear`). It clears the car and stops the
+    timer, then shows "Car cleared and timer stopped." (or "Car cleared." without a timer) with "Undo"
+    (`#toastAction`) for 8 seconds. Undo saves the car back and, when the timer has not ended, schedules its alarms
+    again without a message.
+- **14. No car saved** (empty state). An icon, "Save where you park", "The app saves your car by itself when you stop
+  driving. You can also save it now.", "My car is here" (`#carHere`, primary) with "Uses your position now." under it,
+  and the alerts row.
 
-Setting the timer opens a sheet with the presets (`#timerPresets`) and the minutes field.
+Setting the timer opens a sheet titled "Parking timer" ("Change the timer" while a timer runs) with the presets
+(`#timerPresets`), a stepper with "−" (`#timerLess`) and "+" (`#timerMore`) in 15-minute steps from 15 minutes to 24
+hours, the line "Ends at HH:mm · reminder at HH:mm", the primary "Start timer" (`#timerStart`, "Update timer" while a
+timer runs) and, while a timer runs, the destructive text "Stop the timer" (`#timerStop`). Every target is at least
+44 px. The texts live in `CarTabTexts.resx`.
 
 ### 5.4 Places
 
@@ -270,9 +290,14 @@ Setting the timer opens a sheet with the presets (`#timerPresets`) and the minut
   line, then rows: Residents' card, Vehicle, Notifications (`#menuNotifications`, opens the notification settings of the
   phone), Navigation app (`#menuNavigation`, a small sheet: Waze or Google Maps, kept like the appearance and used by
   "Go there" on the nearest free spot, which shows the chosen app as the primary button and the other as a text button),
-  Appearance (a sheet: follow phone, light, dark), Privacy and data, then "Sign out" (`#signOut`) and "Delete
-  account" (`#deleteAccount`) as destructive text rows. The confirmation of the deletion and of a sign-out with
+  Appearance (a sheet: follow phone, light, dark), Language (`#menuLanguage`, only when signed in, showing the name of the
+  language in use; the sheet `#languageChoices` lists English, Français and Nederlands, each in its own language, with a
+  check on the current one), Privacy and data, then "Sign out" (`#signOut`) and "Delete account" (`#deleteAccount`) as
+  destructive text rows. The confirmation of the deletion and of a sign-out with
   changes that are not saved stay in the account sheet.
+  A choice in the language sheet is written to the account first. Only when that worked does the sheet close and the page
+  load again in the new language; offline the three choices are disabled and `#languageOffline` says a connection is
+  needed, and when the server does not store the language `#languageError` says so and the language stays as it was.
 - **18. Residents' card** (pushed inside the Account tab, `#accountCardView`, back arrow `#pushedBack`; back pops to
   Account, and a save pops too). The content is the `CardForm` component, which the first-run flow can reuse. The
   renewal warning (`#cardWarning`) when the card expires within 30 days, "Scan again", the municipality, the sector, the

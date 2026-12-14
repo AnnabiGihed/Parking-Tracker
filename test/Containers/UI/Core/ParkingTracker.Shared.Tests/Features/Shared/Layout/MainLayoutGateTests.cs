@@ -1,10 +1,12 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.Shared.Features.Shared.Layout;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Tests.Features.Shared.Layout;
 
@@ -154,6 +156,28 @@ public sealed class MainLayoutGateTests : UiTestContext
 	}
 	#endregion
 
+	#region Language Tests
+	/// <summary>
+	/// Verifies that the language of the app is put on the page when the shell starts, and that applying another language loads the page again,
+	/// so that every screen reads its texts in the new language.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_WithSavedLanguage_ShouldSetItOnThePage_AndReloadWhenItIsApplied()
+	{
+		LanguageStore.ReadAsync().Returns(ParkingTracker.Domain.Features.Accounts.ValueObjects.AppLanguage.Dutch);
+
+		var cut = RenderLayout();
+
+		await cut.WaitForAssertionAsync(() => Appearance.Invocations["setLang"].Should().ContainSingle().Which.Arguments.Should().Equal("nl"));
+		var navigation = Services.GetRequiredService<NavigationManager>();
+		var reloaded = navigation.Uri;
+		await cut.InvokeAsync(() => Resolve<ParkingTracker.ViewModels.Features.Language.LanguageViewModel>().ApplyLocallyAsync(ParkingTracker.Domain.Features.Accounts.ValueObjects.AppLanguage.French));
+
+		await cut.WaitForAssertionAsync(() => ((Bunit.TestDoubles.BunitNavigationManager)navigation).History.Should().Contain(entry => entry.Options.ForceLoad && entry.Uri == reloaded));
+	}
+	#endregion
+
 	#region Tab Tests
 	/// <summary>
 	/// Verifies that the tab shell returns to Here when the session changes, so that a new sign-in does not start on the tab left open.
@@ -270,7 +294,7 @@ public sealed class MainLayoutGateTests : UiTestContext
 	{
 		var cut = Render<UpdateRequiredScreen>();
 
-		cut.Find("#updateRequiredText").TextContent.Should().Be(UpdateRequiredScreen.MessageText);
+		cut.Find("#updateRequiredText").TextContent.Should().Be(UpdateRequiredTexts.Message);
 		await cut.Find("#updateRequiredButton").ClickAsync();
 
 		await Launcher.Received(1).OpenAsync(new Uri("https://github.com/AnnabiGihed/Parking-Tracker/releases/latest"), Arg.Any<CancellationToken>());

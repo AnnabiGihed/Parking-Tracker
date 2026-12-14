@@ -35,7 +35,7 @@ public sealed class ParseCardTextQueryHandler : IQueryHandler<ParseCardTextQuery
 	/// <inheritdoc />
 	public Task<Result<ParsedCard>> Handle(ParseCardTextQuery request, CancellationToken cancellationToken)
 	{
-		return Task.FromResult(CardTextReading.Read(referenceData, request.Text));
+		return CardTextReading.ReadAsync(referenceData, request.Text, cancellationToken);
 	}
 	#endregion
 }

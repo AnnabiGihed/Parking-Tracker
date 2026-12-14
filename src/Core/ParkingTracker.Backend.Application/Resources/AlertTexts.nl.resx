@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SourceStatus" xml:space="preserve">
+    <value>{0} is {1}.</value>
+    <comment>The alert of a data source that is not fresh, shown to the admin; {0} is the source, {1} its freshness status.</comment>
+  </data>
+  <data name="RunFailed" xml:space="preserve">
+    <value>De uitvoering {0} is mislukt met {1} en geen latere uitvoering is geslaagd.</value>
+    <comment>The alert of a refresh run that failed without a later success, shown to the admin; {0} is the job, {1} the failure (a code, or the text of UnknownFailure).</comment>
+  </data>
+  <data name="UnknownFailure" xml:space="preserve">
+    <value>een onbekende fout</value>
+    <comment>The words that replace the failure code in the alert of a failed run when no code was recorded.</comment>
+  </data>
+  <data name="SnapshotRejected" xml:space="preserve">
+    <value>De snapshot {0} van {1} rijen is geweigerd ({2}); keur hem goed of verwerp hem.</value>
+    <comment>The alert of a rejected dataset snapshot, shown to the admin; {0} is the source, {1} the number of rows, {2} the rejection code or the text of NoReasonRecorded.</comment>
+  </data>
+  <data name="NoReasonRecorded" xml:space="preserve">
+    <value>geen reden geregistreerd</value>
+    <comment>The words that replace the rejection code in the alert of a rejected snapshot when no code was recorded.</comment>
+  </data>
+</root>

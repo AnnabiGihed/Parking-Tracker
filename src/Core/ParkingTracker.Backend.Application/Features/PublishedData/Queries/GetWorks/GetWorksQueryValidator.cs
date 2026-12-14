@@ -1,6 +1,7 @@
 using FluentValidation;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Services;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetWorks;
 
@@ -20,7 +21,7 @@ public sealed class GetWorksQueryValidator : BoundingBoxQueryValidator<GetWorksQ
 	{
 		_ = RuleFor(query => query.At)
 			.Must(text => BrusselsMoment.TryParse(text, out _))
-			.WithMessage(PublishedDataErrors.MomentMessage);
+			.WithMessage(_ => ValidationTexts.MomentInvalid);
 	}
 	#endregion
 }

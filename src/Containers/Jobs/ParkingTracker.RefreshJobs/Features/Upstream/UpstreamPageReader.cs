@@ -94,9 +94,67 @@ public sealed class UpstreamPageReader
 		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
 		return SourceHttp.RunAsync(call, token => SendDocumentAsync(client, call, address, token), cancellationToken);
 	}
+
+	/// <summary>
+	/// Reads one document and keeps its bytes next to its fingerprint, for a caller that must read the content (the City sector
+	/// builder). It uses the same client, places per host, status rules and size limit as <see cref="ReadDocumentAsync"/>.
+	/// </summary>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The address of the document.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The bytes with the fingerprint, or a <c>Timeout</c>, <c>Unavailable</c>, <c>Refused</c> or <c>ResponseTooLarge</c> failure.</returns>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public Task<Result<UpstreamDocumentFile>> ReadDocumentFileAsync(SourceCall call, string address, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(call);
+		ArgumentNullException.ThrowIfNull(address);
+		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
+		return SourceHttp.RunAsync(call, token => SendDocumentFileAsync(client, call, address, token), cancellationToken);
+	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Waits for a place at the host, sends the request, reads the body up to the size limit and fingerprints it.
+	/// </summary>
+	/// <param name="client">The client.</param>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The address of the document.</param>
+	/// <param name="cancellationToken">Cancels the request when the limit is reached.</param>
+	/// <returns>The document with its bytes, or the failure.</returns>
+	private async Task<Result<UpstreamDocumentFile>> SendDocumentFileAsync(HttpClient client, SourceCall call, string address, CancellationToken cancellationToken)
+	{
+		using var place = await gate.EnterAsync(new Uri(address), cancellationToken).ConfigureAwait(false);
+		using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+		var status = (int)response.StatusCode;
+		if (!response.IsSuccessStatusCode)
+		{
+			return IsTransient(status)
+				? Result.Failure<UpstreamDocumentFile>(SourceFailures.HttpStatus(call.Source, call.What, status))
+				: Result.Failure<UpstreamDocumentFile>(RefreshFailures.Refused(call.Source, call.What, status));
+		}
+
+		var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+		await using (stream.ConfigureAwait(false))
+		{
+			using var limited = new LimitedStream(stream, maxResponseBytes);
+			using var buffer = new MemoryStream();
+			try
+			{
+				await limited.CopyToAsync(buffer, BufferSize, cancellationToken).ConfigureAwait(false);
+			}
+			catch (LimitedStream.LimitExceededException)
+			{
+				return Result.Failure<UpstreamDocumentFile>(RefreshFailures.ResponseTooLarge);
+			}
+
+			var bytes = buffer.ToArray();
+			using var again = new MemoryStream(bytes, writable: false);
+			var content = await DocumentFingerprint.ReadAsync(again, cancellationToken).ConfigureAwait(false);
+			return new UpstreamDocumentFile(bytes, new UpstreamDocument(content, HeaderText(response, "ETag"), HeaderText(response, "Last-Modified")));
+		}
+	}
+
 	/// <summary>
 	/// Waits for a place at the host, sends the request and reads the body.
 	/// </summary>

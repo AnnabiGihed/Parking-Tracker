@@ -344,7 +344,8 @@ storage, with no Hangfire server, behind the same policy, and read-only: the das
 limiting, security headers, short cookies (6.2).
 
 The sign-in follows the code flow of 6.1 with two choices of the app. The nonce Google puts in the ID token comes from
-the API's challenge (`POST /api/v1/sessions/challenges`, called only when a sign-in really starts), so the API checks it,
+the API's challenge (`POST /api/v1/sessions/challenges`, called only when a sign-in really starts), so the API checks
+it,
 server-side and single use, and the handler's own nonce check is off; state and PKCE still protect the flow. The access
 and refresh tokens stay in an in-memory session store on the server, refreshed under a per-session lock; a restart of
 `admin` therefore signs the admins out. The app calls the API at `http://parking-api:8080` with the proxy key and
@@ -629,7 +630,8 @@ flowchart TB
 
 ### 4.3 Local development composition (not deployed)
 
-On a developer PC the Aspire AppHost starts PostgreSQL with PostGIS (`postgis/postgis` image) and the three hosts. Sign-in
+On a developer PC the Aspire AppHost starts PostgreSQL with PostGIS (`postgis/postgis` image) and the three hosts.
+Sign-in
 uses OAuth clients of a separate Google Cloud project for development; the emulator reaches the API through the
 emulator's host address. There are two Google Cloud projects. Development has a Web client and an Android client with
 the debug key's SHA-1. Production has a Web client and an Android client with the release key's SHA-1. A package and
@@ -731,7 +733,8 @@ All `Pivot.Framework.*` packages stay pinned together at 2.1.0 in `Directory.Pac
 | AdminWeb | `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Hangfire.AspNetCore`, `Hangfire.PostgreSql` (dashboard only, no server) |
 | App (MAUI) | as today, plus the device persistence | `Radzen.Blazor`, the AndroidX Credentials and Google Identity bindings (to verify, A6) |
 
-Deliberately not referenced: `Pivot.Framework.Infrastructure.Scheduling` (3.6) and every `Pivot.Framework.Authentication.*`
+Deliberately not referenced: `Pivot.Framework.Infrastructure.Scheduling` (3.6) and every
+`Pivot.Framework.Authentication.*`
 package (3.7). `Pivot.Framework.Containers.API` 2.1.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
 (Redis), `RabbitMQ.Client` and `Microsoft.Data.SqlClient` as transitive dependencies (seen in S4); nothing calls them,
 and ADR-0014's "not used" holds. Splitting them out of Containers.API is an upstream question for Pivot.Framework.
@@ -902,7 +905,7 @@ parity tests touch is renamed or reshaped.
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | every 6 h | 7 h | `OfficialListStatus.Unverified`; City answers stop, as today |
-| City street lists, tolerance lists, municipalities | Embedded JSON in the app (as today); served with a version from stage S11 | on change (Python tools) | n/a | n/a |
+| City street lists, tolerance lists, municipalities (ADR-0043, step 2) | API, region: the sources `Municipalities`, `CitySectors` and `ToleranceSectors`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when a source was never published |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
@@ -912,7 +915,8 @@ parity tests touch is renamed or reshaped.
 | Account, sessions | API | at sign-in and refresh | n/a | n/a |
 
 Every data response carries `freshness`: one entry per dataset used (`areaCode`, `source`, `verifiedAt`, `status`). A
-municipal box answer lists the outlines first and then one entry per area whose outline the box touches (5.5). A box that
+municipal box answer lists the outlines first and then one entry per area whose outline the box touches (5.5). A box
+that
 touches any area whose dataset is not fresh gives `503`.
 The phone's adapter adds two failure codes, `ParkingApi.Unavailable` and `ParkingApi.Stale`, which the engine treats
 like any other failed source.
@@ -1040,7 +1044,8 @@ are one `jsonb` document keyed by job name, and `DurationMs` stores whole millis
 the key `(SnapshotId, Ordinal)`, where `Ordinal` is the position of the row in its snapshot, a foreign key to
 `DATASET_SNAPSHOTS` that cascades, and, when it holds a geometry (`geometry(…,3857)`), a GiST index. `WORKS` and
 `PARKING_RULES` keep the validity text upstream gave (`StartsAt`, `EndsAt`; `ActiveFrom`, `DisabledOn`);
-`OFFICIAL_DOCUMENTS` holds the fingerprint of each City document; `AREA_OUTLINES` (migration `AddAreaOutlines`) holds the
+`OFFICIAL_DOCUMENTS` holds the fingerprint of each City document; `AREA_OUTLINES` (migration `AddAreaOutlines`) holds
+the
 outline of each municipality (`AreaCode`, `NationalCode`, the two names and a `geometry(MultiPolygon,3857)`) and is
 published as the `AreaOutlines` dataset of the region. `MunicipalityProfile` is not stored yet. Migration
 `AddOutboxAndInbox` adds Pivot's `OutboxMessages` table (`jsonb` payload, `timestamptz` moments, a claim index) and the
@@ -1065,11 +1070,21 @@ Hangfire's tables live in the schema `hangfire` and are managed by `Hangfire.Pos
 schema and runs migrations; `pt_api`, `pt_jobs` and `pt_admin_hangfire` get only the rights their host needs. Since
 S6 pull request 6 those rights are per table: `deploy/sql/grants.sql` revokes and grants them again after every
 migration, in one transaction, and `pt_shadow` (the shadow comparison, pull request 9) has a login with `CONNECTION
-LIMIT 2`, SELECT on the published-data tables and
-SELECT and INSERT on `shadow.comparisons` (migration `AddShadowComparisons`), nothing else. Since pull request 7
+LIMIT 2`, SELECT on the published-data tables and SELECT and INSERT on `shadow.comparisons` (migration
+`AddShadowComparisons`), nothing else. Since pull request 7
 `pt_jobs` also reads and writes `coverage_areas` and `published_datasets`, writes `refresh_runs`
-and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into `parking_rules`,
-`works`, `car_parks`, `charging_points` and `area_outlines`. `pt_jobs` owns the empty `hangfire` schema, has `CONNECTION
+and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches`, and may only `INSERT` into
+`parking_rules`, `works`,
+`car_parks`, `charging_points` and `area_outlines`. The account resource tables (`account_cards`,
+`account_places`, `account_parking_sessions`, migration
+`AddAccountResources`, 5.11) are read and written by `pt_api` only. The reference data tables
+(`reference_municipalities`,
+`reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043) are read by `pt_api`
+and
+`pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors`, because the City
+documents check reads its list of documents there. Each row table has a deferrable snapshot key like the others; the
+nested lists (documents, streets, tolerance agreements, prefixes) are `jsonb` columns of their row. `pt_jobs` owns the
+empty `hangfire` schema, has `CONNECTION
 LIMIT 10`, and no `CREATE` right on the database or
 on `public`.
 
@@ -1084,14 +1099,21 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | Method and route | Who | Answer |
 | --- | --- | --- |
 | `GET /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` (token bucket per account) | the decrypted profile document with a strong `ETag` = revision in quotes (`"3"`) and `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match` (weak tags, lists and `*` accepted); `404` when there is none; `500` without a cause when the stored profile cannot be decrypted |
-| `PUT /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` | body: the profile document (32 KB of plain text at most, 40 KB of body: `413` above); `If-Match` with the revision in quotes, or `If-None-Match: *` to create; `428` without either, `400` for a malformed or contradictory header or an invalid document, `412` on a stale revision, on a create over an existing profile or on a lost race (two concurrent creates give one `200` and one `412`); `200` with the new `ETag` and the body `{"revision": n}` |
+| `PUT /me/profile` (S5A, ADR-0032) | signed-in driver, rate limit `profile` | body: the profile document (32 KB of plain text at most, 40 KB of body: `413` above); `If-Match` with the revision in quotes, or `If-None-Match: *` to create; `428` without either, `400` for a malformed or contradictory header or an invalid document, `412` on a stale revision, on a create over an existing profile or on a lost race (two concurrent creates give one `200` and one `412`); `200` with the new `ETag` and the body `{"revision": n}`; `409` with the problem type `profile-moved` once the profile has been split into the account resources ([ADR-0043](adr/0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md), accepted): the old app keeps the edit and shows "Not saved"; `GET` then composes the document from the new rows |
+| `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists. From T7 the body also holds `appearance` (`FollowPhone`, `Light`, `Dark`), `navigationApp` (`Waze`, `GoogleMaps`) and `mapLayers` (five booleans), each `null` until chosen. |
+| `PUT /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": "fr"}`; `204`; any other language is `400` with the problem type `Account.Language.Unsupported`; the last write wins (one field, no revision); erased with the account. From T7 the write is field by field: a field that is sent replaces the stored one and a field that is `null` stays; a body without any field is still `400` `Account.Language.Unsupported`; `Account.Appearance.Unsupported` and `Account.NavigationApp.Unsupported` are `400`. |
+| `GET /me/card` and `PUT`, `DELETE /me/card` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the decrypted card with a strong `ETag` (revision in quotes), `304` for a matching `If-None-Match`, `404` without a card. `PUT`: `If-Match` or `If-None-Match: *` (`428` without, `400` malformed, `412` stale, `413` above 40 KB). `DELETE`: `If-Match`, `204`. The first access splits an unsplit profile (5.8) |
+| `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
+| `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
+| `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session |
+| `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of the kept profile payload with a strong `ETag` (the revision of the profile), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`). `DELETE`: `If-Match`, `204`, and the moment of the clear stays in the payload (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
 | `POST /sessions/refresh` | anonymous (holder of a refresh token), rate-limited per IP, a policy of its own: 30 per minute | body: refresh token; answer as `POST /sessions`; one generic `401` for an unknown, revoked, expired or reused token, and a reuse revokes the family |
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
-| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges}`: the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version, and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization` |
+| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `accountResources` is `true` once the server holds the account resources of ADR-0043 (the new app starts its move and uses its API stores only when it sees it); the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version (dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`), and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default (flag off) until the next good answer, and the marker `pt.accountMove` of the move keeps the stores on the server once the move ran |
 | `GET /zones?bbox=` | signed-in user | street surfaces and `freshness`; `503` `parking-data-stale` |
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
@@ -1100,16 +1122,56 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /works?bbox=&at=` | signed-in user | roadworks and events active at `at` |
 | `GET /car-parks?bbox=`, `GET /charging-points?bbox=` | signed-in user | map markers and `asOf` |
 | `GET /official-lists/status` | signed-in user | City document status (Ok, Changed, Unverified) and checked at |
+| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, asOf}`: the 19 municipalities and the sectors of the City and of the tolerance agreements as the phone reads them today, with `asOf` (when each source was published). Strong `ETag` = hash of the three snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when a source was never published, never because of age |
 | `GET /freshness` | signed-in user | every area by source |
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
-| `POST /admin/areas/{code}/refresh-requests` | admin, rate limit `admin` | body `{requestId, job}` (`Daily`, `Roadworks` or `CityDocuments`); `202` with `Location` (the run list of the area), also for a repeat of the same `requestId`; `400` for a job the area does not run, `404` for an unknown area |
+| `POST /admin/areas/{code}/refresh-requests` | admin, rate limit `admin` | body `{requestId, job}` (`Daily`, `Roadworks`, `CityDocuments` or `CitySectors`); `202` with `Location` (the run list of the area), also for a repeat of the same `requestId`; `400` for a job the area does not run, `404` for an unknown area |
 | `GET /admin/refresh-runs?area=&status=&from=&to=&page=`, `GET /admin/refresh-runs/{id}` | admin | paged runs; one run with its steps |
 | `GET /admin/datasets?area=&source=&status=` | admin | snapshots with counts and guard results |
 | `POST /admin/datasets/{id}/approval`, `DELETE /admin/datasets/{id}` | admin | approve or discard a rejected snapshot |
 | `GET /admin/sources/health?days=30` | admin | success rate and median latency per upstream source |
 | `GET /admin/alerts` | admin | open problems: stale areas, failed runs, rejected datasets |
 | `GET /health/live`, `GET /health/ready`, `GET /health/data` | anonymous, rate limit `health` | liveness, readiness (PostgreSQL), per-area freshness summary: `200` `Healthy` when every dataset is fresh, `503` `Degraded` otherwise (6.4) |
+
+**How the phone uses the account routes (T7 steps 5 and 6, ADR-0043).**
+
+- **Reference data.** `ApiReferenceData` sends `GET /reference-data` once per process and holds the answer in memory. It
+  revalidates after one hour with `If-None-Match` (`304` keeps the copy; a failed revalidation keeps answering the
+  copy). A
+  first load that fails is the failure `ReferenceData.Unavailable`, which the decision turns into CAN'T VERIFY, never
+  into
+  an empty list. The phone embeds no reference file.
+- **Revisioned resources** (`/me/card`, `/me/vehicle`, `/me/parking-session`, and the list of `/me/places`). A read
+  sends the
+  revision it holds as a strong `If-None-Match`; `304` keeps the copy in memory, `404` is "none". A replace sends
+  `If-Match`
+  with the revision, or `If-None-Match: *` to create; a delete sends `If-Match`. `412` means the revision is stale: the
+  phone reads again and repeats the write once (the parked car instead keeps the session with the newer `parkedAt`).
+  `400`, `413` and `428` are refusals that a retry does not change. The places commands always send `If-Match`, with `0`
+  for an account without a row, and the timer routes send the revision of the session. `/me/preferences` has no
+  revision;
+  its `PUT` replaces only the fields that are sent.
+- **Memory only.** Nothing of the driver's data is written to the phone. A copy is served for 30 seconds without a
+  request;
+  an older one is revalidated. A value that was never loaded and cannot be read is a temporary failure, never "nothing
+  saved".
+- **Offline.** An edit of the card, places, vehicle or preferences without a connection is refused with "No connection,
+  not
+  saved"; a server error says "Server unavailable, not saved" (a read says "No connection. Your saved data could not be
+  loaded." or "Server unavailable. Your saved data could not be loaded."). The parked car is the one exception: it is
+  the
+  single pending write, latest wins, kept in memory, retried by every read and change and when the network returns, and
+  lost with the process. The decision of the session is not sent (`null`): the phone checks the parked place again when
+  a
+  session is restored from the server and when the network returns, rebuilds the headline in memory, and updates the
+  notification when the answer changed.
+- **`409 profile-moved`.** The old profile route keeps the edit on the phone and shows "Not saved".
+- **Move.** Once per device and account, `AccountMove` writes what the server does not hold yet, deletes on the server a
+  section the phone cleared on purpose (a cleared marker not older than the last change of the section), reads the
+  resources back, writes `pt.accountMove = <ownerHash>:moved`, and only then deletes the local copy (database and
+  journal
+  files, `pt.dbKey`, the keys of earlier versions and the web storage of the first version) and writes `:deleted`.
 
 "Run now" is a non-generic `ICommand` that implements `IIdempotentCommand` with the client-generated request ID as its
 key (`AddInboxSupport<ParkingDataDbContext>().AddIdempotentCommands()`), so a double click starts one run. It raises
@@ -1124,7 +1186,8 @@ As built in S6 pull request 9 (the admin endpoints): every route under `/api/v1/
 the rate limit `admin`, a token bucket per account of 60 requests per minute with a burst of 20. Run now is the command
 `RequestRefreshCommand`, idempotent on the caller's `requestId` through the inbox; it raises
 `RefreshRequestedDomainEvent`, which
-the jobs host handles when it drains the outbox, so the run appears in the run list, with the trigger `Manual`, within seconds.
+the jobs host handles when it drains the outbox, so the run appears in the run list, with the trigger `Manual`, within
+seconds.
 Pivot's idempotency check is not atomic, so two concurrent requests with the same `requestId` can both start a run
 (ADR-0037); a
 sequential retry is always safe. The OpenAPI snapshot `openapi.v1.json` lists the admin operations.
@@ -1154,7 +1217,8 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   not published or not fresh, or when a touched area has no fresh dataset of the source (a touched area that never
   published it is `Missing`, as an area of the 19 that is not yet covered is, until S7). An area the box does not touch
   never counts. A box outside the
-  region touches no area and is a `200` without rows, with the outlines as its only freshness entry. The outlines are part
+  region touches no area and is a `200` without rows, with the outlines as its only freshness entry. The outlines are
+  part
   of the `freshness` entries and of the `ETag`. The mailles, `GET /mailles/options` and the region sources (rules,
   works, car parks, charging points, the City documents) do not use the outlines: the mailles are a region source (5.6),
   so the box endpoint reads the region dataset and `GET /mailles/options` answers the region's options, whatever valid
@@ -1174,7 +1238,8 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   is its Unverified.
   The phone adapter answers the header check of a document from its stored fingerprint (a document the server does not
   hold is a `404`) and its download as a PDF with the stored hash, because the server stores only documents that were
-  downloaded as a PDF; the check job (pull request 8) must keep that rule. The adapter reads the status once and keeps it
+  downloaded as a PDF; the check job (pull request 8) must keep that rule. The adapter reads the status once and keeps
+  it
   for its lifetime, so one decision makes one request. The check of `verifiedAt` against the phone's clock (5.7) is in
   the adapter since S9: an entry older than the maximum age of its source in the phone's configuration (5.9) is refused
   with `ParkingApi.Stale`, whatever the server's status says. The adapter keeps no cache of the official lists now: it
@@ -1192,6 +1257,7 @@ Recurring jobs, all in `Europe/Brussels` time, staggered so that at most two run
 | `refresh:region` | parking rules, car parks, charging points, municipality outlines, mailles | daily, 02:30 |
 | `refresh:roadworks` | roadworks and traffic events | hourly |
 | `check:city-documents` | fingerprints of the City sector documents | every 6 hours |
+| `refresh:city-sectors` | the City sectors, rebuilt from their documents when a document changed (5.6) | daily, 04:30 |
 | `cleanup:snapshots` | superseded snapshots after 7 days, rejected after 30, runs after 400 days, Hangfire history after 30 days, erasure log after 6 months | daily, 05:10 |
 
 The nightly backup runs at 02:00 before the window, and the unattended OS reboot at 05:30 after it (7.1).
@@ -1255,7 +1321,8 @@ Rules:
   durations, rows, bytes, failure codes, published or rejected snapshot). Hangfire's own history is kept 30 days for
   the dashboard only; the domain history is kept 400 days.
 
-As built in S6 pull request 7 (it depends on the egress firewall of pull request 7a, which must be merged and provisioned
+As built in S6 pull request 7 (it depends on the egress firewall of pull request 7a, which must be merged and
+provisioned
 first, because the host now reads the upstream services):
 
 - **Jobs.** `refresh:region` (rules, car parks, chargers, and from pull request 8a the municipality outlines, and
@@ -1273,12 +1340,16 @@ first, because the host now reads the upstream services):
   wait becomes the transient `Refresh.AreaBusy`),
   a deferred check of the snapshot keys (they are `DEFERRABLE INITIALLY IMMEDIATE`, so rows are copied with Npgsql
   binary `COPY` before the snapshot row is saved), the snapshot, the dataset, the step and the outbox messages, then one
-  commit. A failed save, such as an outbox insert that fails, leaves nothing visible; the published snapshot stays served
+  commit. A failed save, such as an outbox insert that fails, leaves nothing visible; the published snapshot stays
+  served
   while another is staged. An unchanged dataset or a failed download discards its rows with a rollback to a savepoint.
-- **Guard per source.** An empty dataset is always refused; a drop of more than 20 percent is refused, except for the works
-  (50 percent, because roadworks change in bursts). A refused snapshot is saved as `Rejected` with its rows, for the admin
+- **Guard per source.** An empty dataset is always refused; a drop of more than 20 percent is refused, except for the
+  works
+  (50 percent, because roadworks change in bursts). A refused snapshot is saved as `Rejected` with its rows, for the
+  admin
   to approve, and the run records `Refresh.GuardRejected`.
-- **Upstream reads.** Standard resilience is removed from the upstream client: one attempt per request, 12 s per call, no
+- **Upstream reads.** Standard resilience is removed from the upstream client: one attempt per request, 12 s per call,
+  no
   client timeout. A gate allows 2 requests in flight per host. A layer is read page by page in key order, each page
   starting after the features received, and ends only on an empty page, because a
   service may cap a page below the size asked for; more than `MaxPages` fails with `Refresh.PageLimit`, an answer over
@@ -1291,8 +1362,10 @@ first, because the host now reads the upstream services):
 - **Run history.** `RefreshRun` now carries its `Job`; the index on the runs is `(AreaCode, Job, ScheduledForDate)`, and
   a
   retry is allowed only for the latest run of its area and job, once.
-- **Deviations from the design.** `DatasetSnapshot.Stage` has an overload that takes the snapshot identifier, because the
-  rows are copied under it before the snapshot exists; the index is on `ScheduledForDate`, not on the started time, which
+- **Deviations from the design.** `DatasetSnapshot.Stage` has an overload that takes the snapshot identifier, because
+  the
+  rows are copied under it before the snapshot exists; the index is on `ScheduledForDate`, not on the started time,
+  which
   EF cannot index on an owned column; the host gate sits inside `UpstreamPageReader`, with no separate handler; the test
   fixtures are built in code, not recorded from the live services.
 
@@ -1301,11 +1374,14 @@ As built in S6 pull request 8c (the City documents check):
 - **Job.** `check:city-documents` runs the `CityDocuments` schedule of `bruxelles` (every 6 hours at :20 by default, in
   Brussels time) through the same pipeline as the other jobs: one source, `CityDocuments`, fresh for 7 hours. It is
   retried twice, after 5 and 15 minutes, and only on a transient failure; one run at a time.
-- **What it reads.** The ten distinct PDF addresses of `city-sectors.json`, in address order. The jobs project links
-  the phone's own file as an embedded resource (one file, no copy), so the phone and the server check the same
-  documents. Each document is one GET through the shared upstream client, with the 2-per-host gate, the 30 s limit of a
-  document and the `MaxResponseBytes` limit enforced while the body is read. The fingerprint logic (SHA-256, size and
-  the `%PDF` signature) lives in the shared `DocumentFingerprint` of the Upstream project (ADR-0034); the phone's
+- **What it reads.** The ten distinct PDF addresses of the published `CitySectors` source (the table
+  `reference_city_sectors`, ADR-0043), in address order. The jobs host seeds that source at its start from
+  `city-sectors.json` in `Persistence.EntityFrameworkCore/Seeding/` when it has none (the seed never overwrites a
+  published source and records no run), and the check fails with a clear message when none is published. The phone
+  still embeds the same file until the phone step of ADR-0043, so the phone and the server check the same documents.
+  Each document is one GET through the shared upstream client, with the 2-per-host gate, the 30 s limit of a document
+  and the `MaxResponseBytes` limit enforced while the body is read. The fingerprint logic (SHA-256, size and the `%PDF`
+  signature) lives in the shared `DocumentFingerprint` of the Upstream project (ADR-0034); the phone's
   document client calls the same code.
 - **What it publishes.** Ten `SourceFingerprint` rows (`Url`, `ETag`, `Length`, `LastModified`, `Sha256`; the headers
   of the GET) in `official_documents`, under the area `bruxelles`, read by `GET /official-documents`. An unchanged
@@ -1319,6 +1395,30 @@ As built in S6 pull request 8c (the City documents check):
   grants are applied after every migration, so no manual step follows.
 - **Dead-man check.** The plan carries the key `CityDocuments`, which maps to no address yet: this pull request adds no
   server secret. The dead-man check and the alert for the City documents come with pull request 10.
+
+As built for ADR-0043 step 11 (the City sector builder):
+
+- **Job.** `refresh:city-sectors` runs the `CitySectors` schedule of the region (daily at 04:30, Europe/Brussels)
+  through the same
+  pipeline: one source, `CitySectors`, published through the run and the publication transaction, retried twice (after
+  15 and 60
+  minutes) and only on a transient failure; one run at a time. It replaces the Python builder that was run by hand
+  (deleted).
+- **What it reads.** The published `CitySectors` rows give the list of sectors, the address of the document of each
+  and the parts a
+  document does not hold (names, municipality, area, tolerances). Each document is one GET through the shared upstream
+  client, kept
+  in memory. A sector whose document has the SHA-256 the sector holds is passed on as it was; a changed document is read
+  as text
+  with its layout (`CityPdfText`, PdfPig: the jobs image is chiseled and has no `pdftotext`), parsed into street rows
+  (`CityStreetTable` and `CitySideRule`, the port of the Python builder) and given the new fingerprint.
+- **Guard.** The street count of a rebuilt sector is checked with the guard of the publication (at most 20 % fewer
+  streets than
+  the published sector, and at least one): an unreadable document (`Refresh.CitySectorUnreadable`), a drop
+  (`Refresh.CitySectorStreetsDropped`), a body that is not a PDF (`City.BadResponse`) or a failed request fails the
+  source and the
+  published sectors stay. The check is on streets because the publication guard counts the ten sector rows.
+- **Dead-man check.** The plan carries the key `CitySectors`, which maps to no address: no server secret is added.
 
 ### 5.7 A decision through the API
 
@@ -1351,6 +1451,25 @@ sequenceDiagram
 ```
 
 ### 5.8 Mobile local database
+
+> **Retirement (ADR-0043, accepted; built behind `accountResources` in phone release A).** The move is `AccountMove`,
+> started by the profile sync; the local deletion is the host's `ILocalDataRemover`, which also clears the web storage
+> of the first version. One release replaces this database with account resources on the server. On
+> start-up, inside the gate (about 15 s, then in the background), and only when the signed-in account hash equals
+> `device_owner`, the phone uploads the dirty card, places and vehicle sections with `If-Match`, re-reads and
+> de-duplicates the favourites (label and coordinates, about 1 m), and writes the parking session and timer with
+> `If-None-Match: *` (the newer `parkedAt` wins on `412`). Only when every write answered `2xx` with an `ETag` and a
+> read-back matches does it store `pt.accountMove = <ownerHash>:moved` in `Preferences`. A separate idempotent step,
+> run only when the marker hash equals the current owner, then deletes the database and journal files, `pt.dbKey`,
+> `pt.card`, `pt.car`, `pt.timer`, `pt.appearance`, `pt.navigationApp`, `pt.layers` (sent first to `/me/preferences`,
+only the fields the server holds no value for, and read back), `pt.clientConfig` (the cache of the removed
+client-configuration cache; step 8), the migration markers (the host keeps them, so a migration never runs again) and
+the Capacitor storage, and writes `:deleted`. Transient
+> failures (network, `5xx`, `429`, `404` from an old server, key unavailable) retry and never delete; `400` and `413`
+> get three tries, then "Saved data not moved, retry", and the database stays. A phone bound to another account
+> uploads nothing and keeps its data until "Remove from this phone" or the bound account signs in. The code of this
+> section (`Persistence.Device`, sync, merge) is removed by a follow-up pull request, once the app versions the server
+> records show no account on a build that has it.
 
 - One `SQLiteAsyncConnection` (sqlite-net-pcl, ADR-0026) on the SQLite file `parkingtracker.db` in the app's private
   data directory. `DeviceDatabaseInitializer` brings the schema up to date inside the existing start-up gate, after
@@ -1411,7 +1530,8 @@ sequenceDiagram
     Keystore key, and its preferences file is excluded from backup. The port `IDeviceKeyStore` allows a later move to a
     Keystore key; the key ID in front of each value keeps old values readable.
   - *Never replace a key that could not be read.* `IDeviceKeyStore` answers a `Result<DeviceKey>`.
-    Reading a key never creates one: `GetCurrentAsync` answers `DeviceDatabase.Key.Missing` when `SecureStorage.GetAsync`
+    Reading a key never creates one: `GetCurrentAsync` answers `DeviceDatabase.Key.Missing` when
+    `SecureStorage.GetAsync`
     returns `null` without throwing, and `CreateCurrentAsync` makes a key only when `FieldCipher` asks for it. When the
     storage throws, or holds a value that is not a 256-bit key, the store logs the cause, answers
     `DeviceDataErrors.KeyUnavailable` and writes nothing, so a transient storage fault cannot orphan every stored field.
@@ -1438,7 +1558,8 @@ sequenceDiagram
     saved card could not be read. Please enter it again." and never FREE; the card line shows "Card not readable" with
     the add-card link, and the card dialog opens empty with the same text. Screens that only decide what to show (the
     welcome dialog, the map layers, the alarm restore, the car card) use `GetCardOrNoneAsync` and its siblings, which
-    read an unreadable value as none. A permanent failure is cached for the session, so it is not read and logged on every
+    read an unreadable value as none. A permanent failure is cached for the session, so it is not read and logged on
+    every
     check, until the user saves a card (or saves or clears the car); a temporary one is retried every time. Writes that
     have to read first still fail on a temporary failure, so no write replaces what could not be read.
     `SettingsToDatabaseMigration` waits for the next launch and does **not** count the run as a failed attempt, so a
@@ -1447,7 +1568,8 @@ sequenceDiagram
     be retried), a save or clear of the card also removes the old `pt.card`, and a save or clear of the car removes the
     old `pt.car`, after the database change is committed; a timer without a car is never imported. Once the marker
     exists the old copies stay for the release, as stated above. A failed removal is logged and does not fail the call.
-  - *Identity across loads.* Each phone aggregate has a `Restore` factory (`ResidentCard.Restore`, `ParkingSession.Restore`,
+  - *Identity across loads.* Each phone aggregate has a `Restore` factory (`ResidentCard.Restore`,
+    `ParkingSession.Restore`,
     `SavedPlaces.Restore` with `StoredPlace`) that rebuilds it from stored state with the stored identifier, checks the
     same invariants as the behaviours and raises no event. The rows store the aggregate identifier (and the list
     identifier for places), and the identifier is part of the associated data of the encrypted fields. An empty list of
@@ -1457,15 +1579,20 @@ sequenceDiagram
     the move can never overwrite newer data; `UpdateAsync` replaces. The unique constraints of the schema are the last
     line of defence. Step 1 of the schema was changed instead of adding a step 2, because the branch is unmerged and no
     release contains it; from the first release on step 1 is frozen.
-  - *Nothing stored.* Pivot's `Result<T>` cannot hold `null`: `GetAsync` of the card and session repositories answers the
+  - *Nothing stored.* Pivot's `Result<T>` cannot hold `null`: `GetAsync` of the card and session repositories answers
+    the
     failure `DeviceDataErrors.NotStored` (kind `NotFound`) when nothing is stored.
-  - *Where the settings go.* `DeviceSettingsStore` implements `ISettingsStore` over the repositories, so the view models,
-    handlers and test hooks are unchanged. A timer that the session cannot hold (no car is saved, or the length is outside
+  - *Where the settings go.* `DeviceSettingsStore` implements `ISettingsStore` over the repositories, so the view
+    models,
+    handlers and test hooks are unchanged. A timer that the session cannot hold (no car is saved, or the length is
+    outside
     5 minutes to one day, as the test hook starts one) stays in `pt.timer` of the preferences, as in the first version.
   - *Start-up gate.* `StartupGate` runs `LegacyDataMigration`, then `DeviceDatabaseInitializer`, then
-    `SettingsToDatabaseMigration`; the screens, the relay and the host application wait for it. The legacy migration still
+    `SettingsToDatabaseMigration`; the screens, the relay and the host application wait for it. The legacy migration
+    still
     writes to the key-value store, so the database exists only after it. `DeviceSettingsStore` itself waits for the gate
-    (`IStartupGate`) before every read and write, **outside** any scope (the move needs the write gate, so waiting inside
+    (`IStartupGate`) before every read and write, **outside** any scope (the move needs the write gate, so waiting
+    inside
     a scope would deadlock). Every reader, including the background service, the boot receiver, `HandleParked`,
     `TimerRestorer` and `ParkingAlertCoordinator`, reads through this store, so an early read starts the gate and
     waits for the move instead of caching "no card". The gate creates the schema, and the store checks it again on first
@@ -1476,14 +1603,17 @@ sequenceDiagram
     10.0.130 (Android): `SecureStorage` writes the file named by its `Alias`,
     `Preferences.GetPrivatePreferencesSharedName("preferences")`, which is
     `{PackageName}.microsoft.maui.essentials.preferences`, so
-    `be.parkingtracker.app.microsoft.maui.essentials.preferences.xml` (the Tink keyset of `EncryptedSharedPreferences` is
+    `be.parkingtracker.app.microsoft.maui.essentials.preferences.xml` (the Tink keyset of `EncryptedSharedPreferences`
+    is
     a key of the same file). `PreferencesValueStorage` passes the shared name `parkingtracker` to `Preferences`, which
-    `Preferences.android.cs` hands to `Context.GetSharedPreferences` as it is, so the plain file is `parkingtracker.xml`;
+    `Preferences.android.cs` hands to `Context.GetSharedPreferences` as it is, so the plain file is
+    `parkingtracker.xml`;
     it holds the migration marker, the old car and timer, the alerts, layers and welcome flags. It is excluded because a
     restored marker without the excluded database would tell the move that the data was already moved. The price: those
     preferences are not restored on a new phone either.
 - **Binding to the account.** Whenever a signed-in account becomes known (after sign-in and `GET /me`, when the sheet
-  opens, and when `AccountView` refreshes the state at start), `AccountViewModel` compares the hash of the API account ID
+  opens, and when `AccountView` refreshes the state at start), `AccountViewModel` compares the hash of the API account
+  ID
   (lowercase hex SHA-256 of the ID in the `N` format, so no account ID is stored in plain text) with `device_owner`
   through `IDeviceOwnerStore`; the owner row is the source of truth, so a restart or a closed sheet loses nothing. No
   owner: the account is bound, because migrated data belongs to the first account that signs in. Same hash: nothing
@@ -1521,7 +1651,8 @@ sequenceDiagram
   stop the run with the changes kept; a network failure or timeout ends `Offline` with the changes kept. The base
   revision is stored and `dirty` cleared in one transaction that first checks that no section moment changed since the
   snapshot; an edit made during the upload therefore keeps `dirty` and runs one more round, and applying a download is
-  refused the same way. The state (`Synced`, `Pending`, `Syncing`, `Offline`, `Error`) has a `Changed` event; `AccountView`
+  refused the same way. The state (`Synced`, `Pending`, `Syncing`, `Offline`, `Error`) has a `Changed` event;
+  `AccountView`
   shows it under the account line (`syncText`): "Saved to your account", "Saving…", "Waiting for network", "Not
   saved, try later".
 - **Document shape.** `schemaVersion` 1, `home`, `work`, `favourites` (always present, with its own `updatedAt`),
@@ -1599,9 +1730,12 @@ sequenceDiagram
 | Refresh token rejected (`401` from `POST /sessions/refresh`) | Sign-in screen; local data kept |
 | City documents changed or unverified | City answers stop, as today |
 
-The mode starts at `Upstream` in the first release with sign-in, moves to `ApiWithUpstreamFallback` for the owner
-only, then for everyone once the licence question Q1 is answered. There are no offline answers from cached data
-(decided by default, 10.2).
+The mode starts at `Upstream` in the first release with sign-in and moves to `ApiWithUpstreamFallback` for the owner
+only. With ADR-0043 (accepted) the licence question Q1 is answered and `DataSourceMode` and `OwnerDataSourceMode` are
+both `Api` for everyone. The upstream fallback code stays in the app, dormant, behind `dataSourceMode` as a
+configuration kill switch, and leaves with the reader-code follow-up. While `Api` is set, a VPS outage gives CAN'T
+VERIFY for everyone; the phone tells "Server unavailable" (the API answered with a failure) apart from "No
+connection". There are no offline answers from cached data (decided by default, 10.2).
 
 How the phone applies this (S9, pull request 2):
 
@@ -1697,6 +1831,94 @@ raised only after the release is published.
 | 6 | Phone | API store and catalogue client, the new Vehicle flow, the one-time move, profile sync without the vehicle |
 | 7 | Cleanup | After the release and the raised `minimumAppVersion`: drop the `vehicles` table and the old make list |
 
+### 5.11 Account resources: card, places, parking session (T7, ADR-0043)
+
+The profile document is split into resources the phone reads and writes on their own. Each resource is one row per
+account in its own table (`account_cards`, `account_places`, `account_parking_sessions`, migration
+`AddAccountResources`), encrypted with the profile key under its own purpose: the associated data is
+`pt-{purpose}|v1|{account}|{revision}|{schemaVersion}` with the purposes `card`, `places` and `parking-session`, so a
+payload cannot be moved to another resource, account or revision. The columns are those of `account_profiles`
+(`Revision` as the concurrency token, `SchemaVersion`, `KeyId`, `Payload`, `UpdatedOn`); the foreign key to
+`user_accounts` cascades, so erasing an account removes the rows (6.1). `pt_api` has `SELECT`, `INSERT`, `UPDATE` and
+`DELETE` on the three tables in `deploy/sql/grants.sql`; `pt_jobs` has no right on them.
+
+- **The split.** `account_profiles` gains `MovedRevision` and `MovedOn`. A profile is split when `MovedRevision` is
+  empty or lower than its `Revision`. The split decrypts the profile and writes the card and the places; a part is
+  overwritten only when the section of the profile is newer than the stored one (`UpdatedAt`), so a second split never
+  replaces what the new app wrote; an empty favourites list that is newer replaces the stored favourites too. A payload
+  that is damaged for good (the authentication tag does not match) marks the profile moved without rows. A key that is
+  not configured (`Profile.KeyUnknown`) or any other failure leaves the profile unsplit and answers `500` without a
+  cause, because the key can be back with the next deploy and the document would be lost. The profile, the card and the
+  places are saved in one unit of work, so a split is all or nothing.
+- **Lazy and eager.** The first `GET` of the card or of the places splits an unsplit profile. A maintenance pass in the
+  API host (`AccountMaintenanceService`, one hour after the start and then every day; `AccountMaintenance` settings)
+  splits the others, one account per scope, and then cleans up. It runs in the API host because only that host has the
+  profile key and the rights on the account tables; the jobs host stays without account access (ADR-0043 names the jobs
+  host, see the delivery notes of the ADR). One instance at a time runs a pass: it holds a PostgreSQL advisory lock
+  (`pg_try_advisory_lock`) on the connection of its scope, and an instance that does not get the lock skips the pass.
+  A profile that fails to split or to reduce gets `MaintenanceFailedOn` set to today; the lists of that day leave it
+  out and put the profiles that failed on an earlier day after the ones that never failed, so one broken profile does
+  not use up the pass.
+- **Revisions never restart.** A deleted card or a cleared parking session stays as a tombstone row (empty payload,
+  revision raised by one). A read treats it as absent, and a create over it gets a revision above the deleted one, so an
+  old `ETag` never matches a new resource.
+- **The old route.** `PUT /me/profile` of a moved profile is `409` with the problem type `profile-moved`; `GET
+  /me/profile` is composed from the rows, with a hash of the revisions of the profile, the card and the places as its
+  `ETag` (a sum would give the same value for 1 + 2 and 2 + 1). A kept payload that cannot be read only leaves the
+  vehicle out of the composed profile.
+- **The vehicle.** `/me/vehicle` (`GET`, `PUT`, `DELETE`, rate limit `profile`) reads and writes only the vehicle inside
+  the kept payload of `account_profiles`, encrypted with the `profile` purpose, until the account vehicle of 5.10
+  exists. Its `ETag` is the revision of the profile row. `PUT` needs `If-Match` or `If-None-Match: *` (`428`, `400`,
+  `412` like the other resources), `DELETE` needs `If-Match`. A write splits the profile first, keeps the rest of the
+  payload for the reduction, and leaves the profile split (`MovedRevision` equals `Revision`), so the old route stays
+  `409`. An account without a profile gets one that holds the vehicle only. `DELETE` records the moment of the clear in
+  `Cleared.Vehicle` of the payload, which the reduction keeps and a new vehicle drops.
+- **Clean-up.** The pass reduces the kept payload of a profile split more than 30 days ago (`PayloadReducedOn` records
+  it) to the vehicle and the moment the vehicle was cleared: it decrypts, drops the home, work place, favourites and
+  card, and encrypts the rest again under the same revision; the vehicle is never dropped, and a profile with neither
+  ends with an empty payload. A key that is not configured leaves the payload and tries again; a payload that is damaged
+  for good is left as it is and marked reduced, so the pass stops trying it. The pass also clears the parking sessions
+  last written more than 30 days ago (the age is the day of the last write, because the park time is encrypted); the row
+  stays as a tombstone. The log carries counts only.
+- **Preferences.** `account_preferences` gains `Appearance`, `NavigationApp` and the five `MapLayers*` flags, all
+  nullable, and `Language` becomes nullable. A previous release cannot read a row without a language; roll back only
+  after the rows were checked.
+- **Capability.** `GET /client-config` answers `accountResources: true`, so a phone knows the routes exist.
+
+#### Phone side (steps 5 and 6)
+
+The phone reads the reference data once from `GET /api/v1/reference-data` (`ApiReferenceData`: strong `ETag`, `304`,
+revalidation after one hour, the copy in memory is kept when a revalidation fails; a failed first load is
+`ReferenceData.Unavailable`). The stores `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` serve the card,
+places, vehicle, parked car, timer, map layers, appearance and navigation app from the API behind the existing ports
+and hold them in memory only; they answer from the device stores while `/client-config` does not say
+`accountResources: true`. The parked car is the only edit that works offline: it is one pending write, latest wins,
+retried by the next read or change, and a `412` keeps the session with the newer `parkedAt`. Every other edit without a
+network is refused with "No connection - not saved". `AccountMove` runs once per device and account (section 5.8) and
+`409 profile-moved` on the old profile route keeps the edit and shows an error.
+
+Known limit: the pending write of the parked car is held in memory only, because rule R13 allows no driver data on the
+phone. A car parked while the phone is offline is lost if the app is killed before the network returns.
+
+### 5.12 Detection state, vehicle kind and diagnostics (T9, ADR-0046)
+
+The state of the detection is derived, not stored. `MobilityStateRule.Decide(MobilityFacts)` (Domain, pure) maps what
+`ParkingDetector` knows (evidence seen, trip confirmed, in a vehicle, trip attempt), whether a car is saved and the
+`VehicleKind` to `Unknown`, `Walking`, `Starting`, `Driving`, `Riding` or `Parked`; the first matching row wins.
+`ParkingWatcher` evaluates it after each fix, activity transition and 15 s look and raises `StateChanged`.
+
+`VehicleKindRule.Classify(car, origin, enteredAt)` tells the user's car from another vehicle: a trip that began within
+`CarOriginRadius` (150 m, less the accuracy of the origin) of the saved car is `Car`; beyond it, `Other`; without a
+saved car, an origin before the in-vehicle transition, or with a car saved after it, `Unknown`, which counts as the car.
+The watcher reads the saved car at each look and latches the kind once per in-vehicle transition. For `Other` the
+departure question is not asked, and a stop at the end of the ride is acknowledged and saves nothing.
+
+`DetectionDiagnostics` (Application singleton) keeps the last 500 events as codes and distances rounded to 10 m, only
+while the owner switches it on in Account, Detection diagnostics; nothing is stored, logged or sent. The view model
+turns the codes into text from `DetectionDiagnosticsTexts` (English, French, Dutch). Logs of the watcher carry no
+position. The thresholds stay constants in the Domain. The field-test protocol is in
+[detection-field-tests.md](operations/detection-field-tests.md).
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -1786,7 +2008,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | Network path | Caddy routes `/api/v1/admin/*` nowhere from the internet; the admin app calls the API on the internal network (`http://parking-api:8080`) with the proxy key and the visitor's address in `X-Forwarded-For`; Caddy sends the proxy key to the admin app too |
 | Admin sign-in nonce | The nonce sent to Google is the API's single-use challenge; the OpenID Connect handler's own nonce check is off and the API checks the nonce when it exchanges the ID token |
 | Admin secrets | `admin_subjects`, `proxy_key`, `admin_oidc_client_id`, `admin_oidc_client_secret` and `admin_hangfire_connection`; the `admin` service never receives the subject hash key, the signing keys, the profile keys or `api_connection`; its Data Protection keys sit on the volume `admin-keys` |
-| Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/profile` (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` |
+| Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/profile` and `/me/preferences` (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` |
 | Rate limiting (admin app) | Per IP: 20 per minute on `/signin-oidc` and anonymous requests, 300 per minute for signed-in admins |
 | Security headers | HSTS (one year), `Content-Security-Policy` (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, styles as Radzen needs, checked in a test), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with everything off |
 | Cookies | `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, 8 h absolute, 1 h idle; Data Protection keys on a volume |
@@ -1843,7 +2065,8 @@ Server hosts read non-secret defaults from `appsettings.json` and secrets from f
 (ADR-0029), the jobs host's connection string (`jobs_connection`, role `pt_jobs`), the optional dead-man URL of each
 refresh job (`deadman_refresh_region_url` and `deadman_refresh_roadworks_url`, mounted as `DeadMan__Region` and
 `DeadMan__Roadworks`, empty until the owner fills them), the admin client secret and the allow-list. The check of the
-City documents has its own dead-man URL (`deadman_check_city_documents_url`, `DeadMan__CityDocuments`), the municipalities
+City documents has its own dead-man URL (`deadman_check_city_documents_url`, `DeadMan__CityDocuments`), the
+municipalities
 share one (`deadman_refresh_municipalities_url`, `DeadMan__Municipalities`, S7) and the shadow
 comparison another (`deadman_shadow_url`, `DeadMan__Shadow`, mounted into the `shadow` service only), and the shadow
 host has its own connection string (`shadow_connection`, role `pt_shadow`); the admin allow-list is `admin_subjects`
@@ -1887,6 +2110,115 @@ the stage that adds them.
 
 The existing stack stays: xUnit, FluentAssertions, NSubstitute, bUnit, `FakeTimeProvider`. Testcontainers is the one
 new test tool, needed because in-memory providers are not used and the spatial query must be proven on PostGIS.
+
+### 6.8 Languages of the answers (ADR-0044, step 3)
+
+The API offers English, French and Dutch. The language is chosen per request and is never a field of the data answers.
+
+- **Stored with the account.** `GET` and `PUT /me/preferences` hold `language` (`en`, `fr`, `nl`); the table
+  `account_preferences` has one row per account, a foreign key to `user_accounts` that cascades, and no revision (the
+  last
+  write wins). `AppLanguage` in the domain reads the code, so a wrong value is `400` with
+  `Account.Language.Unsupported`.
+- **Choosing the culture.** `UseRequestLocalization` runs after authentication with the supported cultures `en`, `fr`
+  and `nl` and English as the default. The providers, in order: the `Accept-Language` header; the language stored with
+  the
+  signed-in account (one lookup by primary key, only when the header gives no offered language); English.
+- **Problem answers.** The result filter `ProblemTextsFilter` rewrites every `ProblemDetails` that a controller returns:
+  `title` from `ProblemTexts.resx` by status (or by the problem type for the two parking data problems), `detail` from
+  `ErrorTexts.resx` by the error code in `type`, and the messages of `validationErrors` whose code has an entry. A
+  code without an entry gets the generic text of its status; the English `Error.Message` is never sent. A problem
+  without a detail stays without one. `type` is not touched. The answer carries `Content-Language` and
+  `Vary: Accept-Language`. The files live in the API host (`Resources/`), read through `IStringLocalizer<T>`; every
+  error code of the domain and of the server application has an `ErrorTexts` entry, which an architecture test checks.
+- **Validation messages.** The messages of the FluentValidation rules are in `ValidationTexts.resx` of the server
+  application, the admin alerts in `AlertTexts.resx`; a rule without a message of its own uses the French and Dutch
+  messages that FluentValidation ships.
+- **Not localized.** The answers that are written outside MVC: `429` of the rate limiter, `413` and `400` of the
+  rejected
+  request, `401` of the bearer challenge and the `500` of Pivot's exception handler. The clients show their own text for
+  them. The field messages of the automatic model-binding answer come from the framework and stay English.
+
+### 6.9 The language on the phone (ADR-0044, step 4)
+
+The phone shows English, French or Dutch. The account holds the choice; the phone keeps a copy so that it starts in the
+right language without a network.
+
+- **The copy.** One key of the plain preferences, `pt.language`, holds the bare code. It is written only from the
+  answer of the server (or by the sign-in rule below), and read when the process starts. Android's own per-app
+  language is not used: a choice made in the system settings of the app is not picked up, and the picker in Account is
+  the only way to change the language.
+- **Process start.** `MainApplication.OnCreate` reads the key with the platform `SharedPreferences` (the same file as
+  `PreferencesValueStorage`, because MAUI `Preferences` is not ready yet), falls back to the first language of the
+  phone's
+  locale list that the app offers, else English, and calls `LanguageCulture.Apply` before the host is built. Every way
+  into the app (the activity, the boot, alarm and activity-transition receivers, the location service) starts the
+  process through this class, so each reads its texts in that language.
+- **Cultures.** The UI culture is `en`, `fr` or `nl`; the formatting culture is `en-BE`, `fr-BE` or `nl-BE`, with
+  `en-GB`, `fr-FR` or `nl-NL` when the data of the phone has no Belgian culture (checked at run time). Both are set as
+  the default of every thread, never on one thread, so the main thread follows a change.
+- **`Accept-Language`.** `LanguageHeaderHandler` adds the UI language to every request to our own API: the session,
+  profile, preferences, parking data and client configuration clients. The upstream services get no header from it.
+- **The rules (`LanguageViewModel`).** Before a sign-in: the kept language, else the phone's. At the end of a sign-in,
+  when the owner check of a start or refresh passes (`AccountViewModel`), and on return to the front and when the
+  network returns (through `ProfileSyncTrigger`): `GET /me/preferences`; an account without a language receives the
+  phone's, and a different language of the account replaces the phone's (the server wins). Like the profile sync, the
+  read waits until the signed-in account is verified as the phone's owner, so a session the API refuses is never ended
+  by it. A failure leaves the phone as it is. A change in the sheet is `PUT` first; only on success is it kept,
+  applied and the page loaded again. Offline, or when the write fails, nothing changes and the sheet says why.
+- **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the three notification channels again (same
+  ids, new names, which Android renames in place), shows the permanent notice again when the service runs, and plans the
+  timer reminders again. `MainLayout` then loads the page again (`forceLoad`), which draws every screen in the new
+  language, and sets `<html lang>`. The map starts where it starts after a cold launch. The body of a timer reminder
+  is written in the new language when it is planned again (6.10).
+- **Texts.** The notification texts are `NotificationTexts.resx` in the host with French and Dutch files; the language
+  row and sheet use `LanguageTexts.resx` of the view models. The scanner holds the notification code of the host to the
+  rule that no user text is written in code.
+
+### 6.10 The words of a spot answer (ADR-0044, step 5)
+
+The Domain writes no sentence. It returns a verdict, a `DecisionReason` (a `ReasonCode` and typed `ReasonArgument`s: a
+place with its French and Dutch names, house numbers, a date, a moment, metres, a rule, a colour, source text kept as it
+is, or another reason) and, for a timer, a `ReminderKind` with the time left. The records compare by value, so tests and
+the shadow compare work on codes.
+
+- **One formatter.** `DecisionTextFormatter` and `TimerTextFormatter` in the Application layer write the text for a
+  culture from `DecisionTexts.resx` and `TimerTexts.resx` (English, French and Dutch). An entry is a format string whose
+  numbered placeholders are the arguments, in order. Names are Dutch for `nl` and French for `fr` and `en`; weekday and
+  zone colour names are entries of `DecisionTexts`, not culture data, so they do not vary with the platform. The English
+  entries are the sentences of the first version, so the recorded parity fixtures still match.
+- **Consumers.** The status block, the places, the card lines, the parking notification, the timer reminders (written
+  when they are planned) and the test hooks render with the current UI culture; the test hooks render in English so that
+  the emulator test reads stable text. A parked car keeps the headline in the language of the moment of parking, and a
+  timer reminder that is already scheduled keeps the language of the moment it was planned: the reminders are planned
+  again on a language change, but the stored headline is not rendered again.
+- **Municipality notes.** `municipalities.json` holds a `noteKey` (`Etterbeek`, `SaintJosse`, `Uccle`,
+  `WolSaintLambert`); the reason `MunicipalityNote` carries the key and `DecisionTexts` holds one
+  `MunicipalityNote_<key>`
+  entry per key. A key without an entry, or no key, writes nothing instead of failing a spot answer.
+- **Diagnostics are not shown.** A source failure reads "Could not reach parking.brussels." in all three languages; the
+  technical cause goes to the log through the error code.
+- **Shadow compare.** It renders both decisions in English before it compares and stores them, so the
+  `shadow.comparisons` columns and the classification do not change.
+- **The rule.** The Domain folder is scanned since this step. A text in code that is not for a user (the parking
+  detector's waiting reasons, the brand names of the vehicle makes, a time zone identifier) carries a
+  `// not-user-text: <reason>` marker.
+
+### 6.11 The phone's own texts (ADR-0044, step 6)
+
+Every text the phone shows comes from a resource file in English, French and Dutch, read in the current UI culture.
+
+- **Where.** One `<Feature>Texts.resx` per feature in `ParkingTracker.ViewModels/Resources` (for example `CarTabTexts`,
+  `PlacesTexts`, `MapTexts`, `CardTexts`, `AccountTexts`, `ShellTexts`), with public generated classes so the Razor
+  components read the same entries (`@CardTexts.X`). Texts of the host are in `ParkingTracker.App/Resources`
+  (`NotificationTexts`, `CardScanTexts`), texts the Application writes for the phone in
+  `ParkingTracker.Application/Resources` (`CardScanReasonTexts`, `AccountErrorTexts`, `SavedDataTexts`).
+- **Formats.** An entry with values has numbered placeholders; `ResourceText.Format` fills it with the current culture.
+- **No diagnostics.** A failure shows a fixed text, never the message of an exception or of the server.
+- **The map script.** `map.js` holds no text; .NET passes the few texts it draws.
+- **The rule.** The scanner covers the whole phone (view models, Razor, host and Application) since this step; the
+  admin app follows in step 7. The fallback error line of `wwwroot/index.html` stays English, because it shows before
+  the app can choose a language.
 
 ## 7. Infrastructure footprint, hosting and deployment
 
@@ -2017,7 +2349,8 @@ before it. The runbook is [docs/operations/runbook.md](operations/runbook.md).
 
 There is no off-site copy (ADR-0028). The nightly dump restores one database without touching the other applications;
 OVH's backup restores the whole server, dumps included. A monthly timer at 05:30, after the job window, restores the
-latest dump into a throw-away container with a 256 MB limit, runs `restore-checks.sql` (every area has a current dataset,
+latest dump into a throw-away container with a 256 MB limit, runs `restore-checks.sql` (every area has a current
+dataset,
 the newest `verifiedAt` is under 48 h) and the erasure SQL inside a transaction that is rolled back and pings a dead-man
 switch. After S5A the dumps hold the
 account profiles encrypted with `profile_key`, which the dumps do not contain; OVH's whole-server backup holds both, so
@@ -2084,6 +2417,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Accepted, 2026-12-04) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check (its shared audience is superseded by ADR-0038: an admin session starts only from the admin client) | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
 | [0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) (Proposed, 2026-12-06) | Answer-first screens: a verdict banner, a bottom tab bar (Here, Car, Places, Account) over the one kept map, sheets instead of dialogs, one set of design tokens; supersedes ADR-0030's side menu | The owner's request for a more professional and easier UI; the answer read at a glance from a car |
 | [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Proposed, 2026-12-06) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
+| [0046](adr/0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) (Proposed, 2026-12-12) | The vehicle is told by the trip origin against the saved car (a bus far from the car is not a departure); the mobility state is derived by a pure rule; detection diagnostics stay in memory, without positions; supersedes ADR-0033 in part | T9, R3, R8, R9, R13 |
 
 ## 9. Staged plan
 

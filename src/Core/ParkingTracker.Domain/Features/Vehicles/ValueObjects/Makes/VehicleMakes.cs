@@ -24,7 +24,7 @@ public static class VehicleMakes
 	public static readonly IReadOnlyList<VehicleMake> All = Array.AsReadOnly(
 	[
 		new VehicleMake("abarth", "Abarth"),
-		new VehicleMake("alfa-romeo", "Alfa Romeo"),
+		new VehicleMake("alfa-romeo", "Alfa Romeo"), // not-user-text: brand name
 		new VehicleMake("audi", "Audi"),
 		new VehicleMake("bmw", "BMW"),
 		new VehicleMake("byd", "BYD"),
@@ -39,9 +39,9 @@ public static class VehicleMakes
 		new VehicleMake("jaguar", "Jaguar"),
 		new VehicleMake("jeep", "Jeep"),
 		new VehicleMake("kia", "Kia"),
-		new VehicleMake("land-rover", "Land Rover"),
+		new VehicleMake("land-rover", "Land Rover"), // not-user-text: brand name
 		new VehicleMake("lexus", "Lexus"),
-		new VehicleMake("lynk-co", "Lynk & Co"),
+		new VehicleMake("lynk-co", "Lynk & Co"), // not-user-text: brand name
 		new VehicleMake("mazda", "Mazda"),
 		new VehicleMake("mercedes-benz", "Mercedes-Benz"),
 		new VehicleMake("mg", "MG"),

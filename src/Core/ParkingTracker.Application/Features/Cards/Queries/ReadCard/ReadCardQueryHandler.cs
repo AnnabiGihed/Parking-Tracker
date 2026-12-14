@@ -47,7 +47,7 @@ public sealed class ReadCardQueryHandler : IQueryHandler<ReadCardQuery, ParsedCa
 		var text = await reader.ReadTextAsync(cancellationToken).ConfigureAwait(false);
 		return text.IsFailure
 			? Result.Failure<ParsedCard>(text.Error)
-			: CardTextReading.Read(referenceData, text.Value);
+			: await CardTextReading.ReadAsync(referenceData, text.Value, cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 }

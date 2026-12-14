@@ -117,7 +117,7 @@ public static class RateLimitingExtensions
 		var response = context.HttpContext.Response;
 		response.StatusCode = StatusCodes.Status429TooManyRequests;
 		response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
-		var problem = new ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Title = "Too many requests" };
+		var problem = new ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Title = "Too many requests" }; // not-user-text: written outside MVC; the client shows its own text (ADR-0044, section 5)
 		await response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken).ConfigureAwait(false);
 	}
 	#endregion

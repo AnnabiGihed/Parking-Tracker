@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Warning" xml:space="preserve">
+    <value>Plus que {0} minutes de stationnement</value>
+    <comment>The reminder shortly before the end; {0} is the number of minutes left.</comment>
+  </data>
+  <data name="End" xml:space="preserve">
+    <value>Votre temps de stationnement est écoulé.</value>
+    <comment>The reminder at the end of the parking time.</comment>
+  </data>
+  <data name="WithStreet" xml:space="preserve">
+    <value>{0} · {1}</value>
+    <comment>A reminder followed by the street where the car stands: {0} is the sentence and {1} the street.</comment>
+  </data>
+</root>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="OwnerUnknown" xml:space="preserve">
+    <value>This phone could not check which account its saved data belongs to. Sign in again.</value>
+    <comment>The message of the sign-in that was undone because the owner of the data on the phone could not be checked.</comment>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>Sign-in was cancelled.</value>
+    <comment>The message when the user left the Google account chooser.</comment>
+  </data>
+  <data name="NoAccount" xml:space="preserve">
+    <value>There is no Google account on this phone. Add one in the phone settings and try again.</value>
+    <comment>The message when the phone has no Google account to sign in with.</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Google sign-in is not available in this build or on this phone.</value>
+    <comment>The message when Google sign-in cannot be used.</comment>
+  </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>You are not signed in.</value>
+    <comment>The message when a call needs a session and there is none.</comment>
+  </data>
+  <data name="Network" xml:space="preserve">
+    <value>The server could not be reached. Check your connection and try again.</value>
+    <comment>The message when the server could not be reached or the connection broke.</comment>
+  </data>
+  <data name="Refused" xml:space="preserve">
+    <value>The server refused the request. Try again.</value>
+    <comment>The message when the server refused a request.</comment>
+  </data>
+  <data name="Server" xml:space="preserve">
+    <value>The server had a problem. Try again later.</value>
+    <comment>The message when the server answered with an error or with something the app cannot read.</comment>
+  </data>
+  <data name="ReferenceDataUnavailable" xml:space="preserve">
+    <value>The reference data (municipalities and sectors) is not available. Try again later.</value>
+    <comment>The message when the API cannot give the reference data; the decision is then CAN'T VERIFY.</comment>
+  </data>
+  <data name="NoConnectionNotSaved" xml:space="preserve">
+    <value>No connection, not saved.</value>
+    <comment>The message when an edit of the card, places, vehicle or preferences is refused because the phone is offline.</comment>
+  </data>
+  <data name="NotLoaded" xml:space="preserve">
+    <value>No connection. Your saved data could not be loaded.</value>
+    <comment>The message when a value is read for the first time in this session and the server cannot be reached.</comment>
+  </data>
+  <data name="ServerNotSaved" xml:space="preserve">
+    <value>Server unavailable, not saved. Try again later.</value>
+    <comment>The message when an edit is refused because the server answered with an error, which is not the same as no connection.</comment>
+  </data>
+  <data name="ServerNotLoaded" xml:space="preserve">
+    <value>Server unavailable. Your saved data could not be loaded.</value>
+    <comment>The message when a value is read for the first time in this session and the server answered with an error.</comment>
+  </data>
+  <data name="ProfileMoved" xml:space="preserve">
+    <value>Not saved: the data of this account moved to the new routes. Update the app.</value>
+    <comment>The message when the server answers that the profile document was split into the card and places of the account (409 profile-moved).</comment>
+  </data>
+  <data name="MoveFailed" xml:space="preserve">
+    <value>Saved data not moved, retry.</value>
+    <comment>The message when the move of the data of the phone to the server keeps failing for a reason that a retry will not fix.</comment>
+  </data>
+</root>

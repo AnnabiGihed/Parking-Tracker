@@ -1,5 +1,6 @@
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.StreetSides;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 
 namespace ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 
@@ -10,5 +11,5 @@ namespace ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 /// </summary>
 /// <param name="Street">The street of the sector.</param>
 /// <param name="Sets">The rule sets that apply to the card; never empty when house numbers are looked at.</param>
-/// <param name="RuleText">The rule sets in plain text, for the answer.</param>
-internal sealed record StreetMatch(StreetRules Street, IReadOnlyList<RuleSet> Sets, string RuleText);
+/// <param name="Rules">The rule sets as the argument of a reason, for the answer.</param>
+internal sealed record StreetMatch(StreetRules Street, IReadOnlyList<RuleSet> Sets, ReasonArgument Rules);

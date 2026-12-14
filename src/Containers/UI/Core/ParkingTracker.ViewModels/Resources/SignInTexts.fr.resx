@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Purpose" xml:space="preserve">
+    <value>Sachez en une seconde si votre carte riverain couvre l’endroit où vous vous garez.</value>
+    <comment>The line under the app name on the sign-in screen that says what the app does.</comment>
+  </data>
+  <data name="Reason" xml:space="preserve">
+    <value>Connectez-vous avec votre compte Google. Vos lieux, votre véhicule et votre carte sont enregistrés dans votre compte et vous suivent sur un nouveau téléphone.</value>
+    <comment>The paragraph of the sign-in screen that says why the app asks for a sign-in.</comment>
+  </data>
+  <data name="PlayServices" xml:space="preserve">
+    <value>Parking Tracker a besoin des services Google Play pour la connexion. Installez ou mettez à jour les services Google Play sur ce téléphone, puis réessayez.</value>
+    <comment>The error of the sign-in screen when Google sign-in cannot run on this phone.</comment>
+  </data>
+  <data name="NoNetwork" xml:space="preserve">
+    <value>Parking Tracker n’a pas pu joindre le serveur. Vérifiez votre connexion et réessayez.</value>
+    <comment>The error of the sign-in screen when the server could not be reached.</comment>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>La connexion a été annulée. Connectez-vous pour continuer.</value>
+    <comment>The error of the sign-in screen when the user closed the account chooser.</comment>
+  </data>
+  <data name="NoGoogleAccount" xml:space="preserve">
+    <value>Il n’y a aucun compte Google sur ce téléphone. Ajoutez-en un dans les paramètres du téléphone, puis réessayez.</value>
+    <comment>The error of the sign-in screen when the phone has no Google account.</comment>
+  </data>
+  <data name="Refused" xml:space="preserve">
+    <value>Le serveur a refusé la connexion. Réessayez.</value>
+    <comment>The error of the sign-in screen when the server refused the sign-in.</comment>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>La connexion n’a pas fonctionné. Réessayez.</value>
+    <comment>The error of the sign-in screen after any other failure.</comment>
+  </data>
+  <data name="ContinueWithGoogle" xml:space="preserve">
+    <value>Continuer avec Google</value>
+    <comment>The label of the sign-in button before a failure.</comment>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Réessayer</value>
+    <comment>The label of the sign-in button after a failure.</comment>
+  </data>
+  <data name="PrivacyNotice" xml:space="preserve">
+    <value>Avis de confidentialité</value>
+    <comment>The button of the sign-in screen that opens the privacy notice.</comment>
+  </data>
+</root>

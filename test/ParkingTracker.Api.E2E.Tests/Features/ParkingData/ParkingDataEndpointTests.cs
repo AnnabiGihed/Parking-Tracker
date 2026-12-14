@@ -237,7 +237,7 @@ public sealed class ParkingDataEndpointTests
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		response.Headers.ETag.Should().NotBeNull();
 		response.Headers.ETag.IsWeak.Should().BeFalse();
-		response.Headers.ETag.Tag.Should().MatchRegex("^\"[0-9a-f]{32}\"$");
+		response.Headers.ETag.Tag.Should().MatchRegex("^\"[0-9a-f]{32}-en\"$");
 		response.Headers.CacheControl.Should().NotBeNull();
 		response.Headers.CacheControl.Private.Should().BeTrue();
 		response.Headers.CacheControl.MaxAge.Should().Be(TimeSpan.FromSeconds(300));
@@ -420,6 +420,31 @@ public sealed class ParkingDataEndpointTests
 		active.RootElement.GetProperty("works").EnumerateArray().Select(work => work.GetProperty("title").GetString()).Should().Equal("Resurfacing");
 		january2020.RootElement.GetProperty("works").EnumerateArray().Select(work => work.GetProperty("title").GetString()).Should().BeEquivalentTo("Resurfacing", "Old works");
 		stale.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+	}
+
+	/// <summary>
+	/// Verifies that the tag of a data answer carries the language of the request and the answer says it varies by Accept-Language, so that a 304 never serves the titles of one language to another.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_Works_ShouldTagTheAnswerByLanguageAndNeverAnswer304ForAnotherLanguage()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await seeder.PublishWorksAsync(DateTimeOffset.UtcNow.AddHours(-1));
+		var route = "/api/v1/works?bbox=" + ParkingDataSeeder.Box;
+
+		var english = await GetAsync(harness, route, device.AccessToken);
+		var dutch = await GetAsync(harness, route, device.AccessToken, language: "nl");
+		var dutchAgain = await GetAsync(harness, route, device.AccessToken, english.Headers.ETag!.ToString(), "nl");
+		var englishAgain = await GetAsync(harness, route, device.AccessToken, english.Headers.ETag.ToString(), "en");
+
+		english.Headers.ETag.Tag.Should().EndWith("-en\"");
+		dutch.Headers.ETag!.Tag.Should().EndWith("-nl\"");
+		english.Headers.Vary.Should().Contain("Accept-Language");
+		dutchAgain.StatusCode.Should().Be(HttpStatusCode.OK);
+		englishAgain.StatusCode.Should().Be(HttpStatusCode.NotModified);
 	}
 	#endregion
 
@@ -749,10 +774,16 @@ public sealed class ParkingDataEndpointTests
 	/// <param name="route">The route with its query.</param>
 	/// <param name="accessToken">The access token; <see langword="null"/> for none.</param>
 	/// <param name="ifNoneMatch">The raw If-None-Match value; <see langword="null"/> for none.</param>
+	/// <param name="language">The Accept-Language value; <see langword="null"/> for none.</param>
 	/// <returns>The answer.</returns>
-	private static async Task<HttpResponseMessage> GetAsync(SignInHarness harness, string route, string? accessToken, string? ifNoneMatch = null)
+	private static async Task<HttpResponseMessage> GetAsync(SignInHarness harness, string route, string? accessToken, string? ifNoneMatch = null, string? language = null)
 	{
 		using var request = new HttpRequestMessage(HttpMethod.Get, route);
+		if (language is not null)
+		{
+			request.Headers.AcceptLanguage.ParseAdd(language);
+		}
+
 		if (accessToken is not null)
 		{
 			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);

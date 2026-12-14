@@ -30,6 +30,7 @@ public static class SeededCoverageAreas
 			{
 				[RefreshJob.Daily] = Schedule("30 2 * * *"),
 				[RefreshJob.Roadworks] = Schedule("10 * * * *"),
+				[RefreshJob.CitySectors] = Schedule("30 4 * * *"),
 			}),
 		new CoverageAreaSeed(
 			CoverageArea.CityOfBrusselsCode,

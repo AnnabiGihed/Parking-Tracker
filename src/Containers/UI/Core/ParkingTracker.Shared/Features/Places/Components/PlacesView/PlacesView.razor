@@ -1,38 +1,38 @@
 @namespace ParkingTracker.Shared.Features.Places.Components
 @inherits ViewModelComponent<PlacesViewModel>
-<section id="placesView" class="tab-view" aria-label="Places">
-    <h1 class="view-title">Your places</h1>
+@using ParkingTracker.ViewModels.Resources
+<section id="placesView" class="tab-view" aria-label="@PlacesTexts.PlacesAreaLabel">
+    <h1 class="view-title">@PlacesTexts.YourPlaces</h1>
     <ul id="placesList" class="rows">
-        <ListRow Id="placeHome" IconName="home" Title="@(ViewModel.Home is null ? "Set home" : "Home")" Subtitle="@ViewModel.HomeText" Note="@NoteOf(ViewModel.Home)" NoteTone="@NoteToneOf(ViewModel.Home)" ShowChevron="true" OnClick="OnGoHomeAsync">
+        <ListRow Id="placeHome" IconName="home" Title="@(ViewModel.Home is null ? PlacesTexts.SetHome : PlacesTexts.PlaceNameHome)" Subtitle="@ViewModel.HomeText" Note="@NoteOf(ViewModel.Home)" NoteTone="@NoteToneOf(ViewModel.Home)" ShowChevron="true" OnClick="OnGoHomeAsync">
             <Trailing>
                 <VerdictChip Verdict="@(ViewModel.Home is null ? null : Verdicts.VerdictOf(ViewModel.Home))" OnClick="() => Verdicts.RetryAsync(ViewModel.Home!, lifetime.Token)" />
                 @if (ViewModel.Home is not null)
                 {
-                    <RadzenButton id="placeHomeEdit" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="Edit Home" aria-label="Edit Home" Click="OnEditHome"><Icon Name="edit" /></RadzenButton>
+                    <RadzenButton id="placeHomeEdit" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="@EditHomeLabel" aria-label="@EditHomeLabel" Click="OnEditHome"><Icon Name="edit" /></RadzenButton>
                 }
             </Trailing>
         </ListRow>
-        <ListRow Id="placeWork" IconName="work" Title="@(ViewModel.Work is null ? "Set work" : "Work")" Subtitle="@ViewModel.WorkText" Note="@NoteOf(ViewModel.Work)" NoteTone="@NoteToneOf(ViewModel.Work)" ShowChevron="true" OnClick="OnGoWorkAsync">
+        <ListRow Id="placeWork" IconName="work" Title="@(ViewModel.Work is null ? PlacesTexts.SetWork : PlacesTexts.PlaceNameWork)" Subtitle="@ViewModel.WorkText" Note="@NoteOf(ViewModel.Work)" NoteTone="@NoteToneOf(ViewModel.Work)" ShowChevron="true" OnClick="OnGoWorkAsync">
             <Trailing>
                 <VerdictChip Verdict="@(ViewModel.Work is null ? null : Verdicts.VerdictOf(ViewModel.Work))" OnClick="() => Verdicts.RetryAsync(ViewModel.Work!, lifetime.Token)" />
                 @if (ViewModel.Work is not null)
                 {
-                    <RadzenButton id="placeWorkEdit" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="Edit Work" aria-label="Edit Work" Click="OnEditWork"><Icon Name="edit" /></RadzenButton>
+                    <RadzenButton id="placeWorkEdit" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="@EditWorkLabel" aria-label="@EditWorkLabel" Click="OnEditWork"><Icon Name="edit" /></RadzenButton>
                 }
             </Trailing>
         </ListRow>
         @foreach (var favourite in ViewModel.Favourites)
         {
-            var place = favourite;
-            <ListRow @key="place.Id" IconName="star" Title="@place.Label" Subtitle="@FavouritesViewModel.AddressOf(place)" Note="@NoteOf(place)" NoteTone="@NoteToneOf(place)" ShowChevron="true" OnClick="() => OnShowAsync(place)">
+            <ListRow @key="favourite.Id" IconName="star" Title="@favourite.Label" Subtitle="@FavouritesViewModel.AddressOf(favourite)" Note="@NoteOf(favourite)" NoteTone="@NoteToneOf(favourite)" ShowChevron="true" OnClick="() => OnShowAsync(favourite)">
                 <Trailing>
-                    <VerdictChip Verdict="@Verdicts.VerdictOf(place)" OnClick="() => Verdicts.RetryAsync(place, lifetime.Token)" />
-                    <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="@("Edit " + place.Label)" aria-label="@("Edit " + place.Label)" Click="() => OnEdit(place)"><Icon Name="edit" /></RadzenButton>
+                    <VerdictChip Verdict="@Verdicts.VerdictOf(favourite)" OnClick="() => Verdicts.RetryAsync(favourite, lifetime.Token)" />
+                    <RadzenButton ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="row-edit icon-btn" title="@EditLabelOf(favourite.Label)" aria-label="@EditLabelOf(favourite.Label)" Click="() => OnEdit(favourite)"><Icon Name="edit" /></RadzenButton>
                 </Trailing>
             </ListRow>
         }
     </ul>
-    <RadzenButton id="favouriteAdd" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Disabled="!Favourites.CanAdd" Click="OnAdd"><Icon Name="pin" />Add a place</RadzenButton>
+    <RadzenButton id="favouriteAdd" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Disabled="!Favourites.CanAdd" Click="OnAdd"><Icon Name="pin" />@PlacesTexts.AddPlace</RadzenButton>
     @if (Favourites.AddDisabledReason is { } reason)
     {
         <p id="favouriteAddReason" class="muted small" role="status">@reason</p>

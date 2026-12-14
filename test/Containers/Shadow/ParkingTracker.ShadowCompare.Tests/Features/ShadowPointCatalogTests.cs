@@ -15,9 +15,9 @@ public sealed class ShadowPointCatalogTests
 	/// The committed file loads, holds about forty points, unique ids and coordinates inside the Bruxelles box.
 	/// </summary>
 	[Fact]
-	public void LoadEmbedded_ShouldHoldValidPoints()
+	public void LoadSeed_ShouldHoldValidPoints()
 	{
-		var points = ShadowPointCatalog.LoadEmbedded();
+		var points = ShadowPointCatalog.LoadSeed();
 		points.Should().HaveCountGreaterThanOrEqualTo(30);
 		points.Select(point => point.Id).Should().OnlyHaveUniqueItems();
 		points.Should().OnlyContain(point => point.Latitude >= ShadowPointCatalog.MinimumLatitude && point.Latitude <= ShadowPointCatalog.MaximumLatitude

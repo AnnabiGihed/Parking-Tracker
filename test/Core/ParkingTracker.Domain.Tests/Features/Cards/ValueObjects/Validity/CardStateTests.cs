@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Tests.Features.Shared.TestDoubles;
 
 namespace ParkingTracker.Domain.Tests.Features.Cards.ValueObjects.Validity;
@@ -27,7 +28,7 @@ public sealed class CardStateTests
 		var state = CardState.Evaluate(null, Today);
 
 		state.IsValid.Should().BeFalse();
-		state.Reason.Should().Be("No parking card set up yet — tap 🪪.");
+		state.Reason.Should().Be(DecisionReason.Of(ReasonCode.NoCardYet));
 	}
 
 	/// <summary>
@@ -39,7 +40,7 @@ public sealed class CardStateTests
 		var state = CardState.Evaluate(new CardPeriod(new DateOnly(2026, 11, 17), null), Today);
 
 		state.IsValid.Should().BeFalse();
-		state.Reason.Should().Be("Your card is only valid from 17/11/2026.");
+		state.Reason.Should().Be(DecisionReason.Of(ReasonCode.CardNotValidYet, ReasonArgument.Date("2026-11-17")));
 	}
 
 	/// <summary>
@@ -51,7 +52,7 @@ public sealed class CardStateTests
 		var state = CardState.Evaluate(new CardPeriod(null, new DateOnly(2026, 11, 15)), Today);
 
 		state.IsValid.Should().BeFalse();
-		state.Reason.Should().Be("Your card expired on 15/11/2026.");
+		state.Reason.Should().Be(DecisionReason.Of(ReasonCode.CardExpired, ReasonArgument.Date("2026-11-15")));
 	}
 
 	/// <summary>

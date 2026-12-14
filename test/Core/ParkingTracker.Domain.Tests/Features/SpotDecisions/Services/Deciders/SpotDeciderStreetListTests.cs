@@ -2,10 +2,12 @@ using ParkingTracker.Domain.Features.Sectors.Services;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.StreetSides;
 using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -106,8 +108,7 @@ public sealed class SpotDeciderStreetListTests
 		var decision = Decide(CityScript(), ZoneBuilder.Question(CityContext("check: côté parc", "check: côté parc")));
 
 		decision.Verdict.Should().Be(Verdict.CheckSigns);
-		decision.Title.Should().Be("CHECK THE SIGNS");
-		decision.Detail.Should().Contain("is in your sector only under a condition");
+		decision.Reason.Should().Be(DecisionReason.Of(ReasonCode.StreetCondition, ReasonArgument.Name("Rue Test"), ReasonArgument.Raw("côté parc")));
 	}
 
 	/// <summary>
@@ -119,7 +120,9 @@ public sealed class SpotDeciderStreetListTests
 		var decision = Decide(CityScript(), ZoneBuilder.Question(CityContext("check: côté parc", "check: côté parc"), now: Sunday));
 
 		decision.Verdict.Should().Be(Verdict.FreeNow);
-		decision.Notes.Should().ContainSingle().Which.Should().StartWith("During paid hours: Rue Test is in your sector only under a condition");
+		var note = decision.Notes.Should().ContainSingle().Which;
+		note.Code.Should().Be(ReasonCode.DuringPaidHours);
+		note.Arguments.Should().ContainSingle().Which.Should().BeOfType<ReasonArgument.NestedArgument>().Which.Reason.Code.Should().Be(ReasonCode.StreetCondition);
 	}
 
 	/// <summary>
@@ -134,8 +137,7 @@ public sealed class SpotDeciderStreetListTests
 		var decision = Decide(script, ZoneBuilder.Question(CityContext("1-9", "2-4")));
 
 		decision.Verdict.Should().Be(Verdict.CheckNumber);
-		decision.Title.Should().Be("CHECK THE NUMBER");
-		decision.Detail.Should().Be("You're at a limit on Rue Test: free in front of 4, pay in front of 6.");
+		decision.Reason.Should().Be(DecisionReason.Of(ReasonCode.AtLimit, ReasonArgument.Name("Rue Test"), ReasonArgument.HouseNumbers(["4"]), ReasonArgument.HouseNumbers(["6"])));
 	}
 
 	/// <summary>
@@ -150,8 +152,9 @@ public sealed class SpotDeciderStreetListTests
 		var decision = Decide(script, ZoneBuilder.Question(CityContext("1-9", "2-4"), now: Sunday));
 
 		decision.Verdict.Should().Be(Verdict.FreeNow);
-		decision.Title.Should().Be("FREE NOW");
-		decision.Notes.Should().ContainSingle().Which.Should().StartWith("During paid hours: You're at a limit on Rue Test");
+		var note = decision.Notes.Should().ContainSingle().Which;
+		note.Code.Should().Be(ReasonCode.DuringPaidHours);
+		note.Arguments.Should().ContainSingle().Which.Should().BeOfType<ReasonArgument.NestedArgument>().Which.Reason.Code.Should().Be(ReasonCode.AtLimit);
 	}
 
 	/// <summary>
@@ -166,7 +169,9 @@ public sealed class SpotDeciderStreetListTests
 		var decision = Decide(script, ZoneBuilder.Question(CityContext("1-9", "2-4")));
 
 		decision.Verdict.Should().Be(Verdict.CantVerify);
-		decision.Detail.Should().StartWith("Could not get the official house numbers (urbis down).");
+		decision.Reason.Code.Should().Be(ReasonCode.AddressesUnreachable);
+		decision.Reason.Arguments.Should().ContainSingle().Which.Should().BeOfType<ReasonArgument.RulesArgument>()
+			.Which.Lines.Should().ContainSingle().Which.Should().Be(new RuleLine(null, SideRuleKind.Ranges, "1-9", SideRuleKind.Ranges, "2-4"));
 	}
 	#endregion
 
@@ -190,7 +195,7 @@ public sealed class SpotDeciderStreetListTests
 		var decision = Decide(script, ZoneBuilder.Question(context));
 
 		decision.Verdict.Should().Be(Verdict.Free);
-		decision.Detail.Should().Be("Rue Test: border zone Limite Test (on your card).");
+		decision.Reason.Should().Be(DecisionReason.Of(ReasonCode.PlaceWithReason, ReasonArgument.Name("Rue Test"), ReasonArgument.Nested(DecisionReason.Of(ReasonCode.BorderZone, ReasonArgument.Name("Limite Test")))));
 		script.Asked.Should().Contain("mailles");
 	}
 	#endregion

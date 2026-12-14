@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Appearance;
 
@@ -69,14 +70,14 @@ public sealed class AppearanceViewModel : ViewModelBase, IDialogViewModel
 	/// Gives the words for a choice.
 	/// </summary>
 	/// <param name="mode">The choice.</param>
-	/// <returns>"Follow phone", "Light" or "Dark".</returns>
+	/// <returns>"Follow phone", "Light" or "Dark", in the language of the screen.</returns>
 	public static string TextOf(AppearanceMode mode)
 	{
 		return mode switch
 		{
-			AppearanceMode.Light => "Light",
-			AppearanceMode.Dark => "Dark",
-			_ => "Follow phone",
+			AppearanceMode.Light => AppearanceTexts.Light,
+			AppearanceMode.Dark => AppearanceTexts.Dark,
+			_ => AppearanceTexts.FollowPhone,
 		};
 	}
 

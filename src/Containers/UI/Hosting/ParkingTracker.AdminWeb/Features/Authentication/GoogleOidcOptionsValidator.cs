@@ -41,12 +41,12 @@ public sealed class GoogleOidcOptionsValidator : IValidateOptions<GoogleOidcOpti
 		var failures = new List<string>();
 		if (string.IsNullOrWhiteSpace(options.ClientId))
 		{
-			failures.Add($"The Google client ID '{GoogleOidcOptions.SectionName}:ClientId' is not configured: mount it as the file Authentication__Google__ClientId in the secrets folder.");
+			failures.Add($"The Google client ID '{GoogleOidcOptions.SectionName}:ClientId' is not configured: mount it as the file Authentication__Google__ClientId in the secrets folder."); // not-user-text: a configuration error for the operator, written to the log
 		}
 
 		if (string.IsNullOrWhiteSpace(options.ClientSecret))
 		{
-			failures.Add($"The Google client secret '{GoogleOidcOptions.SectionName}:ClientSecret' is not configured: mount it as the file Authentication__Google__ClientSecret in the secrets folder.");
+			failures.Add($"The Google client secret '{GoogleOidcOptions.SectionName}:ClientSecret' is not configured: mount it as the file Authentication__Google__ClientSecret in the secrets folder."); // not-user-text: a configuration error for the operator, written to the log
 		}
 
 		return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

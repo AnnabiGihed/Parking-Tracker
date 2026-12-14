@@ -1,6 +1,9 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Shell;
@@ -43,11 +46,11 @@ public sealed class SpotDetailsSheetTests : UiTestContext
 	[Fact]
 	public async Task Open_PaidAnswer_ShouldShowWhyTheTariffTheNotesAndThePayApps()
 	{
-		var host = await OpenAsync(InZone(Verdict.Pay, "Paid until 18:00.") with { Tariff = "€3 per hour", Notes = ["Roadworks nearby."] });
+		var host = await OpenAsync(InZone(Verdict.Pay) with { TariffRule = new ParkingRule(ZoneType.Payable, null, new HashSet<DayOfWeek> { DayOfWeek.Monday }, null, null, false, 3m, null, null, null), Notes = [DecisionReason.Of(ReasonCode.PaidParking)] });
 
-		host.Find("#detailsWhy").TextContent.Should().Be("Paid until 18:00.");
-		host.Find("#detailsTariff").TextContent.Should().Contain("€3 per hour");
-		host.Find("#detailsNotes .chip.tone-check").TextContent.Should().Be("Roadworks nearby.");
+		host.Find("#detailsWhy").TextContent.Should().Be("The street list of your sector is not available.");
+		host.Find("#detailsTariff").TextContent.Should().Contain("€3,00/h · Mon");
+		host.Find("#detailsNotes .chip.tone-check").TextContent.Should().Be("paid parking");
 		host.FindAll("#detailsPayApps button").Select(button => button.TextContent).Should().Equal("4411", "EasyPark", "Seety");
 		host.FindAll("#detailsParkedHere").Should().BeEmpty();
 		host.Find("#liveLine").Should().NotBeNull();

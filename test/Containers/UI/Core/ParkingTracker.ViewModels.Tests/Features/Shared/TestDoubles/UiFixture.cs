@@ -1,16 +1,16 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
-using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
-using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
@@ -19,16 +19,20 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
-using ParkingTracker.Domain.Features.Shared.ValueObjects;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
+using ParkingTracker.ViewModels.Features.FirstRun;
+using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.ProfileSync;
@@ -36,7 +40,6 @@ using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.Vehicles;
-using ParkingTracker.ViewModels.Features.FirstRun;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
@@ -75,7 +78,7 @@ internal sealed class UiFixture : IDisposable
 		Settings.GetLayersAsync().Returns(new LayerSettings());
 		Settings.GetAlertsEnabledAsync().Returns(true);
 		configureSettings?.Invoke(Settings);
-		ReferenceData.GetReferenceData().Returns(Result.Success(Data()));
+		ReferenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(Data()));
 		Toast = new ToastViewModel(Clock);
 		Permission = new LocationPermissionViewModel(Permissions, Settings, Clock, Toast);
 		Card = new CardViewModel(Sender, Settings, ReferenceData, Launcher, Clock);
@@ -86,8 +89,9 @@ internal sealed class UiFixture : IDisposable
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Notifier.AreAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(true);
-		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<TimerReminder>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
-		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions);
+		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
+		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
+		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
@@ -214,6 +218,16 @@ internal sealed class UiFixture : IDisposable
 	public IActivityRecognitionPermissions ActivityPermissions { get; } = Substitute.For<IActivityRecognitionPermissions>();
 
 	/// <summary>
+	/// Gets the scripted writer of the pending change of the parked car.
+	/// </summary>
+	public IPendingWriteFlusher Flusher { get; } = Substitute.For<IPendingWriteFlusher>();
+
+	/// <summary>
+	/// Gets the scripted primer of the reference data.
+	/// </summary>
+	public IReferenceDataPrimer Primer { get; } = Substitute.For<IReferenceDataPrimer>();
+
+	/// <summary>
 	/// Gets the substitute for the coordinator of the background service.
 	/// </summary>
 	public IParkingAlertCoordinator AlertCoordinator { get; } = Substitute.For<IParkingAlertCoordinator>();
@@ -279,6 +293,11 @@ internal sealed class UiFixture : IDisposable
 	public IProfileSync Sync { get; } = Substitute.For<IProfileSync>();
 
 	/// <summary>
+	/// Gets the substitute for the language rule, which settles nothing; a test reads its calls.
+	/// </summary>
+	public ILanguageSync LanguageSync { get; } = Substitute.For<ILanguageSync>();
+
+	/// <summary>
 	/// Gets the substitute for the local profile, which holds a home place until a test says otherwise.
 	/// </summary>
 	public IProfileLocalStore LocalProfile { get; } = Substitute.For<IProfileLocalStore>();
@@ -305,7 +324,7 @@ internal sealed class UiFixture : IDisposable
 	/// <param name="client">The session client.</param>
 	/// <param name="google">Tells whether this build can sign in with Google.</param>
 	/// <returns>The account view model.</returns>
-	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock, Tokens);
+	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock, Tokens, LanguageSync);
 
 	/// <summary>
 	/// Makes every spot check answer with a decision.
@@ -360,7 +379,7 @@ internal sealed class UiFixture : IDisposable
 	public static SpotDecision InZone(Verdict verdict)
 	{
 		var surface = new ZoneSurface("1", "Avenue Louise", "Louizalaan", "IXELLES", 1, null, new SurfaceShape([]));
-		return SpotDecision.Create(verdict, "detail", new ZoneReading(surface, null, null));
+		return SpotDecision.Create(verdict, DecisionReason.Of(ReasonCode.SectorListUnavailable), new ZoneReading(surface, null, null));
 	}
 	#endregion
 
@@ -384,7 +403,7 @@ internal sealed class UiFixture : IDisposable
 	{
 		var city = new Municipality("bruxelles", "Bruxelles (Ville)", "Brussel (Stad)", "BRUXELLES", MunicipalityKind.Streets, [], [], null);
 		var ixelles = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, ["IXLR"], ["LIM_X"], null);
-		var etterbeek = new Municipality("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "No sectors.");
+		var etterbeek = new Municipality("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "Etterbeek");
 		var louise = new SectorDefinition("louise", "Louise", "Louiza", null, null, [], [], []);
 		var tolerances = louise with { Tolerances = [new ToleranceAgreement("IXL_LOUISE", "Ixelles - Louise", "ixelles", [])] };
 		return new ReferenceDataSet([city, ixelles, etterbeek], [louise], [tolerances]);

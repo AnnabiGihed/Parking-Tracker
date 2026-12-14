@@ -53,7 +53,7 @@ public sealed class RegionRefreshPipelineTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(5);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(5);
 		(await host.CountAsync("SELECT count(*) FROM parking_rules")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM car_parks")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
@@ -62,8 +62,8 @@ public sealed class RegionRefreshPipelineTests
 		(await host.CountAsync("SELECT count(*) FROM area_outlines WHERE \"AreaCode\" = 'bruxelles' AND \"NationalCode\" = '21004'")).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM sector_mailles")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Published' AND \"Requests\" > 0 AND \"Bytes\" > 0")).Should().Be(5);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Published'")).Should().Be(5);
-		(await host.OutboxAsync("DatasetPublished")).Should().Be(5);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Status\" = 'Published' AND \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(5);
+		(await host.OutboxAsync("DatasetPublished")).Should().Be(5 + 3, "five datasets of the region and the three reference sources the start seeded");
 		(await host.OutboxAsync("RefreshRunSucceeded")).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM \"OutboxMessages\"")).Should().Be(before + 7);
 	}
@@ -132,16 +132,16 @@ public sealed class RegionRefreshPipelineTests
 	{
 		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithRegion());
 		_ = await host.RunRegionAsync();
-		var verified = await host.Harness.ScalarAsync("SELECT min(\"VerifiedAtUtc\") FROM published_datasets");
+		var verified = await host.Harness.ScalarAsync("SELECT min(\"VerifiedAtUtc\") FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')");
 		await Task.Delay(TimeSpan.FromMilliseconds(50));
 
 		var second = await host.RunRegionAsync();
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(5);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(5);
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(5);
-		(await host.Harness.ScalarAsync("SELECT min(\"VerifiedAtUtc\") FROM published_datasets")).Should().NotBe(verified);
+		(await host.Harness.ScalarAsync("SELECT min(\"VerifiedAtUtc\") FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().NotBe(verified);
 	}
 
 	/// <summary>
@@ -157,7 +157,7 @@ public sealed class RegionRefreshPipelineTests
 		var result = await host.RunRegionAsync();
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(4);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(4);
 	}
 
 	/// <summary>
@@ -175,7 +175,7 @@ public sealed class RegionRefreshPipelineTests
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
 		(await host.CountAsync("SELECT count(*) FROM area_outlines")).Should().Be(0);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets")).Should().Be(4);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'AreaOutlines'")).Should().Be(0);
 	}
 
@@ -385,7 +385,7 @@ public sealed class RegionRefreshPipelineTests
 		var result = await host.RunRegionAsync();
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots")).Should().Be(5);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(5);
 		(await host.CountAsync("SELECT count(*) FROM charging_points")).Should().Be(4);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Published'")).Should().Be(5);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'Chargers' AND \"RowCount\" = 4")).Should().Be(1);

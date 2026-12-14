@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EmptyHeading" xml:space="preserve">
+    <value>Save where you park</value>
+    <comment>The heading of the Car tab while no car is saved.</comment>
+  </data>
+  <data name="EmptyLine" xml:space="preserve">
+    <value>The app saves your car by itself when you stop driving. You can also save it now.</value>
+    <comment>The line under the heading of the empty Car tab.</comment>
+  </data>
+  <data name="CarHere" xml:space="preserve">
+    <value>My car is here</value>
+    <comment>The primary button that saves the car at the position now.</comment>
+  </data>
+  <data name="CarHereHint" xml:space="preserve">
+    <value>Uses your position now.</value>
+    <comment>The line under the button that saves the car.</comment>
+  </data>
+  <data name="YourCar" xml:space="preserve">
+    <value>Your car</value>
+    <comment>The small label above the address of the saved car.</comment>
+  </data>
+  <data name="MapWord" xml:space="preserve">
+    <value>Map</value>
+    <comment>The trailing word of the address button, which shows the car on the map.</comment>
+  </data>
+  <data name="TimerNoneTitle" xml:space="preserve">
+    <value>No parking timer</value>
+    <comment>The title of the timer card while no timer runs.</comment>
+  </data>
+  <data name="TimerNoneLine" xml:space="preserve">
+    <value>Get a reminder {0} minutes before your time runs out.</value>
+    <comment>The line of the timer card while no timer runs; {0} is the number of minutes before the end at which the reminder comes.</comment>
+  </data>
+  <data name="TimerSet" xml:space="preserve">
+    <value>Set a timer</value>
+    <comment>The button that opens the timer sheet while no timer runs.</comment>
+  </data>
+  <data name="TimerLeftWord" xml:space="preserve">
+    <value>left</value>
+    <comment>The word under the time left in the ring.</comment>
+  </data>
+  <data name="EndsAt" xml:space="preserve">
+    <value>Ends at {0}</value>
+    <comment>The end of the running timer; {0} is the time of day as HH:mm.</comment>
+  </data>
+  <data name="ReminderCalm" xml:space="preserve">
+    <value>Reminder at {0}, and at the end.</value>
+    <comment>The reminder line of a timer with plenty of time; {0} is the time of day as HH:mm.</comment>
+  </data>
+  <data name="ReminderWarn" xml:space="preserve">
+    <value>Less than {0} minutes left.</value>
+    <comment>The reminder line of a timer that is close to its end; {0} is the number of minutes below which the timer warns.</comment>
+  </data>
+  <data name="ReminderOver" xml:space="preserve">
+    <value>The time is over.</value>
+    <comment>The reminder line of a timer that is over.</comment>
+  </data>
+  <data name="AddThirty" xml:space="preserve">
+    <value>+30 min</value>
+    <comment>The button that adds 30 minutes to the running timer.</comment>
+  </data>
+  <data name="TimerChange" xml:space="preserve">
+    <value>Change</value>
+    <comment>The button that opens the timer sheet while a timer runs.</comment>
+  </data>
+  <data name="WalkToCar" xml:space="preserve">
+    <value>Walk to my car</value>
+    <comment>The primary button that opens the walking directions.</comment>
+  </data>
+  <data name="WalkHint" xml:space="preserve">
+    <value>Opens walking directions in Google Maps.</value>
+    <comment>The line under the walking button.</comment>
+  </data>
+  <data name="ClearCar" xml:space="preserve">
+    <value>I left, clear my car</value>
+    <comment>The destructive text button that forgets the car.</comment>
+  </data>
+  <data name="CarClearedTimerStopped" xml:space="preserve">
+    <value>Car cleared and timer stopped.</value>
+    <comment>The message after the car was cleared while a timer ran.</comment>
+  </data>
+  <data name="CarCleared" xml:space="preserve">
+    <value>Car cleared.</value>
+    <comment>The message after the car was cleared without a timer.</comment>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Undo</value>
+    <comment>The action of the message after the car was cleared.</comment>
+  </data>
+  <data name="AlertsLabel" xml:space="preserve">
+    <value>Save my car automatically</value>
+    <comment>The label of the parking alerts switch.</comment>
+  </data>
+  <data name="AlertsLine" xml:space="preserve">
+    <value>Tells you if the spot is free or paid. Needs location “all the time”.</value>
+    <comment>The line under the label of the parking alerts switch.</comment>
+  </data>
+  <data name="SheetTitleNew" xml:space="preserve">
+    <value>Parking timer</value>
+    <comment>The title of the timer sheet while no timer runs.</comment>
+  </data>
+  <data name="SheetTitleChange" xml:space="preserve">
+    <value>Change the timer</value>
+    <comment>The title of the timer sheet while a timer runs.</comment>
+  </data>
+  <data name="StepLess" xml:space="preserve">
+    <value>Shorter</value>
+    <comment>The accessible name of the button that takes 15 minutes off the length.</comment>
+  </data>
+  <data name="StepMore" xml:space="preserve">
+    <value>Longer</value>
+    <comment>The accessible name of the button that adds 15 minutes to the length.</comment>
+  </data>
+  <data name="SheetEnds" xml:space="preserve">
+    <value>Ends at {0} · reminder at {1}</value>
+    <comment>The line of the timer sheet; {0} is the end and {1} the reminder, both as HH:mm.</comment>
+  </data>
+  <data name="StartTimer" xml:space="preserve">
+    <value>Start timer</value>
+    <comment>The primary button of the timer sheet while no timer runs.</comment>
+  </data>
+  <data name="UpdateTimer" xml:space="preserve">
+    <value>Update timer</value>
+    <comment>The primary button of the timer sheet while a timer runs.</comment>
+  </data>
+  <data name="StopTimer" xml:space="preserve">
+    <value>Stop the timer</value>
+    <comment>The destructive text button of the timer sheet.</comment>
+  </data>
+  <data name="TimerSetToast" xml:space="preserve">
+    <value>Timer set: {0}</value>
+    <comment>The message after a timer started; {0} is its length, for example "2 h".</comment>
+  </data>
+  <data name="ParkedLine" xml:space="preserve">
+    <value>Parked {0}</value>
+    <comment>The line under the address of the car; {0} is the date and time the car was parked.</comment>
+  </data>
+  <data name="CarAreaLabel" xml:space="preserve">
+    <value>Car</value>
+    <comment>The accessible name of the Car tab content area.</comment>
+  </data>
+  <data name="UndoFailed" xml:space="preserve">
+    <value>The car could not be restored.</value>
+    <comment>The message when "Undo" after clearing the car failed.</comment>
+  </data>
+  <data name="SavedPosition" xml:space="preserve">
+    <value>Saved position</value>
+    <comment>What the Car tab shows under the title while the car has no address in words.</comment>
+  </data>
+  <data name="StatusUpdatedTitle" xml:space="preserve">
+    <value>Parking status updated</value>
+    <comment>The title of the notification that follows a parked car whose status was checked again after the connection came back.</comment>
+  </data>
+  <data name="BadgeCarSaved" xml:space="preserve">
+    <value>car saved</value>
+    <comment>The accessible hint of the badge of the Car tab when a car is saved and no timer runs.</comment>
+  </data>
+  <data name="BadgeOver" xml:space="preserve">
+    <value>over</value>
+    <comment>The accessible hint of the badge of the Car tab when the timer is over.</comment>
+  </data>
+  <data name="TabCar" xml:space="preserve">
+    <value>Car</value>
+    <comment>The accessible name of the Car tab when no car is saved.</comment>
+  </data>
+  <data name="TabCarSaved" xml:space="preserve">
+    <value>Car, saved</value>
+    <comment>The accessible name of the Car tab when a car is saved and no timer runs.</comment>
+  </data>
+  <data name="TabCarOver" xml:space="preserve">
+    <value>Car, time is over</value>
+    <comment>The accessible name of the Car tab when the timer is over.</comment>
+  </data>
+  <data name="TabCarLeft" xml:space="preserve">
+    <value>Car, {0} left</value>
+    <comment>The accessible name of the Car tab while a timer runs; {0} is the time left in words, for example 28 minutes.</comment>
+  </data>
+  <data name="PopupTitle" xml:space="preserve">
+    <value>My car</value>
+    <comment>The bold first line of the popup of the car marker on the map.</comment>
+  </data>
+  <data name="PopupParked" xml:space="preserve">
+    <value>Parked {0}</value>
+    <comment>The second line of the popup of the car marker on the map; {0} is when the car was parked.</comment>
+  </data>
+  <data name="ToastNoPosition" xml:space="preserve">
+    <value>No position yet: turn on my location or tap the map</value>
+    <comment>The message when the car cannot be saved because the app has no position yet.</comment>
+  </data>
+  <data name="ToastCarSaved" xml:space="preserve">
+    <value>Car position saved</value>
+    <comment>The message after the car was saved at the position on screen.</comment>
+  </data>
+  <data name="ToastAllowAlways" xml:space="preserve">
+    <value>Allow location “all the time” so alerts also work in the background</value>
+    <comment>The message after the parking alerts were switched on but the location is not allowed all the time.</comment>
+  </data>
+  <data name="ToastAllowActivity" xml:space="preserve">
+    <value>Allow “Physical activity” in the app settings so alerts use less battery</value>
+    <comment>The message after the parking alerts were switched on but the physical activity permission is refused.</comment>
+  </data>
+  <data name="ToastAllowNotifications" xml:space="preserve">
+    <value>Allow notifications for the reminder.</value>
+    <comment>The message when the timer cannot start because notifications are refused.</comment>
+  </data>
+  <data name="AllowExactAlarms" xml:space="preserve">
+    <value>Allow exact alarms so the reminders come on time.</value>
+    <comment>The end of the message after a timer started when the phone cannot ring at the exact time.</comment>
+  </data>
+  <data name="SpokenLessThanMinute" xml:space="preserve">
+    <value>less than a minute</value>
+    <comment>The time left in words, in the accessible name of the Car tab, below one minute.</comment>
+  </data>
+  <data name="SpokenHourOne" xml:space="preserve">
+    <value>1 hour</value>
+    <comment>One hour, in the time left in words of the accessible name of the Car tab.</comment>
+  </data>
+  <data name="SpokenHours" xml:space="preserve">
+    <value>{0} hours</value>
+    <comment>Several hours, in the time left in words of the accessible name of the Car tab; {0} is the count.</comment>
+  </data>
+  <data name="SpokenMinuteOne" xml:space="preserve">
+    <value>1 minute</value>
+    <comment>One minute, in the time left in words of the accessible name of the Car tab.</comment>
+  </data>
+  <data name="SpokenMinutes" xml:space="preserve">
+    <value>{0} minutes</value>
+    <comment>Several minutes, in the time left in words of the accessible name of the Car tab; {0} is the count.</comment>
+  </data>
+  <data name="LengthMinutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>A timer length under one hour, on the preset buttons and the stepper of the timer sheet; {0} is the minutes.</comment>
+  </data>
+  <data name="LengthHours" xml:space="preserve">
+    <value>{0} h</value>
+    <comment>A timer length of whole hours; {0} is the hours.</comment>
+  </data>
+  <data name="LengthHoursMinutes" xml:space="preserve">
+    <value>{0} h {1} min</value>
+    <comment>A timer length of hours and minutes; {0} is the hours and {1} the minutes.</comment>
+  </data>
+</root>

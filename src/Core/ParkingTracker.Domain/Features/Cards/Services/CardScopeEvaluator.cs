@@ -3,6 +3,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Shared.Services.Text;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
@@ -49,31 +50,48 @@ public static class CardScopeEvaluator
 		var border = mailles.FirstOrDefault(m => context.Lims.Contains(m.ZoneCode) && m.Shape.ClosestTo(point).Metres == 0);
 		if (border is not null)
 		{
-			return CardScope.Yes($"border zone {border.DisplayName} (on your card)");
+			return CardScope.Yes(DecisionReason.Of(ReasonCode.BorderZone, ReasonArgument.Name(border.DisplayName)));
 		}
 
 		if (!string.Equals(NameNormalizer.Normalize(zone.Municipality), NameNormalizer.Normalize(municipality.Mu), StringComparison.Ordinal))
 		{
 			return municipality.Kind == MunicipalityKind.Streets
 				? CardScope.Streets()
-				: CardScope.No($"is in {NameNormalizer.TitleCase(zone.Municipality)}, not in {municipality.Name}");
+				: CardScope.No(DecisionReason.Of(ReasonCode.OtherMunicipality, ReasonArgument.Name(NameNormalizer.TitleCase(zone.Municipality)), MunicipalityName(municipality)));
 		}
 
 		return municipality.Kind switch
 		{
 			MunicipalityKind.Streets => CardScope.Streets(),
-			MunicipalityKind.Whole => CardScope.Yes($"your card is valid in this zone everywhere in {municipality.Name}"),
+			MunicipalityKind.Whole => CardScope.Yes(DecisionReason.Of(ReasonCode.WholeMunicipality, MunicipalityName(municipality))),
 			MunicipalityKind.Wsl => IsBlue(zone)
-				? CardScope.Yes($"blue zone: your card is valid in all blue zones of {municipality.Name}")
-				: CardScope.Check(municipality.Note ?? string.Empty),
-			MunicipalityKind.Unknown => CardScope.Check(municipality.Note ?? string.Empty),
+				? CardScope.Yes(DecisionReason.Of(ReasonCode.BlueZonesOfMunicipality, MunicipalityName(municipality)))
+				: CardScope.Check(NoteOf(municipality)),
+			MunicipalityKind.Unknown => CardScope.Check(NoteOf(municipality)),
 			MunicipalityKind.Mailles => EvaluateMailles(context, point, mailles, accuracyMetres),
-			_ => CardScope.Check("unknown municipality rules"),
+			_ => CardScope.Check(DecisionReason.Of(ReasonCode.UnknownMunicipalityRules)),
 		};
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Names the municipality of the card in both languages.
+	/// </summary>
+	/// <param name="municipality">The municipality of the card.</param>
+	/// <returns>The name argument.</returns>
+	private static ReasonArgument MunicipalityName(Municipality municipality) => ReasonArgument.Name(municipality.Name, municipality.NameNl);
+
+	/// <summary>
+	/// Builds the reason of a municipality whose card cannot be checked automatically: its note, given by its key.
+	/// </summary>
+	/// <param name="municipality">The municipality of the card.</param>
+	/// <returns>The note as a reason.</returns>
+	private static DecisionReason NoteOf(Municipality municipality)
+	{
+		return DecisionReason.Of(ReasonCode.MunicipalityNote, ReasonArgument.Raw(municipality.NoteKey ?? string.Empty));
+	}
+
 	/// <summary>
 	/// Determines whether the zone is a blue (residents) zone.
 	/// </summary>
@@ -96,20 +114,20 @@ public static class CardScopeEvaluator
 	{
 		if (context.Mailles.Count == 0)
 		{
-			return CardScope.Check("choose the areas (mailles) printed on your card in the card settings");
+			return CardScope.Check(DecisionReason.Of(ReasonCode.ChooseMailles));
 		}
 
 		var mine = mailles.Where(m => context.Mailles.Contains(m.ZoneCode)).ToList();
 		var hit = mine.FirstOrDefault(m => m.Shape.ClosestTo(point).Metres == 0);
 		if (hit is not null)
 		{
-			return CardScope.Yes($"in your area {hit.DisplayName}");
+			return CardScope.Yes(DecisionReason.Of(ReasonCode.InArea, ReasonArgument.Name(hit.DisplayName)));
 		}
 
 		var nearest = mine.Select(m => (Maille: m, Metres: m.Shape.ClosestTo(point).Metres)).OrderBy(entry => entry.Metres).FirstOrDefault();
 		return nearest.Maille is not null && nearest.Metres <= Math.Max(BorderMarginMetres, accuracyMetres)
-			? CardScope.Check($"you are at the limit of your area {nearest.Maille.DisplayName}: check the street signs")
-			: CardScope.No("is outside the areas on your card");
+			? CardScope.Check(DecisionReason.Of(ReasonCode.AtAreaLimit, ReasonArgument.Name(nearest.Maille.DisplayName)))
+			: CardScope.No(DecisionReason.Of(ReasonCode.OutsideAreas));
 	}
 	#endregion
 }

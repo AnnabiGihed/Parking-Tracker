@@ -1,3 +1,9 @@
 @namespace ParkingTracker.Shared.Features.Shared.Components
 @inherits ViewModelComponent<ToastViewModel>
-<div id="toast" class="toast @(ViewModel.IsVisible ? string.Empty : "hidden")" role="status">@ViewModel.Message</div>
+<div id="toast" class="toast @(ViewModel.IsVisible ? string.Empty : "hidden")" role="status">
+    <span>@ViewModel.Message</span>
+    @if (ViewModel.PendingAction is { } action)
+    {
+        <button id="toastAction" type="button" class="toast-action" @onclick="OnActionAsync">@action.Label</button>
+    }
+</div>

@@ -234,7 +234,7 @@ public sealed class SectorModelTests
 	{
 		var sets = Sample().Streets[0].RuleSetsFor(municipality, new HashSet<string>(StringComparer.Ordinal));
 
-		sets.Select(s => s.Label).Should().Equal("your sector");
+		sets.Select(s => s.Label).Should().ContainSingle().Which.Should().BeNull();
 	}
 
 	/// <summary>
@@ -256,7 +256,7 @@ public sealed class SectorModelTests
 	[Fact]
 	public void RuleSetsFor_SectorStreetInTheCity_ShouldReturnOnlyTheSectorRulesEvenWithTheCode()
 	{
-		Sample().Streets[0].RuleSetsFor("Bruxelles", new HashSet<string>(StringComparer.Ordinal) { LouiseCode }).Select(s => s.Label).Should().Equal("your sector");
+		Sample().Streets[0].RuleSetsFor("Bruxelles", new HashSet<string>(StringComparer.Ordinal) { LouiseCode }).Select(s => s.Label).Should().ContainSingle().Which.Should().BeNull();
 	}
 
 	/// <summary>

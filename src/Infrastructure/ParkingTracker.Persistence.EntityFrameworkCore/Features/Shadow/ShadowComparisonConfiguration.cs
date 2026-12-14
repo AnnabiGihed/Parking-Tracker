@@ -31,8 +31,8 @@ internal sealed class ShadowComparisonConfiguration : IEntityTypeConfiguration<S
 		_ = builder.ToTable(TableName, SchemaName);
 		_ = builder.HasKey(row => row.Id);
 		_ = builder.Property(row => row.Id).ValueGeneratedNever();
-		_ = builder.Property(row => row.RunAtUtc).HasColumnType("timestamp with time zone");
-		_ = builder.Property(row => row.ServerVerifiedAtUtc).HasColumnType("timestamp with time zone");
+		_ = builder.Property(row => row.RunAtUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
+		_ = builder.Property(row => row.ServerVerifiedAtUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
 		_ = builder.Property(row => row.PointId).HasColumnType("text").IsRequired();
 		_ = builder.Property(row => row.Card).HasColumnType("text").IsRequired();
 		_ = builder.Property(row => row.Class).HasColumnType("text").IsRequired();

@@ -19,7 +19,7 @@ internal sealed class AddSyncStateStep : IDeviceSchemaStep
 
 	/// <inheritdoc />
 	public IReadOnlyList<string> Statements { get; } =
-	[
+	[ // not-user-text: SQL statement, never shown
 		"""
 		CREATE TABLE sync_state (
 			id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),

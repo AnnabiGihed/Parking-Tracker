@@ -1,5 +1,7 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
@@ -40,6 +42,14 @@ public abstract class ParkingDataController : ApiController
 	private const string AnyValue = "*";
 	#endregion
 
+	#region Properties
+	/// <summary>
+	/// Gets the <c>Cache-Control</c> value of a successful answer: the data caches shortly by default; a controller whose data is
+	/// revalidated on every use overrides it.
+	/// </summary>
+	protected virtual string CacheControl => DataCacheControl;
+	#endregion
+
 	#region Constructors
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ParkingDataController"/> class.
@@ -70,9 +80,11 @@ public abstract class ParkingDataController : ApiController
 		}
 
 		var answer = result.Value;
-		Response.Headers.ETag = answer.EntityTag;
-		Response.Headers.CacheControl = DataCacheControl;
-		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), answer.EntityTag)
+		var entityTag = WithLanguage(answer.EntityTag);
+		Response.Headers.ETag = entityTag;
+		Response.Headers.CacheControl = CacheControl;
+		Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptLanguage);
+		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), entityTag)
 			? StatusCode(StatusCodes.Status304NotModified)
 			: Ok(map(answer));
 	}
@@ -89,11 +101,11 @@ public abstract class ParkingDataController : ApiController
 	{
 		if (string.Equals(result.Error.Code, PublishedDataErrors.StaleCode, StringComparison.Ordinal))
 		{
-			return Problem(result.Error, StatusCodes.Status503ServiceUnavailable, "Parking data is out of date");
+			return Problem(result.Error, StatusCodes.Status503ServiceUnavailable, "Parking data is out of date"); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		return string.Equals(result.Error.Code, PublishedDataErrors.BoxTooLargeCode, StringComparison.Ordinal)
-			? Problem(result.Error, StatusCodes.Status413PayloadTooLarge, "Too many rows in the box")
+			? Problem(result.Error, StatusCodes.Status413PayloadTooLarge, "Too many rows in the box") // not-user-text: placeholder that the problem texts filter replaces from the resources
 			: HandleFailure(result);
 	}
 
@@ -116,6 +128,16 @@ public abstract class ParkingDataController : ApiController
 				Type = error.Code,
 				Detail = error.Message,
 			});
+	}
+
+	/// <summary>
+	/// Adds the language of the request to a tag, because some titles of the answer are written in it: a 304 must never serve the text of one language to another.
+	/// </summary>
+	/// <param name="entityTag">The tag of the data, quotes included.</param>
+	/// <returns>The tag with the two-letter language before the closing quote.</returns>
+	private static string WithLanguage(string entityTag)
+	{
+		return $"{entityTag.TrimEnd('"')}-{CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}\"";
 	}
 
 	/// <summary>

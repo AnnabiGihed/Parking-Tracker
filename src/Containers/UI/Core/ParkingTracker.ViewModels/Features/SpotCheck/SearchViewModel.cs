@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck;
@@ -117,14 +118,14 @@ public sealed class SearchViewModel : ViewModelBase, IDisposable
 		var result = await sender.Send(new SearchAddressQuery(typed), cancellationToken).ConfigureAwait(false);
 		if (result.IsFailure)
 		{
-			toast.Show("Search failed — check your connection.");
+			toast.Show(SpotCheckTexts.SearchFailed);
 			return;
 		}
 
 		var matches = result.Value.Matches;
 		if (matches.Count == 0)
 		{
-			toast.Show("Address not found.");
+			toast.Show(SpotCheckTexts.AddressNotFound);
 			return;
 		}
 

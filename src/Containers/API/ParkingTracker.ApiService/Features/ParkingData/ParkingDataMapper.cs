@@ -1,3 +1,4 @@
+using ParkingTracker.ApiService.Resources;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Contracts.Features.ParkingData;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
@@ -117,7 +118,7 @@ internal static class ParkingDataMapper
 			item.Kind.ToString(),
 			item.Points?.Select(point => new PointResponse(point.Latitude, point.Longitude)).ToList(),
 			item.Surface is null ? null : ToPolygons(item.Surface),
-			item.Title,
+			TitleOf(item),
 			item.Where,
 			item.To,
 			item.From,
@@ -180,6 +181,21 @@ internal static class ParkingDataMapper
 				.Select(ring => (IReadOnlyList<double[]>)ring.Select(point => new[] { point.X, point.Y }).ToList())
 				.ToList())
 			.ToList();
+	}
+
+	/// <summary>
+	/// Gets the title of a roadworks site or event: the stored one, or a title by kind in the language of the request when the source gave none, so that a phone without a fallback of its own never shows an empty title.
+	/// </summary>
+	/// <param name="item">The item.</param>
+	/// <returns>The title.</returns>
+	private static string TitleOf(WorkItem item)
+	{
+		if (!string.IsNullOrWhiteSpace(item.Title))
+		{
+			return item.Title;
+		}
+
+		return item.Kind == WorkKind.Event ? ProblemTexts.WorkTitleEvent : ProblemTexts.WorkTitleRoadworks;
 	}
 	#endregion
 }

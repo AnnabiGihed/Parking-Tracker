@@ -20,7 +20,7 @@ public static class CarParkParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	public const string What = "car parks";
+	public const string What = "car parks"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Public Methods

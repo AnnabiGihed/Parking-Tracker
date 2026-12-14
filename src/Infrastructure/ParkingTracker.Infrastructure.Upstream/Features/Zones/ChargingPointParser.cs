@@ -19,7 +19,7 @@ public static class ChargingPointParser
 	/// <summary>
 	/// The name of this data in failure messages.
 	/// </summary>
-	public const string What = "charging points";
+	public const string What = "charging points"; // not-user-text: name of the source data in failure messages, logged and never shown
 	#endregion
 
 	#region Public Methods

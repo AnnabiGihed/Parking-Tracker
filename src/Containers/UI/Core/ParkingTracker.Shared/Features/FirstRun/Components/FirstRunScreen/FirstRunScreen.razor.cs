@@ -1,5 +1,7 @@
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.FirstRun;
+using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.FirstRun.Components;
 
@@ -17,7 +19,7 @@ public sealed partial class FirstRunScreen : ViewModelComponent<FirstRunViewMode
 	/// <summary>
 	/// Gets the accessible name of the step indicator.
 	/// </summary>
-	private string StepLabel => $"Step {(int)ViewModel.Step} of {FirstRunViewModel.StepCount}";
+	private string StepLabel => ResourceText.Format(WelcomeTexts.StepOfCount, (int)ViewModel.Step, FirstRunViewModel.StepCount);
 	#endregion
 
 	#region Event Handlers

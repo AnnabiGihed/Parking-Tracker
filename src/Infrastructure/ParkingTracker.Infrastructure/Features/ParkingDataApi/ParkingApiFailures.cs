@@ -30,7 +30,7 @@ internal static class ParkingApiFailures
 	/// </summary>
 	/// <param name="what">The name of the data in messages.</param>
 	/// <returns>The error, coded <c>ParkingApi.Stale</c>.</returns>
-	public static Error Stale(string what) => new(StaleCode, $"{what} out of date");
+	public static Error Stale(string what) => new(StaleCode, $"{what} out of date"); // not-user-text: failure message for the log, the app shows its own text for the error code
 
 	/// <summary>
 	/// Builds the failure for an HTTP error status other than the stale answer.
@@ -45,14 +45,14 @@ internal static class ParkingApiFailures
 	/// </summary>
 	/// <param name="what">The name of the data in messages.</param>
 	/// <returns>The error, coded <c>ParkingApi.Unavailable</c>.</returns>
-	public static Error BadResponse(string what) => new(UnavailableCode, $"{what}: unexpected answer");
+	public static Error BadResponse(string what) => new(UnavailableCode, $"{what}: unexpected answer"); // not-user-text: failure message for the log, the app shows its own text for the error code
 
 	/// <summary>
 	/// Builds the failure for a request that took longer than the limit of the HTTP client.
 	/// </summary>
 	/// <param name="what">The name of the data in messages.</param>
 	/// <returns>The error, coded <c>ParkingApi.Unavailable</c>.</returns>
-	public static Error TimedOut(string what) => new(UnavailableCode, $"{what} timed out");
+	public static Error TimedOut(string what) => new(UnavailableCode, $"{what} timed out"); // not-user-text: failure message for the log, the app shows its own text for the error code
 
 	/// <summary>
 	/// Builds the failure for a request that could not reach the server.
@@ -66,6 +66,6 @@ internal static class ParkingApiFailures
 	/// </summary>
 	/// <param name="what">The name of the data in messages.</param>
 	/// <returns>The error, coded <c>ParkingApi.Unavailable</c>.</returns>
-	public static Error NotStored(string what) => new(UnavailableCode, $"{what} document not stored");
+	public static Error NotStored(string what) => new(UnavailableCode, $"{what} document not stored"); // not-user-text: failure message for the log, the app shows its own text for the error code
 	#endregion
 }

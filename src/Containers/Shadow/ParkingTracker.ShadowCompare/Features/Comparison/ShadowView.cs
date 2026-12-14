@@ -1,3 +1,5 @@
+using System.Globalization;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ShadowCompare.Features.Engines;
 
@@ -21,7 +23,14 @@ public sealed record ShadowView(Verdict Verdict, string? ZoneId, string? Tariff,
 	/// <summary>
 	/// The text a failure message is replaced by.
 	/// </summary>
-	public const string FailurePlaceholder = "<source failure>";
+	public const string FailurePlaceholder = "<source failure>"; // not-user-text: diagnostic of the comparison tool, never shown to a driver
+	#endregion
+
+	#region Static Instances
+	/// <summary>
+	/// The language both decisions are written in before they are compared and stored, so that the stored columns and the classification do not depend on the language of anyone.
+	/// </summary>
+	private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en");
 	#endregion
 
 	#region Properties
@@ -48,9 +57,9 @@ public sealed record ShadowView(Verdict Verdict, string? ZoneId, string? Tariff,
 		return new ShadowView(
 			decision.Verdict,
 			decision.Zone?.Surface.Id,
-			decision.Tariff,
-			Normalise(decision.Detail, messages) ?? string.Empty,
-			[.. decision.Notes.Select(note => Normalise(note, messages) ?? string.Empty)],
+			DecisionTextFormatter.Tariff(decision, English),
+			Normalise(DecisionTextFormatter.Detail(decision, English), messages) ?? string.Empty,
+			[.. DecisionTextFormatter.Notes(decision, English).Select(note => Normalise(note, messages) ?? string.Empty)],
 			answer.Failures.Count > 0);
 	}
 

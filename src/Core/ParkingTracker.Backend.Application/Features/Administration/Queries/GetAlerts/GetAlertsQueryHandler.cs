@@ -10,6 +10,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.DatasetSnapshots.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.Administration.Queries.GetAlerts;
 
@@ -89,7 +90,7 @@ public sealed class GetAlertsQueryHandler : IQueryHandler<GetAlertsQuery, IReadO
 					entry.Source,
 					null,
 					null,
-					$"{entry.Source} is {entry.Status}.",
+					ResourceTextFormatter.Format(AlertTexts.SourceStatus, entry.Source, entry.Status),
 					entry.VerifiedAtUtc)));
 		}
 
@@ -100,7 +101,7 @@ public sealed class GetAlertsQueryHandler : IQueryHandler<GetAlertsQuery, IReadO
 			null,
 			run.Job,
 			run.Id,
-			$"The {run.Job} run failed with {run.FailureCode ?? "an unknown failure"} and no later run succeeded.",
+			ResourceTextFormatter.Format(AlertTexts.RunFailed, run.Job, run.FailureCode ?? AlertTexts.UnknownFailure),
 			run.FinishedAtUtc ?? run.StartedAtUtc)));
 
 		var rejected = await reader.ListDatasetsAsync(new DatasetFilter(null, null, SnapshotStatus.Rejected), RejectedLimit, cancellationToken).ConfigureAwait(false);
@@ -110,7 +111,7 @@ public sealed class GetAlertsQueryHandler : IQueryHandler<GetAlertsQuery, IReadO
 			snapshot.Source,
 			null,
 			snapshot.Id,
-			$"The {snapshot.Source} snapshot of {snapshot.RowCount} rows was refused ({snapshot.RejectionCode ?? "no reason recorded"}); approve or discard it.",
+			ResourceTextFormatter.Format(AlertTexts.SnapshotRejected, snapshot.Source, snapshot.RowCount, snapshot.RejectionCode ?? AlertTexts.NoReasonRecorded),
 			snapshot.FetchedAtUtc)));
 
 		IReadOnlyList<AdminAlert> ordered = alerts

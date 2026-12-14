@@ -18,6 +18,20 @@ public sealed class SignInViewModelTests
 {
 	#region Test Infrastructure
 	/// <summary>
+	/// Gets the failures of a sign-in with the expected reason and a reader of the expected text; the text is read when the test runs, in the language of the test.
+	/// </summary>
+	public static TheoryData<string, SignInFailure, Func<string>> FailureMessages => new()
+	{
+		{ AccountErrors.UnavailableCode, SignInFailure.PlayServicesUnavailable, () => SignInViewModel.PlayServicesText },
+		{ AccountErrors.NetworkCode, SignInFailure.NoNetwork, () => SignInViewModel.NoNetworkText },
+		{ AccountErrors.CancelledCode, SignInFailure.Cancelled, () => SignInViewModel.CancelledText },
+		{ AccountErrors.NoAccountCode, SignInFailure.NoGoogleAccount, () => SignInViewModel.NoGoogleAccountText },
+		{ AccountErrors.RefusedCode, SignInFailure.Refused, () => SignInViewModel.RefusedText },
+		{ AccountErrors.ServerCode, SignInFailure.Failed, () => SignInViewModel.FailedText },
+		{ "Something.Else", SignInFailure.Failed, () => SignInViewModel.FailedText },
+	};
+
+	/// <summary>
 	/// The account that signs in.
 	/// </summary>
 	private static readonly MeResponse Me = new(Guid.Parse("0f3c2a1b-8d4e-4f60-9a7b-123456789abc"), new DateOnly(2026, 11, 3), new DateOnly(2026, 11, 17), 2);
@@ -141,17 +155,11 @@ public sealed class SignInViewModelTests
 	/// </summary>
 	/// <param name="code">The error code of the session client.</param>
 	/// <param name="expected">The expected failure.</param>
-	/// <param name="text">The expected text.</param>
+	/// <param name="text">Reads the expected text, which depends on the language of the test.</param>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Theory]
-	[InlineData(AccountErrors.UnavailableCode, SignInFailure.PlayServicesUnavailable, SignInViewModel.PlayServicesText)]
-	[InlineData(AccountErrors.NetworkCode, SignInFailure.NoNetwork, SignInViewModel.NoNetworkText)]
-	[InlineData(AccountErrors.CancelledCode, SignInFailure.Cancelled, SignInViewModel.CancelledText)]
-	[InlineData(AccountErrors.NoAccountCode, SignInFailure.NoGoogleAccount, SignInViewModel.NoGoogleAccountText)]
-	[InlineData(AccountErrors.RefusedCode, SignInFailure.Refused, SignInViewModel.RefusedText)]
-	[InlineData(AccountErrors.ServerCode, SignInFailure.Failed, SignInViewModel.FailedText)]
-	[InlineData("Something.Else", SignInFailure.Failed, SignInViewModel.FailedText)]
-	public async Task SignInAsync_WhenItFails_ShouldShowTheMessageOfTheReason(string code, SignInFailure expected, string text)
+	[MemberData(nameof(FailureMessages))]
+	public async Task SignInAsync_WhenItFails_ShouldShowTheMessageOfTheReason(string code, SignInFailure expected, Func<string> text)
 	{
 		using var rig = new Rig();
 		rig.Client.SignInAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure(new Error(code, "x")));
@@ -159,7 +167,7 @@ public sealed class SignInViewModelTests
 		await rig.ViewModel.SignInAsync();
 
 		rig.ViewModel.Failure.Should().Be(expected);
-		rig.ViewModel.Message.Should().Be(text);
+		rig.ViewModel.Message.Should().Be(text());
 		rig.ViewModel.ButtonText.Should().Be("Try again");
 	}
 

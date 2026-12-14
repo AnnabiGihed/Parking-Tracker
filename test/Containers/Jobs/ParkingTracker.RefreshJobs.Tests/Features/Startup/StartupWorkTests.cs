@@ -97,7 +97,7 @@ public sealed class StartupWorkTests
 		var areas = read.GetRequiredService<ICoverageAreaRepository>();
 		var region = (await areas.FindByCodeAsync(AreaCode.Region))!;
 		region.Kind.Should().Be(AreaKind.Region);
-		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks]);
+		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors]);
 		var city = (await areas.FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
 		city.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.CityDocuments]);
 		foreach (var seed in SeededCoverageAreas.All)
@@ -131,6 +131,66 @@ public sealed class StartupWorkTests
 		using var read = harness.CreateOwnerServices();
 		var kept = (await read.GetRequiredService<ICoverageAreaRepository>().FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
 		kept.Schedules[RefreshJob.Daily].CronExpression.Should().Be("0 4 * * *");
+	}
+	#endregion
+
+	#region Reference Data Tests
+	/// <summary>
+	/// Verifies that a start on an empty database publishes the three reference data sets on the region, with the counts of the seed
+	/// files, and that the jobs role can read the City sectors it needs to list the City documents.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_OnAnEmptyDatabase_ShouldSeedTheReferenceData()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(3L);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_municipalities")).Should().Be(19L);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors")).Should().Be(10L);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_tolerance_sectors")).Should().Be(1L);
+		(await harness.ScalarAsync("SELECT count(*) FROM refresh_runs")).Should().Be(0L);
+	}
+
+	/// <summary>
+	/// Verifies that a second start publishes nothing again: the seed is idempotent.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_Twice_ShouldNotSeedTheReferenceDataAgain()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.StopAsync();
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(3L);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors")).Should().Be(10L);
+	}
+
+	/// <summary>
+	/// Verifies that the seed never overwrites a newer set: when the City sectors are already published, a start leaves their rows and
+	/// snapshot as they are and seeds only what is missing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithTheCitySectorsAlreadyPublished_ShouldKeepThemAndSeedTheRest()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.StopAsync();
+		await harness.ExecuteAsync("DELETE FROM published_datasets WHERE \"Source\" = 'Municipalities'");
+		await harness.ExecuteAsync("DELETE FROM dataset_snapshots WHERE \"Source\" = 'Municipalities'");
+		await harness.ExecuteAsync("UPDATE reference_city_sectors SET \"Name\" = 'Edited by a newer set'");
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_municipalities")).Should().Be(19L);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors WHERE \"Name\" = 'Edited by a newer set'")).Should().Be(10L);
+		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" = 'CitySectors'")).Should().Be(1L);
 	}
 	#endregion
 

@@ -3,6 +3,7 @@ using ParkingTracker.Domain.Features.Cards.ValueObjects.Scopes;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using ParkingTracker.Domain.Tests.Features.Shared.TestDoubles;
 
@@ -55,7 +56,7 @@ public sealed class CardScopeEvaluatorTests
 
 		var scope = Evaluate(context, [Area("A1", 0)]);
 
-		scope.Should().Be(CardScope.Yes("in your area Secteur A1"));
+		scope.Should().Be(CardScope.Yes(DecisionReason.Of(ReasonCode.InArea, ReasonArgument.Name("Secteur A1"))));
 	}
 
 	/// <summary>
@@ -68,7 +69,7 @@ public sealed class CardScopeEvaluatorTests
 
 		var scope = Evaluate(context, [Area("A1", 500), Area("OTHER", 0)]);
 
-		scope.Should().Be(CardScope.No("is outside the areas on your card"));
+		scope.Should().Be(CardScope.No(DecisionReason.Of(ReasonCode.OutsideAreas)));
 	}
 
 	/// <summary>
@@ -82,7 +83,7 @@ public sealed class CardScopeEvaluatorTests
 		var scope = Evaluate(context, [Area("A1", 25)]);
 
 		scope.State.Should().Be(CardScopeState.Check);
-		scope.Why.Should().Be("you are at the limit of your area Secteur A1: check the street signs");
+		scope.Why.Should().Be(DecisionReason.Of(ReasonCode.AtAreaLimit, ReasonArgument.Name("Secteur A1")));
 	}
 
 	/// <summary>
@@ -108,7 +109,7 @@ public sealed class CardScopeEvaluatorTests
 
 		var scope = Evaluate(context, [Area("LIM1", 0)], municipality: "UCCLE");
 
-		scope.Should().Be(CardScope.Yes("border zone Secteur LIM1 (on your card)"));
+		scope.Should().Be(CardScope.Yes(DecisionReason.Of(ReasonCode.BorderZone, ReasonArgument.Name("Secteur LIM1"))));
 	}
 	#endregion
 

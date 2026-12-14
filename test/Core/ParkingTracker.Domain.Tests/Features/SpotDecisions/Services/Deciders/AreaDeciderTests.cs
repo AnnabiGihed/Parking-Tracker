@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Tests.Features.Shared.TestDoubles;
 
@@ -74,8 +75,8 @@ public sealed class AreaDeciderTests
 		var today = new DateOnly(2026, 11, 17);
 
 		AreaDecider.SearchProblem(valid, today).Should().BeNull();
-		AreaDecider.SearchProblem(expired, today).Should().Be(CardState.Evaluate(expired.Card.Period, today).Reason).And.Contain("expired");
-		AreaDecider.SearchProblem(valid with { Card = null }, today).Should().Be(SpotDecision.NoCardDetail);
+		AreaDecider.SearchProblem(expired, today).Should().Be(CardState.Evaluate(expired.Card.Period, today).Reason).And.Be(DecisionReason.Of(ReasonCode.CardExpired, ReasonArgument.Date("2026-01-01")));
+		AreaDecider.SearchProblem(valid with { Card = null }, today).Should().Be(DecisionReason.Of(ReasonCode.NoCard));
 		AreaDecider.SearchProblem(flagged, today).Should().BeNull("a street-list problem only counts when the municipality has a sector");
 	}
 
@@ -91,7 +92,7 @@ public sealed class AreaDeciderTests
 
 		var problem = AreaDecider.SearchProblem(flagged, new DateOnly(2026, 11, 17));
 
-		problem.Should().NotBeNullOrWhiteSpace().And.Be(flagged.ListProblem);
+		problem.Should().Be(DecisionReason.Of(ReasonCode.OfficialListUnverified)).And.Be(flagged.ListProblem);
 	}
 	#endregion
 

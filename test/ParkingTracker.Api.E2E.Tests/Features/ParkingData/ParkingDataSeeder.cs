@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
@@ -203,6 +204,16 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 	{
 		await PublishAsync(AreaCode.RegionValue, SourceKind.CarParks, verifiedAt, (stager, id) => stager.StageCarParksAsync(id, Stream(new CarPark(Inside, "Parking Centre", "Rue 1", "250", null, "Operator", null, null)))).ConfigureAwait(false);
 		await PublishAsync(AreaCode.RegionValue, SourceKind.Chargers, verifiedAt, (stager, id) => stager.StageChargingPointsAsync(id, Stream(new ChargingPoint(Inside, "Operator", "2", "22 kW", "Type 2", "AC")))).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Publishes the City sectors of the region (none of them: only the freshness of the source matters to the callers).
+	/// </summary>
+	/// <param name="verifiedAt">When the dataset was verified.</param>
+	/// <returns>A task that completes when the dataset is published.</returns>
+	public Task PublishCitySectorsAsync(DateTimeOffset verifiedAt)
+	{
+		return PublishAsync(AreaCode.RegionValue, SourceKind.CitySectors, verifiedAt, (stager, id) => stager.StageCitySectorsAsync(id, Stream<SectorDefinition>()));
 	}
 
 	/// <summary>

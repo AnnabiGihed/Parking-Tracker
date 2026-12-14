@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Text;
+using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Car;
 
@@ -36,11 +39,11 @@ public static class TimerText
 		var minutes = left.Minutes;
 		if (hours == 0 && minutes <= 0)
 		{
-			return "less than a minute";
+			return CarTabTexts.SpokenLessThanMinute;
 		}
 
-		var hourText = Count(hours, "hour");
-		var minuteText = Count(minutes, "minute");
+		var hourText = Count(hours, CarTabTexts.SpokenHourOne, CarTabTexts.SpokenHours);
+		var minuteText = Count(minutes, CarTabTexts.SpokenMinuteOne, CarTabTexts.SpokenMinutes);
 		return string.Join(' ', new[] { hourText, minuteText }.Where(part => part.Length > 0));
 	}
 
@@ -48,28 +51,36 @@ public static class TimerText
 	/// Writes a count with its unit in the singular or the plural.
 	/// </summary>
 	/// <param name="count">The count; zero gives an empty text.</param>
-	/// <param name="unit">The unit in the singular, for example <c>hour</c>.</param>
+	/// <param name="one">The text of exactly one, for example <c>1 hour</c>.</param>
+	/// <param name="many">The format of any other count, for example <c>{0} hours</c>.</param>
 	/// <returns>The text, for example <c>1 hour</c> or <c>2 hours</c>.</returns>
-	private static string Count(int count, string unit)
+	private static string Count(int count, string one, string many)
 	{
 		if (count == 0)
 		{
 			return string.Empty;
 		}
 
-		return count == 1 ? $"1 {unit}" : $"{count} {unit}s";
+		return count == 1 ? one : ResourceText.Format(many, count);
 	}
 
 	/// <summary>
-	/// Writes the line under the ring of the Car tab: until when the paid time runs, or that it is over.
+	/// Writes the line beside the ring of the Car tab: when the paid time ends, or that it is over.
 	/// </summary>
 	/// <param name="timer">The running timer.</param>
 	/// <param name="now">The current moment.</param>
-	/// <returns>"Until 11:05", or "Your parking time is over." once the end passed.</returns>
-	public static string Until(ParkingTimer timer, DateTimeOffset now)
+	/// <param name="localZone">The phone's time zone. The end is converted into it, because a timer read back from the store is
+	/// in UTC, and a timer of up to a day may end after a change to or from summer time.</param>
+	/// <returns>"Ends at 11:05", or "Your parking time is over." once the end passed.</returns>
+	/// <exception cref="ArgumentNullException">Thrown when <paramref name="timer"/> or <paramref name="localZone"/> is
+	/// <see langword="null"/>.</exception>
+	public static string EndsAt(ParkingTimer timer, DateTimeOffset now, TimeZoneInfo localZone)
 	{
 		ArgumentNullException.ThrowIfNull(timer);
-		return timer.Remaining(now) > TimeSpan.Zero ? $"Until {ClockText.ShortTime(timer.End)}" : ParkingTimer.EndText;
+		ArgumentNullException.ThrowIfNull(localZone);
+		return timer.Remaining(now) > TimeSpan.Zero
+			? ResourceText.Format(CarTabTexts.EndsAt, ClockText.ShortTime(TimeZoneInfo.ConvertTime(timer.End, localZone)))
+			: TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture);
 	}
 
 	/// <summary>
@@ -81,11 +92,11 @@ public static class TimerText
 	{
 		if (minutes < 60)
 		{
-			return $"{minutes} min";
+			return ResourceText.Format(CarTabTexts.LengthMinutes, minutes);
 		}
 
 		var rest = minutes % 60;
-		return rest == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {rest} min";
+		return rest == 0 ? ResourceText.Format(CarTabTexts.LengthHours, minutes / 60) : ResourceText.Format(CarTabTexts.LengthHoursMinutes, minutes / 60, rest);
 	}
 	#endregion
 }

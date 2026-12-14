@@ -72,7 +72,7 @@ public sealed class ReadCardQueryHandlerTests
 	{
 		var (handler, reader, data) = Create();
 		var missing = new Error("ReferenceData.Missing", "no data");
-		data.GetReferenceData().Returns(Result.Failure<ReferenceDataSet>(missing));
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<ReferenceDataSet>(missing));
 		reader.ReadTextAsync(Arg.Any<CancellationToken>()).Returns(Result.Success("B012-345-678"));
 
 		var result = await handler.Handle(new ReadCardQuery(), CancellationToken.None);
@@ -90,7 +90,7 @@ public sealed class ReadCardQueryHandlerTests
 	{
 		var reader = Substitute.For<ICardTextReader>();
 		var data = Substitute.For<IReferenceData>();
-		data.GetReferenceData().Returns(Result.Success(new ReferenceDataSet([], [], [])));
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [])));
 		return (new ReadCardQueryHandler(reader, data), reader, data);
 	}
 	#endregion

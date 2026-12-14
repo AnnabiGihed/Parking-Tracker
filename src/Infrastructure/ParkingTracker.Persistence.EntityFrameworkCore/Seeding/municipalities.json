@@ -1,0 +1,195 @@
+[
+ {
+  "id": "bruxelles",
+  "name": "Bruxelles (Ville)",
+  "nameNl": "Brussel (Stad)",
+  "mu": "BRUXELLES",
+  "kind": "streets"
+ },
+ {
+  "id": "anderlecht",
+  "name": "Anderlecht",
+  "nameNl": "Anderlecht",
+  "mu": "ANDERLECHT",
+  "kind": "mailles",
+  "prefixes": [
+   "ANDR"
+  ]
+ },
+ {
+  "id": "auderghem",
+  "name": "Auderghem",
+  "nameNl": "Oudergem",
+  "mu": "AUDERGHEM",
+  "kind": "mailles",
+  "prefixes": [
+   "AUDR",
+   "OUDR"
+  ],
+  "lim": [
+   "LIM_AUD_WABO"
+  ]
+ },
+ {
+  "id": "berchem",
+  "name": "Berchem-Sainte-Agathe",
+  "nameNl": "Sint-Agatha-Berchem",
+  "mu": "BERCHEM-SAINTE-AGATHE",
+  "kind": "mailles",
+  "prefixes": [
+   "BSAR"
+  ]
+ },
+ {
+  "id": "etterbeek",
+  "name": "Etterbeek",
+  "nameNl": "Etterbeek",
+  "mu": "ETTERBEEK",
+  "kind": "whole",
+  "noteKey": "Etterbeek"
+ },
+ {
+  "id": "evere",
+  "name": "Evere",
+  "nameNl": "Evere",
+  "mu": "EVERE",
+  "kind": "mailles",
+  "prefixes": [
+   "EVER"
+  ]
+ },
+ {
+  "id": "forest",
+  "name": "Forest",
+  "nameNl": "Vorst",
+  "mu": "FOREST",
+  "kind": "mailles",
+  "prefixes": [
+   "FORR"
+  ]
+ },
+ {
+  "id": "ganshoren",
+  "name": "Ganshoren",
+  "nameNl": "Ganshoren",
+  "mu": "GANSHOREN",
+  "kind": "mailles",
+  "prefixes": [
+   "GSHR"
+  ]
+ },
+ {
+  "id": "ixelles",
+  "name": "Ixelles",
+  "nameNl": "Elsene",
+  "mu": "IXELLES",
+  "kind": "mailles",
+  "prefixes": [
+   "IXLR"
+  ],
+  "lim": [
+   "LIM_IXL_BRU_ROOSEVELT"
+  ]
+ },
+ {
+  "id": "jette",
+  "name": "Jette",
+  "nameNl": "Jette",
+  "mu": "JETTE",
+  "kind": "mailles",
+  "prefixes": [
+   "JETR"
+  ]
+ },
+ {
+  "id": "koekelberg",
+  "name": "Koekelberg",
+  "nameNl": "Koekelberg",
+  "mu": "KOEKELBERG",
+  "kind": "mailles",
+  "prefixes": [
+   "KOEKR"
+  ]
+ },
+ {
+  "id": "molenbeek",
+  "name": "Molenbeek-Saint-Jean",
+  "nameNl": "Sint-Jans-Molenbeek",
+  "mu": "MOLENBEEK-SAINT-JEAN",
+  "kind": "mailles",
+  "prefixes": [
+   "SJMR"
+  ]
+ },
+ {
+  "id": "saint-gilles",
+  "name": "Saint-Gilles",
+  "nameNl": "Sint-Gillis",
+  "mu": "SAINT-GILLES",
+  "kind": "mailles",
+  "prefixes": [
+   "STGR"
+  ],
+  "lim": [
+   "LIM_STG_BRU_POINCARE"
+  ]
+ },
+ {
+  "id": "saint-josse",
+  "name": "Saint-Josse-ten-Noode",
+  "nameNl": "Sint-Joost-ten-Node",
+  "mu": "SAINT-JOSSE-TEN-NOODE",
+  "kind": "unknown",
+  "noteKey": "SaintJosse"
+ },
+ {
+  "id": "schaerbeek",
+  "name": "Schaerbeek",
+  "nameNl": "Schaarbeek",
+  "mu": "SCHAERBEEK",
+  "kind": "mailles",
+  "prefixes": [
+   "SCHR"
+  ]
+ },
+ {
+  "id": "uccle",
+  "name": "Uccle",
+  "nameNl": "Ukkel",
+  "mu": "UCCLE",
+  "kind": "unknown",
+  "noteKey": "Uccle"
+ },
+ {
+  "id": "watermael",
+  "name": "Watermael-Boitsfort",
+  "nameNl": "Watermaal-Bosvoorde",
+  "mu": "WATERMAEL-BOITSFORT",
+  "kind": "mailles",
+  "prefixes": [
+   "WABOR"
+  ],
+  "lim": [
+   "LIM_AUD_WABO"
+  ]
+ },
+ {
+  "id": "woluwe-lambert",
+  "name": "Woluwe-Saint-Lambert",
+  "nameNl": "Sint-Lambrechts-Woluwe",
+  "mu": "WOLUWE-SAINT-LAMBERT",
+  "kind": "wsl",
+  "noteKey": "WolSaintLambert"
+ },
+ {
+  "id": "woluwe-pierre",
+  "name": "Woluwe-Saint-Pierre",
+  "nameNl": "Sint-Pieters-Woluwe",
+  "mu": "WOLUWE-SAINT-PIERRE",
+  "kind": "mailles",
+  "prefixes": [
+   "WSPP",
+   "WSPR"
+  ]
+ }
+]

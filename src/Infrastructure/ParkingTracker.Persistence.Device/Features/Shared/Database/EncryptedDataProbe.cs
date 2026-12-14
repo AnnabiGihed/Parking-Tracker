@@ -23,10 +23,10 @@ public sealed partial class EncryptedDataProbe : IEncryptedDataProbe
 	/// </summary>
 	private static readonly FrozenDictionary<string, string> CountSqlByTable = new Dictionary<string, string>(StringComparer.Ordinal)
 	{
-		["resident_cards"] = "SELECT COUNT(*) FROM resident_cards WHERE card_number IS NOT NULL OR plate IS NOT NULL",
-		["saved_places"] = "SELECT COUNT(*) FROM saved_places",
-		["parking_sessions"] = "SELECT COUNT(*) FROM parking_sessions",
-		["vehicles"] = "SELECT COUNT(*) FROM vehicles WHERE plate IS NOT NULL",
+		["resident_cards"] = "SELECT COUNT(*) FROM resident_cards WHERE card_number IS NOT NULL OR plate IS NOT NULL", // not-user-text: SQL statement, never shown
+		["saved_places"] = "SELECT COUNT(*) FROM saved_places", // not-user-text: SQL statement, never shown
+		["parking_sessions"] = "SELECT COUNT(*) FROM parking_sessions", // not-user-text: SQL statement, never shown
+		["vehicles"] = "SELECT COUNT(*) FROM vehicles WHERE plate IS NOT NULL", // not-user-text: SQL statement, never shown
 	}.ToFrozenDictionary(StringComparer.Ordinal);
 	#endregion
 
@@ -75,7 +75,7 @@ public sealed partial class EncryptedDataProbe : IEncryptedDataProbe
 		cancellationToken.ThrowIfCancellationRequested();
 		try
 		{
-			var tables = await database.Connection.QueryScalarsAsync<string>("SELECT name FROM sqlite_master WHERE type = 'table'").ConfigureAwait(false);
+			var tables = await database.Connection.QueryScalarsAsync<string>("SELECT name FROM sqlite_master WHERE type = 'table'").ConfigureAwait(false); // not-user-text: SQL statement, never shown
 			foreach (var table in tables.Where(CountSqlByTable.ContainsKey))
 			{
 				if (await database.Connection.ExecuteScalarAsync<int>(CountSqlByTable[table]).ConfigureAwait(false) > 0)

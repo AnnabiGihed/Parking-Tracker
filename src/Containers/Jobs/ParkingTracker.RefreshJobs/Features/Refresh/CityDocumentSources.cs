@@ -1,57 +1,67 @@
-using System.Reflection;
-using System.Text.Json;
+using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
+using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
+using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The official documents of the City of Brussels the check fingerprints: the distinct addresses of the sources listed in
-///              <c>city-sectors.json</c>, in address order. The file is the phone's own reference file, linked into this assembly, so
-///              the phone and the server check the same documents.
+/// Purpose     : The official documents of the City of Brussels the check fingerprints: the distinct addresses of the sources of the
+///              published City sectors, in address order (ADR-0043). The list is read from the database at every check, so a new
+///              published version of the sectors changes the documents the check reads without a release of the jobs host. A
+///              check that finds no published sectors, or sectors without a source, stops with an exception: it must never look at
+///              nothing and report that all is well.
 /// </summary>
-public static class CityDocumentSources
+public sealed class CityDocumentSources
 {
-	#region Constants
+	#region Fields
 	/// <summary>
-	/// The name of the embedded file.
+	/// Opens the scope that holds the reader of the published data.
 	/// </summary>
-	private const string ResourceName = "ParkingTracker.RefreshJobs.Data.city-sectors.json";
+	private readonly IServiceScopeFactory scopeFactory;
 	#endregion
 
-	#region Static Instances
+	#region Constructors
 	/// <summary>
-	/// The addresses, read once.
+	/// Initializes a new instance of the <see cref="CityDocumentSources"/> class.
 	/// </summary>
-	private static readonly Lazy<IReadOnlyList<string>> Addresses = new(() => Read());
-	#endregion
-
-	#region Properties
-	/// <summary>
-	/// Gets the distinct addresses of the documents, ordered.
-	/// </summary>
-	public static IReadOnlyList<string> Urls => Addresses.Value;
-	#endregion
-
-	#region Private Helpers
-	/// <summary>
-	/// Reads the addresses from the embedded file.
-	/// </summary>
-	/// <returns>The distinct addresses, ordered.</returns>
-	/// <exception cref="InvalidOperationException">The file is not embedded or has no source address.</exception>
-	private static List<string> Read()
+	/// <param name="scopeFactory">Opens the scope that holds the reader of the published data.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="scopeFactory"/> is <see langword="null"/>.</exception>
+	public CityDocumentSources(IServiceScopeFactory scopeFactory)
 	{
-		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
-			?? throw new InvalidOperationException($"The resource '{ResourceName}' is not embedded in the jobs assembly.");
-		using var document = JsonDocument.Parse(stream);
-		var urls = document.RootElement.EnumerateObject()
-			.SelectMany(sector => sector.Value.GetProperty("sources").EnumerateArray())
-			.Select(source => source.GetProperty("url").GetString())
-			.OfType<string>()
-			.Distinct(StringComparer.Ordinal)
-			.Order(StringComparer.Ordinal)
-			.ToList();
-		return urls.Count == 0 ? throw new InvalidOperationException($"The resource '{ResourceName}' lists no document.") : urls;
+		ArgumentNullException.ThrowIfNull(scopeFactory);
+		this.scopeFactory = scopeFactory;
+	}
+	#endregion
+
+	#region Public Methods
+	/// <summary>
+	/// Reads the distinct addresses of the documents from the published City sectors.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The addresses, ordered.</returns>
+	/// <exception cref="InvalidOperationException">No City sectors are published, or they list no document.</exception>
+	public async Task<IReadOnlyList<string>> ReadUrlsAsync(CancellationToken cancellationToken)
+	{
+		var scope = scopeFactory.CreateAsyncScope();
+		await using (scope.ConfigureAwait(false))
+		{
+			var reader = scope.ServiceProvider.GetRequiredService<IPublishedDataReader>();
+			var sectors = await reader.ReadCitySectorsAsync(new DataQuery(AreaCode.Region), cancellationToken).ConfigureAwait(false);
+			if (sectors.Sources.Count == 0)
+			{
+				throw new InvalidOperationException("The City sectors are not published, so the City documents to check are unknown.");
+			}
+
+			var urls = sectors.Rows
+				.SelectMany(sector => sector.Sources)
+				.Select(source => source.Url)
+				.Distinct(StringComparer.Ordinal)
+				.Order(StringComparer.Ordinal)
+				.ToList();
+			return urls.Count == 0 ? throw new InvalidOperationException("The published City sectors list no document.") : urls;
+		}
 	}
 	#endregion
 }

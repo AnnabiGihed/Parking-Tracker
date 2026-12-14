@@ -1,6 +1,7 @@
 using FluentValidation;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.Backend.Application.Resources;
 
 namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetMailleOptions;
 
@@ -20,7 +21,7 @@ public sealed class GetMailleOptionsQueryValidator : AbstractValidator<GetMaille
 	{
 		_ = RuleFor(query => query.Municipality)
 			.Must(text => AreaCode.Create(text) is { IsSuccess: true } code && !code.Value.IsRegion)
-			.WithMessage("The municipality must be the code of a municipality, for example ixelles.");
+			.WithMessage(_ => ValidationTexts.MunicipalityCodeInvalid);
 	}
 	#endregion
 }

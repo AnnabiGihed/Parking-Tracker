@@ -4,6 +4,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Services;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
 
@@ -70,7 +71,7 @@ public sealed class DecideSpotQueryHandler : IQueryHandler<DecideSpotQuery, Spot
 		}
 		catch (SavedDataUnreadableException unreadable)
 		{
-			return Result.Success(SpotDecision.CantVerify(unreadable.Message));
+			return Result.Success(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.SavedDataUnreadable, ReasonArgument.Raw(unreadable.Message))));
 		}
 
 		if (context.IsFailure)

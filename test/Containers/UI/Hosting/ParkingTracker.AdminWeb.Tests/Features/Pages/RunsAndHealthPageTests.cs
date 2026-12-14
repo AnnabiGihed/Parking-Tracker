@@ -91,7 +91,7 @@ public sealed class RunsAndHealthPageTests : IDisposable
 		var page = context.Render<RunDetailPage>(parameters => parameters.Add(p => p.Id, run.Id));
 
 		page.Find("#runSummary").TextContent.Should().Contain("BE-BRU").And.Contain("Daily").And.Contain("2026-12-05");
-		page.Find("#fetchesTable tbody").TextContent.Should().Contain("Parking").And.Contain("Timeout: No answer in 30 s").And.Contain("450");
+		page.Find("#fetchesTable tbody").TextContent.Should().Contain("Parking").And.Contain("Timeout").And.NotContain("No answer in 30 s").And.Contain("450");
 	}
 
 	/// <summary>

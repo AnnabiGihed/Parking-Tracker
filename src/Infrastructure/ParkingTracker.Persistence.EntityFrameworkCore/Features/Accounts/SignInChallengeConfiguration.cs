@@ -19,7 +19,7 @@ internal sealed class SignInChallengeConfiguration : IEntityTypeConfiguration<Si
 		builder.ToTable("sign_in_challenges");
 		builder.HasKey(challenge => challenge.Nonce);
 		builder.Property(challenge => challenge.Nonce).HasColumnType("text").ValueGeneratedNever();
-		builder.Property(challenge => challenge.ExpiresAtUtc).HasColumnType("timestamp with time zone");
+		builder.Property(challenge => challenge.ExpiresAtUtc).HasColumnType("timestamp with time zone"); // not-user-text: database column type, never shown
 		builder.HasIndex(challenge => challenge.ExpiresAtUtc);
 	}
 	#endregion

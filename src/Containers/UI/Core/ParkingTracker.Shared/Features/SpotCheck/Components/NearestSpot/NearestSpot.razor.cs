@@ -26,7 +26,12 @@ public sealed partial class NearestSpot : ViewModelComponent<NearestSpotViewMode
 	/// <summary>
 	/// Gets the CSS classes of the block, which is hidden until a search runs.
 	/// </summary>
-	private string BlockClass => ViewModel.State == NearestSpotState.Hidden ? "spot hidden" : "spot";
+	private string BlockClass => ViewModel.State == NearestSpotState.Hidden ? "spot hidden" : "spot"; // not-user-text: CSS classes
+
+	/// <summary>
+	/// Gets the label of the best spot; the block shows it only while a spot is found.
+	/// </summary>
+	private string BestLabel => ViewModel.Best?.Label ?? string.Empty;
 
 	/// <summary>
 	/// Gets the text of the button of the application that was not chosen.

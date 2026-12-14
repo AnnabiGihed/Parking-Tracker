@@ -241,6 +241,21 @@ public sealed class ProfileClientTests
 	}
 
 	/// <summary>
+	/// Verifies that 409 <c>profile-moved</c> is the outcome "moved": the profile now lives in the account resources and the edit is not saved.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task PutAsync_ProfileMoved_ShouldBeTheMovedOutcome()
+	{
+		var client = Create(_ => Answer(HttpStatusCode.Conflict), out _);
+
+		var result = await client.PutAsync(Document, 5);
+
+		result.Value.Outcome.Should().Be(ProfilePutOutcome.Moved);
+		result.Value.Status.Should().Be(409);
+	}
+
+	/// <summary>
 	/// Verifies that failures of a write carry the same codes as the failures of a read, and that a body without a revision is a server failure.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
