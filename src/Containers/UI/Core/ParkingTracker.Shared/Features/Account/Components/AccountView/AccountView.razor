@@ -15,6 +15,13 @@ else if (Tabs.Page == AccountPage.Vehicle)
         <VehicleForm />
     </section>
 }
+else if (Tabs.Page == AccountPage.Diagnostics)
+{
+    <section id="accountDiagnosticsView" class="tab-view" aria-label="@DetectionDiagnosticsTexts.Title">
+        <PushedHeader Title="@DetectionDiagnosticsTexts.Title" OnBack="OnBack" />
+        <DetectionDiagnosticsView />
+    </section>
+}
 else
 {
     <section id="accountView" class="tab-view" aria-label="@AccountTexts.Title">
@@ -43,6 +50,7 @@ else
             {
                 <ListRow Id="menuLanguage" IconName="language" Title="@LanguageTexts.Title" Subtitle="@LanguageSetting.CurrentName" ShowChevron="true" OnClick="OnLanguage" />
             }
+            <ListRow Id="menuDiagnostics" IconName="shield" Title="@DetectionDiagnosticsTexts.Title" Subtitle="@Diagnostics.RowSubtitle" ShowChevron="true" OnClick="OnDiagnostics" />
             <ListRow Id="menuPrivacy" IconName="shield" Title="@AccountTexts.PrivacyRow" ShowChevron="true" OnClick="OnPrivacyAsync" />
         </ul>
         @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)

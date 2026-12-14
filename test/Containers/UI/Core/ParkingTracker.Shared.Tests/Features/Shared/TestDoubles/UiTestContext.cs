@@ -109,6 +109,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		Services.AddSingleton(StatusBar);
 		AddLanguageServices();
+		AddDetectionServices();
 
 		// The migration of the previous version's data has finished before a screen is shown, unless a test says otherwise.
 		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
@@ -364,6 +365,21 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Preferences);
 		Services.AddSingleton(LanguageApplier);
 		Services.AddSingleton(locales);
+	}
+
+	/// <summary>
+	/// Registers the detection diagnostics memory, switched off, and a watcher that reads no saved car, which the diagnostics view of the
+	/// Account tab needs.
+	/// </summary>
+	private void AddDetectionServices()
+	{
+		Services.AddSingleton<DetectionDiagnostics>();
+		Services.AddSingleton(provider => new ParkingWatcher(
+			provider.GetRequiredService<IServiceScopeFactory>(),
+			Clock,
+			NullLogger<ParkingWatcher>.Instance,
+			Settings,
+			provider.GetRequiredService<DetectionDiagnostics>()));
 	}
 
 	/// <summary>

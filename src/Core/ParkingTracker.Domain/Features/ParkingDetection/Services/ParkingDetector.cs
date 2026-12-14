@@ -289,6 +289,17 @@ public sealed class ParkingDetector
 	/// report forgot it.
 	/// </summary>
 	public GpsFix? LastVehicleFix => lastVehicleFix;
+
+	/// <summary>
+	/// Gets where the current trip began (the anchor of ADR-0033), or <see langword="null"/> when it has no start yet.
+	/// </summary>
+	public GpsFix? TripOrigin => tripAnchor;
+
+	/// <summary>
+	/// Gets a value indicating whether a trip is being attempted: it has a start, or an in-vehicle transition waits for one. It is also
+	/// true for a confirmed trip, which keeps its start.
+	/// </summary>
+	public bool HasTripAttempt => tripAnchor is not null || awaitingAnchor;
 	#endregion
 
 	#region Public Methods

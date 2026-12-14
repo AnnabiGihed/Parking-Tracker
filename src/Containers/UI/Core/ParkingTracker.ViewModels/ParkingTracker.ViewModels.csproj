@@ -126,6 +126,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor component of the detection diagnostics view reads the texts directly. -->
+    <EmbeddedResource Update="Resources\DetectionDiagnosticsTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)DetectionDiagnosticsTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="DetectionDiagnosticsTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Public, because the Razor components of the navigation app sheet read the texts directly. -->
     <EmbeddedResource Update="Resources\NavigationAppTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)NavigationAppTexts.g.cs"

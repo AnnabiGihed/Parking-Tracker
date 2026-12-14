@@ -36,8 +36,12 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
    Expected: one "You drove away" notification (a message on screen when the app is open); the car chip and the timer
    are gone, and no reminder of the timer comes afterwards.
 10. **Walk away, no ride.** Leave the car, walk 300 m and come back without any vehicle.
-    Expected: the car stays saved. A bus or another person's car counts as a vehicle too and also ends the parked
-    state (known limit). With the parking alerts off nothing is detected: use "I left".
+    Expected: the car stays saved. With the parking alerts off nothing is detected: use "I left".
+
+11. **Bus far from the car.** After check 4, walk to a stop more than 300 m from the car and ride a bus or tram for
+    a few stops, then get off.
+    Expected: no "You drove away" and no new parking; the car stays saved (ADR-0046). A bus boarded within 150 m of
+    the car, or a car of someone else taken from the car's place, is still read as the car (known limit).
 
 ## If a check fails
 

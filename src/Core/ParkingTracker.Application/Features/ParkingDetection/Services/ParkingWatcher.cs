@@ -2,9 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
+using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects.Motion;
+using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -24,6 +27,12 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Services;
 ///              while the detector holds an in-vehicle transition and a fix after it; once the parked state ended for that
 ///              transition it is not asked again, and <see cref="DroveAwayOnScreen"/> tells the screen when the app is on it.
 ///              A failure of one look is logged and the next look goes on.
+///              It also derives the <see cref="MobilityState"/> after each fix, transition and look and raises
+///              <see cref="StateChanged"/> when it changes (T9, ADR-0046). Each look reads the saved car and tells the vehicle of the
+///              trip from it (<see cref="VehicleKindRule"/>), once per in-vehicle transition: for a vehicle that is not the car the
+///              question whether the user drove away is not asked and a stop at the end of the ride saves nothing, so that boarding a
+///              bus far from the car is not "You drove away". Events go to <see cref="DetectionDiagnostics"/>, and no log or event
+///              carries a position.
 /// </summary>
 public sealed partial class ParkingWatcher
 {
@@ -51,6 +60,16 @@ public sealed partial class ParkingWatcher
 	private readonly ILogger<ParkingWatcher> logger;
 
 	/// <summary>
+	/// The saved settings, which hold the car that the vehicle of a trip is told from.
+	/// </summary>
+	private readonly ISettingsStore settings;
+
+	/// <summary>
+	/// The memory of the diagnostics screen.
+	/// </summary>
+	private readonly DetectionDiagnostics diagnostics;
+
+	/// <summary>
 	/// Guards <see cref="detector"/>, which the location callback and the look touch from different threads.
 	/// </summary>
 	private readonly Lock gate = new();
@@ -74,6 +93,31 @@ public sealed partial class ParkingWatcher
 	/// The time of the last good fix that was put to <see cref="HandleDroveAwayCommand"/>, so that the same fix is not asked twice.
 	/// </summary>
 	private DateTimeOffset? departureAskedAt;
+
+	/// <summary>
+	/// The mobility state that was last announced.
+	/// </summary>
+	private MobilityState state = MobilityState.Unknown;
+
+	/// <summary>
+	/// Whether a fix or a transition was seen since the last reset.
+	/// </summary>
+	private bool hasEvidence;
+
+	/// <summary>
+	/// Whether the last look found a car saved.
+	/// </summary>
+	private bool hasSavedCar;
+
+	/// <summary>
+	/// The kind of the vehicle that was decided for the in-vehicle transition of <see cref="vehicleKindFor"/>.
+	/// </summary>
+	private VehicleKind vehicleKind;
+
+	/// <summary>
+	/// The in-vehicle transition for which <see cref="vehicleKind"/> was decided, or <see langword="null"/> when none was.
+	/// </summary>
+	private DateTimeOffset? vehicleKindFor;
 	#endregion
 
 	#region Constructors
@@ -83,14 +127,20 @@ public sealed partial class ParkingWatcher
 	/// <param name="scopes">Creates the scope that the command is sent in.</param>
 	/// <param name="clock">Clock that gives the moment of each look.</param>
 	/// <param name="logger">The log, where a failed look goes.</param>
-	public ParkingWatcher(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ParkingWatcher> logger)
+	/// <param name="settings">The saved settings, which hold the car that the vehicle of a trip is told from.</param>
+	/// <param name="diagnostics">The memory of the diagnostics screen.</param>
+	public ParkingWatcher(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ParkingWatcher> logger, ISettingsStore settings, DetectionDiagnostics diagnostics)
 	{
 		ArgumentNullException.ThrowIfNull(scopes);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(logger);
+		ArgumentNullException.ThrowIfNull(settings);
+		ArgumentNullException.ThrowIfNull(diagnostics);
 		this.scopes = scopes;
 		this.clock = clock;
 		this.logger = logger;
+		this.settings = settings;
+		this.diagnostics = diagnostics;
 	}
 	#endregion
 
@@ -122,6 +172,11 @@ public sealed partial class ParkingWatcher
 	/// parked state ended and the listener shows a message and reads the saved car again instead of a notification.
 	/// </summary>
 	public event EventHandler? DroveAwayOnScreen;
+
+	/// <summary>
+	/// Occurs, on the thread that fed the detector or on one of the loop, when the mobility state changed.
+	/// </summary>
+	public event EventHandler<MobilityStateChangedEventArgs>? StateChanged;
 	#endregion
 
 	#region Properties
@@ -135,6 +190,20 @@ public sealed partial class ParkingWatcher
 			lock (gate)
 			{
 				return detector.IsInVehicle;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Gets the mobility state that was announced last.
+	/// </summary>
+	public MobilityState State
+	{
+		get
+		{
+			lock (gate)
+			{
+				return state;
 			}
 		}
 	}
@@ -155,6 +224,7 @@ public sealed partial class ParkingWatcher
 	{
 		ArgumentNullException.ThrowIfNull(reason);
 		Volatile.Write(ref appliedMode, (int)mode);
+		diagnostics.RecordMode(mode);
 		LogModeChanged(logger, mode, reason);
 	}
 
@@ -194,17 +264,23 @@ public sealed partial class ParkingWatcher
 	{
 		ArgumentNullException.ThrowIfNull(fix);
 		bool confirmed;
+		MobilityStateChangedEventArgs? change;
 		lock (gate)
 		{
 			var before = detector.IsTripConfirmed;
 			detector.Observe(fix);
 			confirmed = !before && detector.IsTripConfirmed;
+			hasEvidence = true;
+			change = EvaluateState(MobilityTrigger.Fix);
 		}
 
 		if (confirmed)
 		{
-			LogTripConfirmed(logger, fix.Point.Latitude, fix.Point.Longitude);
+			diagnostics.RecordTripConfirmed();
+			LogTripConfirmed(logger, fix.AccuracyMetres);
 		}
+
+		Announce(change);
 	}
 
 	/// <summary>
@@ -214,11 +290,16 @@ public sealed partial class ParkingWatcher
 	public void ObserveActivity(MotionTransition transition)
 	{
 		ArgumentNullException.ThrowIfNull(transition);
+		MobilityStateChangedEventArgs? change;
 		lock (gate)
 		{
 			detector.ObserveActivity(transition);
+			hasEvidence = true;
+			change = EvaluateState(MobilityTrigger.Transition);
 		}
 
+		diagnostics.RecordTransition(transition);
+		Announce(change);
 		ActivityObserved?.Invoke(this, EventArgs.Empty);
 	}
 
@@ -240,6 +321,7 @@ public sealed partial class ParkingWatcher
 	/// </summary>
 	public void Reset()
 	{
+		MobilityStateChangedEventArgs? change;
 		lock (gate)
 		{
 			// The cooldown survives a restart of the service, so that switching the alerts off and on does not repeat a report.
@@ -251,7 +333,14 @@ public sealed partial class ParkingWatcher
 			{
 				detector.RestoreLastReport(at);
 			}
+
+			hasEvidence = false;
+			vehicleKind = VehicleKind.Unknown;
+			vehicleKindFor = null;
+			change = EvaluateState(MobilityTrigger.Reset);
 		}
+
+		Announce(change);
 	}
 
 	/// <summary>
@@ -261,8 +350,11 @@ public sealed partial class ParkingWatcher
 	/// <returns>A task with <see langword="true"/> when parking was found and handled.</returns>
 	public async Task<bool> CheckAsync(CancellationToken cancellationToken = default)
 	{
+		await RefreshSavedCarAsync(cancellationToken).ConfigureAwait(false);
 		await CheckDepartureSafelyAsync(cancellationToken).ConfigureAwait(false);
 		GpsFix? parked;
+		bool endsRide;
+		MobilityStateChangedEventArgs? change = null;
 		lock (gate)
 		{
 			var now = clock.GetUtcNow();
@@ -280,13 +372,32 @@ public sealed partial class ParkingWatcher
 			}
 
 			// Acknowledged before the handling, so that a slow answer cannot announce the same stop twice.
+			endsRide = CurrentKind() == VehicleKind.Other;
 			detector.AcknowledgeParked(clock.GetUtcNow());
+			vehicleKindFor = null;
+			change = EvaluateState(MobilityTrigger.Look);
 		}
 
-		LogParkedFound(logger, parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres);
+		Announce(change);
+		if (endsRide)
+		{
+			diagnostics.RecordRideEnded();
+			LogRideEnded(logger);
+			ParkingReported?.Invoke(this, EventArgs.Empty);
+			return false;
+		}
+
+		diagnostics.RecordParkingFound();
+		LogParkedFound(logger, parked.AccuracyMetres);
 		try
 		{
-			return await HandleAsync(parked, cancellationToken).ConfigureAwait(false);
+			var handled = await HandleAsync(parked, cancellationToken).ConfigureAwait(false);
+			if (handled)
+			{
+				NoteCarSaved(true);
+			}
+
+			return handled;
 		}
 		finally
 		{
@@ -320,6 +431,133 @@ public sealed partial class ParkingWatcher
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Reads the saved car, tells the vehicle of the trip from it and evaluates the state. A car that cannot be read counts as no car:
+	/// the vehicle stays unknown and is treated as the car, which is the behaviour from before the vehicle was told apart.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the reading.</param>
+	/// <returns>A task that completes when the state was evaluated.</returns>
+	private async Task RefreshSavedCarAsync(CancellationToken cancellationToken)
+	{
+		var car = await ReadSavedCarAsync(cancellationToken).ConfigureAwait(false);
+		MobilityStateChangedEventArgs? change;
+		lock (gate)
+		{
+			hasSavedCar = car is not null;
+			ClassifyVehicle(car);
+			change = EvaluateState(MobilityTrigger.Look);
+		}
+
+		Announce(change);
+	}
+
+	/// <summary>
+	/// Reads the saved car and logs a failure, so that a failed read never stops the look for a parking.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the reading.</param>
+	/// <returns>The saved car, or <see langword="null"/> when none is saved or it could not be read.</returns>
+	private async Task<ParkedCar?> ReadSavedCarAsync(CancellationToken cancellationToken)
+	{
+		try
+		{
+			return await settings.GetCarAsync().ConfigureAwait(false);
+		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		{
+			throw;
+		}
+		catch (Exception exception)
+		{
+			LogCarReadFailed(logger, exception);
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Tells the vehicle of the trip from the saved car, once per in-vehicle transition: a decided kind is kept, an undecided one is
+	/// tried again because the origin of the trip may arrive later. Call it inside the lock.
+	/// </summary>
+	/// <param name="car">The saved car, or <see langword="null"/>.</param>
+	private void ClassifyVehicle(ParkedCar? car)
+	{
+		if (detector.VehicleEnteredAt is not { } entered || (vehicleKindFor == entered && vehicleKind != VehicleKind.Unknown))
+		{
+			return;
+		}
+
+		var origin = detector.TripOrigin;
+		var kind = VehicleKindRule.Classify(car, origin, entered);
+		if (kind == VehicleKind.Unknown || car is null || origin is null)
+		{
+			return;
+		}
+
+		vehicleKind = kind;
+		vehicleKindFor = entered;
+		diagnostics.RecordVehicleKind(kind, GeoMath.Distance(origin.Point, car.Point));
+	}
+
+	/// <summary>
+	/// Gives the kind of the vehicle of the current trip. Call it inside the lock.
+	/// </summary>
+	/// <returns>The decided kind, or <see cref="VehicleKind.Unknown"/> when none was decided for the current in-vehicle transition.</returns>
+	private VehicleKind CurrentKind()
+	{
+		return vehicleKindFor is { } decidedFor && decidedFor == detector.VehicleEnteredAt ? vehicleKind : VehicleKind.Unknown;
+	}
+
+	/// <summary>
+	/// Records that the saved car now exists or no longer does, which a handled parking or a handled departure changed, and
+	/// announces the state that follows.
+	/// </summary>
+	/// <param name="isSaved"><see langword="true"/> when a car is saved now.</param>
+	private void NoteCarSaved(bool isSaved)
+	{
+		MobilityStateChangedEventArgs? change;
+		lock (gate)
+		{
+			hasSavedCar = isSaved;
+			change = EvaluateState(MobilityTrigger.Look);
+		}
+
+		Announce(change);
+	}
+
+	/// <summary>
+	/// Derives the state from what is known now and keeps it. Call it inside the lock, and <see cref="Announce"/> the result outside it.
+	/// </summary>
+	/// <param name="trigger">What made the watcher evaluate.</param>
+	/// <returns>The change, or <see langword="null"/> when the state is the same.</returns>
+	private MobilityStateChangedEventArgs? EvaluateState(MobilityTrigger trigger)
+	{
+		var facts = new MobilityFacts(hasEvidence, hasSavedCar, detector.IsTripConfirmed, detector.IsInVehicle, detector.HasTripAttempt, CurrentKind());
+		var next = MobilityStateRule.Decide(facts);
+		if (next == state)
+		{
+			return null;
+		}
+
+		var change = new MobilityStateChangedEventArgs(state, next, trigger);
+		state = next;
+		return change;
+	}
+
+	/// <summary>
+	/// Records a state change in the diagnostics and the log and tells the listeners; the lock is not held, so a listener may call back.
+	/// </summary>
+	/// <param name="change">The change, or <see langword="null"/> when there is none.</param>
+	private void Announce(MobilityStateChangedEventArgs? change)
+	{
+		if (change is null)
+		{
+			return;
+		}
+
+		diagnostics.RecordStateChange(change.From, change.To);
+		LogStateChanged(logger, change.From, change.To, change.Trigger);
+		StateChanged?.Invoke(this, change);
+	}
+
 	/// <summary>
 	/// Sends the command for a stop that was found and tells the screen when the app is on it.
 	/// </summary>
@@ -391,6 +629,7 @@ public sealed partial class ParkingWatcher
 			return;
 		}
 
+		diagnostics.RecordDepartureAnswered(result.Value);
 		if (result.Value == DroveAwayOutcome.StillParked)
 		{
 			return;
@@ -400,6 +639,8 @@ public sealed partial class ParkingWatcher
 		{
 			departureHandledFor = command.VehicleEnteredAt;
 		}
+
+		NoteCarSaved(false);
 
 		if (result.Value == DroveAwayOutcome.OnScreen)
 		{
@@ -421,6 +662,14 @@ public sealed partial class ParkingWatcher
 				|| good.Time <= entered
 				|| good.Time == departureAskedAt)
 			{
+				return null;
+			}
+
+			// Boarding a bus away from the car is no departure of the car: the question is not put at all (ADR-0046).
+			if (CurrentKind() == VehicleKind.Other)
+			{
+				departureHandledFor = entered;
+				diagnostics.RecordDepartureSuppressed();
 				return null;
 			}
 
@@ -456,10 +705,9 @@ public sealed partial class ParkingWatcher
 	/// Logs that a trip was confirmed.
 	/// </summary>
 	/// <param name="logger">The log.</param>
-	/// <param name="latitude">Where the confirming fix was.</param>
-	/// <param name="longitude">Where the confirming fix was.</param>
-	[LoggerMessage(Level = LogLevel.Information, Message = "Trip confirmed at {Latitude}, {Longitude}")]
-	private static partial void LogTripConfirmed(ILogger logger, double latitude, double longitude);
+	/// <param name="accuracy">The accuracy of the confirming fix in metres.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Trip confirmed (accuracy {Accuracy} m)")]
+	private static partial void LogTripConfirmed(ILogger logger, double accuracy);
 
 	/// <summary>
 	/// Logs a change of mode of the background service.
@@ -482,11 +730,34 @@ public sealed partial class ParkingWatcher
 	/// Logs that a parking was found.
 	/// </summary>
 	/// <param name="logger">The log.</param>
-	/// <param name="latitude">Where the car stands.</param>
-	/// <param name="longitude">Where the car stands.</param>
 	/// <param name="accuracy">The accuracy in metres.</param>
-	[LoggerMessage(Level = LogLevel.Information, Message = "Parking found at {Latitude}, {Longitude} (accuracy {Accuracy} m)")]
-	private static partial void LogParkedFound(ILogger logger, double latitude, double longitude, double accuracy);
+	[LoggerMessage(Level = LogLevel.Information, Message = "Parking found (accuracy {Accuracy} m)")]
+	private static partial void LogParkedFound(ILogger logger, double accuracy);
+
+	/// <summary>
+	/// Logs that a stop at the end of a ride in a vehicle that is not the car saved nothing.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Stop at the end of a ride in another vehicle: nothing saved")]
+	private static partial void LogRideEnded(ILogger logger);
+
+	/// <summary>
+	/// Logs a change of the mobility state.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="from">The state before.</param>
+	/// <param name="to">The state after.</param>
+	/// <param name="trigger">What made the watcher notice.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Mobility state {From} to {To} ({Trigger})")]
+	private static partial void LogStateChanged(ILogger logger, MobilityState from, MobilityState to, MobilityTrigger trigger);
+
+	/// <summary>
+	/// Logs that the saved car could not be read.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">What went wrong.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "Reading the saved car failed; the vehicle is treated as the car")]
+	private static partial void LogCarReadFailed(ILogger logger, Exception exception);
 
 	/// <summary>
 	/// Logs that handling a stop failed.

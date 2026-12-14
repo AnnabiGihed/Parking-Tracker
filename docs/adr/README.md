@@ -46,3 +46,5 @@
 | 42 | [Keep the vehicle with the account and pick it from a server catalogue of EEA and Open EV Data](0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) | Proposed |
 | 43 | [Keep the driver's data and the reference data on the server, and run the phone without a database](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md) | Accepted |
 | 44 | [Offer French, English and Dutch from resources, with the language kept with the account](0044-offer-french-english-and-dutch-from-resources-with-the-language-kept-with-the-account.md) | Accepted |
+| 45 | [Share spot availability as thresholded counts per street segment, opt-in and without identities](0045-share-spot-availability-as-thresholded-counts-per-street-segment.md) | Proposed |
+| 46 | [Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory](0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) | Proposed |

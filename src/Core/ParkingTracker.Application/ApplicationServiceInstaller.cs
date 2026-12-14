@@ -52,6 +52,7 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 
 		// One instance each: the watcher holds the detector of the background service, the coordinator and the restorer are
 		// stateless; the host reaches all three from the root provider, outside the scope of the web view.
+		services.AddSingleton<DetectionDiagnostics>();
 		services.AddSingleton<ParkingWatcher>();
 		services.AddSingleton<IParkingAlertCoordinator, ParkingAlertCoordinator>();
 		services.AddSingleton<ActivityPermissionPrompter>();

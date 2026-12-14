@@ -28,6 +28,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Detection accuracy (T9, ADR-0046, Proposed). The detection derives a mobility state (unknown, walking, starting,
+  driving, riding, parked) with a pure rule, and tells the user's car from another vehicle by where the trip began
+  compared with the saved car. Boarding a bus or a tram more than 150 m from the car no longer says "You drove away",
+  and a stop at the end of that ride no longer saves a parking. Account has a "Detection diagnostics" row, in English,
+  French and Dutch, that records the last 500 detection events in memory only, without any position; nothing is stored
+  or sent, and it is off after every start. The field-test protocol and the accuracy measure are in
+  `docs/operations/detection-field-tests.md`.
+
 - The APK release waits for a successful server deploy of the same commit (ADR-0043, step 13), so a new app
   never meets an old server; a deploy refused in the 02:30 to 05:00 window holds the release until it is re-run.
 - The City sectors are rebuilt by a job (ADR-0043, step 11). The recurring job `refresh:city-sectors` (daily at 04:30,
@@ -397,6 +405,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   and the first-run flow.
 
 ### Security
+
+- The detection logs "Trip confirmed" and "Parking found" no longer write the latitude and longitude of the phone; they
+  write the accuracy of the fix (T9, ADR-0046).
 
 - `Microsoft.Bcl.Cryptography` is pinned to 10.0.16 for every project. `Microsoft.Data.SqlClient` 7.1.2 brings 10.0.2,
   which is open to a denial of service (CVE-2026-128145, GHSA-jhxf-6qff-p2jg), and the build fails on that advisory.

@@ -1,0 +1,33 @@
+@namespace ParkingTracker.Shared.Features.ParkingDetection.Components
+@inherits ViewModelComponent<DetectionDiagnosticsViewModel>
+@using ParkingTracker.ViewModels.Resources
+<section id="diagnosticsContent" class="diagnostics">
+    <div class="switch-row">
+        <RadzenSwitch id="diagnosticsToggle" aria-label="@DetectionDiagnosticsTexts.SwitchLabel" Value="ViewModel.IsEnabled" ValueChanged="OnEnabledChanged" />
+        <span><b>@DetectionDiagnosticsTexts.SwitchLabel</b><small class="muted small" style="display:block">@DetectionDiagnosticsTexts.SwitchHint</small></span>
+    </div>
+    <p id="diagnosticsState" class="row-sub"><b>@DetectionDiagnosticsTexts.StateLabel</b>: @ViewModel.StateText</p>
+    @if (!ViewModel.IsEnabled)
+    {
+        <p id="diagnosticsOff" class="muted">@DetectionDiagnosticsTexts.OffNote</p>
+    }
+    else
+    {
+        <h2 class="section-title">@DetectionDiagnosticsTexts.EventsHeading</h2>
+        @if (ViewModel.Lines.Count == 0)
+        {
+            <p id="diagnosticsEmpty" class="muted">@DetectionDiagnosticsTexts.Empty</p>
+        }
+        else
+        {
+            <ul id="diagnosticsLines" class="rows">
+                @foreach (var line in ViewModel.Lines)
+                {
+                    <li class="row"><span class="row-text"><span class="row-sub">@line.Time</span><span class="row-title">@line.Text</span></span></li>
+                }
+            </ul>
+        }
+
+        <RadzenButton id="diagnosticsClear" ButtonStyle="ButtonStyle.Light" Click="OnClear">@DetectionDiagnosticsTexts.Clear</RadzenButton>
+    }
+</section>

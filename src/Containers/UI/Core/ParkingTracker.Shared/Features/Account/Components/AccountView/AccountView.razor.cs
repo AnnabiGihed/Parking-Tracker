@@ -5,6 +5,7 @@ using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Navigation;
+using ParkingTracker.ViewModels.Features.ParkingDetection;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Vehicles;
 
@@ -14,7 +15,8 @@ namespace ParkingTracker.Shared.Features.Account.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The Account tab (ui-design.md section 5.5): the account with the sync line, then the rows Residents' card, Vehicle,
-///              Notifications, Navigation app, Appearance, Language (signed in only) and Privacy and data, then "Sign out" and "Delete account" as destructive
+///              Notifications, Navigation app, Appearance, Language (signed in only), Detection diagnostics (a view with the switch of the in-memory
+///              recording, ADR-0046) and Privacy and data, then "Sign out" and "Delete account" as destructive
 ///              rows. The card and the vehicle open as views pushed inside the tab (the <see cref="ShellViewModel"/> holds the stack,
 ///              so the back button of the phone and the back arrow both pop to the list); a save or a removal pops the view too.
 ///              Notifications opens the notification settings of the phone, the navigation app, the appearance and the language small sheets, and
@@ -56,6 +58,12 @@ public sealed partial class AccountView : ViewModelComponent<AccountViewModel>
 	public NavigationAppViewModel Navigation { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the detection diagnostics, whose state the row shows and whose view is pushed.
+	/// </summary>
+	[Inject]
+	public DetectionDiagnosticsViewModel Diagnostics { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the tab shell, which holds the views pushed over this tab.
 	/// </summary>
 	[Inject]
@@ -84,6 +92,7 @@ public sealed partial class AccountView : ViewModelComponent<AccountViewModel>
 		Appearance.Changed += OnSourceChanged;
 		LanguageSetting.Changed += OnSourceChanged;
 		Navigation.Changed += OnSourceChanged;
+		Diagnostics.Changed += OnSourceChanged;
 		Tabs.Changed += OnTabsChanged;
 	}
 
@@ -102,6 +111,7 @@ public sealed partial class AccountView : ViewModelComponent<AccountViewModel>
 			Appearance.Changed -= OnSourceChanged;
 			LanguageSetting.Changed -= OnSourceChanged;
 			Navigation.Changed -= OnSourceChanged;
+			Diagnostics.Changed -= OnSourceChanged;
 			Tabs.Changed -= OnTabsChanged;
 
 			// Leaving the tab drops the pushed views, so a form that is still open must not stay open behind it.
@@ -151,6 +161,11 @@ public sealed partial class AccountView : ViewModelComponent<AccountViewModel>
 	/// Handles a tap on the language row.
 	/// </summary>
 	private void OnLanguage() => LanguageSetting.Open();
+
+	/// <summary>
+	/// Handles a tap on the detection diagnostics row.
+	/// </summary>
+	private void OnDiagnostics() => Tabs.Push(AccountPage.Diagnostics);
 
 	/// <summary>
 	/// Handles the back arrow of a pushed view.

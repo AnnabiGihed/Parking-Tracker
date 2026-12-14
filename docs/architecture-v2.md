@@ -1900,6 +1900,25 @@ network is refused with "No connection - not saved". `AccountMove` runs once per
 Known limit: the pending write of the parked car is held in memory only, because rule R13 allows no driver data on the
 phone. A car parked while the phone is offline is lost if the app is killed before the network returns.
 
+### 5.12 Detection state, vehicle kind and diagnostics (T9, ADR-0046)
+
+The state of the detection is derived, not stored. `MobilityStateRule.Decide(MobilityFacts)` (Domain, pure) maps what
+`ParkingDetector` knows (evidence seen, trip confirmed, in a vehicle, trip attempt), whether a car is saved and the
+`VehicleKind` to `Unknown`, `Walking`, `Starting`, `Driving`, `Riding` or `Parked`; the first matching row wins.
+`ParkingWatcher` evaluates it after each fix, activity transition and 15 s look and raises `StateChanged`.
+
+`VehicleKindRule.Classify(car, origin, enteredAt)` tells the user's car from another vehicle: a trip that began within
+`CarOriginRadius` (150 m, less the accuracy of the origin) of the saved car is `Car`; beyond it, `Other`; without a
+saved car, an origin before the in-vehicle transition, or with a car saved after it, `Unknown`, which counts as the car.
+The watcher reads the saved car at each look and latches the kind once per in-vehicle transition. For `Other` the
+departure question is not asked, and a stop at the end of the ride is acknowledged and saves nothing.
+
+`DetectionDiagnostics` (Application singleton) keeps the last 500 events as codes and distances rounded to 10 m, only
+while the owner switches it on in Account, Detection diagnostics; nothing is stored, logged or sent. The view model
+turns the codes into text from `DetectionDiagnosticsTexts` (English, French, Dutch). Logs of the watcher carry no
+position. The thresholds stay constants in the Domain. The field-test protocol is in
+[detection-field-tests.md](operations/detection-field-tests.md).
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -2398,6 +2417,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Accepted, 2026-12-04) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check (its shared audience is superseded by ADR-0038: an admin session starts only from the admin client) | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
 | [0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) (Proposed, 2026-12-06) | Answer-first screens: a verdict banner, a bottom tab bar (Here, Car, Places, Account) over the one kept map, sheets instead of dialogs, one set of design tokens; supersedes ADR-0030's side menu | The owner's request for a more professional and easier UI; the answer read at a glance from a car |
 | [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Proposed, 2026-12-06) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
+| [0046](adr/0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) (Proposed, 2026-12-12) | The vehicle is told by the trip origin against the saved car (a bus far from the car is not a departure); the mobility state is derived by a pure rule; detection diagnostics stay in memory, without positions; supersedes ADR-0033 in part | T9, R3, R8, R9, R13 |
 
 ## 9. Staged plan
 

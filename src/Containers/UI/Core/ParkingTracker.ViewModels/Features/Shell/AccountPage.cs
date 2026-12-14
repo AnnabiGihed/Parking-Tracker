@@ -21,4 +21,9 @@ public enum AccountPage
 	/// The vehicle, pushed over the list.
 	/// </summary>
 	Vehicle,
+
+	/// <summary>
+	/// The detection diagnostics, pushed over the list.
+	/// </summary>
+	Diagnostics,
 }

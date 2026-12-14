@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
@@ -44,7 +45,7 @@ public sealed class ParkingDetectionHooksTests : IDisposable
 	/// </summary>
 	public ParkingDetectionHooksTests()
 	{
-		watcher = new ParkingWatcher(provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<ParkingWatcher>.Instance);
+		watcher = new ParkingWatcher(provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<ParkingWatcher>.Instance, Substitute.For<ISettingsStore>(), new DetectionDiagnostics(clock));
 		hooks = new ParkingDetectionHooks(watcher, clock);
 	}
 	#endregion
