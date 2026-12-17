@@ -115,8 +115,9 @@ carries `account_id` (foreign key, cascade delete), `revision` (concurrency toke
 ### 3. One data path: the API
 
 - `Api` is the data source mode for everyone: `DataSourceMode` and `OwnerDataSourceMode` are both set to `Api`. The
-  upstream fallback code stays in this APK, dormant, behind `dataSourceMode` as a configuration kill switch, and leaves
-  the phone with the reader-code follow-up of section 7. The upstream clients stay in
+  upstream fallback code stayed in the first APK, dormant, behind `dataSourceMode` as a configuration kill switch, and
+  left the phone with the reader-code follow-up of section 7 (done, see the delivery notes of follow-up A). The
+  upstream clients stay in
   `ParkingTracker.Infrastructure.Upstream` for the shadow comparison (ADR-0037) as long as it runs.
 - The phone tells "Server unavailable" (the API answered with a failure, `5xx`, `429`, `503`) apart from "No
   connection" (no network). Both are CAN'T VERIFY.
@@ -252,8 +253,8 @@ is off. The owner merges only after the shadow check of 2026-12-18 passes.
 - Old apps' edits of the card and places are refused visibly (`409`, "Not saved") after the split, until they
   update; the dated minimum gives them 7 days.
 - The Python builder `tools/build_city_sectors.py` is deleted; the C# job is the only way the City sectors are rebuilt.
-- No upstream fallback is active while `Api` is set: a VPS outage is CAN'T VERIFY everywhere. Setting
-  `dataSourceMode` back is the kill switch, until follow-up A removes the code.
+- No upstream fallback is active while `Api` is set: a VPS outage is CAN'T VERIFY everywhere. The kill switch
+  (`dataSourceMode`) was removed with follow-up A.
 - The old data stays on a phone that is bound to another account, or whose move keeps failing, until the user acts.
 
 ## Alternatives considered
@@ -291,7 +292,7 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 | 11 | `refresh:city-sectors` job (C# port of the Python builder) | Parser tests on recorded City PDFs against today's `city-sectors.json`; guard rejects a drop in street counts; job test on Testcontainers |
 | 12 | `shadow-points.json` becomes seed data of the shadow schema (R13) | Seeder test; shadow comparison unchanged |
 | 13 | Workflow: the APK release waits for a successful deploy | Workflow run on a test branch |
-| F-A | Follow-up A: reader-code removal and the "no sqlite-net in the Release APK" test; size and cold start measured as in ADR-0026 | As described in section 7 |
+| F-A | Follow-up A: reader-code removal and the "no sqlite-net in the Release APK" test; size and cold start measured as in ADR-0026. Done in code (see "Delivery notes (follow-up A)"); the merge waits for the checks named there | As described in section 7; `tools/ci/apk-sqlite-guard.sh` with `tools/ci/tests` |
 | F-B | Follow-up B: `account_vehicles` and the copy, remove `/me/profile` (release 1, done); drop `account_profiles` (release 2) | Release 1: copy tests, `/me/vehicle` on the new table, erasure, OpenAPI snapshot. Release 2: migration refusal test |
 
 ### Delivery notes (steps 3, 4 and 9, server side)
@@ -452,6 +453,57 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 - **Step 12, shadow points.** `shadow-points.json` moved to `Persistence.EntityFrameworkCore/Seeding/` and is read
   through the same
   door as the other seeds (`SeedFile.OpenRead`); the shadow tool no longer embeds a file of its own.
+
+### Delivery notes (follow-up A)
+
+Follow-up A (section 7, item 3) is done in code on the branch `feature/T7-FA-remove-device-reader`. The merge is held
+until after 2026-12-25 (the minimum app version then locks out the old phones) and until the app version check says no
+account still runs a build with the reader. The server does not store the app version per account yet, so that check is
+manual: the owner confirms that the release carrying the move reached every phone he knows about.
+
+- **Removed from the phone and the shared layers.** `ParkingTracker.Persistence.Device` with
+  `ParkingTracker.Persistence.Device.Tests` and `ParkingTracker.Testing.Device`; `sqlite-net-pcl` (package, projects and
+  `ParkingTracker.slnx`); the schema steps, `FieldCipher`, the device key store and probe and `LostKeyCleanup`; the
+  profile sync (`ProfileSyncService`, its trigger, the merge, `ProfileClient`); the device owner binding and its
+  verification; the wipe-on-other-account flow, the sync line and the confirm-sign-out sheet of the account screen;
+  `AccountMove`, `ILocalDataRemover` and the `AccountResourcesSwitch`; the start-up gate, `LegacyDataMigration`,
+  `SettingsToDatabaseMigration`, the LevelDB parser and the hidden web view reader; the upstream fallback (the data source
+  choice, log, router, fallback behavior and the five mode-switching clients) and the `DataSourceMode` type; the device
+  database entries of `backup_rules.xml` and `data_extraction_rules.xml`; the `migration`, `dbMigration` and
+  `dataSourceLog` test hooks.
+- **Server.** `ClientConfig:DataSourceMode` and `ClientConfig:OwnerDataSourceMode` are no longer in the settings files.
+  The options still read them as free text and ignore any value. A deployment that still sets `Upstream` or
+  `ApiWithUpstreamFallback` (the production server gets `ApiWithUpstreamFallback` from the scheduled task of 2026-12-18)
+  starts, logs a warning and answers `Api`; `ClientConfigRemovedModeTests` and `ClientConfigEndpointTests` prove it. The
+  runbook has the step to delete the setting after the deploy. `GET /client-config` keeps `dataSourceMode: "Api"` and
+  `accountResources: true` for old apps; the phone ignores both.
+- **Kept on purpose.** The server `profile` endpoints and the `account_profiles` table (follow-up B drops them).
+  `ParkingTracker.Infrastructure.Upstream` and its clients, which the shadow comparison tool uses. The 12 s timeout of
+  `ParkingDataApiClient`.
+- **Leftover cleaner.** Section 4 says the phone keeps nothing to wipe, but phones that ran the earlier releases still
+  hold files and keys. `LeftoverDataCleanup` deletes them once at the first start (the database and journal files,
+  `pt.dbKey`, the old secure and preference keys, the markers and the web storage of the first version). It records
+  `pt.leftoverRemoved` after a full success. That marker is a small deviation from section 4, which lists the device
+  preferences without it; it keeps a new install to one preference read and stops a repeated web storage deletion.
+  The cleaner deletes only when the move of PR #99 is recorded (`pt.accountMove` ends with `:deleted`). Without that
+  marker it keeps everything, logs once per start and writes no `pt.leftoverRemoved`, so an older build can still
+  recover the data and a later start cleans up after the move ran. Any unexpected failure (including a keystore
+  error) is logged, returns "not done" and is tried again at the next start; the host observes the background task, so
+  nothing crashes the app.
+- **Maille options.** The card form's maille options still come from the upstream parking service, exactly as before: the
+  API endpoint `GET /mailles/options` needs a municipality that the port `IParkingBrusselsClient.GetMailleOptionsAsync`
+  does not carry. Changing the port touches the shadow comparison ports and the upstream client, so it is left for its own
+  change.
+- **Test that the Release APK carries no SQLite.** `tools/ci/apk-sqlite-guard.sh` runs in `android.yml` after the Release
+  publish. It fails on a `sqlite-net`, `SQLitePCLRaw` or `e_sqlite3` entry in the APK, on such an assembly in the built
+  output, and on a reference to them in an assembly of ours. It prints the APK size. The script is tested by
+  `tools/ci/tests/test_apk_sqlite_guard.py`.
+- **Not measured.** The size and cold start comparison of ADR-0026 needs the emulator and two APKs of the CI runs, so it
+  was not done here. After the first CI run of the branch, run `budget-check.mjs size` and `cold-start` against the
+  APK of
+  `main` (`test/ParkingTracker.E2E.Tests/README.md`); the sqlite stack leaving should lower both. The emulator and upgrade
+  scripts were adapted (no fallback scenario, no migration checks) and have not been run. The `ParkingTracker.App` project
+  does not build on a PC, so its changes are checked by CI.
 
 ## Owner's answers (2026-12-11)
 

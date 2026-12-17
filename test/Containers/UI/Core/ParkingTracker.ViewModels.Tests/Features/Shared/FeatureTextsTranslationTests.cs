@@ -133,18 +133,16 @@ public sealed class FeatureTextsTranslationTests
 	}
 
 	/// <summary>
-	/// Verifies that the sign-out button and the sync line of the Account tab are written in French and Dutch.
+	/// Verifies that the sign-out button of the Account tab is written in French and Dutch.
 	/// </summary>
 	/// <param name="language">The language code.</param>
 	/// <param name="signOut">The expected sign-out button.</param>
-	/// <param name="synced">The expected sync line.</param>
 	[Theory]
-	[InlineData("fr", "Se déconnecter", "Enregistré dans votre compte")]
-	[InlineData("nl", "Afmelden", "Opgeslagen in je account")]
-	public void AccountTexts_SignOutAndSynced_ShouldBeWrittenInTheLanguage(string language, string signOut, string synced)
+	[InlineData("fr", "Se déconnecter")]
+	[InlineData("nl", "Afmelden")]
+	public void AccountTexts_SignOut_ShouldBeWrittenInTheLanguage(string language, string signOut)
 	{
 		Render(AccountTexts.ResourceManager, nameof(AccountTexts.SignOut), language).Should().Be(signOut);
-		Render(AccountTexts.ResourceManager, nameof(AccountTexts.Synced), language).Should().Be(synced);
 	}
 
 	/// <summary>

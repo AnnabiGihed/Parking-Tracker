@@ -139,7 +139,6 @@ public sealed class SignInViewModel : ViewModelBase
 		SignInFailure.NoGoogleAccount => NoGoogleAccountText,
 		SignInFailure.Refused => RefusedText,
 		SignInFailure.Failed => FailedText,
-		SignInFailure.OwnerUnknown => AccountViewModel.OwnerUnknownText,
 		_ => string.Empty,
 	};
 
@@ -174,7 +173,7 @@ public sealed class SignInViewModel : ViewModelBase
 		NotifyChanged();
 		try
 		{
-			var result = await account.SignInWithOwnerCheckAsync(cancellationToken).ConfigureAwait(false);
+			var result = await account.SignInWithAccountAsync(cancellationToken).ConfigureAwait(false);
 			failure = result.IsSuccess ? SignInFailure.None : FailureOf(result.Error.Code);
 		}
 		catch (IOException)
@@ -212,7 +211,6 @@ public sealed class SignInViewModel : ViewModelBase
 		AccountErrors.CancelledCode => SignInFailure.Cancelled,
 		AccountErrors.NoAccountCode => SignInFailure.NoGoogleAccount,
 		AccountErrors.RefusedCode => SignInFailure.Refused,
-		AccountErrors.OwnerUnknownCode => SignInFailure.OwnerUnknown,
 		_ => SignInFailure.Failed,
 	};
 	#endregion

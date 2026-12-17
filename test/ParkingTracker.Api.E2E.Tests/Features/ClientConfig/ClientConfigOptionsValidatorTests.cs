@@ -5,8 +5,9 @@ namespace ParkingTracker.Api.E2E.Tests.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Unit tests of <see cref="ClientConfigOptionsValidator"/>: the defaults and the three modes pass; an unknown or blank
-///              mode, a version that is not three numbers and a minimum above the latest version fail, and every failure names its key.
+/// Purpose     : Unit tests of <see cref="ClientConfigOptionsValidator"/>: the defaults pass and any data source mode setting passes (a
+///              removed mode must not stop the API from starting); a version that is not three numbers and a minimum above the latest
+///              version fail, and every failure names its key.
 /// </summary>
 public sealed class ClientConfigOptionsValidatorTests
 {
@@ -21,38 +22,20 @@ public sealed class ClientConfigOptionsValidatorTests
 	}
 
 	/// <summary>
-	/// Verifies that each of the three modes is accepted for both settings, and that a minimum equal to the latest version is fine.
+	/// Verifies that every mode setting is accepted, the removed modes and unknown or blank values included, because the server ignores them.
 	/// </summary>
 	/// <param name="mode">The mode.</param>
 	[Theory]
 	[InlineData("Upstream")]
 	[InlineData("ApiWithUpstreamFallback")]
 	[InlineData("Api")]
-	public void Validate_KnownMode_ShouldSucceed(string mode)
+	[InlineData("Sometimes")]
+	[InlineData("")]
+	public void Validate_AnyModeSetting_ShouldSucceed(string mode)
 	{
 		var options = new ClientConfigOptions { DataSourceMode = mode, OwnerDataSourceMode = mode, MinimumAppVersion = "1.0.202", LatestAppVersion = "1.0.202" };
 
 		new ClientConfigOptionsValidator().Validate(null, options).Succeeded.Should().BeTrue();
-	}
-
-	/// <summary>
-	/// Verifies that an unknown, differently cased or blank mode fails and names the setting.
-	/// </summary>
-	/// <param name="mode">The bad mode.</param>
-	[Theory]
-	[InlineData("Sometimes")]
-	[InlineData("upstream")]
-	[InlineData("")]
-	[InlineData(" ")]
-	public void Validate_UnknownMode_ShouldFailNamingBothSettings(string mode)
-	{
-		var options = new ClientConfigOptions { DataSourceMode = mode, OwnerDataSourceMode = mode };
-
-		var result = new ClientConfigOptionsValidator().Validate(null, options);
-
-		result.Failed.Should().BeTrue();
-		result.Failures.Should().Contain(failure => failure.Contains("ClientConfig:DataSourceMode", StringComparison.Ordinal));
-		result.Failures.Should().Contain(failure => failure.Contains("ClientConfig:OwnerDataSourceMode", StringComparison.Ordinal));
 	}
 
 	/// <summary>

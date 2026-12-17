@@ -12,10 +12,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="OwnerUnknown" xml:space="preserve">
-    <value>Ce téléphone n’a pas pu vérifier à quel compte appartiennent ses données enregistrées. Connectez-vous à nouveau.</value>
-    <comment>The message of the sign-in that was undone because the owner of the data on the phone could not be checked.</comment>
-  </data>
   <data name="Cancelled" xml:space="preserve">
     <value>La connexion a été annulée.</value>
     <comment>The message when the user left the Google account chooser.</comment>
@@ -63,13 +59,5 @@
   <data name="ServerNotLoaded" xml:space="preserve">
     <value>Serveur indisponible. Vos données enregistrées n’ont pas pu être chargées.</value>
     <comment>The message when a value is read for the first time in this session and the server answered with an error.</comment>
-  </data>
-  <data name="ProfileMoved" xml:space="preserve">
-    <value>Non enregistré : les données de ce compte ont été déplacées. Mettez l’application à jour.</value>
-    <comment>The message when the server answers that the profile document was split into the card and places of the account (409 profile-moved).</comment>
-  </data>
-  <data name="MoveFailed" xml:space="preserve">
-    <value>Données enregistrées non transférées, réessayez.</value>
-    <comment>The message when the move of the data of the phone to the server keeps failing for a reason that a retry will not fix.</comment>
   </data>
 </root>

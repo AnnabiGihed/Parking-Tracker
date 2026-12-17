@@ -21,19 +21,20 @@ python .agent-kit/verify.py
 The token must be able to read packages, because the `Pivot.Framework.*` packages come from GitHub Packages. The
 Android app builds only in CI (it needs the `maui-android` workload); the solution on a PC holds everything else,
 with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md) (design, build and CI),
-[docs/architecture-v2.md](docs/architecture-v2.md) (proposed back end, sign-in and admin app),
+[docs/architecture-v2.md](docs/architecture-v2.md) (back end, sign-in and admin app; the phone has no database),
 [docs/reference/configuration.md](docs/reference/configuration.md) (the settings and secrets of the API),
 [docs/reference/ui-design.md](docs/reference/ui-design.md) (the design of the phone screens) and
 [CONTRIBUTING.md](CONTRIBUTING.md) (rules for contributions).
 
 ## Features
 
-- **Account (S5, S9)**: signing in with Google is required to use the app (the app opens on the sign-in screen), and it
-  works offline once signed in; view your account, sign out or delete your account in the Account tab. See the
+- **Account (S5, S9)**: signing in with Google is required to use the app (the app opens on the sign-in screen), and
+  the app keeps you signed in without a connection (a spot check needs one); view your account, sign out or delete
+  your account in the Account tab. See the
   [mobile sign-in settings](docs/reference/configuration.md#mobile-sign-in-build-settings) for build overrides.
 - **My card** (🪪): type your card details or **scan a photo** of the card (text recognition on the phone fills in the
-  number, plate, sector and validity dates). The card stays on your phone, in encrypted storage. It warns you 30 days
-  before the card expires, with a link to e-mail the renewal.
+  number, plate, sector and validity dates). The card is saved in your account on the server; the phone keeps no
+  database and no copy of it. It warns you 30 days before the card expires, with a link to e-mail the renewal.
 - **Live position** (📍): follows your GPS and shows **FREE ✓** / **PAY** as you drive. Your phone vibrates when the
   status changes (after two accurate checks in a row, at most once a minute, and only while the app is on screen). The
   position stops when the app goes to the background.

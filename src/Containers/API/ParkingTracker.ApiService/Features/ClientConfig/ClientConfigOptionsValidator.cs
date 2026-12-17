@@ -5,9 +5,9 @@ namespace ParkingTracker.ApiService.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Refuses to start with client settings the phone could not use: a data source mode that is not Upstream,
-///              ApiWithUpstreamFallback or Api, a version that is not <c>major.minor.build</c> and a minimum version above the latest
-///              one, which would lock every phone out of the app. A dated minimum (ADR-0043) is refused when it changes nothing, that is,
+/// Purpose     : Refuses to start with client settings the phone could not use: a version that is not <c>major.minor.build</c> and a
+///              minimum version above the latest one, which would lock every phone out of the app. The old data source mode settings are
+///              never refused: a deployment may still hold a removed mode, and the server answers <c>Api</c> whatever they say. A dated minimum (ADR-0043) is refused when it changes nothing, that is,
 ///              when the minimum is not above the one answered until its day, and when the previous minimum is above the new one.
 /// </summary>
 public sealed class ClientConfigOptionsValidator : IValidateOptions<ClientConfigOptions>
@@ -18,8 +18,6 @@ public sealed class ClientConfigOptionsValidator : IValidateOptions<ClientConfig
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		var failures = new List<string>();
-		CheckMode(options.DataSourceMode, nameof(ClientConfigOptions.DataSourceMode), failures);
-		CheckMode(options.OwnerDataSourceMode, nameof(ClientConfigOptions.OwnerDataSourceMode), failures);
 		var minimumValid = TryParseVersion(options.MinimumAppVersion, nameof(ClientConfigOptions.MinimumAppVersion), failures, out var minimum);
 		var latestValid = TryParseVersion(options.LatestAppVersion, nameof(ClientConfigOptions.LatestAppVersion), failures, out var latest);
 		if (minimumValid && latestValid && minimum > latest)
@@ -55,20 +53,6 @@ public sealed class ClientConfigOptionsValidator : IValidateOptions<ClientConfig
 		if (options.MinimumAppVersionEffectiveOn is not null && minimum <= previous)
 		{
 			failures.Add($"{ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.MinimumAppVersionEffectiveOn)} needs a {ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.MinimumAppVersion)} above {ClientConfigOptions.SectionName}:{nameof(ClientConfigOptions.PreviousMinimumAppVersion)}."); // not-user-text: start-up configuration error for the operator, never shown to a user
-		}
-	}
-
-	/// <summary>
-	/// Checks that a mode is one the server knows.
-	/// </summary>
-	/// <param name="mode">The configured mode.</param>
-	/// <param name="key">The name of the setting.</param>
-	/// <param name="failures">Collects the failure messages.</param>
-	private static void CheckMode(string? mode, string key, List<string> failures)
-	{
-		if (!ClientConfigOptions.Modes.Contains(mode, StringComparer.Ordinal))
-		{
-			failures.Add($"{ClientConfigOptions.SectionName}:{key} must be one of {string.Join(", ", ClientConfigOptions.Modes)}."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 	}
 

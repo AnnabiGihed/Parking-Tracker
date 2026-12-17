@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
   <!--
-    Cleartext HTTP stays off: every source is HTTPS. The card lives in SecureStorage and is excluded from backup (ADR-0004);
+    Cleartext HTTP stays off: every source is HTTPS. The session tokens live in SecureStorage and are excluded from backup (ADR-0004, ADR-0043);
     the rules are in Resources/xml.
   -->
   <application

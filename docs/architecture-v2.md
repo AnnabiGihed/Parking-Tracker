@@ -7,6 +7,11 @@ implemented design of the Android app is described in [architecture.md](architec
 changes on top of it. The two pages are kept apart because one describes a built system and the other a proposal;
 they are merged when stage S10 of section 9 ships.
 
+Status of the phone (2026-12, ADR-0043 follow-up A, accepted): the phone keeps no database and no driver data. Sections
+3.8, 3.11 and 5.8 describe the on-device database and its profile sync as they were; they are retired and kept as
+history. The card, places, parking session, preferences and vehicle live on the server, and the phone always reads the
+API: the upstream fallback and the `dataSourceMode` switch are gone from the app and the server.
+
 The framework selected for this design was Pivot.Framework 2.1.0. The current solution targets .NET 11 and uses
 Pivot.Framework 3.0.0. See the [current build requirements](../README.md#build-test-and-docs).
 
@@ -119,7 +124,7 @@ command handler cannot do. Draining an outbox on the phone needs Pivot's messagi
 `RabbitMQ.Client` and Quartz into the APK for nothing.
 
 **Accepted negatives:** device aggregates raise no domain events, so a future sync needs its own design; the phone's
-unit of work is a small hand-written one over sqlite-net (3.11), not Pivot's.
+unit of work was a small hand-written one over sqlite-net (3.11, retired), not Pivot's.
 
 ADRs: [0012](adr/0012-drain-the-outbox-in-the-jobs-host-without-a-message-broker.md),
 [0019](adr/0019-model-aggregates-per-bounded-context-and-keep-the-decision-engine-pure.md).
@@ -310,6 +315,12 @@ account, encrypted on the server with a server key (`profile_key`), synchronised
 phone remaining the working copy offline (5.8). The parked car and the timer stay on the phone. The decision above
 still holds for mandatory sign-in and for everything outside the profile.
 
+**Changed by ADR-0043 (accepted 2026-12, built in T7):** the card, places, parking session, preferences and vehicle live
+on the server as account resources, and the phone holds none of them (5.11). The phone keeps only the session tokens in
+the Android keystore, the alarms it scheduled and a few device preferences (language, alerts switch, welcome mark,
+permission snooze). Follow-up A removed the on-device database and the profile sync; a phone with an earlier release
+deletes what is left on its first start (5.8).
+
 ### 3.9 API style and versioning
 
 **Decision:** REST over HTTPS with JSON, controllers on Pivot's `ApiController` (`HandleResult`, `HandleFailure`,
@@ -366,29 +377,18 @@ the app); an allow-list change needs a restart.
 
 ADR: [0017](adr/0017-build-a-public-admin-web-app-with-google-sign-in-and-an-allow-list.md).
 
-### 3.11 On-device database
+### 3.11 On-device database (retired)
 
-**Decision:** SQLite through sqlite-net-pcl, with no EF Core and no Pivot persistence package on the phone. One
-hand-written repository per aggregate (`ResidentCard`, `SavedPlaces`, `ParkingSession`, `Vehicle`) maps the aggregate to
-row types and back; a small device unit of work commits the staged changes in one `RunInTransactionAsync` call and
-returns a `Result`. The schema is versioned in a `schema_version` table and changed by ordered, numbered steps. The card
-number, the plate and the coordinates of home, work and the parked car are encrypted per field with AES-GCM; the 256-bit
-key is kept in MAUI `SecureStorage` (Android Keystore). The database file, its journal files and the key are excluded
-from Android backup. The budget of 8 MB and 300 ms on the API 34 emulator stays.
+**Decision (ADR-0043, follow-up A):** the phone has no database. `ParkingTracker.Persistence.Device`, its test projects,
+`sqlite-net-pcl`, the field encryption, the schema steps, the key in `SecureStorage`, the profile sync and the
+migrations of the earlier releases are removed. The account resources (5.11) replace them, and the Release APK carries
+no SQLite library: the `android.yml` workflow runs `tools/ci/apk-sqlite-guard.sh` and fails when it finds one.
 
-**Options:** A EF Core and Pivot's EF Core persistence with field encryption (ADR-0018); B sqlite-net-pcl with
-hand-written repositories; C keep `SecureStorage` and `Preferences`; D SQLCipher for the whole file.
+**History:** ADR-0018 chose EF Core with field encryption behind a budget gate; the S3 spike measured it at +40.09 MB
+and +827 ms, and ADR-0026 chose sqlite-net-pcl (+2.84 MB, +97 ms). Both are superseded by ADR-0043.
 
-**Why B:** ADR-0018 chose A behind a budget gate, and the S3 spike (section 9) measured A at +40.09 MB and +827 ms
-against +2.84 MB and +97 ms for B. B keeps the aggregates, their invariants and `Result`; only persistence differs from
-the server. C has no relational structure for places and sessions and does not meet R5. D needs a licensed or
-community native build per ABI.
-
-**Accepted negatives:** hand-written mapping, unit of work and schema steps, each with its own tests; no LINQ provider
-beyond sqlite-net's simple single-table queries; the phone and the server use different repository contracts; a
-restored backup on a new phone cannot decrypt the fields (the app asks again, as today).
-
-ADRs: [0026](adr/0026-store-the-drivers-data-with-sqlite-net-pcl-on-the-phone.md), superseding
+ADRs: [0043](adr/0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md), superseding
+[0026](adr/0026-store-the-drivers-data-with-sqlite-net-pcl-on-the-phone.md) and
 [0018](adr/0018-keep-the-drivers-data-in-an-encrypted-on-device-sqlite-database.md).
 
 ### 3.12 Phone screens on Radzen
@@ -495,25 +495,26 @@ ADRs: [0028](adr/0028-host-on-the-shared-ovh-server-with-ovh-backups-only.md) (s
 [0022](adr/0022-host-on-one-ovh-vps-with-docker-compose-and-off-site-backups.md)),
 [0023](adr/0023-deploy-from-github-actions-through-an-ssh-forced-command.md).
 
-### 3.15 Honesty across the network boundary, and the upstream fallback
+### 3.15 Honesty across the network boundary
 
 **Decision:** any non-success outcome of an API call is a failed source for the decider, never FREE and never an
 earlier answer: timeout (12 s), connection or TLS failure, `401` that a refresh does not fix, `429`, `5xx`, `503`
-stale, an unparseable body, or a `verifiedAt` older than the maximum age by the phone's clock. The data source mode
-(`Upstream`, `ApiWithUpstreamFallback`, `Api`) comes from a small configuration document served by the API
-(`GET /api/v1/client-config`) and cached on the phone, with a built-in default per release, so the owner can switch
-every phone back to the upstream services without a release.
+stale, an unparseable body, or a `verifiedAt` older than the maximum age by the phone's clock. Since ADR-0043 the phone
+always reads the API. The upstream fallback and the data source mode that switched it are removed from the app; the
+server still answers `dataSourceMode: "Api"` in `GET /api/v1/client-config` for old apps and ignores a removed value in
+its configuration (it logs a warning and answers `Api`).
 
-**Options:** A remote-switchable mode with an upstream fallback; B API only; C upstream only (no change).
+**Options that were weighed (ADR-0024):** A a remote-switchable mode with an upstream fallback; B API only.
 
-**Why A:** a single VPS without an SLA must not make the app less available than today, and the licence question (Q1)
-must be able to keep public users on upstream data. B makes every VPS outage a CAN'T VERIFY everywhere. C does not meet
-R1.
+**Why B now:** the licence question (Q1) is answered, every account has read the API since the shadow pass, and two data
+paths cost code and tests for a switch nobody uses.
 
-**Accepted negatives:** two data paths stay in the app until a later ADR retires the fallback; the fallback still
-sends bounding boxes to the upstream services, as today.
+**Accepted negatives:** a VPS outage gives CAN'T VERIFY for everyone; the phone tells "Server unavailable" (the API
+answered with a failure) apart from "No connection". The maille options of the card form still come from the upstream
+service, because the API endpoint needs the municipality that the port does not carry yet.
 
-ADR: [0024](adr/0024-fall-back-to-upstream-services-when-the-api-cannot-answer.md).
+ADRs: [0024](adr/0024-fall-back-to-upstream-services-when-the-api-cannot-answer.md) (retired by
+[0043](adr/0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md)).
 
 ### 3.16 Left out deliberately
 
@@ -584,7 +585,6 @@ flowchart TB
 
     subgraph phone[Android phone]
         app[ParkingTracker.App<br/>.NET MAUI Blazor Hybrid, Radzen<br/>decision engine, background alerts]
-        devdb[(Device SQLite<br/>card, places, parking session<br/>field-level encryption)]
     end
 
     subgraph vps[Shared OVH VPS-1, Docker Compose project parking-tracker]
@@ -603,10 +603,9 @@ flowchart TB
 
     driver -->|uses| app
     admin -->|uses<br/>HTTPS, browser| caddy
-    app -->|reads/writes<br/>sqlite-net, SQLite| devdb
     app -->|gets ID token<br/>Credential Manager| google
     app -->|token exchange, data queries<br/>HTTPS JSON, bearer JWT| caddy
-    app -->|fallback when the API cannot answer<br/>HTTPS| upstream
+    app -->|maille options of the card form<br/>HTTPS| upstream
     caddy -->|/api/v1 except /admin<br/>HTTP| api
     caddy -->|admin site<br/>HTTP, WebSocket| web
     web -->|signs admins in<br/>OIDC code flow + PKCE| google
@@ -624,7 +623,7 @@ flowchart TB
     classDef internal fill:#cfe2f3,stroke:#2c5aa0,stroke-width:1px,color:#000
     classDef external fill:#e8e8e8,stroke:#666,stroke-width:1px,color:#000
     class driver,admin person
-    class app,devdb,caddy,api,jobs,web,mig,db internal
+    class app,caddy,api,jobs,web,mig,db internal
     class google,upstream,ovhb,mon external
 ```
 
@@ -692,7 +691,7 @@ src/
       Core/ParkingTracker.Shared                  phone Razor components (moves to Radzen)
       Core/ParkingTracker.ViewModels              phone view models (adds Account, Places)
       Core/ParkingTracker.Admin.ViewModels        new  admin view models and admin API client interfaces
-      Hosting/ParkingTracker.App                  MAUI host (adds sign-in, device persistence wiring)
+      Hosting/ParkingTracker.App                  MAUI host (adds sign-in)
       Hosting/ParkingTracker.AdminWeb             new  Blazor Server + Radzen, Hangfire dashboard, Dockerfile
   Core/
     ParkingTracker.Domain                         shared: decision engine (unchanged) and the aggregates of both contexts
@@ -700,11 +699,10 @@ src/
     ParkingTracker.Backend.Application            S5   sessions (S5), refresh pipeline, data queries, admin commands (later)
     ParkingTracker.Contracts                      S5   v1 transport records, no dependencies
   Infrastructure/
-    ParkingTracker.Infrastructure                 upstream clients and parsers (jobs and phone fallback),
+    ParkingTracker.Infrastructure                 upstream clients and parsers (jobs, shadow compare),
                                                   the phone's API client, embedded reference data
     ParkingTracker.Persistence.EntityFrameworkCore  S4   ParkingDataDbContext, PostgreSQL + PostGIS, migrations,
                                                   migration bundle Dockerfile
-    ParkingTracker.Persistence.Device             new  sqlite-net repositories and rows, field encryption, schema steps
 test/                                             mirrors src/, one test project per source project, plus:
   ParkingTracker.E2E.Tests                        emulator and upgrade tests (existing), API-mode scenario added
   ParkingTracker.Api.E2E.Tests                    S4   API (jobs and admin later) against Testcontainers PostgreSQL
@@ -727,11 +725,10 @@ All `Pivot.Framework.*` packages stay pinned together at 2.1.0 in `Directory.Pac
 | Contracts | none | none |
 | Infrastructure | `Application` (as today) | `Microsoft.Extensions.Http` |
 | Persistence.EntityFrameworkCore | `Infrastructure.Persistence.PostgreSQL` (brings `.EntityFrameworkCore`) | `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite` |
-| Persistence.Device | none (Pivot's `Domain` through `ParkingTracker.Domain`) | `sqlite-net-pcl` (brings SQLitePCLRaw 3 and the native SQLite library) |
 | ApiService | `Containers.API`, `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Scalar.AspNetCore` |
 | RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore` | `Hangfire.Core`, `Hangfire.NetCore`, `Hangfire.PostgreSql` |
 | AdminWeb | `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Hangfire.AspNetCore`, `Hangfire.PostgreSql` (dashboard only, no server) |
-| App (MAUI) | as today, plus the device persistence | `Radzen.Blazor`, the AndroidX Credentials and Google Identity bindings (to verify, A6) |
+| App (MAUI) | as today | `Radzen.Blazor`, the AndroidX Credentials and Google Identity bindings (to verify, A6) |
 
 Deliberately not referenced: `Pivot.Framework.Infrastructure.Scheduling` (3.6) and every
 `Pivot.Framework.Authentication.*`
@@ -1111,7 +1108,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
-| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `accountResources` is `true` once the server holds the account resources of ADR-0043 (the new app starts its move and uses its API stores only when it sees it); the mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`; an account on the admin allow-list gets `ClientConfig:OwnerDataSourceMode`, every other one, also an unknown account, `ClientConfig:DataSourceMode`), the minimum supported app version (dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`), and the maximum age in seconds of each source from the freshness policy; no owner flag; `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default (flag off) until the next good answer, and the marker `pt.accountMove` of the move keeps the stores on the server once the move ran |
+| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `dataSourceMode` is always `Api` and `accountResources` always `true` (ADR-0043); the phone ignores both and old apps still read them. The minimum supported app version is dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`. The maximum age in seconds of each source comes from the freshness policy. A configuration that still sets `ClientConfig:DataSourceMode` or `ClientConfig:OwnerDataSourceMode` to a removed mode starts the API, logs a warning and answers `Api`. `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default until the next good answer |
 | `GET /zones?bbox=` | signed-in user | street surfaces and `freshness`; `503` `parking-data-stale` |
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
@@ -1448,275 +1445,32 @@ sequenceDiagram
     H-->>UI: Result of SpotDecision
 ```
 
-### 5.8 Mobile local database
+### 5.8 Mobile local database (retired)
 
-> **Retirement (ADR-0043, accepted; built behind `accountResources` in phone release A).** The move is `AccountMove`,
-> started by the profile sync; the local deletion is the host's `ILocalDataRemover`, which also clears the web storage
-> of the first version. One release replaces this database with account resources on the server. On
-> start-up, inside the gate (about 15 s, then in the background), and only when the signed-in account hash equals
-> `device_owner`, the phone uploads the dirty card, places and vehicle sections with `If-Match`, re-reads and
-> de-duplicates the favourites (label and coordinates, about 1 m), and writes the parking session and timer with
-> `If-None-Match: *` (the newer `parkedAt` wins on `412`). Only when every write answered `2xx` with an `ETag` and a
-> read-back matches does it store `pt.accountMove = <ownerHash>:moved` in `Preferences`. A separate idempotent step,
-> run only when the marker hash equals the current owner, then deletes the database and journal files, `pt.dbKey`,
-> `pt.card`, `pt.car`, `pt.timer`, `pt.appearance`, `pt.navigationApp`, `pt.layers` (sent first to `/me/preferences`,
-only the fields the server holds no value for, and read back), `pt.clientConfig` (the cache of the removed
-client-configuration cache; step 8), the migration markers (the host keeps them, so a migration never runs again) and
-the Capacitor storage, and writes `:deleted`. Transient
-> failures (network, `5xx`, `429`, `404` from an old server, key unavailable) retry and never delete; `400` and `413`
-> get three tries, then "Saved data not moved, retry", and the database stays. A phone bound to another account
-> uploads nothing and keeps its data until "Remove from this phone" or the bound account signs in. The code of this
-> section (`Persistence.Device`, sync, merge) is removed by a follow-up pull request, once the app versions the server
-> records show no account on a build that has it.
+The phone has no database (ADR-0043, follow-up A). What 5.8 described is gone from the code: the SQLite file, the
+repositories and unit of work, the schema steps, the field encryption and its key, the device owner binding, the profile
+sync with its merge, the move of the data to the server (`AccountMove`) and the migrations of the earlier releases
+(`LegacyDataMigration`, `SettingsToDatabaseMigration`). The account resources of 5.11 hold the data.
 
-- One `SQLiteAsyncConnection` (sqlite-net-pcl, ADR-0026) on the SQLite file `parkingtracker.db` in the app's private
-  data directory. `DeviceDatabaseInitializer` brings the schema up to date inside the existing start-up gate, after
-  `LegacyDataMigration` (Capacitor to `Preferences`, ADR-0008) and before the sign-in screen.
-- **Schema versioning.** `schema_version` holds one row per applied step (version, applied at). The steps are numbered
-  classes with explicit SQL in `ParkingTracker.Persistence.Device`, applied in order, each in one transaction with its
-  `schema_version` row; step 1 creates the tables below, step 2 (`AddVehiclesStep`, ADR-0031) adds `vehicles` and step
-  3 (`AddSyncStateStep`, ADR-0032) adds `sync_state`. A released step is never edited. A database newer than the app
-  stops the initializer with a failed `Result`. sqlite-net's `CreateTableAsync` is not used for the schema.
-- Tables: `resident_cards` (municipality, sector, period, mailles, lims and tolerances as JSON columns, card number
-  and plate as AES-GCM ciphertext), `saved_places` (kind, label, address text, coordinates as ciphertext),
-  `parking_sessions` (coordinates as ciphertext, parked at, headline, timer end and minutes, ended at), `device_owner`
-  (one row: the hash of the bound account and the moment it was bound), `vehicles` (step 2: make code, model, model
-  year, fuel and Euro standard as enum numbers, plugs as a JSON array of numbers, battery kWh, range km, plate as
-  ciphertext), `sync_state` (step 3, one row: the base revision of the server copy, a changed flag, the
-  pending-removal flag `erase_pending` and the moment each synced section last changed, in milliseconds since 1970;
-  written by the stores (a user change), by `ProfileLocalStore` (the sync) and by the wipes) and `schema_version`.
-  There is no outbox table (3.1). The phone holds one card, one list of places, one session and one vehicle profile,
-  and the schema enforces it: a `slot` column that is always 1 and unique in `resident_cards`, `parking_sessions` and
-  `vehicles`, a unique index on `position` and a partial unique index on `kind` for home and work in `saved_places`.
-  Every row carries the identifier of its aggregate (`saved_places` also the identifier of the list).
-- **Repositories.** One per aggregate (`ResidentCard`, `SavedPlaces`, `ParkingSession`, `Vehicle`): narrow ports in the
-  phone's Application project, implementations by hand in `ParkingTracker.Persistence.Device`. They map each aggregate
-  to row types that never leave the project and rehydrate through the aggregates' `Restore` factories (stored
-  identifier, same invariants, no domain events), so an invalid row gives a failed `Result`. Queries use sqlite-net's
-  single-table LINQ or hand-written SQL through `QueryAsync`.
-- **Unit of work.** Every operation that changes the database calls `IDeviceUnitOfWork.BeginAsync()` and gets its own
-  `IDeviceChangeScope`. The repositories stage inserts, updates and deletes in the scope they are given;
-  `IDeviceChangeScope.CommitAsync` applies them in one `RunInTransactionAsync` call (commit when the delegate returns,
-  rollback when it throws) and returns a `Result`. There is no shared list of staged changes, so one caller never
-  commits what another staged. A scope holds the one write gate of the database until it is disposed: the settings
-  store, `SettingsToDatabaseMigration` and any background writer are serialised, and the migration plans, writes and
-  reads back inside one scope. Pivot's `IUnitOfWork`, `IAsyncCommandRepository`, EF Core repositories and outbox are not
-  used on the phone.
-- `FieldCipher` (AES-GCM, random 96-bit nonce per value, key ID prefix for rotation) is called by the repositories. The
-  associated data of every value is the key ID plus a `FieldBinding` (table, column, row or aggregate ID), so a
-  ciphertext copied into another column or row, or relabelled with another key ID, fails the tag check. The key is
-  created on first use and stored in `SecureStorage` under `pt.dbKey`. The database file, its journal files, the
-  preferences file of `SecureStorage` and the plain preferences file are excluded from Android backup (see *Backup*).
-  Three different failures are never mixed up: **key unavailable** (the storage threw, or holds something that is not
-  a key; `DeviceDataErrors.KeyUnavailable`) means the data may be fine and only cannot be read now; **key lost**
-  (`DeviceDataErrors.KeyLost`: the storage holds no key, but the database holds encrypted rows) and **key missing or
-  value rejected** (`DeviceDatabase.Key.Missing`, `DeviceDatabase.Cipher.Rejected`) mean these values can never be read
-  (a restore on a new phone, a key that MAUI dropped, a changed or moved value). A field that cannot be decrypted
-  fails the read of the aggregate; it is never dropped silently. `EncryptedDataProbe` decides "key lost" by counting
-  the rows that hold a ciphertext: a card with a number or plate, any saved place, any parking session and a vehicle
-  profile with a plate. It counts only the tables that exist, so a database not yet at the latest step still reports
-  the encrypted rows it has.
-- `SettingsToDatabaseMigration` runs once, after `LegacyDataMigration`: it reads `pt.card`, `pt.car` and `pt.timer`
-  through the existing `SettingsJson` readers, creates `ResidentCard` and `ParkingSession` in one unit of work and
-  writes the marker `pt.dbMigration`. It never overwrites a row, keeps the old keys in the release that migrates (a
-  later release removes them) and gives up after three failed attempts, like `LegacyDataMigration`.
-- **Implementation notes (S3).**
-  - *Key storage.* The host keeps the 256-bit key in MAUI `SecureStorage` under `pt.dbKey`
-    (`SecureStorageDeviceKeyStore`):
-    a key from the system random generator, created on first use. A key in the Android Keystore itself would need Java
-    interop that the pull request could not verify without a device; `SecureStorage` already wraps its values with a
-    Keystore key, and its preferences file is excluded from backup. The port `IDeviceKeyStore` allows a later move to a
-    Keystore key; the key ID in front of each value keeps old values readable.
-  - *Never replace a key that could not be read.* `IDeviceKeyStore` answers a `Result<DeviceKey>`.
-    Reading a key never creates one: `GetCurrentAsync` answers `DeviceDatabase.Key.Missing` when
-    `SecureStorage.GetAsync`
-    returns `null` without throwing, and `CreateCurrentAsync` makes a key only when `FieldCipher` asks for it. When the
-    storage throws, or holds a value that is not a 256-bit key, the store logs the cause, answers
-    `DeviceDataErrors.KeyUnavailable` and writes nothing, so a transient storage fault cannot orphan every stored field.
-    A new key is returned only after `SetAsync` succeeded. `FieldCipher` also turns an exception of the key store, or a
-    key of the wrong length, into `KeyUnavailable` and logs the cause.
-  - *A key that MAUI dropped is not replaced silently.* MAUI Android answers `null` from `SecureStorage.GetAsync` after
-    it failed to decrypt the entry, and removes the entry. A new key behind existing rows would leave them unreadable
-    without anyone being told. Before `FieldCipher` asks for a key to be created it asks the port
-    `IEncryptedDataProbe` (implemented in `ParkingTracker.Persistence.Device` by `EncryptedDataProbe`: a card with a
-    number or plate, any saved place, any parking session) whether encrypted rows exist. With rows the encryption fails
-    with `DeviceDataErrors.KeyLost` and creates nothing; a probe that cannot read the database is `KeyUnavailable`,
-    never "no rows"; with no row (a first install, or after the removal below) the key is created. The host only keeps
-    the key; it does not know the database.
-  - *Re-entering the card after a lost key.* Reading the card or the car then fails with `DeviceDatabase.Key.Missing`,
-    which is permanent: see the next note. `DeviceSettingsStore.SaveCardAsync` is the only way out: when staging the
-    card fails with `KeyLost`, it stages the removal of the stale rows of the card, the session and the saved places in
-    the same scope (one write gate), commits that, stages the card again (which now creates the key) and commits. A car
-    that is saved meanwhile fails and writes nothing, so a parked car never wipes the card by itself.
-  - *Unreadable is not "no data".* The repositories pass every failure other than `NotStored` on.
-    `DeviceSettingsStore` throws `SavedDataUnreadableException` (an `InvalidOperationException`) from `GetCardAsync`,
-    `GetCarAsync` and `GetTimerAsync`, instead of answering `null`, for a key that cannot be read now
-    (`KeyUnavailable`, `IsTemporary`), a lost or missing key, a rejected ciphertext and an invalid row. The spot check
-    (`DecideSpotQueryHandler`, also the parked-car alert that decides through it) answers **CAN'T VERIFY** with "Your
-    saved card could not be read. Please enter it again." and never FREE; the card line shows "Card not readable" with
-    the add-card link, and the card dialog opens empty with the same text. Screens that only decide what to show (the
-    welcome dialog, the map layers, the alarm restore, the car card) use `GetCardOrNoneAsync` and its siblings, which
-    read an unreadable value as none. A permanent failure is cached for the session, so it is not read and logged on
-    every
-    check, until the user saves a card (or saves or clears the car); a temporary one is retried every time. Writes that
-    have to read first still fail on a temporary failure, so no write replaces what could not be read.
-    `SettingsToDatabaseMigration` waits for the next launch and does **not** count the run as a failed attempt, so a
-    storage fault never makes it give up.
-  - *Deleted data does not come back.* While the marker `pt.dbMigration` is absent (the move has not finished, or will
-    be retried), a save or clear of the card also removes the old `pt.card`, and a save or clear of the car removes the
-    old `pt.car`, after the database change is committed; a timer without a car is never imported. Once the marker
-    exists the old copies stay for the release, as stated above. A failed removal is logged and does not fail the call.
-  - *Identity across loads.* Each phone aggregate has a `Restore` factory (`ResidentCard.Restore`,
-    `ParkingSession.Restore`,
-    `SavedPlaces.Restore` with `StoredPlace`) that rebuilds it from stored state with the stored identifier, checks the
-    same invariants as the behaviours and raises no event. The rows store the aggregate identifier (and the list
-    identifier for places), and the identifier is part of the associated data of the encrypted fields. An empty list of
-    places has no row, so it gets a new list identifier on each load. `ParkingSession.Restore` also refuses a session
-    that ended and still has a timer, as `StartTimer` refuses an ended session.
-  - *One row, never overwritten.* `AddAsync` of the three repositories stages "insert only when the table is empty", so
-    the move can never overwrite newer data; `UpdateAsync` replaces. The unique constraints of the schema are the last
-    line of defence. Step 1 of the schema was changed instead of adding a step 2, because the branch is unmerged and no
-    release contains it; from the first release on step 1 is frozen.
-  - *Nothing stored.* Pivot's `Result<T>` cannot hold `null`: `GetAsync` of the card and session repositories answers
-    the
-    failure `DeviceDataErrors.NotStored` (kind `NotFound`) when nothing is stored.
-  - *Where the settings go.* `DeviceSettingsStore` implements `ISettingsStore` over the repositories, so the view
-    models,
-    handlers and test hooks are unchanged. A timer that the session cannot hold (no car is saved, or the length is
-    outside
-    5 minutes to one day, as the test hook starts one) stays in `pt.timer` of the preferences, as in the first version.
-  - *Start-up gate.* `StartupGate` runs `LegacyDataMigration`, then `DeviceDatabaseInitializer`, then
-    `SettingsToDatabaseMigration`; the screens, the relay and the host application wait for it. The legacy migration
-    still
-    writes to the key-value store, so the database exists only after it. `DeviceSettingsStore` itself waits for the gate
-    (`IStartupGate`) before every read and write, **outside** any scope (the move needs the write gate, so waiting
-    inside
-    a scope would deadlock). Every reader, including the background service, the boot receiver, `HandleParked`,
-    `TimerRestorer` and `ParkingAlertCoordinator`, reads through this store, so an early read starts the gate and
-    waits for the move instead of caching "no card". The gate creates the schema, and the store checks it again on first
-    use.
-  - *Backup.* `backup_rules.xml` and `data_extraction_rules.xml` exclude `parkingtracker.db` and its `-journal`, `-wal`
-    and `-shm` files (domain `file`, the app's files directory, `FileSystem.AppDataDirectory`), the preferences file of
-    `SecureStorage` with the key and the plain preferences file. Checked against the source of .NET MAUI Essentials
-    10.0.130 (Android): `SecureStorage` writes the file named by its `Alias`,
-    `Preferences.GetPrivatePreferencesSharedName("preferences")`, which is
-    `{PackageName}.microsoft.maui.essentials.preferences`, so
-    `be.parkingtracker.app.microsoft.maui.essentials.preferences.xml` (the Tink keyset of `EncryptedSharedPreferences`
-    is
-    a key of the same file). `PreferencesValueStorage` passes the shared name `parkingtracker` to `Preferences`, which
-    `Preferences.android.cs` hands to `Context.GetSharedPreferences` as it is, so the plain file is
-    `parkingtracker.xml`;
-    it holds the migration marker, the old car and timer, the alerts, layers and welcome flags. It is excluded because a
-    restored marker without the excluded database would tell the move that the data was already moved. The price: those
-    preferences are not restored on a new phone either.
-- **Binding to the account.** Whenever a signed-in account becomes known (after sign-in and `GET /me`, when the sheet
-  opens, and when `AccountView` refreshes the state at start), `AccountViewModel` compares the hash of the API account
-  ID
-  (lowercase hex SHA-256 of the ID in the `N` format, so no account ID is stored in plain text) with `device_owner`
-  through `IDeviceOwnerStore`; the owner row is the source of truth, so a restart or a closed sheet loses nothing. No
-  owner: the account is bound, because migrated data belongs to the first account that signs in. Same hash: nothing
-  happens and `IsOwnerVerified` is true (the sync service uploads only while it is). A different hash: the sheet asks
-  "Remove and continue" or "Cancel", and a mismatch found at start opens the sheet; the first wipes the profile
-  (places, vehicle, card and sync state, not the parking session) and binds the new hash, the second signs the new
-  account out and keeps the data (a failed sign-out keeps the question and binds nothing). If the owner cannot be read
-  right after a sign-in, the new account is signed out and an error is shown; on open or refresh the check is only
-  tried again later. Account deletion calls `DELETE /me` first; a refused or failed call touches no flag and no data.
-  Only after the server confirmed it, the app sets `sync_state.erase_pending` (the flag means "deleted on the server,
-  not yet wiped here") and wipes everything (profile, parking session, owner and the flag, in one transaction) and
-  cancels the reminder alarms. A wipe that fails is shown in the sheet, can be retried there, and runs again by itself
-  at the next open or refresh while the flag is set, whatever the sign-in state, also after a restart. Each wipe is
-  one transaction of `IDeviceDataWiper` in `ParkingTracker.Persistence.Device`; afterwards `DeviceDataResetNotice`
-  makes the stores forget what they cached and the view models read their data again, so the screens show it empty
-  without a restart. A phone that holds no place, vehicle or card (`IProfileLocalStore.ReadAsync` says empty; a
-  profile that cannot be read counts as full) skips that question: it wipes the old sync state, binds the new hash and
-  verifies it, because the old base revision must never be matched against another account's revisions.
-- **What syncs (ADR-0032).** The home place, the work place, the list of favourites (one section), the vehicle and the
-  residents' card with its number and plate. The parked car, the timer and the card photos never sync. The tokens live
-  in `SecureStorage` (`pt.session`), never in the database.
-- **Change tracking.** Every save or clear of a section by `DevicePlacesStore`, `DeviceVehicleStore` or
-  `DeviceSettingsStore` stages, through `IProfileChangeTracker`, the section's `*_updated_at` (clock, in milliseconds)
-  and `dirty = 1` in the scope of the data change, so data and stamp are committed together or not at all; after the
-  commit the tracker raises `Changed`. Writing data that came from the server goes through `IProfileLocalStore` and
-  never stamps. A section that was cleared keeps its moment, with no data.
-- **Sync (`ProfileSyncService`).** The server no longer answers `/me/profile` (5.11); the rounds below are the code of
-  the previous release, which follow-up A removes, and a phone with `accountResources` never runs them. One run at a
-  time; later callers join it. It starts only when `OwnerVerification`
-  holds the hash of the account read from `/me` in this run and the hash stored in `device_owner` equals it; otherwise
-  it makes no call. A round reads the local profile as a `ProfileDocument` (a section without a moment carries the
-  Unix epoch, which reads as "no moment") and the sync state, then `GET /me/profile` with `If-None-Match` of the base
-  revision: 304 uploads with `If-Match` when `dirty`; 200 applies the server copy when the base is set and the phone
-  did not change, otherwise merges, applies the merge and uploads it with `If-Match` of the revision just read when it
-  differs from the server copy; 404 creates the profile with `If-None-Match: *` when the phone holds a section. `412`
-  repeats from the read, at most three rounds (then `Error`); `400`, `413` and `428` are logged by status only and
-  stop the run with the changes kept; a network failure or timeout ends `Offline` with the changes kept. The base
-  revision is stored and `dirty` cleared in one transaction that first checks that no section moment changed since the
-  snapshot; an edit made during the upload therefore keeps `dirty` and runs one more round, and applying a download is
-  refused the same way. The state (`Synced`, `Pending`, `Syncing`, `Offline`, `Error`) has a `Changed` event;
-  `AccountView`
-  shows it under the account line (`syncText`): "Saved to your account", "Saving…", "Waiting for network", "Not
-  saved, try later".
-- **Document shape.** `schemaVersion` 1, `home`, `work`, `favourites` (always present, with its own `updatedAt`),
-  `vehicle`, `card` and the optional `cleared` (`home`, `work`, `vehicle`, `card`: the moment a section that is absent
-  from the document was cleared). The phone writes a `cleared` moment for each absent section that has a
-  `*_updated_at` and reads it back as the moment of that absent section; the server accepts it only for a section that
-  is absent from the same document, within a day ahead of its clock, and stores it in the encrypted JSON like the
-  rest.
-- **Merge (`ProfileMerge`).** Per section: the newer moment wins; a missing moment is older than any moment; on equal
-  moments the server wins; a section cleared on the phone (no data, a moment) beats an older server value. Where
-  neither side has a moment, the side that holds data wins over an empty one, so data from before the sync existed is
-  not discarded; with data on both sides the server wins. A clear travels in `cleared`, so a clear made on another
-  phone beats this phone's older value in a merge too; a document written before `cleared` existed has no moment for
-  an absent section, which reads as "no moment". Applying a document writes only the sections that differ from the
-  phone, in one transaction with the new sync state.
-- **Triggers.** After the owner is verified (sign-in, open, refresh), when the app starts or resumes and when the
-  network returns (`PlatformRelay` calls `ProfileSyncTrigger.RequestNow`), and two seconds after the last user change
-  (`ProfileSyncTrigger` debounces the tracker's `Changed`).
-- **Sign-out.** When the owner is verified, `AccountViewModel.SignOutAsync` asks for a sync and waits at most ten
-  seconds for it (an unreachable server must not hold the sheet; the sync itself goes on). Only a request that
-  actually ran a sync that ended `Synced` counts (`ProfileSyncResult.IsSaved`); a state kept from an earlier run
-  proves nothing. It then signs out on the server and removes the places, vehicle, card and sync state (not the
-  parking session and not `device_owner`) with `IDeviceDataWiper.WipeProfileIfSavedAsync`, which reads the changed
-  flag in the transaction of the removal. If a change landed after the sync, nothing is removed and the signed-out
-  sheet asks "Remove from this phone" or "Keep on this phone". Any other end of the sync (not saved, offline, timeout,
-  did not run) opens the sheet with "Your latest changes are not saved to your account yet. If you sign out now they
-  are removed from this phone.": "Sign out anyway" signs out and wipes without condition, "Stay signed in" changes
-  nothing. An owner that was never verified signs out without a sync and without a wipe, because the data was never
-  synced to this account. A failed server sign-out wipes nothing.
-- **Races.** A caller that asks for a sync while one runs makes it go through one more pass when it ends (still one
-  run at a time), so a change made after a pass read the phone is not left for the next trigger. A round that wrote
-  nothing reads the changed flag again before it reports `Synced`. Every write of the sync (`ApplyAsync`,
-  `MarkSavedAsync`) names the verified account hash and is refused, inside its transaction, when the phone is bound
-  to another account or its profile was removed since the snapshot.
+The old release ran the move before this one: a phone signed in on that release uploaded its data and recorded
+`pt.accountMove`. Old phones are locked out of the API from 2026-12-25 by the minimum app version, so a phone that
+never moved can no longer reach the server with its old release.
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant S as Stores
-    participant P as ProfileSyncService
-    participant L as Device database
-    participant A as API
-    U->>S: save or clear a section
-    S->>L: data + updated_at + dirty (one transaction)
-    S-->>P: Changed (2 s debounce)
-    P->>L: read local profile and sync state
-    P->>A: GET /me/profile (If-None-Match base)
-    alt 304 and dirty
-        P->>A: PUT If-Match base
-    else 200
-        P->>P: apply server copy, or merge
-        P->>L: write sections + base revision (only if no section changed)
-        opt merge differs from server copy
-            P->>A: PUT If-Match revision read
-        end
-    else 404 and the phone has data
-        P->>A: PUT If-None-Match *
-    end
-    P->>L: base revision, dirty = 0 (only if no section changed)
-```
+**What the phone still deletes.** `LeftoverDataCleanup` (ViewModels) runs once, in the background, at the first start of
+this release, through `AndroidLeftoverData` (App) for the files and the web view:
 
-- The upgrade job of `android.yml` gets a second leg: install the latest release, seed card, car and timer through the
-  test hooks, install the new APK over it, and check that the card comes from the database and the marker says
-  `migrated`.
+- the device database `parkingtracker.db` with its `-wal`, `-shm` and `-journal` files;
+- the key `pt.dbKey` and the card `pt.card` in the secure storage;
+- the old keys in the preferences: `pt.card`, `pt.car`, `pt.timer`, `pt.appearance`, `pt.navigationApp`, `pt.layers`,
+  `pt.clientConfig`, the markers `pt.migration`, `pt.migrationAttempts`, `pt.dbMigration`, `pt.dbMigrationAttempts` and
+  `pt.accountMove`;
+- the web storage of the first version, through `WebStorage.DeleteAllData()` on the main thread.
+
+It is idempotent. It writes the preference `pt.leftoverRemoved` after a full success and does nothing at later starts; a
+failed file deletion is logged and tried again at the next start. It deletes only when `pt.accountMove` ends with
+`:deleted` (the move ran); otherwise it keeps everything and tries at the next start. It never touches the language,
+the alerts switch, the
+welcome mark or the permission snooze. The Android backup rules exclude only the shared preferences now.
 
 ### 5.9 Fallback and offline behaviour
 
@@ -1725,16 +1479,16 @@ sequenceDiagram
 | No internet | CAN'T VERIFY (unchanged) |
 | Not signed in | Sign-in screen; no answer is given |
 | Signed in, API reachable, data fresh | API data |
-| API answers stale for the box | Upstream live fallback if the mode allows it, else CAN'T VERIFY with the stale reason |
-| API unreachable, timeout (12 s), `429` or `5xx` | Upstream live fallback if allowed, else CAN'T VERIFY; the session is kept |
-| Refresh token rejected (`401` from `POST /sessions/refresh`) | Sign-in screen; local data kept |
+| API answers stale for the box | CAN'T VERIFY with the stale reason |
+| API unreachable, timeout (12 s), `429` or `5xx` | CAN'T VERIFY; the session is kept |
+| Refresh token rejected (`401` from `POST /sessions/refresh`) | Sign-in screen; nothing of the account is on the phone |
 | City documents changed or unverified | City answers stop, as today |
 
-The mode starts at `Upstream` in the first release with sign-in and moves to `ApiWithUpstreamFallback` for the owner
-only. With ADR-0043 (accepted) the licence question Q1 is answered and `DataSourceMode` and `OwnerDataSourceMode` are
-both `Api` for everyone. The upstream fallback code stays in the app, dormant, behind `dataSourceMode` as a
-configuration kill switch, and leaves with the reader-code follow-up. While `Api` is set, a VPS outage gives CAN'T
-VERIFY for everyone; the phone tells "Server unavailable" (the API answered with a failure) apart from "No
+Since ADR-0043 follow-up A there is one data path: the API. The first releases with sign-in started at `Upstream` and the
+owner moved to `ApiWithUpstreamFallback`; both modes and the code behind them are removed. The server still reads
+`ClientConfig:DataSourceMode` and `ClientConfig:OwnerDataSourceMode` so that a deployment that sets an old value keeps
+starting: it logs a warning, answers `Api` and ignores the value (runbook, "Client configuration"). A VPS outage gives
+CAN'T VERIFY for everyone; the phone tells "Server unavailable" (the API answered with a failure) apart from "No
 connection". There are no offline answers from cached data (decided by default, 10.2).
 
 How the phone applies this (S9, pull request 2):
@@ -1746,24 +1500,19 @@ How the phone applies this (S9, pull request 2):
   a refresh cannot fix (the refresh token is refused, or the retried request is refused again) deletes the tokens;
   local data is kept. The sign-in screen names a missing Google Play services, a missing network, a cancel and a
   refused sign-in in words, and links to the privacy notice.
-- **The configuration.** The phone starts from a built-in default (`Upstream`, minimum `0.0.0`, the ages of the
-  freshness policy), loads its last good copy from the preferences at start-up, and refreshes it from
-  `GET /api/v1/client-config` after a sign-in, at start-up when signed in and when the app resumes. A refresh that
-  fails keeps the copy. An answer with an unknown mode, a minimum that is not a version or whose major version is more
-  than one above the app's, or an age that is not positive is dropped whole and never kept, so a damaged answer cannot
-  lock the phone out.
+- **The configuration.** The phone starts from a built-in default (minimum `0.0.0`, the ages of the freshness policy),
+  keeps no copy of the last answer, and refreshes it from `GET /api/v1/client-config` after a sign-in, at start-up when
+  signed in and when the app resumes. A refresh that fails keeps what is in force. An answer with a minimum that is not
+  a version or whose major version is more than one above the app's, or an age that is not positive, is dropped whole,
+  so a damaged answer cannot lock the phone out. The phone ignores the `dataSourceMode` and `accountResources` fields.
 - **The minimum version.** An app older than the minimum shows the update screen, which links to the latest release
   page, also from the cached copy and without a network.
-- **One source for a whole decision.** The decision queries (the spot check, the free-spot search, the area statuses,
-  the map layers and the mailles) run through a pipeline behavior. In `Upstream` it runs the handler on upstream. In
-  `Api` it runs it on the API; a `ParkingApi.Stale` or `ParkingApi.Unavailable` stays the answer (CAN'T VERIFY). In
-  `ApiWithUpstreamFallback` it runs it on the API and, when any port recorded one of those two codes, runs the whole
-  handler again on upstream and returns only that answer, never a mix. Other failures do not fall back. Each engine
-  port has a mode-switching implementation that sends its calls to the source of the running decision (a call outside a
-  decision follows the mode on its own), and every outcome is logged: `api`, `upstream`, `fallback <codes>` or
-  `api-failed <codes>`.
-- **Worst case.** A fallback costs the 12 s timeout of the API call plus the upstream decision.
-- **Test hooks.** The emulator build adds `ptTest.seedSession`, `clearSession`, `setClientConfig` and `dataSourceLog`.
+- **One source.** Each engine port has one implementation that calls the API (`ParkingDataApiClient`; the parking
+  client delegates zones, spaces and mailles to it). A `ParkingApi.Stale` or `ParkingApi.Unavailable` stays the answer
+  (CAN'T VERIFY); nothing is retried on the upstream services. Only the maille options of the card form are read from the
+  upstream service.
+- **Test hooks.** The emulator build adds `ptTest.seedSession`, `clearSession` and `setClientConfig` (it pins the
+  minimum version).
   They exist only in that build; CI fails a Release build whose assemblies contain them.
 
 ### 5.10 Vehicle catalogue and the account vehicle
@@ -2119,7 +1868,7 @@ the stage that adds them.
 | Authentication | Against a test issuer that replaces Google (test signing key and JWKS): valid token exchanged; wrong audience, expired, replayed nonce and unsigned tokens refused; refresh rotation and reuse revocation; erasure | API tests with `WebApplicationFactory` | PC and CI |
 | API contract and hardening | OpenAPI snapshot unchanged; `503` `parking-data-stale`; `401` without token; `403` for a driver on admin routes; `429` with `Retry-After`; Scalar `200` in Development and `404` in Production; idempotent run-now | API tests | PC and CI |
 | Admin app | Allow-listed account gets in; another account gets `403`; `/jobs` refuses a non-admin; removal from the allow-list takes effect on the next request; security headers present | `ParkingTracker.AdminWeb.Tests` (test authentication handler), bUnit for pages | PC and CI |
-| Device persistence | Schema steps on a real SQLite file (empty and older versions, newer version refused), aggregate-to-row mapping round trip per aggregate, invalid rows give a failed `Result`, unit-of-work rollback, encryption round trip, missing key handling, settings-to-database migration, device owner binding | `ParkingTracker.Persistence.Device.Tests` | PC and CI |
+| Leftover data | `LeftoverDataCleanup` deletes the old keys and the platform data once, keeps the device state, tries again after a failure and does nothing afterwards; the Release APK carries no SQLite component (`tools/ci/apk-sqlite-guard.sh`, tested by `tools/ci/tests`) | `ParkingTracker.ViewModels.Tests`, `android.yml` | PC and CI |
 | UI | Radzen components with bUnit (Radzen interop set up explicitly, `map.js` still strict); sign-in gate in the view models with a stubbed sign-in port | `ParkingTracker.Shared.Tests`, `ParkingTracker.ViewModels.Tests`, `ParkingTracker.Admin.ViewModels.Tests` | PC and CI |
 | Device | Emulator test (existing checks) with a stubbed Google sign-in in the test-hooks build, one API-mode scenario against a fixture-backed fake API, API down, `429`, `5xx` and stale data giving CAN'T VERIFY or the fallback; upgrade leg of 5.8 | `test/ParkingTracker.E2E.Tests` | developer PC (ADR-0027) |
 | Deployment smoke | Images start with a PostgreSQL container on the runner; migrator runs; health is green; anonymous calls to protected endpoints give `401` | `backend.yml` smoke job | CI |

@@ -4,12 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
-using ParkingTracker.Application.Features.DataSources.Abstractions;
-using ParkingTracker.Application.Features.DataSources.Services;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
-using ParkingTracker.Infrastructure.Features.DataSources;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Tests.Features.Accounts.TestDoubles;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
@@ -19,9 +16,9 @@ namespace ParkingTracker.Infrastructure.Tests.Features.Shared.Http;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Tests that the installer registers the five source ports as the mode-switching clients over typed clients of
+/// Purpose     : Tests that the installer registers the five source ports over typed clients of
 ///              <c>IHttpClientFactory</c>, with a generic User-Agent and a request that asks for no cached answer, and that the parking
-///              data API client is a typed client with the 12-second limit of ADR-0024 and the authentication handler.
+///              data API client is a typed client with the 12-second limit of ADR-0043 and the authentication handler.
 /// </summary>
 public sealed class SourceRegistrationTests
 {
@@ -36,11 +33,9 @@ public sealed class SourceRegistrationTests
 		var services = new ServiceCollection();
 		new InfrastructureServiceInstaller().Install(services, new ConfigurationBuilder().Build());
 
-		// What the host provides: the session tokens, the kept configuration, the version of the app and the memory of the Application layer.
+		// What the host provides: the session tokens, the version of the app.
 		services.AddSingleton<ISessionTokenStore>(new InMemorySessionTokenStore());
 		services.AddSingleton<IAppVersion>(new FixedAppVersion());
-		services.AddSingleton<IDataSourceChoice, DataSourceChoice>();
-		services.AddSingleton<IDataSourceLog, DataSourceLog>();
 		services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = handler));
 		return services.BuildServiceProvider(validateScopes: true);
 	}
@@ -72,7 +67,8 @@ public sealed class SourceRegistrationTests
 		var handler = StubHttpMessageHandler.Always(HttpStatusCode.OK, """{"features":[]}""");
 		using var provider = ProviderWith(handler);
 
-		await provider.GetRequiredService<IParkingBrusselsClient>().GetZonesAsync(new GeoBox(50.8, 4.3, 50.9, 4.4), CancellationToken.None);
+		// The maille options are the one call that still goes to the upstream service, whose client carries the generic headers.
+		await provider.GetRequiredService<IParkingBrusselsClient>().GetMailleOptionsAsync(CancellationToken.None);
 
 		handler.LastHeaders!.UserAgent.ToString().Should().Be("ParkingTracker/1.0");
 		handler.LastHeaders.CacheControl!.NoCache.Should().BeTrue();
@@ -104,7 +100,6 @@ public sealed class SourceRegistrationTests
 	[InlineData("client-config", true)]
 	[InlineData("ParkingDataApiClient", true)]
 	[InlineData("ISessionClient", true)]
-	[InlineData("IProfileClient", true)]
 	[InlineData("IPreferencesClient", true)]
 	[InlineData("ParkingBrusselsClient", false)]
 	[InlineData("AddressPointsClient", false)]
@@ -135,18 +130,18 @@ public sealed class SourceRegistrationTests
 	}
 
 	/// <summary>
-	/// Verifies that the source ports are the mode-switching clients, so that the data source mode applies to the engine.
+	/// Verifies that the source ports are the parking data API client, except that the maille options of the parking client come from the upstream service.
 	/// </summary>
 	[Fact]
-	public void Install_ShouldRegisterTheModeSwitchingClientsAsThePorts()
+	public void Install_ShouldRegisterTheApiClientAsThePorts()
 	{
 		using var provider = ProviderWith(StubHttpMessageHandler.Always(HttpStatusCode.OK, "{}"));
 
-		provider.GetRequiredService<IParkingBrusselsClient>().Should().BeOfType<ModeSwitchingParkingBrusselsClient>();
-		provider.GetRequiredService<IAddressPointsClient>().Should().BeOfType<ModeSwitchingAddressPointsClient>();
-		provider.GetRequiredService<IParkingRulesClient>().Should().BeOfType<ModeSwitchingParkingRulesClient>();
-		provider.GetRequiredService<IMobilityLayersClient>().Should().BeOfType<ModeSwitchingMobilityLayersClient>();
-		provider.GetRequiredService<ICityDocumentsClient>().Should().BeOfType<ModeSwitchingCityDocumentsClient>();
+		provider.GetRequiredService<IParkingBrusselsClient>().Should().BeOfType<ApiParkingBrusselsClient>();
+		provider.GetRequiredService<IAddressPointsClient>().Should().BeOfType<ParkingDataApiClient>();
+		provider.GetRequiredService<IParkingRulesClient>().Should().BeOfType<ParkingDataApiClient>();
+		provider.GetRequiredService<IMobilityLayersClient>().Should().BeOfType<ParkingDataApiClient>();
+		provider.GetRequiredService<ICityDocumentsClient>().Should().BeOfType<ParkingDataApiClient>();
 	}
 	#endregion
 }

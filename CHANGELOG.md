@@ -12,6 +12,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Breaking changes
 
+- The data source modes `Upstream` and `ApiWithUpstreamFallback` are removed (ADR-0043, follow-up A). Every phone reads
+  the API, and `GET /api/v1/client-config` always answers `dataSourceMode: "Api"`. A deployment that still sets
+  `ClientConfig:DataSourceMode` or `ClientConfig:OwnerDataSourceMode` keeps starting: the server ignores the value and
+  logs a warning, and the runbook ("Client configuration: removed data source mode settings") says to delete it.
+  The setting is gone from `appsettings.json` and `appsettings.Production.json`.
+- `GET /api/v1/client-config` keeps the fields `dataSourceMode` (always `Api`) and `accountResources` (always `true`)
+  only for earlier app versions; the current app ignores both. The shape of the answer is unchanged, and the OpenAPI
+  description says so.
 - Signing in is now required (stage S9, pull request 2). A phone that has version 1.0.x shows the sign-in screen after
   the upgrade; the places, vehicle, card, car and timer on the phone are kept and are still there after signing in.
   Without a Google account or Google Play services the app cannot be used. The "Sign in" entry of the account sheet and
@@ -28,6 +36,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The Release APK is checked for the SQLite stack (ADR-0043, follow-up A): `tools/ci/apk-sqlite-guard.sh` runs in
+  `android.yml`, fails when the APK or the built assemblies hold `sqlite-net`, `SQLitePCLRaw` or the native SQLite
+  library, and prints the APK size. `tools/ci/tests/test_apk_sqlite_guard.py` tests it.
 - Detection accuracy (T9, ADR-0046, Proposed). The detection derives a mobility state (unknown, walking, starting,
   driving, riding, parked) with a pure rule, and tells the user's car from another vehicle by where the trip began
   compared with the saved car. Boarding a bus or a tram more than 150 m from the car no longer says "You drove away",
@@ -410,6 +421,18 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - `GET` and `PUT /me/profile` of the server (ADR-0043, follow-up B): the profile document is split into the card, the
   places and the vehicle, so the route, its `profile-moved` answer and the pass that reduced the kept payload to the
   vehicle are gone. A current app never calls the route (`accountResources` is on); an old one gets `404`.
+- The reader code and the on-device database (ADR-0043, follow-up A, T7): the phone no longer contains the SQLite
+  database, `sqlite-net-pcl`, the field encryption and its key, the profile sync, the device owner binding, the move of
+  the data to the server, the migrations of the Capacitor and settings data, the start-up gate and the upstream
+  fallback. The `ParkingTracker.Persistence.Device` project and its test projects are deleted, and the Android backup
+  rules no longer name the database files. A start of the new release deletes the old database files, the key, the old
+  keys and the web storage of the first version once (`LeftoverDataCleanup`). It deletes only after the earlier release
+  recorded that the move to the server ran (`pt.accountMove` ends with `:deleted`); without that record it keeps
+  everything, so an older build can still recover the data, and it tries again at the next start. A failure is logged
+  and never stops the app.
+- The account screen no longer asks what to do with another account's data, shows a sync line or confirms a sign-out
+  because nothing is saved on the phone to keep or remove; signing out or deleting the account only makes the screens
+  forget the account and cancels the alarms.
 - The phone no longer keeps the client configuration on the device (ADR-0043). An offline start uses the built-in
   default
   until the first answer; once the move ran, the stores stay on the server whatever the default says.

@@ -7,9 +7,7 @@ using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Car;
-using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared;
-using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 
 namespace ParkingTracker.App.Features.Shared;
@@ -93,13 +91,6 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public ISettingsStore Settings { get; set; } = null!;
 
 	/// <summary>
-	/// Gets or sets the start-up gate (the migration of the saved data of the previous version and the device database), which
-	/// finishes before the settings are read.
-	/// </summary>
-	[Inject]
-	public StartupGate Gate { get; set; } = null!;
-
-	/// <summary>
 	/// Gets or sets the car dialog, whose saved car is read again after a return to the app.
 	/// </summary>
 	[Inject]
@@ -122,12 +113,6 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public DroveAwayOnScreenResponder DroveAwayResponder { get; set; } = null!;
-
-	/// <summary>
-	/// Gets or sets the trigger of the profile sync, which the start, the return to the front and the return of the network ask (ADR-0032).
-	/// </summary>
-	[Inject]
-	public ProfileSyncTrigger ProfileSync { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the one-time question for the physical activity, asked once the alerts run and the app is on screen.
@@ -178,9 +163,6 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		Watcher.DroveAwayOnScreen += OnDroveAwayOnScreen;
 		Visibility.Changed += OnVisibilityChanged;
 		_ = StartAlertsAsync();
-
-		// Resolving the trigger starts it listening for changes; a sync that cannot run (signed out) does nothing.
-		ProfileSync.RequestNow();
 	}
 	#endregion
 
@@ -208,11 +190,6 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	{
 		try
 		{
-			if (e.Value)
-			{
-				ProfileSync.RequestNow();
-			}
-
 			await Spot.HandleConnectivityChangeAsync(e.Value).ConfigureAwait(false);
 			if (e.Value)
 			{
@@ -236,7 +213,6 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	{
 		try
 		{
-			ProfileSync.RequestNow();
 			_ = RefreshConfigAsync();
 			await Permission.RefreshAsync().ConfigureAwait(false);
 			await Car.LoadAsync().ConfigureAwait(false);
@@ -358,7 +334,6 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	{
 		try
 		{
-			await Gate.RunOnceAsync().ConfigureAwait(false);
 			await Task.Delay(NotificationAskDelay, Clock).ConfigureAwait(false);
 			if (await Settings.GetAlertsEnabledAsync().ConfigureAwait(false))
 			{

@@ -1,6 +1,6 @@
 # ADR-0024: Fall back to the upstream services when the API cannot answer, switchable remotely
 
-- Status: Accepted
+- Status: Superseded by [ADR-0043](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md)
 - Date: 2026-11-17
 - Deciders: Gihed Annabi
 

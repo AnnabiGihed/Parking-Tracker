@@ -5,15 +5,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
-using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Infrastructure.Features.AccountResources;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
-using ParkingTracker.Infrastructure.Features.DataSources;
 using ParkingTracker.Infrastructure.Features.PaidHours;
-using ParkingTracker.Infrastructure.Features.ProfileSync;
+using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
@@ -27,7 +25,7 @@ namespace ParkingTracker.Infrastructure;
 /// Date        : 11-2026
 /// Purpose     : Registers the Infrastructure layer, the implementations of the Application ports, by convention
 ///              (each concrete class against its matching interface), called from the composition root. The five source ports of the
-///              decision engine are registered as the mode-switching clients (<see cref="DataSourceModeExtensions"/>).
+///              decision engine come from the parking data API (<see cref="ParkingDataApiExtensions"/>).
 /// </summary>
 public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServiceInstaller
 {
@@ -44,10 +42,10 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 			IncludeConventionBasedRegistrations(services, configuration, [AssemblyReference.Assembly]);
 		}
 
-		// After the convention-based registration, so that the typed clients below are the ones that resolve. The five source ports are the
-		// mode-switching clients here; the upstream clients and the API client are registered as concrete types behind them.
+		// After the convention-based registration, so that the typed clients below are the ones that resolve. The five source ports
+		// resolve to the API client; only the maille options of the parking client still go to the upstream service.
 		AddAccountClients(services);
-		services.AddDataSourceModeClients();
+		services.AddParkingDataApiClients();
 
 		// One gate for every search: the usage policy of Nominatim is per application, not per client instance.
 		services.AddSingleton(_ => new AddressSearchGate(TimeProvider.System));
@@ -82,7 +80,6 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddTransient<LanguageHeaderHandler>();
 		services.AddHttpClient(SessionApiClient.ClientName, ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>();
 		services.AddHttpClient<ISessionClient, SessionClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
-		services.AddHttpClient<IProfileClient, ProfileClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IPreferencesClient, PreferencesClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 
 		// The account resources (ADR-0043): one typed client per resource, each with the sign-in and the language of the app.
@@ -110,19 +107,18 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 	}
 
 	/// <summary>
-	/// Sets the address and the user agent of the parking data API client, with the shorter limit of time of ADR-0024 so that a slow
-	/// API gives way to the upstream services quickly.
+	/// Sets the address and the user agent of the parking data API client, with the limit of time of ADR-0043 section 3.
 	/// </summary>
 	/// <param name="provider">The service provider, which holds the address.</param>
 	/// <param name="client">The HTTP client to set up.</param>
 	internal static void ConfigureParkingApiClient(IServiceProvider provider, HttpClient client)
 	{
 		ConfigureAccountClient(provider, client);
-		client.Timeout = TimeSpan.FromSeconds(DataSourceModeExtensions.ParkingApiTimeoutSeconds);
+		client.Timeout = TimeSpan.FromSeconds(ParkingDataApiExtensions.ParkingApiTimeoutSeconds);
 	}
 
 	/// <summary>
-	/// Registers a source client as a typed HTTP client under its own type, for the mode-switching clients that choose between it and the API client.
+	/// Registers a source client as a typed HTTP client under its own type, for the client that reads the maille options of the upstream service.
 	/// </summary>
 	/// <typeparam name="TClient">The HTTP client that implements a port.</typeparam>
 	/// <param name="services">The service collection.</param>

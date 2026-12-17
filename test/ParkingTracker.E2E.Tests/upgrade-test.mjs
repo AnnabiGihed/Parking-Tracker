@@ -1,4 +1,5 @@
-// Proves that the saved data of the Capacitor version survives the update to the .NET MAUI version (ADR-0004, ADR-0008).
+// Proves that the update from the Capacitor version to the .NET MAUI version starts cleanly: the phone keeps no driver data any more
+// (ADR-0043), so the old saved values are not read or moved; the app opens on the sign-in screen and deletes what the old version left.
 //
 // Usage (emulator booted, adb on PATH):
 //   node test/ParkingTracker.E2E.Tests/upgrade-test.mjs path/to/capacitor-debug.apk path/to/maui-test.apk
@@ -10,8 +11,8 @@
 // of https://localhost through the devtools protocol, wait until the web view flushed them to disk, force-stop, launch the old app once
 // more and wait (so that LevelDB recovery or compaction writes table files, as for a real user who used the app for a while),
 // force-stop again, record the files of Local Storage/leveldb, install the MAUI build over it with `adb install -r`, launch it, and
-// read the card, the car and the migration marker (with the reader that was used) through window.ptTest. The first-run flow, which
-// shows when there is no card, must not be shown. See docs/architecture.md section 6.3.
+// check that it shows the sign-in screen, no first-run flow, and that the saved card and car are not kept on the phone. See
+// docs/architecture.md section 6.3.
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -31,7 +32,6 @@ const MAX_FLUSH_WAIT_MS = 60000;
 // How long the old app runs the second time; LevelDB replays its log and may write a table file when it opens the database.
 const RELAUNCH_WAIT_MS = 15000;
 const LEVELDB_DIRECTORY = 'app_webview/Default/Local Storage/leveldb';
-const KNOWN_READERS = ['leveldb', 'webview'];
 
 // What the old app wrote, in the JSON shapes of app.js (ADR-0004).
 const OLD_CARD = { number: 'UPG-1', plate: '1UPG234', municipality: 'bruxelles', sector: 'louise', from: '2026-01-01', to: '2099-12-31', tolerances: ['BXL_LIM_IXL_LOUISE'] };
@@ -135,37 +135,27 @@ async function startNewVersion(report) {
 
   stepTo('connect to the MAUI web view');
   const app = await connectWebView(PKG);
-  const ready = await app.waitFor('!!window.ptTest && !!document.querySelector(\'.hero-title\')', 120000);
+  const ready = await app.waitFor('!!window.ptTest && !!document.querySelector(\'#signInScreen, .hero-title\')', 120000);
   check('The MAUI app runs with the test hooks', !!ready);
   return app;
 }
 
-// Checks that the old values came over and the app behaves as for a user who keeps the card.
-async function checkMigratedData(app, report) {
-  stepTo('check the migrated data');
+// Checks that the new version starts cleanly and keeps none of the old values (ADR-0043 sections 4 and 6).
+async function checkNothingKept(app, report) {
+  stepTo('check that nothing of the old version is kept');
   const card = JSON.parse((await app.evaluate('ptTest.getCard()')) || 'null');
   report.card = card;
-  check('The card came over', card?.plate === OLD_CARD.plate && card?.number === OLD_CARD.number && card?.sector === OLD_CARD.sector && card?.municipality === OLD_CARD.municipality
-    && card?.from === OLD_CARD.from && card?.to === OLD_CARD.to && card?.tolerances?.[0] === OLD_CARD.tolerances[0], JSON.stringify(card));
+  check('The old card is not kept on the phone', card === null, JSON.stringify(card));
   const car = JSON.parse((await app.evaluate('ptTest.getCar()')) || 'null');
   report.car = car;
-  check('The parked car came over', car?.lat === OLD_CAR.lat && car?.lon === OLD_CAR.lon && car?.t === OLD_CAR.t && car?.where === OLD_CAR.where, JSON.stringify(car));
-  const marker = JSON.parse((await app.evaluate('ptTest.migration()')) || 'null');
-  report.marker = marker;
-  check('The migration marker pt.migration is set', marker?.version === 1 && marker?.outcome === 'migrated' && marker?.found?.includes('pt.card') && marker?.found?.includes('pt.car'), JSON.stringify(marker));
-  // The card, car and timer are read through the device database (ADR-0026): the move of the saved values into it has its own marker.
-  const dbMarker = JSON.parse((await app.evaluate('ptTest.dbMigration()')) || 'null');
-  report.dbMarker = dbMarker;
-  check('The database migration marker pt.dbMigration says migrated', dbMarker?.version === 1 && dbMarker?.outcome === 'migrated' && dbMarker?.found?.includes('pt.card') && dbMarker?.found?.includes('pt.car'), JSON.stringify(dbMarker));
-  report.reader = marker?.reader;
-  check('The migration marker names the reader that was used', KNOWN_READERS.includes(marker?.reader), `reader ${marker?.reader}`);
-  check('The alerts switch and the layers were copied', ['pt.bgAlerts', 'pt.layers', 'pt.permSnooze'].every((k) => marker?.found?.includes(k)), JSON.stringify(marker?.found));
-  // The first-run flow shows on start when there is no card; give it time to appear before concluding it did not.
+  check('The old parked car is not kept on the phone', car === null, JSON.stringify(car));
+  // The first-run flow needs a session; without one the app shows the sign-in screen, whatever the old version stored.
   await sleep(5000);
+  const signIn = await app.evaluate('!!document.querySelector(\'#signInScreen\')');
+  check('The sign-in screen is shown after the update', signIn === true);
   const welcome = await app.evaluate('!!document.querySelector(\'#firstRunScreen\')');
-  check('The first-run flow is not shown for a migrated card', welcome === false);
-  const cardLine = await app.evaluate('document.querySelector(\'#sheet\')?.innerText || document.body.innerText.slice(0, 200)');
-  report.screenText = cardLine;
+  check('The first-run flow is not shown without a session', welcome === false);
+  report.screenText = await app.evaluate('document.body.innerText.slice(0, 200)');
   screenshot('after-upgrade');
 }
 
@@ -175,7 +165,7 @@ async function main() {
   await prepareOldInstall(report);
   const app = await startNewVersion(report);
   try {
-    await checkMigratedData(app, report);
+    await checkNothingKept(app, report);
     const exceptions = app.logs.filter((line) => line.startsWith('EXCEPTION'));
     check('No JavaScript errors', exceptions.length === 0, exceptions.slice(0, 3).join(' | '));
   } finally {
@@ -199,7 +189,7 @@ check('No unhandled .NET exception in logcat', dotnetFailures.length === 0, dotn
 writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 const failed = checks.filter((c) => !c.ok);
 const md = [`## Upgrade test (Capacitor to .NET MAUI) — ${failed.length ? '❌ ' + failed.length + ' failed' : '✅ all passed'}`,
-  '', `Android ${report.device?.android || '?'} · versionCode ${report.capacitorVersionCode ?? '?'} → ${report.mauiVersionCode ?? '?'} · migration reader ${report.reader ?? '?'}`,
+  '', `Android ${report.device?.android || '?'} · versionCode ${report.capacitorVersionCode ?? '?'} → ${report.mauiVersionCode ?? '?'}`,
   '', 'LevelDB files of the old app before the update:', '', '```', String(report.leveldbFiles ?? 'not listed'), '```', '',
   '| Check | Result | Detail |', '|---|---|---|',
   ...checks.map((c) => `| ${c.name} | ${c.ok ? '✅' : '❌'} | ${String(c.detail || '').replaceAll('|', '/').slice(0, 300)} |`)].join('\n');

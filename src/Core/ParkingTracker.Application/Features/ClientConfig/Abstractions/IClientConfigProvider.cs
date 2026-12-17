@@ -5,9 +5,9 @@ namespace ParkingTracker.Application.Features.ClientConfig.Abstractions;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Port to the configuration the server gives the phone (architecture 5.9): the data source mode, the minimum app version
+/// Purpose     : Port to the configuration the server gives the phone (architecture 5.9): the minimum app version
 ///              and the maximum ages. <see cref="Current"/> always has a value, so the engine never waits for the network: it starts
-///              from the copy kept on the phone, or from the built-in default, and a refresh replaces it. A refresh that fails keeps what
+///              from the built-in default, and a refresh replaces it. A refresh that fails keeps what
 ///              the phone has; a value that fails the checks of <see cref="MinimumVersionRule"/> is never used or kept.
 /// </summary>
 public interface IClientConfigProvider

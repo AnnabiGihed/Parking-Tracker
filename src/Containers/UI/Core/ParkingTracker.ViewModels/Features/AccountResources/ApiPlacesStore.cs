@@ -19,7 +19,7 @@ namespace ParkingTracker.ViewModels.Features.AccountResources;
 ///              favourites come from <c>/me/places</c> and are held in memory only. Every change is a command with <c>If-Match</c> and the revision
 ///              of the list, checked against the <see cref="SavedPlaces"/> aggregate first so that the rules of the list hold as before. A stale
 ///              revision reads the list again and repeats the command once. A change without a network is refused with the message
-///              <c>Account.Offline.NotSaved</c> and never queued. While the flag <c>accountResources</c> is off every call goes to the device store.
+///              <c>Account.Offline.NotSaved</c> and never queued.
 /// </summary>
 internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 {
@@ -42,19 +42,9 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 
 	#region Fields
 	/// <summary>
-	/// The store of the previous release, used while the flag is off.
-	/// </summary>
-	private readonly IPlacesStore legacy;
-
-	/// <summary>
 	/// The port of the places.
 	/// </summary>
 	private readonly IPlacesClient client;
-
-	/// <summary>
-	/// The client configuration, which carries the flag.
-	/// </summary>
-	private readonly AccountResourcesSwitch configuration;
 
 	/// <summary>
 	/// The clock.
@@ -62,9 +52,9 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	private readonly TimeProvider clock;
 
 	/// <summary>
-	/// Tells this store that the data of the account was wiped or replaced.
+	/// Tells this store that the data of the account was reset (sign-out or deletion).
 	/// </summary>
-	private readonly DeviceDataResetNotice resetNotice;
+	private readonly AccountDataResetNotice resetNotice;
 
 	/// <summary>
 	/// The copy in memory.
@@ -81,25 +71,19 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ApiPlacesStore"/> class.
 	/// </summary>
-	/// <param name="legacy">The store of the previous release.</param>
 	/// <param name="client">The port of the places.</param>
-	/// <param name="configuration">The client configuration, which carries the flag.</param>
 	/// <param name="clock">The clock.</param>
-	/// <param name="resetNotice">Tells this store that the data of the account was wiped.</param>
+	/// <param name="resetNotice">Tells this store that the data of the account was reset.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ApiPlacesStore(IPlacesStore legacy, IPlacesClient client, AccountResourcesSwitch configuration, TimeProvider clock, DeviceDataResetNotice resetNotice)
+	public ApiPlacesStore(IPlacesClient client, TimeProvider clock, AccountDataResetNotice resetNotice)
 	{
-		ArgumentNullException.ThrowIfNull(legacy);
 		ArgumentNullException.ThrowIfNull(client);
-		ArgumentNullException.ThrowIfNull(configuration);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(resetNotice);
-		this.legacy = legacy;
 		this.client = client;
-		this.configuration = configuration;
 		this.clock = clock;
 		this.resetNotice = resetNotice;
-		resetNotice.StaleRowsRemoved += OnReset;
+		resetNotice.DataReset += OnReset;
 	}
 	#endregion
 
@@ -107,11 +91,6 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public async Task<IReadOnlyList<PlaceShortcut>> GetPlacesAsync(CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetPlacesAsync(cancellationToken).ConfigureAwait(false);
-		}
-
 		var loaded = await LoadAsync(cancellationToken).ConfigureAwait(false);
 		if (loaded.IsFailure)
 		{
@@ -124,11 +103,6 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public async Task<Result> SavePlaceAsync(PlaceKind kind, GeoPoint point, string? addressText, CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.SavePlaceAsync(kind, point, addressText, cancellationToken).ConfigureAwait(false);
-		}
-
 		ThrowIfNotShortcut(kind);
 		var isHome = kind == PlaceKind.Home;
 		return await CommandAsync(
@@ -140,12 +114,6 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public async Task ClearPlaceAsync(PlaceKind kind, CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.ClearPlaceAsync(kind, cancellationToken).ConfigureAwait(false);
-			return;
-		}
-
 		ThrowIfNotShortcut(kind);
 		var isHome = kind == PlaceKind.Home;
 		var cleared = await CommandAsync(
@@ -158,11 +126,6 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public async Task<Result> AddFavouriteAsync(string label, GeoPoint point, string? addressText, CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.AddFavouriteAsync(label, point, addressText, cancellationToken).ConfigureAwait(false);
-		}
-
 		return await CommandAsync(
 			list => list.AddFavourite(label, point, addressText),
 			(revision, token) => client.AddFavouriteAsync(new PlaceDocument(label, point.Latitude, point.Longitude, addressText), revision, token),
@@ -172,11 +135,6 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public async Task<Result> UpdateFavouriteAsync(SavedPlaceId id, string label, GeoPoint point, string? addressText, CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.UpdateFavouriteAsync(id, label, point, addressText, cancellationToken).ConfigureAwait(false);
-		}
-
 		return await CommandAsync(
 			list => list.UpdateFavourite(id, label, point, addressText),
 			(revision, token) => client.ReplaceFavouriteAsync(id.Value, new PlaceDocument(label, point.Latitude, point.Longitude, addressText), revision, token),
@@ -186,12 +144,6 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public async Task RemoveFavouriteAsync(SavedPlaceId id, CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.RemoveFavouriteAsync(id, cancellationToken).ConfigureAwait(false);
-			return;
-		}
-
 		var removed = await CommandAsync(
 			list => list.Remove(id),
 			(revision, token) => client.RemoveFavouriteAsync(id.Value, revision, token),
@@ -204,14 +156,14 @@ internal sealed class ApiPlacesStore : IPlacesStore, IDisposable
 	/// <inheritdoc />
 	public void Dispose()
 	{
-		resetNotice.StaleRowsRemoved -= OnReset;
+		resetNotice.DataReset -= OnReset;
 		gate.Dispose();
 	}
 	#endregion
 
 	#region Private Helpers
 	/// <summary>
-	/// Forgets the copy, after the data of the account was wiped.
+	/// Forgets the copy, after the data of the account was reset.
 	/// </summary>
 	/// <param name="sender">The notice.</param>
 	/// <param name="e">Not used.</param>

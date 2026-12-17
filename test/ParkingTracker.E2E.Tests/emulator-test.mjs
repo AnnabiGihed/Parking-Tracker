@@ -7,8 +7,8 @@
 //
 // The test APK is the Release build made with -p:EnableTestHooks=true: its web view can be inspected through the Chrome
 // DevTools Protocol, and window.ptTest (setCard, getCard, decide, freeSpots, officialList, platformStatus, screenState, startTimer, parseCardText)
-// calls the app's own C# code. It also checks the mandatory sign-in and the data source mode of architecture 5.9 (seedSession, clearSession,
-// setClientConfig and dataSourceLog; the session is a dummy one, so the API refuses it and the fallback to upstream shows). It also checks the language of ADR-0044 (setLanguage keeps and applies it without the server). It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
+// calls the app's own C# code. It also checks the mandatory sign-in of architecture 5.9 (seedSession, clearSession,
+// setClientConfig; the session is a dummy one). It also checks the language of ADR-0044 (setLanguage keeps and applies it without the server). It also checks the parking alerts of ADR-0002: the foreground service, a parking alert while the app is
 // in the background and a timer reminder. See docs/architecture.md section 6.3.
 //
 // ADR-0043 (steps 5 and 6): the phone has no embedded reference data and asks GET /api/v1/reference-data, which the dummy session cannot do. The test
@@ -214,9 +214,9 @@ async function main() {
   screenshot('sign-in');
 
   stepTo('seed a session');
-  // The dummy session stands in for a Google sign-in, which an emulator cannot do. The data source stays Upstream and pinned, so the
+  // The dummy session stands in for a Google sign-in, which an emulator cannot do. The minimum app version is pinned, so the
   // background refresh of the configuration does not ask the server with the dummy token (which would end the session).
-  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  await evaluate(`ptTest.setClientConfig({ minimumAppVersion: '0.0.0' }).then(() => true)`);
   await evaluate('ptTest.seedSession().then(() => true)');
   // The reference data comes from the API; the dummy session cannot ask for it, so the memory copy is filled from the fixture. The hook throws
   // when the JSON is not a valid answer, so the call itself is the check; the answers and the card scan below prove the data is used.
@@ -376,20 +376,9 @@ async function main() {
   check('The saved car was cleared', (await evaluate('ptTest.getCar()')) === null);
   await screenshotCarTab('car-empty');
 
-  stepTo('data source fallback');
-  // Mode ApiWithUpstreamFallback with the dummy session: the API answers 401, the whole check is rerun on upstream, and the answer is the same.
-  await evaluate(`ptTest.setClientConfig({ mode: 'ApiWithUpstreamFallback', minimumAppVersion: '0.0.0' }).then(() => true)`);
-  const viaFallback = await withSourceRetry('answer through the fallback', () => evaluate(`ptTest.decide(${HOME.lat}, ${HOME.lon}, 5)`),
-    (x) => x?.error || isSourceTimeout(x?.detail));
-  report.scenarios['fallback'] = viaFallback;
-  const sourceLog = (await evaluate('ptTest.dataSourceLog()')) || [];
-  report.dataSourceLog = sourceLog;
-  check('The API refuses the dummy session and the answer at Avenue Louise 216 still comes, from upstream',
-    HOME.expect.includes(viaFallback?.title) && viaFallback?.title === report.scenarios[HOME.name]?.title && viaFallback?.detail === report.scenarios[HOME.name]?.detail,
-    `${viaFallback?.title} — ${viaFallback?.detail}`);
-  check('The data source log shows the fallback to upstream', sourceLog.some((e) => /^fallback /.test(e)) && sourceLog[sourceLog.length - 1] === 'upstream', JSON.stringify(sourceLog.slice(-4)));
-  // The refused session may have been ended (a 401 that a refresh cannot fix); a session is seeded again whatever happened.
-  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  stepTo('session seeded again');
+  // The dummy session is seeded again, as after any step that may have ended it.
+  await evaluate(`ptTest.setClientConfig({ minimumAppVersion: '0.0.0' }).then(() => true)`);
   await evaluate('ptTest.seedSession().then(() => true)');
   await waitFor('!!document.querySelector(\'.hero-title\')', 60000);
 
@@ -479,11 +468,11 @@ async function main() {
   // The network came back after airplane mode and the language changed, so the app settled with the server, which may have refused the dummy
   // session and ended it a few seconds later. A session is seeded again whatever happened, so the reopened app shows its main screen.
   check('The session holds before the update screen test', await reseedSession());
-  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '99.0.0' }).then(() => true)`);
+  await evaluate(`ptTest.setClientConfig({ minimumAppVersion: '99.0.0' }).then(() => true)`);
   const updateScreen = await waitFor(`!!document.querySelector('#updateRequiredScreen #updateRequiredButton') && !document.querySelector('.hero-title')`, 30000);
   check('A minimum version above the app shows the update screen', !!updateScreen);
   screenshot('update-required');
-  await evaluate(`ptTest.setClientConfig({ mode: 'Upstream', minimumAppVersion: '0.0.0' }).then(() => true)`);
+  await evaluate(`ptTest.setClientConfig({ minimumAppVersion: '0.0.0' }).then(() => true)`);
   // The check is about the update gate: once it lifts, the app shows its main screen, or the sign-in screen when a call made after the
   // language steps reached the server, which refuses the dummy session and so ends it (a real session would be accepted).
   const reopened = await waitFor(`!document.querySelector('#updateRequiredScreen') && (document.querySelector('.hero-title') ? 'main screen' : document.querySelector('#signInScreen') ? 'sign-in screen' : '')`, 30000);

@@ -1,7 +1,6 @@
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
+using ParkingTracker.Application.Features.AccountResources.Services;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
-using ParkingTracker.Application.Features.ClientConfig.Abstractions;
-using ParkingTracker.Application.Features.ProfileSync.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Contracts.Features.Profiles;
@@ -17,26 +16,15 @@ namespace ParkingTracker.ViewModels.Features.AccountResources;
 /// Purpose     : The <see cref="IVehicleStore"/> of the phone once the server holds the account resources (ADR-0043): the own vehicle comes from
 ///              <c>/me/vehicle</c> and is held in memory only. A save is checked as a <see cref="VehicleDetails"/> first, then replaces the resource
 ///              with <c>If-Match</c> (or creates it with <c>If-None-Match: *</c>); a stale revision reads the vehicle again and repeats the write once.
-///              Without a network the change is refused with <c>Account.Offline.NotSaved</c>. While the flag <c>accountResources</c> is off every call
-///              goes to the device store.
+///              Without a network the change is refused with <c>Account.Offline.NotSaved</c>.
 /// </summary>
 internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 {
 	#region Fields
 	/// <summary>
-	/// The store of the previous release, used while the flag is off.
-	/// </summary>
-	private readonly IVehicleStore legacy;
-
-	/// <summary>
 	/// The port of the vehicle.
 	/// </summary>
 	private readonly IVehicleClient client;
-
-	/// <summary>
-	/// The client configuration, which carries the flag.
-	/// </summary>
-	private readonly AccountResourcesSwitch configuration;
 
 	/// <summary>
 	/// The clock.
@@ -44,9 +32,9 @@ internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 	private readonly TimeProvider clock;
 
 	/// <summary>
-	/// Tells this store that the data of the account was wiped or replaced.
+	/// Tells this store that the data of the account was reset (sign-out or deletion).
 	/// </summary>
-	private readonly DeviceDataResetNotice resetNotice;
+	private readonly AccountDataResetNotice resetNotice;
 
 	/// <summary>
 	/// The copy in memory.
@@ -63,25 +51,19 @@ internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ApiVehicleStore"/> class.
 	/// </summary>
-	/// <param name="legacy">The store of the previous release.</param>
 	/// <param name="client">The port of the vehicle.</param>
-	/// <param name="configuration">The client configuration, which carries the flag.</param>
 	/// <param name="clock">The clock.</param>
-	/// <param name="resetNotice">Tells this store that the data of the account was wiped.</param>
+	/// <param name="resetNotice">Tells this store that the data of the account was reset.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ApiVehicleStore(IVehicleStore legacy, IVehicleClient client, AccountResourcesSwitch configuration, TimeProvider clock, DeviceDataResetNotice resetNotice)
+	public ApiVehicleStore(IVehicleClient client, TimeProvider clock, AccountDataResetNotice resetNotice)
 	{
-		ArgumentNullException.ThrowIfNull(legacy);
 		ArgumentNullException.ThrowIfNull(client);
-		ArgumentNullException.ThrowIfNull(configuration);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(resetNotice);
-		this.legacy = legacy;
 		this.client = client;
-		this.configuration = configuration;
 		this.clock = clock;
 		this.resetNotice = resetNotice;
-		resetNotice.StaleRowsRemoved += OnReset;
+		resetNotice.DataReset += OnReset;
 	}
 	#endregion
 
@@ -89,11 +71,6 @@ internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 	/// <inheritdoc />
 	public async Task<VehicleDetails?> GetAsync(CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetAsync(cancellationToken).ConfigureAwait(false);
-		}
-
 		var loaded = await LoadAsync(cancellationToken).ConfigureAwait(false);
 		if (loaded.IsFailure)
 		{
@@ -116,11 +93,6 @@ internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 	public async Task<Result> SaveAsync(VehicleDetails details, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(details);
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.SaveAsync(details, cancellationToken).ConfigureAwait(false);
-		}
-
 		var section = ProfileMapping.ToVehicleSection(details, null)!;
 		return await WriteAsync(
 			(revision, token) => client.PutAsync(section, revision, token),
@@ -131,12 +103,6 @@ internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 	/// <inheritdoc />
 	public async Task RemoveAsync(CancellationToken cancellationToken = default)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.RemoveAsync(cancellationToken).ConfigureAwait(false);
-			return;
-		}
-
 		var removed = await WriteAsync(
 			(revision, token) => client.DeleteAsync(revision ?? 0, token),
 			isDelete: true,
@@ -152,14 +118,14 @@ internal sealed class ApiVehicleStore : IVehicleStore, IDisposable
 	/// <inheritdoc />
 	public void Dispose()
 	{
-		resetNotice.StaleRowsRemoved -= OnReset;
+		resetNotice.DataReset -= OnReset;
 		gate.Dispose();
 	}
 	#endregion
 
 	#region Private Helpers
 	/// <summary>
-	/// Forgets the copy, after the data of the account was wiped.
+	/// Forgets the copy, after the data of the account was reset.
 	/// </summary>
 	/// <param name="sender">The notice.</param>
 	/// <param name="e">Not used.</param>

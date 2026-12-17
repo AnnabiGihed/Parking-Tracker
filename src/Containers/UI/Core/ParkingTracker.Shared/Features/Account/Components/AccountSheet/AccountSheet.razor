@@ -8,22 +8,7 @@
         {
             <RadzenAlert id="accountError" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.Error</RadzenAlert>
         }
-        @if (!ViewModel.IsSignedIn)
-        {
-            @if (ViewModel.IsConfirmingLocalRemoval)
-            {
-                <p id="accountLocalRemovalNote" class="account-note">@AccountViewModel.LocalRemovalNoteText</p>
-                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">
-                    <RadzenButton id="accountKeepOnPhone" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@AccountTexts.KeepOnPhone" Disabled="ViewModel.IsBusy" Click="OnKeepOnPhone" />
-                    <RadzenButton id="accountRemoveFromPhone" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Text="@AccountTexts.RemoveFromPhone" Disabled="ViewModel.IsBusy" Click="OnConfirmLocalRemovalAsync" Style="flex:1" />
-                </RadzenStack>
-            }
-            @if (ViewModel.IsWipePending)
-            {
-                <RadzenButton id="accountWipeRetry" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Text="@AccountTexts.RemoveDataFromPhone" Disabled="ViewModel.IsBusy" Click="OnRetryWipeAsync" />
-            }
-        }
-        else
+        @if (ViewModel.IsSignedIn)
         {
             @if (ViewModel.Account is not null)
             {
@@ -38,23 +23,7 @@
                     <dd id="accountSessions">@ViewModel.ActiveSessionsText</dd>
                 </dl>
             }
-            @if (ViewModel.IsConfirmingOwnerChange)
-            {
-                <p id="accountOwnerChangeNote" class="account-note">@AccountTexts.OwnerChangeNote</p>
-                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">
-                    <RadzenButton id="accountOwnerChangeCancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@AccountTexts.Cancel" Disabled="ViewModel.IsBusy" Click="OnCancelOwnerChangeAsync" />
-                    <RadzenButton id="accountOwnerChangeConfirm" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Text="@AccountTexts.RemoveAndContinue" Disabled="ViewModel.IsBusy" Click="OnConfirmOwnerChangeAsync" Style="flex:1" />
-                </RadzenStack>
-            }
-            else if (ViewModel.IsConfirmingSignOut)
-            {
-                <p id="accountSignOutNote" class="account-note">@AccountTexts.SignOutNote</p>
-                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">
-                    <RadzenButton id="accountSignOutStay" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@AccountTexts.StaySignedIn" Disabled="ViewModel.IsBusy" Click="OnCancelSignOut" />
-                    <RadzenButton id="accountSignOutAnyway" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Text="@AccountTexts.SignOutAnyway" Disabled="ViewModel.IsBusy" Click="OnConfirmSignOutAsync" Style="flex:1" />
-                </RadzenStack>
-            }
-            else if (ViewModel.IsConfirmingDelete)
+            @if (ViewModel.IsConfirmingDelete)
             {
                 <p class="account-note">@AccountTexts.DeleteNote</p>
                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">

@@ -4,10 +4,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
-using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
-using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
@@ -16,7 +14,6 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.Language;
-using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -33,22 +30,6 @@ namespace ParkingTracker.ViewModels.Tests;
 /// </summary>
 public sealed class UiServiceInstallerTests
 {
-	#region Test Infrastructure
-	/// <summary>
-	/// Registers the scripted collaborators of the profile sync.
-	/// </summary>
-	/// <param name="services">The service collection.</param>
-	private static void AddProfileSyncDoubles(ServiceCollection services)
-	{
-		services.AddSingleton(Substitute.For<IProfileClient>());
-		services.AddSingleton(Substitute.For<IPreferencesClient>());
-		services.AddSingleton(Substitute.For<IProfileLocalStore>());
-		services.AddSingleton(Substitute.For<IAccountMove>());
-		services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
-		services.AddSingleton(new AccountResourcesSwitch(Substitute.For<IClientConfigProvider>(), Substitute.For<IKeyValueStorage>()));
-	}
-	#endregion
-
 	#region Install Tests
 	/// <summary>
 	/// Verifies that the screen's view models resolve and are shared inside a scope.
@@ -81,11 +62,10 @@ public sealed class UiServiceInstallerTests
 	}
 
 	/// <summary>
-	/// Verifies that the profile sync resolves with its trigger, the sign-in record, the account view model and the menu sharing one instance of each
-	/// per scope, and that the screens reloader is the eraser.
+	/// Verifies that the account reset, the shell and the language rule share one instance of each per scope.
 	/// </summary>
 	[Fact]
-	public void Install_ProfileSyncRegistered_ShouldShareOneInstanceOfEachPerScope()
+	public void Install_AccountServicesRegistered_ShouldShareOneInstanceOfEachPerScope()
 	{
 		var services = new ServiceCollection();
 		services.AddSingleton(Substitute.For<ISender>());
@@ -104,27 +84,20 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ISessionClient>());
 		services.AddSingleton(Substitute.For<IGoogleSignIn>());
 		services.AddSingleton(Substitute.For<ISessionTokenStore>());
-		services.AddSingleton(Substitute.For<IDeviceOwnerStore>());
-		services.AddSingleton(Substitute.For<IDeviceDataWiper>());
-		AddProfileSyncDoubles(services);
+		services.AddSingleton(Substitute.For<IPreferencesClient>());
+		services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
 		services.AddSingleton(Substitute.For<ILanguageStore>());
 		services.AddSingleton(Substitute.For<ILanguageApplier>());
 		services.AddSingleton(Substitute.For<IPhoneLocales>());
-		services.AddSingleton(Substitute.For<IProfileChangeTracker>());
-		services.AddSingleton(Substitute.For<IStartupGate>());
-		services.AddSingleton<DeviceDataResetNotice>();
+		services.AddSingleton<AccountDataResetNotice>();
 		services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
 		new UiServiceInstaller().Install(services, new ConfigurationBuilder().Build());
 		using var provider = services.BuildServiceProvider(validateScopes: true);
 		using var scope = provider.CreateScope();
 
-		var trigger = scope.ServiceProvider.GetRequiredService<ProfileSyncTrigger>();
-		var sync = scope.ServiceProvider.GetRequiredService<IProfileSync>();
+		var reset = scope.ServiceProvider.GetRequiredService<AccountDataReset>();
 
-		trigger.Should().BeSameAs(scope.ServiceProvider.GetRequiredService<ProfileSyncTrigger>());
-		sync.Should().BeSameAs(scope.ServiceProvider.GetRequiredService<ProfileSyncService>());
-		scope.ServiceProvider.GetRequiredService<OwnerVerification>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<OwnerVerification>());
-		scope.ServiceProvider.GetRequiredService<IScreenReloader>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<LocalDataEraser>());
+		reset.Should().BeSameAs(scope.ServiceProvider.GetRequiredService<AccountDataReset>());
 		scope.ServiceProvider.GetRequiredService<ShellViewModel>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<ShellViewModel>());
 		scope.ServiceProvider.GetRequiredService<ILanguageSync>().Should().BeSameAs(scope.ServiceProvider.GetRequiredService<LanguageViewModel>());
 	}

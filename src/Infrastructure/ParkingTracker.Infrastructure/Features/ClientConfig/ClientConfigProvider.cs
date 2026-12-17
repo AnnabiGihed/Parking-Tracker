@@ -12,10 +12,10 @@ namespace ParkingTracker.Infrastructure.Features.ClientConfig;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The <see cref="IClientConfigProvider"/> over <c>GET client-config</c> (architecture 5.9). It starts from the built-in default
-///              (<c>Upstream</c>, minimum version <c>0.0.0</c>, the maximum ages of the freshness policy), replaces it with every good answer of the server, which the host asks for after a sign-in, at start-up
+///              (minimum version <c>0.0.0</c>, the maximum ages of the freshness policy), replaces it with every good answer of the server, which the host asks for after a sign-in, at start-up
 ///              and on resume through the HTTP client of the signed-in user. Nothing is kept on the phone: a phone that starts offline uses
-///              the default, and the stores of the account resources stay on the server through the marker of the move. A failed refresh (no network, a 401, an error status, an
-///              unreadable answer) keeps what the phone has. A value is used only when it passes the checks: a known mode, a
+///              the default. A failed refresh (no network, a 401, an error status, an
+///              unreadable answer) keeps what the phone has. A value is used only when it passes the checks: a
 ///              minimum version that <see cref="MinimumVersionRule"/> accepts and maximum ages above zero; otherwise the whole answer is
 ///              dropped. The instance is shared by the whole app.
 /// </summary>
@@ -185,17 +185,12 @@ internal sealed partial class ClientConfigProvider : IClientConfigProvider, IDis
 	/// Applies the checks to an answer.
 	/// </summary>
 	/// <param name="answer">The answer of the server or the kept copy.</param>
-	/// <returns>The configuration, or <see langword="null"/> when the mode is unknown, the minimum version fails the guards or an age is not positive.</returns>
+	/// <returns>The configuration, or <see langword="null"/> when the minimum version fails the guards or an age is not positive.</returns>
 	private ClientConfigSnapshot? ToSnapshot(ClientConfigResponse answer)
 	{
-		if (string.IsNullOrEmpty(answer.DataSourceMode) || !char.IsLetter(answer.DataSourceMode[0]) || !Enum.TryParse(answer.DataSourceMode, ignoreCase: false, out DataSourceMode mode) || !Enum.IsDefined(mode))
-		{
-			return null;
-		}
-
 		var minimum = MinimumVersionRule.TryAccept(answer.MinimumAppVersion, appVersion.Current);
 		var ages = ToAges(answer.MaximumAges);
-		return minimum is null || ages is null ? null : new ClientConfigSnapshot(mode, minimum, ages, answer.AccountResources);
+		return minimum is null || ages is null ? null : new ClientConfigSnapshot(minimum, ages);
 	}
 
 	/// <summary>
