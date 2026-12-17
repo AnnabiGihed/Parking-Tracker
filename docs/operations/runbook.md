@@ -199,15 +199,41 @@ Deploying the release that already runs is refused, except as a drill. Exit code
 3 rolled back after the health gate or the jobs gate.
 
 The release with the account resources (ADR-0043, migration `AddAccountResources`) needs no manual step: the migrator
-adds the three tables and the columns, then `grants.sql` gives `pt_api` the rights on them. About one hour after the API
-starts, its maintenance pass splits the profiles that were not split, later reduces the kept payloads to the vehicle and
-clears the sessions that were not written for 30 days; the log line `Account maintenance: ...` carries counts only. One
-instance at a time runs a pass, and a profile that fails is skipped for the rest of that day and tried again the next
-day.
+adds the three tables and the columns (the fourth, `account_vehicles`, comes with `AddAccountVehicles`), then
+`grants.sql` gives `pt_api` the rights on them. About one hour after the API
+starts, its maintenance pass moves the profiles into their rows (see below) and clears the sessions that were not
+written
+for 30 days; the log line `Account maintenance: ...` carries counts only. One instance at a time runs a pass, and a
+profile that fails is skipped for the rest of that day and tried again the next day.
 
-A kept payload that cannot be read (its key is missing for good, or the bytes are damaged) does not stop the profile:
-`GET /me/profile` leaves the vehicle out and still returns the card and the places. The reduction leaves a damaged
-payload as it is and stops retrying it; a payload whose key is not configured is retried until the key is back.
+**The vehicle table (ADR-0043, follow-up B, migration `AddAccountVehicles`).** The deploy order is the usual one: the
+migrator creates `account_vehicles`, then `grants.sql` gives `pt_api` the rights on it (the file lists the table; a
+deploy that skipped it would answer `500` on `/me/vehicle`), then the API starts. The API holds the profile key, so it
+does the copy: the first access of an account (`/me/card`, `/me/places` or `/me/vehicle`) and the maintenance pass, one
+hour after the start, move each profile: the card and the places into their rows, the vehicle into `account_vehicles`
+(when the account has no vehicle row, or when the vehicle of the profile is newer than the row), and then the payload of
+the profile is emptied.
+`GET` and `PUT /me/profile` are gone (`404`). A payload whose key is not configured is retried every day and keeps its
+payload, and so does one that decrypts but is not a document this release reads (a newer schema): both fail the account
+for the day and are logged. Only a payload whose authentication tag does not match is emptied without rows. Check the
+result as the owner role:
+
+```sql
+SELECT count(*) FROM account_profiles
+WHERE "MovedRevision" IS NULL OR "Revision" > "MovedRevision" OR length("Payload") > 0;
+```
+
+It must say `0` before the release that drops `account_profiles`: that migration refuses to run, and the deploy stops
+with the running release untouched, while a row is unmoved or still holds a payload. The migrator runs before the API
+starts, so the drop can never ship in the same release as the copy: it needs the release that did the copy to have run
+its maintenance pass first. If the count stays above `0`, look for `Profile.KeyUnknown` in the maintenance warnings
+(the key `profile_key_previous` is missing) and restore the key before the drop.
+
+Rolling the API back past `AddAccountVehicles` is possible without a schema rollback (the table stays), but the previous
+release reads the vehicle from the payload of the profile, which the move emptied, so it shows no vehicle, and a vehicle
+the user saves there goes into the payload again. The next move of the newer release finds that vehicle newer than the
+row, replaces the row with it at a higher revision and empties the payload, so that edit is kept. The pre-deploy dump
+(see "Restore") holds the older state if it must be restored.
 
 Deploy the old and the new API together, never as a rolling deploy: `Language` is nullable from this release, and the
 previous release cannot read a row without one. The maintenance lock (`AccountMaintenanceLock`) relies on the

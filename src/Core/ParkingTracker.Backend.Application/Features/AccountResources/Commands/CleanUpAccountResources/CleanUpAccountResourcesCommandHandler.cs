@@ -10,8 +10,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// Purpose     : Handles <see cref="CleanUpAccountResourcesCommand"/> (ADR-0043): clears every parking session last written before the
 ///              cut-off, <see cref="RetentionDays"/> days before today. The row stays as a tombstone with a higher revision. A session
 ///              written within that time is kept whatever its age, because a timer lasts one day at most, so one that nobody touched for
-///              30 days has no running timer. The kept profile payload is reduced per account by
-///              <see cref="ReduceProfile.ReduceProfileCommand"/>, which needs the key.
+///              30 days has no running timer.
 /// </summary>
 public sealed class CleanUpAccountResourcesCommandHandler : ICommandHandler<CleanUpAccountResourcesCommand, CleanUpAccountResourcesResponse>
 {

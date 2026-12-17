@@ -52,6 +52,10 @@
     <value>The schema version of a profile is 1 or more.</value>
     <comment>The text of the error with the code Account.Profile.SchemaVersionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.Profile.RevisionInvalid" xml:space="preserve">
+    <value>The revision of an account resource is 1 or more.</value>
+    <comment>The text of the error with the code Account.Profile.RevisionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Account.Language.Unsupported" xml:space="preserve">
     <value>The language is one of en, fr and nl.</value>
     <comment>The text of the error with the code Account.Language.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
@@ -228,17 +232,9 @@
     <value>The key that encrypted the stored profile is not configured.</value>
     <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
-  <data name="Profile.NotFound" xml:space="preserve">
-    <value>The account has no profile yet.</value>
-    <comment>The text of the error with the code Profile.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionFailed" xml:space="preserve">
-    <value>The stored profile is not the one the write is based on.</value>
-    <comment>The text of the error with the code Profile.PreconditionFailed, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.TooLarge" xml:space="preserve">
-    <value>The profile document is too large.</value>
-    <comment>The text of the error with the code Profile.TooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  <data name="Profile.DocumentUnsupported" xml:space="preserve">
+    <value>The stored profile is not a document this release can read.</value>
+    <comment>The text of the error with the code Profile.DocumentUnsupported, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="Session.SignIn.Failed" xml:space="preserve">
     <value>The sign-in could not be completed.</value>
@@ -347,14 +343,6 @@
   <data name="Persistence.Database" xml:space="preserve">
     <value>The database refused the change.</value>
     <comment>The text of the error with the code Persistence.Database, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.Moved" xml:space="preserve">
-    <value>The profile was moved to the card and the places of the account.</value>
-    <comment>The text of the error with the code Profile.Moved, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="profile-moved" xml:space="preserve">
-    <value>The profile was moved to the card and the places of the account. Write them through their own routes.</value>
-    <comment>The text of the error with the code profile-moved, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="AccountResource.Unreadable" xml:space="preserve">
     <value>The stored resource cannot be read.</value>

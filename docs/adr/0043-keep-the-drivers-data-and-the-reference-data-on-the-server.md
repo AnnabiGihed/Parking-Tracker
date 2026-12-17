@@ -83,6 +83,8 @@ carries `account_id` (foreign key, cascade delete), `revision` (concurrency toke
   sees the server's truth. `PUT /me/profile` on a moved profile answers `409` with the problem type `profile-moved`;
   the old app keeps the edit dirty and shows "Not saved", so nothing is lost silently (this replaces the silent `200`
   accepted in ADR-0042 for the vehicle).
+  (Follow-up B changed this: the vehicle has its own table, the payload is emptied when the move has copied it, and
+  `/me/profile` is gone; see its delivery notes.)
 - **Capability flag.** `GET /client-config` gains `accountResources: true`. The new APK starts the move and uses its
   API stores only when it sees the flag; without it (a rollback to the previous API) it moves and deletes nothing.
 - **App version per account.** The server records the app version of each account from a request header. The owner
@@ -203,8 +205,17 @@ One pull request carries delivery steps 2 to 12. Its merge deploys the server fi
    `LegacyDataMigration`, `SettingsToDatabaseMigration`, the upstream fallback code and the database entries of the
    backup rules, and adds the test that the Release APK contains no sqlite-net assembly. Data deletion therefore ships
    now (step 8); code removal is this follow-up.
-4. **Follow-up pull request B (profile).** It drops `account_profiles` and removes `/me/profile`. Its migration refuses
-   to run while any row is unmoved or still holds a payload.
+4. **Follow-up pull request B (profile).** The vehicle gets its own table `account_vehicles`, like `account_cards`
+   (encrypted payload with the purpose `vehicle`, revisions, `ETag`, tombstones, rights in `grants.sql`); each vehicle
+   is
+   copied out of the `account_profiles` payload and `/me/vehicle` is served from the new table. `/me/profile` is
+   removed.
+   It ships in two releases, because the copy needs the profile key that only the API host holds, and the migrator runs
+   before the API starts: **release 1** creates `account_vehicles` (migration `AddAccountVehicles`), copies the vehicles
+   and empties the payloads in the API host, and removes `/me/profile` and the reduction pass; **release 2** drops
+   `account_profiles` in a later migration that refuses to run while any row is unmoved or still holds a payload, so it
+   can only run after release 1 has run its maintenance pass. One release cannot do both: its migrator would meet the
+   guard before the API could copy anything.
 
 **Risks.** While `Api` is set for everyone, a VPS outage gives CAN'T VERIFY for everyone, because the dormant fallback
 is off. The owner merges only after the shadow check of 2026-12-18 passes.
@@ -282,23 +293,19 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 | 12 | `shadow-points.json` becomes seed data of the shadow schema (R13) | Seeder test; shadow comparison unchanged |
 | 13 | Workflow: the APK release waits for a successful deploy | Workflow run on a test branch |
 | F-A | Follow-up A: reader-code removal and the "no sqlite-net in the Release APK" test; size and cold start measured as in ADR-0026. Done in code (see "Delivery notes (follow-up A)"); the merge waits for the checks named there | As described in section 7; `tools/ci/apk-sqlite-guard.sh` with `tools/ci/tests` |
-| F-B | Follow-up B: drop `account_profiles`, remove `/me/profile` | Migration refusal test; OpenAPI snapshot; erasure tests |
+| F-B | Follow-up B: `account_vehicles` and the copy, remove `/me/profile` (release 1, done); drop `account_profiles` (release 2) | Release 1: copy tests, `/me/vehicle` on the new table, erasure, OpenAPI snapshot. Release 2: migration refusal test |
 
 ### Delivery notes (steps 3, 4 and 9, server side)
 
 - The eager split and the 30-day clean-up run as a hosted service in the API host (`AccountMaintenanceService`), not in
   the jobs host: only the API host has the profile key and the rights on the account tables, and the jobs host
   deliberately has neither. Moving the work to the jobs host would give it the key and those rights.
-- The vehicle stays in `account_profiles` until ADR-0042 gives it a resource: the split moves only the card and the
-  places, and the 30-day clean-up reduces the kept payload to the vehicle (home, work place, favourites and card are
-  dropped, the vehicle is re-encrypted under the same revision), so the vehicle is never lost. A profile without a
-  vehicle
-  ends with an empty payload. `/me/vehicle` reads and writes the vehicle in that payload meanwhile, because `PUT
-  /me/profile` is refused for a split profile; a delete keeps the moment of the clear (`Cleared.Vehicle`) through the
-  reduction.
+- Superseded by follow-up B, release 1 (below): the vehicle stayed in the `account_profiles` payload until it had a
+  resource, and the 30-day clean-up reduced the payload to the vehicle. It now has `account_vehicles`; the move copies
+  it there and empties the payload at once, and the reduction pass is gone.
 - A deleted card and a cleared parking session stay as tombstone rows (empty payload, revision raised), so revisions
   never
-  restart. The `ETag` of the composed `GET /me/profile` is a hash of the three revisions, not their sum.
+  restart. The composed `GET /me/profile` and its `ETag` went with the route (follow-up B).
 - The split leaves a profile unsplit when its key is not configured (it is retried), and marks it moved without rows
   only
   when the payload is damaged for good. A maintenance pass runs on one instance at a time (an advisory lock) and skips
@@ -307,6 +314,34 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 - The app version per account (step 4) is not stored yet: the header that carries it is not settled.
 - `PUT /me/preferences` merges field by field and `Language` is nullable; the previous release cannot read a row
   without a language.
+
+### Delivery notes (follow-up B, release 1)
+
+- `account_vehicles` (migration `AddAccountVehicles`) follows `account_cards`: `AccountVehicle` is an
+  `EncryptedAccountResource` with the purpose `vehicle`, the document is the `ProfileVehicleSection` of the contract,
+  `/me/vehicle` keeps its contract and its `ETag` and tombstone rules, and `grants.sql` and the erasure list the table.
+- The copy is part of the move of `ProfileSplitter`, so it runs in the API host (lazily on the first access of the card,
+  the places or the vehicle, and in the daily pass), where the key is. It copies the vehicle only when the account has
+  no
+  vehicle row, a tombstone included: a vehicle written first wins, and a deleted vehicle stays deleted, unless the
+  vehicle
+  of the profile is newer (an older release wrote it after a rollback), which then replaces the row at a higher
+  revision. The copied row starts at the revision of the profile plus one, so an old `ETag` gets a `412` and the phone
+  reads again (`ApiVehicleStore` reads again and repeats the edit once). The payload is emptied in the same save, also
+  when it holds no vehicle; only a payload whose authentication tag does not match is emptied without rows (nobody can
+  read it). A key that is not configured, or a payload that decrypts but is not a document this release reads, keeps
+  the payload and fails the account, which the next day retries. Two moves that race (the lazy access and the pass) end
+  in one winner: the loser starts again and finds the profile moved; the pass lock is not taken on the lazy path,
+  because it would make a request wait for a pass.
+- The reduction pass (`ReduceProfile`, `ListProfilesToReduce`) and the 30-day wait are removed: the old route that
+  needed the payload is gone, so there is nothing to keep it for. `GET` and `PUT /me/profile`, the `profile-moved`
+  problem and the composed `ETag` are removed with the controller, its contracts in the OpenAPI document and its texts.
+- The phone still carries `ProfileClient` and the profile rounds of `ProfileSyncService`. A phone that sees
+  `accountResources: true` never calls them, so they are dead code that follow-up A removes with the rest of the reader
+  code.
+- Release 2 is the guarded drop of `account_profiles` (section 7, item 4). It also removes `AccountProfile`, the
+  splitter and the profile cipher purpose once nothing reads the table. It must wait for release 1 to have run its
+  maintenance pass: the runbook has the query that must say `0`.
 
 ### Delivery notes (steps 5 and 6, phone side)
 

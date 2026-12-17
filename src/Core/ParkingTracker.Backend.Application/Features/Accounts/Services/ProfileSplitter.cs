@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using ParkingTracker.Backend.Application.Features.AccountResources.Errors;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
@@ -13,14 +14,22 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Services;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Splits the profile document of an account into the card and places rows and marks the profile as moved (ADR-0043), in one
-///              save. Both the daily job and the first access to <c>/me/card</c> or <c>/me/places</c> use it, so the split is the same
-///              from either side. It is idempotent: a profile that needs no split is left alone, and a split that runs again after a
-///              higher revision was written changes a part of the rows only when the profile's part is newer than the row's, so it never
-///              overwrites what the new app wrote since. A payload that is damaged for good (the authentication tag
-///              does not match) cannot be moved: the profile is marked as moved without rows, and the cause is logged without any of the
-///              document. A key that is unknown is a failure that leaves the profile unsplit, because the key can be back with the next
-///              deploy and the document would be lost.
+/// Purpose     : Moves the profile document of an account into the rows of its resources (ADR-0043), in one save: the card and the places
+///              (the split), the vehicle (its copy), and then it empties the payload, so nothing but an empty, moved row is left to drop
+///              with the table. The daily pass and the first access to <c>/me/card</c>, <c>/me/places</c> or <c>/me/vehicle</c> use it,
+///              so the move is the same from either side, and it runs in the API host because only that host holds the profile key. It
+///              is idempotent: a profile with nothing left to move is left alone, and a split that runs again after a higher revision
+///              was written changes a part of the rows only when the profile's part is newer than the row's, so it never overwrites what
+///              the new app wrote since. The vehicle is copied only when the account has no vehicle row at all, a tombstone included, so
+///              the table wins over the old payload and a deleted vehicle does not come back. A payload that is damaged for good (the
+///              authentication tag does not match, or it is too short to hold one) cannot be moved: the profile is marked as moved without
+///              rows, its payload is emptied because nobody can read it, and the cause is logged without any of the document. A key that
+///              is unknown, and a payload that decrypts but is not a document this release reads (a newer schema), are failures that leave
+///              the profile and its payload as they are, because the key can be back, or the newer release can read it, and the document
+///              would be lost. The copied vehicle gets the revision of the profile plus one, so an <c>ETag</c> the phone holds from the
+///              profile never matches it. A vehicle row that exists wins, unless the profile's vehicle is newer (an older release wrote it
+///              after a rollback): then it replaces the row and raises its revision. A save that loses a race with another move starts
+///              again once, and finds the profile moved.
 /// </summary>
 public sealed partial class ProfileSplitter
 {
@@ -46,6 +55,11 @@ public sealed partial class ProfileSplitter
 	private readonly ResourceStore<AccountPlaces> places;
 
 	/// <summary>
+	/// The vehicle rows.
+	/// </summary>
+	private readonly ResourceStore<AccountVehicle> vehicles;
+
+	/// <summary>
 	/// The clock.
 	/// </summary>
 	private readonly TimeProvider clock;
@@ -64,21 +78,24 @@ public sealed partial class ProfileSplitter
 	/// <param name="profileCipher">Decrypts the profile document.</param>
 	/// <param name="cards">The card rows.</param>
 	/// <param name="places">The places rows.</param>
+	/// <param name="vehicles">The vehicle rows.</param>
 	/// <param name="clock">The clock.</param>
 	/// <param name="logger">The log.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ProfileSplitter(IAccountProfileRepository profiles, IProfileCipher profileCipher, ResourceStore<AccountCard> cards, ResourceStore<AccountPlaces> places, TimeProvider clock, ILogger<ProfileSplitter> logger)
+	public ProfileSplitter(IAccountProfileRepository profiles, IProfileCipher profileCipher, ResourceStore<AccountCard> cards, ResourceStore<AccountPlaces> places, ResourceStore<AccountVehicle> vehicles, TimeProvider clock, ILogger<ProfileSplitter> logger)
 	{
 		ArgumentNullException.ThrowIfNull(profiles);
 		ArgumentNullException.ThrowIfNull(profileCipher);
 		ArgumentNullException.ThrowIfNull(cards);
 		ArgumentNullException.ThrowIfNull(places);
+		ArgumentNullException.ThrowIfNull(vehicles);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(logger);
 		this.profiles = profiles;
 		this.profileCipher = profileCipher;
 		this.cards = cards;
 		this.places = places;
+		this.vehicles = vehicles;
 		this.clock = clock;
 		this.logger = logger;
 	}
@@ -86,17 +103,39 @@ public sealed partial class ProfileSplitter
 
 	#region Public Methods
 	/// <summary>
-	/// Splits the profile of an account when it needs it.
+	/// Moves the profile of an account into its resource rows when it still needs it.
 	/// </summary>
 	/// <param name="accountId">The account.</param>
 	/// <param name="cancellationToken">Cancels the split.</param>
-	/// <returns><see langword="true"/> when the profile was split now, <see langword="false"/> when there was nothing to split, or the failure of the save (a precondition failure when another write won the race; the next run splits again).</returns>
+	/// <returns><see langword="true"/> when the profile was moved now, <see langword="false"/> when there was nothing to move, or the failure of the save (a precondition failure when another write won the race; the next run splits again).</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="accountId"/> is <see langword="null"/>.</exception>
 	public async Task<Result<bool>> SplitAsync(UserAccountId accountId, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(accountId);
+		var first = await MoveAsync(accountId, cancellationToken).ConfigureAwait(false);
+		if (first.IsSuccess || first.Error != AccountResourceErrors.PreconditionFailed)
+		{
+			return first;
+		}
+
+		// Another move of the same account (the daily pass or another request) saved first. Its rows are committed, so start again from a
+		// clean context: the profile is then moved and nothing is left to do, and the user never sees a conflict for it.
+		profiles.DiscardPendingChanges();
+		return await MoveAsync(accountId, cancellationToken).ConfigureAwait(false);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Makes one attempt to move the profile of an account.
+	/// </summary>
+	/// <param name="accountId">The account.</param>
+	/// <param name="cancellationToken">Cancels the move.</param>
+	/// <returns>The outcome of <see cref="SplitAsync"/> for this attempt.</returns>
+	private async Task<Result<bool>> MoveAsync(UserAccountId accountId, CancellationToken cancellationToken)
+	{
 		var profile = await profiles.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
-		if (profile is null || !profile.NeedsSplit)
+		if (profile is null || !profile.NeedsMove)
 		{
 			return false;
 		}
@@ -116,17 +155,31 @@ public sealed partial class ProfileSplitter
 
 		if (document is not null)
 		{
-			var staged = await StageRowsAsync(accountId, document, cancellationToken).ConfigureAwait(false);
+			// The card and the places of a profile that was moved already are in their rows; a card that was deleted since must not come back.
+			var staged = profile.NeedsSplit
+				? await StageRowsAsync(accountId, document, cancellationToken).ConfigureAwait(false)
+				: Result.Success();
+			if (staged.IsSuccess)
+			{
+				staged = await StageVehicleAsync(accountId, profile, document, cancellationToken).ConfigureAwait(false);
+			}
+
 			if (staged.IsFailure)
 			{
 				return Result.Failure<bool>(staged.Error, staged.ResultExceptionType);
 			}
 		}
 
-		profile.MarkMoved(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+		if (profile.NeedsSplit)
+		{
+			profile.MarkMoved(today);
+		}
+
+		profile.ClearPayload(today);
 		await profiles.UpdateAsync(profile, cancellationToken).ConfigureAwait(false);
 
-		// The profile, the card and the places share one unit of work, so this one save commits everything that was staged, or nothing.
+		// The profile, the card, the places and the vehicle share one unit of work, so this one save commits everything that was staged, or nothing.
 		var save = await cards.SaveAsync(cancellationToken).ConfigureAwait(false);
 		if (save.IsFailure)
 		{
@@ -135,9 +188,7 @@ public sealed partial class ProfileSplitter
 
 		return true;
 	}
-	#endregion
 
-	#region Private Helpers
 	/// <summary>
 	/// Decrypts and reads the document of a profile.
 	/// </summary>
@@ -167,7 +218,9 @@ public sealed partial class ProfileSplitter
 		var document = ProfileDocumentJson.TryDeserialize(plain.Value);
 		if (document is null)
 		{
-			LogUnreadable(logger, ProfileErrors.Unreadable.Code);
+			// The tag matched, so the bytes are what was stored: a newer release may read them, so they are kept and the failure is recorded.
+			LogUnsupported(logger, ProfileErrors.DocumentUnsupported.Code);
+			return Result.Failure<ReadOutcome>(ProfileErrors.DocumentUnsupported);
 		}
 
 		return Result.Success(new ReadOutcome(document));
@@ -197,7 +250,7 @@ public sealed partial class ProfileSplitter
 
 		if (document.Card is not null && (currentCard is null || currentCard.UpdatedAt < document.Card.UpdatedAt))
 		{
-			var write = await cards.StageWriteAsync(accountId, cardRow, ConditionOf(cardRow), EncryptedAccountResource.DocumentSchemaVersion, ProfileComposer.ToStoredCard(document.Card), cancellationToken).ConfigureAwait(false);
+			var write = await cards.StageWriteAsync(accountId, cardRow, ConditionOf(cardRow), EncryptedAccountResource.DocumentSchemaVersion, ProfileSectionMapper.ToStoredCard(document.Card), cancellationToken).ConfigureAwait(false);
 			if (write.IsFailure)
 			{
 				return Result.Failure(write.Error, write.ResultExceptionType);
@@ -240,6 +293,62 @@ public sealed partial class ProfileSplitter
 	}
 
 	/// <summary>
+	/// Stages the vehicle of the profile document as a row, when the account has no vehicle row yet.
+	/// </summary>
+	/// <param name="accountId">The account.</param>
+	/// <param name="profile">The stored profile, whose revision the copied row starts above.</param>
+	/// <param name="document">The profile document.</param>
+	/// <param name="cancellationToken">Cancels the staging.</param>
+	/// <returns>Success, or the failure of staging the row.</returns>
+	private async Task<Result> StageVehicleAsync(UserAccountId accountId, AccountProfile profile, ProfileDocument document, CancellationToken cancellationToken)
+	{
+		if (document.Vehicle is null)
+		{
+			return Result.Success();
+		}
+
+		var row = await vehicles.FindRowAsync(accountId, cancellationToken).ConfigureAwait(false);
+		if (row is null)
+		{
+			// Above the revision of the profile, so an ETag the phone holds from the profile never matches the new row.
+			var created = await vehicles.StageCreateAtRevisionAsync(accountId, profile.Revision + 1, EncryptedAccountResource.DocumentSchemaVersion, document.Vehicle, AccountVehicle.CreateAtRevision, cancellationToken).ConfigureAwait(false);
+			return created.IsFailure ? Result.Failure(created.Error, created.ResultExceptionType) : Result.Success();
+		}
+
+		var newer = IsNewerThanRow(accountId, row, document.Vehicle);
+		if (newer.IsFailure || !newer.Value)
+		{
+			return newer.IsFailure ? Result.Failure(newer.Error, newer.ResultExceptionType) : Result.Success();
+		}
+
+		// An older release wrote the vehicle after the row was made (a rollback): the newer one wins and the revision rises.
+		LogNewerVehicle(logger);
+		var write = await vehicles.StageWriteAsync(accountId, row, ResourceWriteCondition.ForRevision(row.Revision), EncryptedAccountResource.DocumentSchemaVersion, document.Vehicle, cancellationToken).ConfigureAwait(false);
+		return write.IsFailure ? Result.Failure(write.Error, write.ResultExceptionType) : Result.Success();
+	}
+
+	/// <summary>
+	/// Tells whether the vehicle of the profile was written after the vehicle row: by its moment when the row holds a vehicle, by its day
+	/// when the row is a tombstone (which keeps only the day of the delete).
+	/// </summary>
+	/// <param name="accountId">The account.</param>
+	/// <param name="row">The stored vehicle row, a tombstone included.</param>
+	/// <param name="candidate">The vehicle of the profile.</param>
+	/// <returns>Whether the profile's vehicle is newer, or the failure of reading the row.</returns>
+	private Result<bool> IsNewerThanRow(UserAccountId accountId, AccountVehicle row, ProfileVehicleSection candidate)
+	{
+		if (!row.HasPayload)
+		{
+			return DateOnly.FromDateTime(candidate.UpdatedAt.UtcDateTime) > row.UpdatedOn;
+		}
+
+		var opened = vehicles.Open<ProfileVehicleSection>(accountId, row);
+		return opened.IsFailure
+			? Result.Failure<bool>(opened.Error, opened.ResultExceptionType)
+			: opened.Value.UpdatedAt < candidate.UpdatedAt;
+	}
+
+	/// <summary>
 	/// Takes each part of the profile document that is newer than the stored one.
 	/// </summary>
 	/// <param name="current">The stored places.</param>
@@ -250,12 +359,12 @@ public sealed partial class ProfileSplitter
 		var merged = current;
 		if (document.Home is { } home && IsNewer(current.HomeAt, home.UpdatedAt))
 		{
-			merged = merged with { Places = merged.Places with { Home = ProfileComposer.ToPlace(home) }, HomeAt = home.UpdatedAt };
+			merged = merged with { Places = merged.Places with { Home = ProfileSectionMapper.ToPlace(home) }, HomeAt = home.UpdatedAt };
 		}
 
 		if (document.Work is { } work && IsNewer(current.WorkAt, work.UpdatedAt))
 		{
-			merged = merged with { Places = merged.Places with { Work = ProfileComposer.ToPlace(work) }, WorkAt = work.UpdatedAt };
+			merged = merged with { Places = merged.Places with { Work = ProfileSectionMapper.ToPlace(work) }, WorkAt = work.UpdatedAt };
 		}
 
 		var favourites = document.Favourites;
@@ -296,8 +405,23 @@ public sealed partial class ProfileSplitter
 	/// </summary>
 	/// <param name="logger">The log.</param>
 	/// <param name="errorCode">The code of the error.</param>
-	[LoggerMessage(Level = LogLevel.Warning, Message = "A profile cannot be read, so it is marked as moved without rows: {ErrorCode}")]
+	[LoggerMessage(Level = LogLevel.Warning, Message = "A profile cannot be read, so it is marked as moved without rows and its payload is emptied: {ErrorCode}")]
 	private static partial void LogUnreadable(ILogger logger, string errorCode);
+
+	/// <summary>
+	/// Writes the log line of a profile that decrypts but is not a document this release reads; it is kept as it is.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="errorCode">The code of the error.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "A profile decrypts but is not a document this release reads, so it is kept as it is: {ErrorCode}")]
+	private static partial void LogUnsupported(ILogger logger, string errorCode);
+
+	/// <summary>
+	/// Writes the log line of a profile whose vehicle is newer than the vehicle row, which it replaces.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	[LoggerMessage(Level = LogLevel.Warning, Message = "The vehicle of a profile is newer than the vehicle row, so it replaces the row")]
+	private static partial void LogNewerVehicle(ILogger logger);
 	#endregion
 
 	#region Nested Types

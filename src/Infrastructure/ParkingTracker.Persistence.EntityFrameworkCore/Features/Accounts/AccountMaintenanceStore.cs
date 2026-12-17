@@ -8,8 +8,8 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The set-based reads and writes of the account maintenance on PostgreSQL (ADR-0043): which profiles need a split, the
-///              emptying of the kept payloads of split profiles and the deletion of forgotten parking sessions. Every statement works
+/// Purpose     : The set-based reads and writes of the account maintenance on PostgreSQL (ADR-0043): which profiles still have to be moved
+///              into the account resources and the deletion of forgotten parking sessions. Every statement works
 ///              on plain columns (the revision, the days), so none reads a document and none needs the key. The updates and deletes
 ///              run as one statement each, outside the unit of work.
 /// </summary>
@@ -41,26 +41,10 @@ internal sealed class AccountMaintenanceStore : IAccountMaintenanceStore
 		ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
 		return await dbContext.Set<AccountProfile>()
 			.AsNoTracking()
-			.Where(profile => (profile.MovedRevision == null || profile.Revision > profile.MovedRevision) && (profile.MaintenanceFailedOn == null || profile.MaintenanceFailedOn != today))
+			.Where(profile => (profile.MovedRevision == null || profile.Revision > profile.MovedRevision || profile.Payload.Length > 0) && (profile.MaintenanceFailedOn == null || profile.MaintenanceFailedOn != today))
 			.OrderBy(profile => profile.MaintenanceFailedOn != null)
 			.ThenBy(profile => profile.MaintenanceFailedOn)
 			.ThenBy(profile => profile.UpdatedOn)
-			.Select(profile => profile.Id)
-			.Take(limit)
-			.ToListAsync(cancellationToken)
-			.ConfigureAwait(false);
-	}
-
-	/// <inheritdoc />
-	public async Task<IReadOnlyList<UserAccountId>> ListProfilesToReduceAsync(DateOnly movedBefore, DateOnly today, int limit, CancellationToken cancellationToken)
-	{
-		ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-		return await dbContext.Set<AccountProfile>()
-			.AsNoTracking()
-			.Where(profile => profile.MovedOn != null && profile.MovedOn < movedBefore && profile.PayloadReducedOn == null && (profile.MaintenanceFailedOn == null || profile.MaintenanceFailedOn != today))
-			.OrderBy(profile => profile.MaintenanceFailedOn != null)
-			.ThenBy(profile => profile.MaintenanceFailedOn)
-			.ThenBy(profile => profile.MovedOn)
 			.Select(profile => profile.Id)
 			.Take(limit)
 			.ToListAsync(cancellationToken)

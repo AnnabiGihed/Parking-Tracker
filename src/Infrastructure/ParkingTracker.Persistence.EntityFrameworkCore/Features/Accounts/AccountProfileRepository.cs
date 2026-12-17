@@ -32,5 +32,11 @@ internal sealed class AccountProfileRepository : BaseAsyncCommandRepository<Acco
 		ArgumentNullException.ThrowIfNull(id);
 		return DbContext.Set<AccountProfile>().FirstOrDefaultAsync(profile => profile.Id == id, ct);
 	}
+
+	/// <inheritdoc />
+	public void DiscardPendingChanges()
+	{
+		DbContext.ChangeTracker.Clear();
+	}
 	#endregion
 }

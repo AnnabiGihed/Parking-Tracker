@@ -23,9 +23,9 @@ public sealed class ProblemLanguageTests
 {
 	#region Constants
 	/// <summary>
-	/// The route of the profile endpoint.
+	/// The route of the vehicle endpoint.
 	/// </summary>
-	private const string ProfileRoute = "/api/v1/me/profile";
+	private const string VehicleRoute = "/api/v1/me/vehicle";
 
 	/// <summary>
 	/// The route of the preferences endpoint.
@@ -65,17 +65,17 @@ public sealed class ProblemLanguageTests
 
 	#region Accept-Language Tests
 	/// <summary>
-	/// Verifies that a refused profile write with <c>Accept-Language: nl</c> has a Dutch title and a Dutch validation message, an
+	/// Verifies that a refused vehicle write with <c>Accept-Language: nl</c> has a Dutch title and a Dutch validation message, an
 	/// unchanged type, and the language headers.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Put_InvalidProfile_WithAcceptLanguageDutch_ShouldAnswerInDutch()
+	public async Task Put_InvalidVehicle_WithAcceptLanguageDutch_ShouldAnswerInDutch()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		var device = await harness.SignInAsync(Subject);
 
-		var response = await PutInvalidProfileAsync(harness, device.AccessToken, "nl");
+		var response = await PutInvalidVehicleAsync(harness, device.AccessToken, "nl");
 
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 		response.Content.Headers.ContentLanguage.Should().Equal("nl");
@@ -84,7 +84,7 @@ public sealed class ProblemLanguageTests
 		problem.RootElement.GetProperty("title").GetString().Should().Be("Validatiefout");
 		problem.RootElement.GetProperty("type").GetString().Should().Be("ValidationError");
 		problem.RootElement.GetProperty("detail").GetString().Should().Be("Er is een validatieprobleem opgetreden.");
-		ValidationMessages(problem).Should().Contain("De breedtegraad ligt buiten het Brusselse Gewest.");
+		ValidationMessages(problem).Should().Contain("Het jaar ligt buiten het ondersteunde bereik.");
 	}
 
 	/// <summary>
@@ -93,16 +93,16 @@ public sealed class ProblemLanguageTests
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Put_InvalidProfile_WithAcceptLanguageFrench_ShouldAnswerInFrench()
+	public async Task Put_InvalidVehicle_WithAcceptLanguageFrench_ShouldAnswerInFrench()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		var device = await harness.SignInAsync(Subject);
 
-		var response = await PutInvalidProfileAsync(harness, device.AccessToken, "fr-BE,fr;q=0.9");
+		var response = await PutInvalidVehicleAsync(harness, device.AccessToken, "fr-BE,fr;q=0.9");
 
 		using var problem = await ReadProblemAsync(response);
 		problem.RootElement.GetProperty("title").GetString().Should().Be("Erreur de validation");
-		ValidationMessages(problem).Should().Contain("La latitude est en dehors de la Région bruxelloise.");
+		ValidationMessages(problem).Should().Contain("L'année est en dehors de la plage prise en charge.");
 		ValidationMessages(problem).Should().Contain(message => message.Contains("pas être vide", StringComparison.Ordinal) || message.Contains("doit pas", StringComparison.Ordinal), "the built-in French message of the make rule");
 	}
 
@@ -111,18 +111,18 @@ public sealed class ProblemLanguageTests
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Put_InvalidProfile_WithoutHeaderOrStoredLanguage_ShouldAnswerInEnglishAsBefore()
+	public async Task Put_InvalidVehicle_WithoutHeaderOrStoredLanguage_ShouldAnswerInEnglishAsBefore()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		var device = await harness.SignInAsync(Subject);
 
-		var response = await PutInvalidProfileAsync(harness, device.AccessToken, null);
+		var response = await PutInvalidVehicleAsync(harness, device.AccessToken, null);
 
 		response.Content.Headers.ContentLanguage.Should().Equal("en");
 		using var problem = await ReadProblemAsync(response);
 		problem.RootElement.GetProperty("title").GetString().Should().Be("Validation Error");
 		problem.RootElement.GetProperty("detail").GetString().Should().Be("A validation problem occurred.");
-		ValidationMessages(problem).Should().Contain("The latitude is outside the Brussels region.");
+		ValidationMessages(problem).Should().Contain("The year is outside the supported range.");
 	}
 	#endregion
 
@@ -138,14 +138,14 @@ public sealed class ProblemLanguageTests
 		var device = await harness.SignInAsync(Subject);
 		await StoreLanguageAsync(harness, device.AccessToken, "fr");
 
-		var response = await GetProfileAsync(harness, device.AccessToken, null);
+		var response = await GetVehicleAsync(harness, device.AccessToken, null);
 
 		response.StatusCode.Should().Be(HttpStatusCode.NotFound);
 		response.Content.Headers.ContentLanguage.Should().Equal("fr");
 		using var problem = await ReadProblemAsync(response);
 		problem.RootElement.GetProperty("title").GetString().Should().Be("Introuvable");
-		problem.RootElement.GetProperty("type").GetString().Should().Be("Profile.NotFound");
-		problem.RootElement.GetProperty("detail").GetString().Should().Be("Le compte n'a pas encore de profil.");
+		problem.RootElement.GetProperty("type").GetString().Should().Be("AccountResource.NotFound");
+		problem.RootElement.GetProperty("detail").GetString().Should().Be("Le compte n'a pas encore cette ressource.");
 	}
 
 	/// <summary>
@@ -159,8 +159,8 @@ public sealed class ProblemLanguageTests
 		var device = await harness.SignInAsync(Subject);
 		await StoreLanguageAsync(harness, device.AccessToken, "fr");
 
-		var withHeader = await GetProfileAsync(harness, device.AccessToken, "nl");
-		var unoffered = await GetProfileAsync(harness, device.AccessToken, "de");
+		var withHeader = await GetVehicleAsync(harness, device.AccessToken, "nl");
+		var unoffered = await GetVehicleAsync(harness, device.AccessToken, "de");
 
 		(await TitleOfAsync(withHeader)).Should().Be("Niet gevonden");
 		(await TitleOfAsync(unoffered)).Should().Be("Introuvable", "German is not offered, so the stored language decides");
@@ -191,30 +191,24 @@ public sealed class ProblemLanguageTests
 
 	#region Private Helpers
 	/// <summary>
-	/// Builds a profile document whose home lies outside Brussels and whose vehicle has no make.
+	/// Builds a vehicle whose year lies outside the supported range and whose make is empty.
 	/// </summary>
-	/// <returns>The document.</returns>
-	private static ProfileDocument InvalidDocument()
+	/// <returns>The vehicle.</returns>
+	private static ProfileVehicleSection InvalidVehicle()
 	{
-		return new ProfileDocument(
-			ProfileDocument.SupportedSchemaVersion,
-			new ProfilePlaceSection("Home", 48.0, 4.3525, null, Moment),
-			null,
-			new ProfileFavouritesSection(Moment, []),
-			new ProfileVehicleSection(string.Empty, "Zoe", 2021, "Electric", "Unknown", ["Type2"], 52.0, 300, null, Moment),
-			null);
+		return new ProfileVehicleSection(string.Empty, "Zoe", 1800, "Electric", "Unknown", ["Type2"], 52.0, 300, null, Moment);
 	}
 
 	/// <summary>
-	/// Sends the invalid document as a first write.
+	/// Sends the invalid vehicle as a first write.
 	/// </summary>
 	/// <param name="harness">The harness.</param>
 	/// <param name="accessToken">The access token.</param>
 	/// <param name="acceptLanguage">The value of <c>Accept-Language</c>; <see langword="null"/> for no header.</param>
 	/// <returns>The answer.</returns>
-	private static Task<HttpResponseMessage> PutInvalidProfileAsync(SignInHarness harness, string accessToken, string? acceptLanguage)
+	private static Task<HttpResponseMessage> PutInvalidVehicleAsync(SignInHarness harness, string accessToken, string? acceptLanguage)
 	{
-		var request = new HttpRequestMessage(HttpMethod.Put, ProfileRoute) { Content = JsonContent.Create(InvalidDocument()) };
+		var request = new HttpRequestMessage(HttpMethod.Put, VehicleRoute) { Content = JsonContent.Create(InvalidVehicle()) };
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 		request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
 		if (acceptLanguage is not null)
@@ -226,15 +220,15 @@ public sealed class ProblemLanguageTests
 	}
 
 	/// <summary>
-	/// Reads the profile of the account.
+	/// Reads the vehicle of the account.
 	/// </summary>
 	/// <param name="harness">The harness.</param>
 	/// <param name="accessToken">The access token.</param>
 	/// <param name="acceptLanguage">The value of <c>Accept-Language</c>; <see langword="null"/> for no header.</param>
 	/// <returns>The answer.</returns>
-	private static Task<HttpResponseMessage> GetProfileAsync(SignInHarness harness, string accessToken, string? acceptLanguage)
+	private static Task<HttpResponseMessage> GetVehicleAsync(SignInHarness harness, string accessToken, string? acceptLanguage)
 	{
-		var request = new HttpRequestMessage(HttpMethod.Get, ProfileRoute);
+		var request = new HttpRequestMessage(HttpMethod.Get, VehicleRoute);
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 		if (acceptLanguage is not null)
 		{

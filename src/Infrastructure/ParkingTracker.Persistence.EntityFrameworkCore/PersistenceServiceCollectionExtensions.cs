@@ -66,6 +66,7 @@ public static class PersistenceServiceCollectionExtensions
 		_ = services.AddScoped<IAccountResourceRepository<AccountCard>>(provider => new AccountResourceRepository<AccountCard>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountResourceRepository<AccountPlaces>>(provider => new AccountResourceRepository<AccountPlaces>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountResourceRepository<AccountParkingSession>>(provider => new AccountResourceRepository<AccountParkingSession>(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IAccountResourceRepository<AccountVehicle>>(provider => new AccountResourceRepository<AccountVehicle>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountMaintenanceLock>(provider => new AccountMaintenanceLock(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountMaintenanceStore>(provider => new AccountMaintenanceStore(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<ICoverageAreaRepository>(provider => new CoverageAreaRepository(provider.GetRequiredService<ParkingDataDbContext>()));

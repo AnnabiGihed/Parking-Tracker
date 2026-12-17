@@ -2,9 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.CleanUpAccountResources;
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.RecordMaintenanceFailure;
-using ParkingTracker.Backend.Application.Features.AccountResources.Commands.ReduceProfile;
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.SplitProfile;
-using ParkingTracker.Backend.Application.Features.AccountResources.Queries.ListProfilesToReduce;
 using ParkingTracker.Backend.Application.Features.AccountResources.Queries.ListProfilesToSplit;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
@@ -15,13 +13,13 @@ namespace ParkingTracker.ApiService.Features.AccountResources;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : One pass of the account maintenance (ADR-0043): split the profiles that were not split yet (or were written by an
-///              old app  since), reduce the kept payload of the profiles split more than 30 days ago to the vehicle (which has no
-///              resource yet and  is never dropped), then clear the forgotten parking sessions. One instance at a time runs a pass
-///              (an advisory lock in the database), and a  profile that fails is recorded for the day so the next list of the day
-///              leaves it out and the others get their turn. Every account is split in a scope of its own, so  one that cannot be
-///              split (an unreadable payload) does not stop the others. It runs in the API host because only that host  holds the
-///              profile key and the rights on the account tables. The log carries counts only.
+/// Purpose     : One pass of the account maintenance (ADR-0043): move the profiles that were not moved yet (split the card and the places,
+///              copy the vehicle into <c>account_vehicles</c>, empty the payload; also the ones an old app wrote since), then clear the
+///              forgotten parking sessions. One instance at a time runs a pass (an advisory lock in the database), and a profile that
+///              fails is recorded for the day so the next list of the day leaves it out and the others get their turn. Every account is
+///              moved in a scope of its own, so one that cannot be moved (an unreadable payload) does not stop the others. It runs in
+///              the API host because only that host holds the profile key and the rights on the account tables. The log carries counts
+///              only.
 /// </summary>
 public sealed partial class AccountMaintenanceRunner
 {
@@ -57,23 +55,21 @@ public sealed partial class AccountMaintenanceRunner
 	/// <summary>
 	/// Logs the outcome of a pass.
 	/// </summary>
-	/// <param name="split">The profiles split.</param>
-	/// <param name="splitFailed">The profiles that could not be split.</param>
-	/// <param name="reduced">The kept payloads reduced to the vehicle.</param>
-	/// <param name="reduceFailed">The kept payloads that could not be reduced.</param>
+	/// <param name="moved">The profiles moved into the account resources.</param>
+	/// <param name="moveFailed">The profiles that could not be moved.</param>
 	/// <param name="clearedSessions">The forgotten sessions cleared.</param>
-	[LoggerMessage(Level = LogLevel.Information, Message = "Account maintenance: {Split} profiles split ({SplitFailed} failed), {Reduced} payloads reduced ({ReduceFailed} failed), {ClearedSessions} sessions cleared")]
-	private partial void LogPass(int split, int splitFailed, int reduced, int reduceFailed, int clearedSessions);
+	[LoggerMessage(Level = LogLevel.Information, Message = "Account maintenance: {Moved} profiles moved ({MoveFailed} failed), {ClearedSessions} sessions cleared")]
+	private partial void LogPass(int moved, int moveFailed, int clearedSessions);
 
 	/// <summary>
-	/// Logs an account whose split or reduction failed.
+	/// Logs an account whose move failed.
 	/// </summary>
 	/// <param name="code">The error code.</param>
 	[LoggerMessage(Level = LogLevel.Warning, Message = "An account could not be processed by the maintenance: {Code}")]
 	private partial void LogAccountFailed(string code);
 
 	/// <summary>
-	/// Logs a list of accounts, to split or to reduce, that could not be read.
+	/// Logs the list of accounts to move that could not be read.
 	/// </summary>
 	/// <param name="code">The error code.</param>
 	[LoggerMessage(Level = LogLevel.Warning, Message = "The accounts for the maintenance could not be listed: {Code}")]
@@ -95,7 +91,7 @@ public sealed partial class AccountMaintenanceRunner
 
 	#region Public Methods
 	/// <summary>
-	/// Runs one pass: the split of the profiles, then the clean-up.
+	/// Runs one pass: the move of the profiles, then the clean-up.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the pass.</param>
 	/// <returns>A task that completes when the pass ended; a failure of one account is logged and counted, never thrown.</returns>
@@ -122,16 +118,15 @@ public sealed partial class AccountMaintenanceRunner
 
 	#region Private Helpers
 	/// <summary>
-	/// Runs the split, the reduction and the clean-up.
+	/// Runs the move of the profiles and the clean-up.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the pass.</param>
 	/// <returns>A task that completes when the pass ended.</returns>
 	private async Task RunPassAsync(CancellationToken cancellationToken)
 	{
-		var split = await ForEachAccountAsync(new ListProfilesToSplitQuery(AccountMaintenanceOptions.MaximumProfilesPerPass), id => new SplitProfileCommand(id), cancellationToken).ConfigureAwait(false);
-		var reduced = await ForEachAccountAsync(new ListProfilesToReduceQuery(AccountMaintenanceOptions.MaximumProfilesPerPass), id => new ReduceProfileCommand(id), cancellationToken).ConfigureAwait(false);
+		var moved = await ForEachAccountAsync(new ListProfilesToSplitQuery(AccountMaintenanceOptions.MaximumProfilesPerPass), id => new SplitProfileCommand(id), cancellationToken).ConfigureAwait(false);
 		var cleanedUp = await CleanUpAsync(cancellationToken).ConfigureAwait(false);
-		LogPass(split.Done, split.Failed, reduced.Done, reduced.Failed, cleanedUp.DeletedSessions);
+		LogPass(moved.Done, moved.Failed, cleanedUp.DeletedSessions);
 	}
 
 	/// <summary>
@@ -220,7 +215,7 @@ public sealed partial class AccountMaintenanceRunner
 	}
 
 	/// <summary>
-	/// Runs the clean-up of the kept payloads and the forgotten sessions.
+	/// Runs the clean-up of the forgotten sessions.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the clean-up.</param>
 	/// <returns>What the clean-up removed; zeros when it failed.</returns>

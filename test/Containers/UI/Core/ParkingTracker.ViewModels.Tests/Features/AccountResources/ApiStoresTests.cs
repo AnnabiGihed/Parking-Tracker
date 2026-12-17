@@ -138,6 +138,30 @@ public sealed class ApiStoresTests
 	}
 	#endregion
 
+	#region Vehicle Tests
+	/// <summary>
+	/// Verifies that a save with a revision the server no longer knows (the copied vehicle restarts at revision 1) reads the vehicle again
+	/// and sends the same edit with the new revision, so the user's edit is not lost.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Vehicle_StaleRevision_ShouldReadAgainAndSendTheSameEdit()
+	{
+		var client = Substitute.For<IVehicleClient>();
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(
+			Result.Success(ResourceReads.Found(7, new ProfileVehicleSection("Renault", "Zoe", 2020, "Petrol", "Unknown", [], null, null, null, DateTimeOffset.UnixEpoch))),
+			Result.Success(ResourceReads.Found(1, new ProfileVehicleSection("Renault", "Zoe", 2020, "Petrol", "Unknown", [], null, null, null, DateTimeOffset.UnixEpoch))));
+		client.PutAsync(Arg.Any<ProfileVehicleSection>(), 7, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.PutAsync(Arg.Any<ProfileVehicleSection>(), 1, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(2)));
+		using var store = new ApiVehicleStore(client, clock, notice);
+
+		var result = await store.SaveAsync(new VehicleDetails("Tesla", "Model 3", 2022, FuelType.Petrol, EuroNorm.Unknown));
+
+		result.IsSuccess.Should().BeTrue();
+		await client.Received(1).PutAsync(Arg.Is<ProfileVehicleSection>(section => string.Equals(section.Make, "Tesla", StringComparison.Ordinal)), 1, Arg.Any<CancellationToken>());
+	}
+	#endregion
+
 	#region Settings Tests
 	/// <summary>
 	/// Verifies that the appearance is saved to the server and then served from memory, and that an offline save is refused with the "not saved" message.

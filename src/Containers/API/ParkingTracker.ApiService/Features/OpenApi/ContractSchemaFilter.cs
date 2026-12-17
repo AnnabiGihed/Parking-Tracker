@@ -39,32 +39,18 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["refreshToken"] = "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE",
 		},
 		[typeof(MeResponse)] = new JsonObject { ["accountId"] = "3f2c1e5a-7a52-4b8e-9d0e-0a5b1f6d9c11", ["createdOn"] = "2026-11-20", ["lastSeenOn"] = "2026-11-20", ["activeSessionCount"] = 1 },
-		[typeof(ProfileRevisionResponse)] = new JsonObject { ["revision"] = 3 },
-		[typeof(ProfileDocument)] = new JsonObject
+		[typeof(ProfileVehicleSection)] = new JsonObject
 		{
-			["schemaVersion"] = 1,
-			["home"] = new JsonObject { ["label"] = "Home", ["latitude"] = 50.8467, ["longitude"] = 4.3525, ["addressText"] = "Rue de la Loi 16, 1000 Bruxelles", ["updatedAt"] = "2026-11-20T10:00:00+00:00" }, // not-user-text: example value of the OpenAPI document, English by design
-			["work"] = null,
-			["favourites"] = new JsonObject
-			{
-				["updatedAt"] = "2026-11-20T10:00:00+00:00",
-				["places"] = new JsonArray(new JsonObject { ["label"] = "Gym", ["latitude"] = 50.8503, ["longitude"] = 4.3517, ["addressText"] = null }),
-			},
-			["vehicle"] = new JsonObject
-			{
-				["make"] = "renault",
-				["model"] = "Zoe",
-				["year"] = 2021,
-				["fuel"] = "Electric",
-				["euroNorm"] = "Unknown",
-				["connectors"] = new JsonArray("Type2", "Ccs"),
-				["batteryKwh"] = 52.0,
-				["rangeKm"] = 300,
-				["plate"] = null,
-				["updatedAt"] = "2026-11-20T10:00:00+00:00",
-			},
-			["card"] = null,
-			["cleared"] = new JsonObject { ["work"] = "2026-11-20T09:00:00+00:00" },
+			["make"] = "renault",
+			["model"] = "Zoe",
+			["year"] = 2021,
+			["fuel"] = "Electric",
+			["euroNorm"] = "Unknown",
+			["connectors"] = new JsonArray("Type2", "Ccs"),
+			["batteryKwh"] = 52.0,
+			["rangeKm"] = 300,
+			["plate"] = null,
+			["updatedAt"] = "2026-11-20T10:00:00+00:00",
 		},
 		[typeof(PreferencesDocument)] = new JsonObject
 		{

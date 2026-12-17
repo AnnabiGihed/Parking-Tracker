@@ -52,6 +52,10 @@
     <value>La version du schéma d'un profil est 1 ou plus.</value>
     <comment>The text of the error with the code Account.Profile.SchemaVersionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.Profile.RevisionInvalid" xml:space="preserve">
+    <value>La révision d'une ressource du compte est 1 ou plus.</value>
+    <comment>The text of the error with the code Account.Profile.RevisionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Account.Language.Unsupported" xml:space="preserve">
     <value>La langue est l'une de en, fr et nl.</value>
     <comment>The text of the error with the code Account.Language.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
@@ -228,17 +232,9 @@
     <value>La clé qui a chiffré le profil enregistré n'est pas configurée.</value>
     <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
-  <data name="Profile.NotFound" xml:space="preserve">
-    <value>Le compte n'a pas encore de profil.</value>
-    <comment>The text of the error with the code Profile.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionFailed" xml:space="preserve">
-    <value>Le profil enregistré n'est pas celui sur lequel l'écriture est basée.</value>
-    <comment>The text of the error with the code Profile.PreconditionFailed, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.TooLarge" xml:space="preserve">
-    <value>Le document de profil est trop volumineux.</value>
-    <comment>The text of the error with the code Profile.TooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  <data name="Profile.DocumentUnsupported" xml:space="preserve">
+    <value>Le profil enregistré n'est pas un document que cette version peut lire.</value>
+    <comment>The text of the error with the code Profile.DocumentUnsupported, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="Session.SignIn.Failed" xml:space="preserve">
     <value>La connexion n'a pas pu être effectuée.</value>
@@ -347,14 +343,6 @@
   <data name="Persistence.Database" xml:space="preserve">
     <value>La base de données a refusé la modification.</value>
     <comment>The text of the error with the code Persistence.Database, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.Moved" xml:space="preserve">
-    <value>Le profil a été déplacé vers la carte et les lieux du compte.</value>
-    <comment>The text of the error with the code Profile.Moved, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="profile-moved" xml:space="preserve">
-    <value>Le profil a été déplacé vers la carte et les lieux du compte. Écrivez-les par leurs propres routes.</value>
-    <comment>The text of the error with the code profile-moved, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="AccountResource.Unreadable" xml:space="preserve">
     <value>La ressource enregistrée est illisible.</value>

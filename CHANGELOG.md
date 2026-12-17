@@ -333,6 +333,15 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The vehicle has its own table on the server (ADR-0043, follow-up B, release 1). `account_vehicles` is encrypted
+  under its own purpose, with revisions, an `ETag` and a tombstone, like the card and the places, and `/me/vehicle`
+  keeps
+  its contract and is served from it. Each vehicle is copied out of the old profile the first time the account is used
+  and by the daily pass, which then empties the old payload (a vehicle written first is never overwritten, a deleted one
+  does not come back). The copied vehicle starts one revision above the profile's, so an app that holds an older
+  `ETag` reads the vehicle again after a `412`. The table `account_profiles` is dropped by the next release, which
+  refuses to run while a
+  profile is unmoved or still holds a payload (runbook, "Account resources").
 - The shadow comparison reads its points from the seed file `shadow-points.json` of the persistence project, like the
   other
   seeds (ADR-0043, step 12; rule R13). It moved there from the shadow tool, and the comparison is the same.
@@ -409,6 +418,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Removed
 
+- `GET` and `PUT /me/profile` of the server (ADR-0043, follow-up B): the profile document is split into the card, the
+  places and the vehicle, so the route, its `profile-moved` answer and the pass that reduced the kept payload to the
+  vehicle are gone. A current app never calls the route (`accountResources` is on); an old one gets `404`.
 - The reader code and the on-device database (ADR-0043, follow-up A, T7): the phone no longer contains the SQLite
   database, `sqlite-net-pcl`, the field encryption and its key, the profile sync, the device owner binding, the move of
   the data to the server, the migrations of the Capacitor and settings data, the start-up gate and the upstream

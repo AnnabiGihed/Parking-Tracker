@@ -11,7 +11,7 @@ namespace ParkingTracker.Backend.Application.Tests.Features.Accounts;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Unit tests of <see cref="ProfileDocumentValidator"/> and <see cref="SaveProfileCommandValidator"/> (ADR-0032): a valid
+/// Purpose     : Unit tests of <see cref="ProfileDocumentValidator"/> (ADR-0032), whose limits and vehicle section the account resources still use (ADR-0043): a valid
 ///              document passes, and each limit is checked at its edge, the edge itself being valid and the step beyond it not. The
 ///              validator has no port; only the clock is a fake.
 /// </summary>
@@ -332,23 +332,7 @@ public sealed class ProfileDocumentValidatorTests
 	}
 	#endregion
 
-	#region Command Validator Tests
-	/// <summary>
-	/// Verifies that the command validator checks the document and refuses a revision below 1.
-	/// </summary>
-	[Fact]
-	public void CommandValidator_ShouldCheckTheDocumentAndTheRevision()
-	{
-		var commandValidator = new SaveProfileCommandValidator(clock);
-		var account = Guid.NewGuid();
-
-		commandValidator.TestValidate(new SaveProfileCommand(account, ProfileTestData.Valid(), ProfileWriteCondition.CreateOnly)).IsValid.Should().BeTrue();
-		commandValidator.TestValidate(new SaveProfileCommand(account, ProfileTestData.Valid(), ProfileWriteCondition.ForRevision(1))).IsValid.Should().BeTrue();
-		commandValidator.TestValidate(new SaveProfileCommand(account, ProfileTestData.Valid(), ProfileWriteCondition.ForRevision(0))).IsValid.Should().BeFalse();
-		commandValidator.TestValidate(new SaveProfileCommand(account, ProfileTestData.Valid() with { SchemaVersion = 2 }, ProfileWriteCondition.CreateOnly)).IsValid.Should().BeFalse();
-		commandValidator.TestValidate(new SaveProfileCommand(account, null!, ProfileWriteCondition.CreateOnly)).IsValid.Should().BeFalse();
-	}
-
+	#region Message Tests
 	/// <summary>
 	/// Verifies that the message of a refusal does not repeat the value that was refused, so a log or an answer holds no address.
 	/// </summary>
