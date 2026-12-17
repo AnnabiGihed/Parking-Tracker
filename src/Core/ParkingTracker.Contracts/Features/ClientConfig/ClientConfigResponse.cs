@@ -3,12 +3,12 @@ namespace ParkingTracker.Contracts.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The configuration the server hands to a signed-in phone (architecture 3.15): where the app reads its parking data from,
+/// Purpose     : The configuration the server hands to a signed-in phone (architecture 3.15): the data source mode (always <c>Api</c>, ADR-0043; the field stays because earlier app versions read it),
 ///              the oldest app version it may run and how old each source may be before its data stops serving a decision. The answer
-///              holds nothing that identifies the account and no flag that says why the mode is what it is.
+///              holds nothing that identifies the account.
 /// </summary>
-/// <param name="DataSourceMode">The data source mode: <c>Upstream</c>, <c>ApiWithUpstreamFallback</c> or <c>Api</c>.</param>
+/// <param name="DataSourceMode">Kept only for earlier app versions, which read it: the server answers <c>Api</c> for every account. The current app ignores it.</param>
 /// <param name="MinimumAppVersion">The oldest app version that may run, as <c>major.minor.build</c>, for example <c>1.0.202</c>.</param>
 /// <param name="MaximumAges">The maximum age of each source, in seconds, keyed by the source name (Zones, Spaces, Mailles, AddressPoints, Rules, Works, CarParks, Chargers, CityDocuments, AreaOutlines).</param>
-/// <param name="AccountResources"><see langword="true"/> once the server holds the account resources of ADR-0043 (card, places, parking session, preferences); the app starts its move and uses its API stores only when it sees it. A server that predates them omits it, which reads as <see langword="false"/>.</param>
+/// <param name="AccountResources"><see langword="true"/> once the server holds the account resources of ADR-0043 (card, places, parking session, preferences); kept only for earlier app versions, which start their move only when they see it. The current app ignores it.</param>
 public sealed record ClientConfigResponse(string DataSourceMode, string MinimumAppVersion, IReadOnlyDictionary<string, int> MaximumAges, bool AccountResources = false);

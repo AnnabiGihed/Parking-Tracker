@@ -50,11 +50,6 @@ public static class AccountErrors
 	public const string ServerCode = "Account.Server";
 
 	/// <summary>
-	/// The sign-in worked, but the phone could not tell which account its saved data belongs to, so the new account was signed out again.
-	/// </summary>
-	public const string OwnerUnknownCode = "Account.OwnerUnknown";
-
-	/// <summary>
 	/// The API cannot give the reference data; the decision that needs it is CAN'T VERIFY.
 	/// </summary>
 	public const string ReferenceDataUnavailableCode = "ReferenceData.Unavailable";
@@ -79,24 +74,9 @@ public static class AccountErrors
 	/// </summary>
 	public const string ServerNotLoadedCode = "Account.Server.NotLoaded";
 
-	/// <summary>
-	/// The server answered 409 <c>profile-moved</c>: the profile document was split into the resources of the account.
-	/// </summary>
-	public const string ProfileMovedCode = "Account.ProfileMoved";
-
-	/// <summary>
-	/// The move of the data of the phone to the server keeps failing for a permanent reason.
-	/// </summary>
-	public const string MoveFailedCode = "Account.MoveFailed";
 	#endregion
 
 	#region Public Methods
-	/// <summary>
-	/// Builds the failure for a sign-in that was undone because the owner of the data on the phone could not be checked.
-	/// </summary>
-	/// <returns>The error with the code <see cref="OwnerUnknownCode"/>.</returns>
-	public static Error OwnerUnknown() => new(OwnerUnknownCode, AccountErrorTexts.OwnerUnknown);
-
 	/// <summary>
 	/// Builds the failure for a user who left the account chooser.
 	/// </summary>
@@ -168,17 +148,5 @@ public static class AccountErrors
 	/// </summary>
 	/// <returns>The error with the code <see cref="ServerNotLoadedCode"/>.</returns>
 	public static Error ServerNotLoaded() => new(ServerNotLoadedCode, AccountErrorTexts.ServerNotLoaded);
-
-	/// <summary>
-	/// Builds the failure for a write that the server refused because the profile was moved.
-	/// </summary>
-	/// <returns>The error with the code <see cref="ProfileMovedCode"/>.</returns>
-	public static Error ProfileMoved() => new(ProfileMovedCode, AccountErrorTexts.ProfileMoved);
-
-	/// <summary>
-	/// Builds the failure for a move that keeps failing for a permanent reason.
-	/// </summary>
-	/// <returns>The error with the code <see cref="MoveFailedCode"/>.</returns>
-	public static Error MoveFailed() => new(MoveFailedCode, AccountErrorTexts.MoveFailed);
 	#endregion
 }

@@ -9,7 +9,7 @@ These tests run on a developer PC, never in CI
 of the runs in the pull request description:
 
 - the emulator test before you merge a change that the app can show;
-- the upgrade test before you merge a change to stored data or its migration;
+- the upgrade test before you merge a change to what the app deletes or keeps on the phone;
 - the budget check before you close a stage that adds weight to the app.
 
 ## Prerequisites
@@ -34,25 +34,23 @@ node test/ParkingTracker.E2E.Tests/run-emulator-test.mjs   # reads apk/ParkingTr
 - Install with `-g`, launch `be.parkingtracker.app/be.parkingtracker.app.MainActivity`, find the
   `webview_devtools_remote_<pid>` socket and talk to the web view over the Chrome DevTools Protocol.
 - `window.ptTest` (setCard, getCard, decide, freeSpots, officialList, platformStatus, screenState, startTimer,
-  parseCardText, seedReferenceData, getCar, migration, dbMigration, seedSession, clearSession, setClientConfig, dataSourceLog,
+  parseCardText, seedReferenceData, getCar, seedSession, clearSession, setClientConfig,
   setLanguage) reaches the app's own C# code. The answers at Avenue Louise 216 and Place du
   Châtelain, the official-list check, the permissions and the nearest free spot are compared with the expected values.
 - The reference data (ADR-0043 step 5): the phone embeds no sector, municipality or tolerance file and the dummy
   session cannot ask the API for them, so the test fills the memory copy with `ptTest.seedReferenceData` from
   `test/fixtures/reference-data/reference-data.json` (the API answer for the seed files; the test
   `ReferenceDataFixtureTests` keeps it equal, and `PT_UPDATE_FIXTURES=1` rewrites it). It also checks that the APK
-  lists no such file. The account resources of step 6 need a real session: this script keeps `accountResources` off
-  and uses the device stores; the move and the API stores are covered by the unit tests.
+  lists no such file. The account resources need a real session, so the API stores are covered by the unit tests.
 - The card scan (ADR-0003): `ptTest.parseCardText` reads a recognised sample card text (number with a misread `8`,
   validity range with an en dash, plate, sector, tolerance code) with the same parser the scan uses. The camera and the
   picker cannot be driven on a CI emulator, so taking a photo and the ML Kit recognition itself are not covered here;
   they need a check on a phone.
-- Mandatory sign-in and the data source mode (architecture-v2 5.9). A fresh install shows the sign-in screen
-  (`#signInScreen`) and no main screen. `ptTest.setClientConfig` pins the mode to `Upstream` and `ptTest.seedSession`
-  stands in for a Google sign-in (an emulator cannot do one), after which the main screen shows and every other check
-  runs in `Upstream`. Later, in `ApiWithUpstreamFallback` with the dummy session, the API answers `401` and the check at
-  Avenue Louise 216 gives the same answer from upstream, and `ptTest.dataSourceLog` shows `fallback ...` then
-  `upstream`. A minimum version of 99.0.0 shows the update screen (`#updateRequiredScreen`), and `ptTest.clearSession`
+- Mandatory sign-in (architecture-v2 5.9). A fresh install shows the sign-in screen
+  (`#signInScreen`) and no main screen. `ptTest.setClientConfig` pins the minimum app version and `ptTest.seedSession`
+  stands in for a Google sign-in (an emulator cannot do one), after which the main screen shows. The data source
+  fallback of the earlier releases no longer exists (ADR-0043): the phone always uses the API. A minimum version of
+  99.0.0 shows the update screen (`#updateRequiredScreen`), and `ptTest.clearSession`
   returns to the sign-in screen. The test-hooks APK is built with the development Web client ID.
   The session hooks exist only in the test-hooks APK; the real Google sign-in is a manual
   check ([runbook](../../docs/operations/runbook.md), "Check the phone release by hand").
@@ -86,11 +84,13 @@ Any other failure, and a second restart, fail the check.
 
 ## Upgrade test
 
-`upgrade-test.mjs` proves that the saved data of the Capacitor version survives the update to the MAUI version
-([ADR-0004](../../docs/adr/0004-migrate-saved-data-from-the-capacitor-webview-once.md), reader of
-[ADR-0008](../../docs/adr/0008-read-capacitor-data-from-leveldb-with-a-web-view-fallback.md)). It needs two APKs of
-the same app id signed with the same key, the MAUI one with the higher versionCode: the Capacitor debug build of the
-Git tag `v1.0.11`, the last Capacitor release (web view debugging on) and the MAUI test-hooks build.
+`upgrade-test.mjs` proves that the update from the Capacitor version to the MAUI version starts cleanly. The phone
+keeps no driver data any more
+([ADR-0043](../../docs/adr/0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md)),
+so the saved values are not read or moved: the app opens on the sign-in screen and deletes what the old version left.
+It needs two APKs of the same app id signed with the same key, the MAUI one with the higher
+versionCode: the Capacitor debug build of the Git tag `v1.0.11`, the last Capacitor release (web view debugging on)
+and the MAUI test-hooks build.
 `resign-apk.sh` signs both with a throwaway key and `version-code.sh` prints a versionCode. Both scripts need
 `ANDROID_HOME`, echo each stage and report every failure as an `::error::` line on stderr.
 
@@ -122,13 +122,11 @@ What it checks:
   as it does for a real user, then force-stops it again and records the files of the web view storage
   (`run-as be.parkingtracker.app ls -la 'app_webview/Default/Local Storage/leveldb'`) in the report.
 - The MAUI build installs over it with `adb install -r` and a higher versionCode.
-- Through `ptTest.getCard()`, `ptTest.getCar()`, `ptTest.migration()` and `ptTest.dbMigration()`: the card and the car are
-  the stored ones (read from the device database, ADR-0026), the marker `pt.migration` says `migrated`, names the reader
-  that was used (`leveldb` or `webview`) and lists the keys, the marker `pt.dbMigration` says `migrated` and lists the card
-  and the car, and the first-run flow (`#firstRunScreen`) is not shown.
+- Through `ptTest.getCard()` and `ptTest.getCar()`: the old card and car are not kept on the phone; the sign-in screen
+  (`#signInScreen`) is shown and the first-run flow (`#firstRunScreen`) is not.
 - No JavaScript error, no unhandled .NET exception in logcat.
 
-The report goes to `upgrade-report/` (`summary.md` with the file list and the reader, `report.json`, `logcat.txt`,
+The report goes to `upgrade-report/` (`summary.md` with the file list and the table of checks, `report.json`, `logcat.txt`,
 screenshots); the exit code is 1 when a check fails.
 
 ## Budget check

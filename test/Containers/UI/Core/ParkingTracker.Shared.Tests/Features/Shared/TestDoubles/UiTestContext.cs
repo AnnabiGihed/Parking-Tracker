@@ -9,9 +9,6 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
-using ParkingTracker.Application.Features.ParkingSessions.Abstractions;
-using ParkingTracker.Application.Features.ProfileSync.Abstractions;
-using ParkingTracker.Application.Features.ResidentCards.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
@@ -19,7 +16,6 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
-using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
@@ -39,10 +35,7 @@ using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.Language;
-using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using ParkingTracker.ViewModels.Features.Shell;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
@@ -110,25 +103,13 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(StatusBar);
 		AddLanguageServices();
 		AddDetectionServices();
-		AddStartupMigrationServices();
 		var configuration = new ConfigurationBuilder().Build();
 		new global::ParkingTracker.ViewModels.UiServiceInstaller().Install(Services, configuration);
 		new global::ParkingTracker.Shared.UiServiceInstaller().Install(Services, configuration);
-		ReplaceProfileSync();
 	}
 	#endregion
 
 	#region Properties
-	/// <summary>
-	/// Gets the substitute for the profile sync, which ends synced until a test says otherwise.
-	/// </summary>
-	protected IProfileSync Sync { get; } = Substitute.For<IProfileSync>();
-
-	/// <summary>
-	/// Gets the substitute for the local profile, which holds a home place until a test says otherwise.
-	/// </summary>
-	protected IProfileLocalStore LocalProfile { get; } = Substitute.For<IProfileLocalStore>();
-
 	/// <summary>
 	/// Gets the substitute for the status bar of the phone, whose <c>Apply</c> calls a test can read.
 	/// </summary>
@@ -225,16 +206,6 @@ public abstract class UiTestContext : BunitContext
 	protected IClientConfigProvider Config { get; } = Substitute.For<IClientConfigProvider>();
 
 	/// <summary>
-	/// Gets the substitute for the store of the device owner, which holds no owner and accepts every binding.
-	/// </summary>
-	protected IDeviceOwnerStore Owner { get; } = Substitute.For<IDeviceOwnerStore>();
-
-	/// <summary>
-	/// Gets the substitute for the wiper of the account data, which succeeds.
-	/// </summary>
-	protected IDeviceDataWiper Wiper { get; } = Substitute.For<IDeviceDataWiper>();
-
-	/// <summary>
 	/// Gets the link launcher substitute.
 	/// </summary>
 	protected ILinkLauncher Launcher { get; } = Substitute.For<ILinkLauncher>();
@@ -258,16 +229,6 @@ public abstract class UiTestContext : BunitContext
 	/// Gets the notifier substitute, which allows notifications.
 	/// </summary>
 	protected INotifier Notifier { get; } = Substitute.For<INotifier>();
-
-	/// <summary>
-	/// Gets the substitute for the reader of the previous version's storage.
-	/// </summary>
-	protected ILegacyStorageReader LegacyReader { get; } = Substitute.For<ILegacyStorageReader>();
-
-	/// <summary>
-	/// Gets the substitute for the preferences that hold the migration marker; the marker exists unless a test removes it.
-	/// </summary>
-	protected IKeyValueStorage LegacyPlain { get; } = Substitute.For<IKeyValueStorage>();
 
 	/// <summary>
 	/// Gets the substitute for the coordinator of the background service.
@@ -334,30 +295,6 @@ public abstract class UiTestContext : BunitContext
 
 	#region Private Helpers
 	/// <summary>
-	/// Registers the startup gate with a completed legacy migration so screens can render unless a test changes the marker.
-	/// </summary>
-	private void AddStartupMigrationServices()
-	{
-		LegacyPlain.ReadAsync(LegacyDataMigration.MarkerKey).Returns("{}");
-		var legacy = new LegacyDataMigration(LegacyReader, Settings, LegacyPlain, Clock, NullLogger<LegacyDataMigration>.Instance);
-		Services.AddSingleton(legacy);
-		Services.AddSingleton(CreateStartupGate(legacy));
-	}
-
-	/// <summary>
-	/// Replaces the real profile sync, which the installers registered, with a substitute that says everything is saved, and gives the account
-	/// view model a profile that holds something. It runs after the installers, so that these registrations win.
-	/// </summary>
-	private void ReplaceProfileSync()
-	{
-		Sync.State.Returns(ProfileSyncState.Synced);
-		Sync.SyncAsync(Arg.Any<CancellationToken>()).Returns(new ProfileSyncResult(true, ProfileSyncState.Synced));
-		LocalProfile.ReadAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ProfileSnapshot(new ProfileDocument(ProfileDocument.SupportedSchemaVersion, new ProfilePlaceSection("Home", 50.85, 4.35, "Rue", DateTimeOffset.UnixEpoch), null, new ProfileFavouritesSection(DateTimeOffset.UnixEpoch, []), null, null), SyncState.Empty)));
-		Services.AddScoped(_ => Sync);
-		Services.AddSingleton(LocalProfile);
-	}
-
-	/// <summary>
 	/// Registers the ports of the language: nothing is kept, the account holds no language and accepts every write, the phone offers only
 	/// English, and applying a language does nothing.
 	/// </summary>
@@ -389,17 +326,10 @@ public abstract class UiTestContext : BunitContext
 	}
 
 	/// <summary>
-	/// Registers the device owner store, which holds no owner, and the wiper, which succeeds, with the notice that tells the stores about a wipe.
+	/// Registers the notice that tells the stores to forget the account.
 	/// </summary>
 	private void AddAccountDataServices()
 	{
-		Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(DeviceDataErrors.NotStored, ResultExceptionType.NotFound));
-		Owner.BindAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Wiper.WipeProfileAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Wiper.WipeAllAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Wiper.WipeProfileIfSavedAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(true));
-		Owner.GetErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(false));
-		Owner.MarkErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(true);
 
 		// The user went through the first-run flow, so the page is shown; a test of the flow says otherwise.
@@ -411,25 +341,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Config);
 		Services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
-		Services.AddSingleton(Owner);
-		Services.AddSingleton(Wiper);
-		Services.AddSingleton<DeviceDataResetNotice>();
-	}
-
-	/// <summary>
-	/// Builds the start-up gate over the given migration of the previous version's data, with a device database that is ready and
-	/// whose move of the saved values has finished, so that only the legacy migration decides when the page opens.
-	/// </summary>
-	/// <param name="legacy">The migration of the previous version's data.</param>
-	/// <returns>The gate.</returns>
-	private StartupGate CreateStartupGate(LegacyDataMigration legacy)
-	{
-		var initializer = Substitute.For<IDeviceDatabaseInitializer>();
-		initializer.InitializeAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		var plain = Substitute.For<IKeyValueStorage>();
-		plain.ReadAsync(SettingsToDatabaseMigration.MarkerKey).Returns("{}");
-		var database = new SettingsToDatabaseMigration(Substitute.For<IKeyValueStorage>(), plain, Substitute.For<IResidentCardRepository>(), Substitute.For<IParkingSessionRepository>(), Substitute.For<IDeviceUnitOfWork>(), ReferenceData, Clock, NullLogger<SettingsToDatabaseMigration>.Instance);
-		return new StartupGate(legacy, initializer, database, NullLogger<StartupGate>.Instance);
+		Services.AddSingleton<AccountDataResetNotice>();
 	}
 
 	/// <summary>

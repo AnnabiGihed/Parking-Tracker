@@ -13,10 +13,10 @@ namespace ParkingTracker.Api.E2E.Tests.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : End-to-end tests of <c>GET /api/v1/client-config</c> on a real database: 401 without a token, the ordinary mode for
-///              an account, the owner mode for an account on the admin allow-list (a phone session, which never carries the admin role),
-///              the ordinary mode for an erased account and for a <c>sub</c> that is no account identifier, the caching headers, and the
-///              maximum ages that equal the freshness policy.
+/// Purpose     : End-to-end tests of <c>GET /api/v1/client-config</c> on a real database: 401 without a token, the mode <c>Api</c> for
+///              every account, also when the settings still hold the removed modes <c>Upstream</c> and <c>ApiWithUpstreamFallback</c> (the API
+///              starts and ignores them), for an erased account and for a <c>sub</c> that is no account identifier, the caching headers, and
+///              the maximum ages that equal the freshness policy.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
 public sealed class ClientConfigEndpointTests
@@ -38,14 +38,19 @@ public sealed class ClientConfigEndpointTests
 	private const string DriverSubject = "google-driver-1";
 
 	/// <summary>
-	/// The mode the tests give every account.
+	/// The one mode the server answers.
 	/// </summary>
-	private const string OrdinaryMode = "Upstream";
+	private const string ExpectedMode = "Api";
 
 	/// <summary>
-	/// The mode the tests give the owner.
+	/// A removed mode that the settings of an older deployment may still hold for every account.
 	/// </summary>
-	private const string OwnerMode = "ApiWithUpstreamFallback";
+	private const string RemovedMode = "Upstream";
+
+	/// <summary>
+	/// A removed mode that the settings of an older deployment may still hold for the owner.
+	/// </summary>
+	private const string RemovedOwnerMode = "ApiWithUpstreamFallback";
 	#endregion
 
 	#region Fields
@@ -82,11 +87,11 @@ public sealed class ClientConfigEndpointTests
 	}
 
 	/// <summary>
-	/// Verifies that an account that is not on the allow-list gets the ordinary mode and the minimum version.
+	/// Verifies that an account that is not on the allow-list gets Api and the minimum version.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetClientConfig_OrdinaryAccount_ShouldAnswerTheOrdinaryMode()
+	public async Task GetClientConfig_OrdinaryAccountWithRemovedModes_ShouldAnswerTheExpectedMode()
 	{
 		await using var harness = await StartAsync();
 		var driver = await harness.SignInAsync(DriverSubject);
@@ -95,7 +100,7 @@ public sealed class ClientConfigEndpointTests
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		var config = (await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!;
-		config.DataSourceMode.Should().Be(OrdinaryMode);
+		config.DataSourceMode.Should().Be(ExpectedMode);
 		config.MinimumAppVersion.Should().Be("1.0.5");
 		config.AccountResources.Should().BeTrue("this server holds the card, the places and the parking session");
 	}
@@ -137,11 +142,11 @@ public sealed class ClientConfigEndpointTests
 	}
 
 	/// <summary>
-	/// Verifies that an account on the allow-list gets the owner mode although its session is a phone session.
+	/// Verifies that an account on the allow-list gets <c>Api</c> although the settings still hold a removed owner mode.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetClientConfig_AllowListedAccount_ShouldAnswerTheOwnerMode()
+	public async Task GetClientConfig_AllowListedAccountWithARemovedOwnerMode_ShouldAnswerApi()
 	{
 		await using var harness = await StartAsync();
 		var owner = await harness.SignInAsync(OwnerSubject);
@@ -149,32 +154,33 @@ public sealed class ClientConfigEndpointTests
 		var response = await GetAsync(harness, owner.AccessToken);
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(OwnerMode);
+		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(ExpectedMode);
 	}
 
 	/// <summary>
-	/// Verifies that an empty allow-list makes nobody an owner, even with the owner mode configured.
+	/// Verifies that settings that hold no mode at all answer <c>Api</c>.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetClientConfig_EmptyAllowList_ShouldAnswerTheOrdinaryModeToEveryone()
+	public async Task GetClientConfig_WithoutAnyModeSetting_ShouldAnswerApi()
 	{
 		var settings = Settings();
-		settings["Admin:Subjects"] = string.Empty;
+		settings["ClientConfig:DataSourceMode"] = null;
+		settings["ClientConfig:OwnerDataSourceMode"] = null;
 		await using var harness = await SignInHarness.StartAsync(server, settings: settings);
-		var owner = await harness.SignInAsync(OwnerSubject);
+		var driver = await harness.SignInAsync(DriverSubject);
 
-		var response = await GetAsync(harness, owner.AccessToken);
+		var response = await GetAsync(harness, driver.AccessToken);
 
-		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(OrdinaryMode);
+		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(ExpectedMode);
 	}
 
 	/// <summary>
-	/// Verifies that an account that was erased, whose access token still holds, gets the ordinary mode and not an error.
+	/// Verifies that an account that was erased, whose access token still holds, gets Api and not an error.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetClientConfig_ErasedAccountWithAValidToken_ShouldAnswerTheOrdinaryMode()
+	public async Task GetClientConfig_ErasedAccountWithAValidToken_ShouldAnswerTheExpectedMode()
 	{
 		await using var harness = await StartAsync();
 		var owner = await harness.SignInAsync(OwnerSubject);
@@ -183,11 +189,11 @@ public sealed class ClientConfigEndpointTests
 		var response = await GetAsync(harness, owner.AccessToken);
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(OrdinaryMode);
+		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(ExpectedMode);
 	}
 
 	/// <summary>
-	/// Verifies that a validly signed token whose <c>sub</c> is no account identifier gets the ordinary mode and not an error.
+	/// Verifies that a validly signed token whose <c>sub</c> is no account identifier gets Api and not an error.
 	/// </summary>
 	/// <param name="subject">The subject of the token.</param>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -195,7 +201,7 @@ public sealed class ClientConfigEndpointTests
 	[InlineData("not-a-guid")]
 	[InlineData("00000000-0000-0000-0000-000000000000")]
 	[InlineData("6f1c0d6e-0000-4000-8000-000000000001")]
-	public async Task GetClientConfig_SubjectThatIsNoKnownAccount_ShouldAnswerTheOrdinaryMode(string subject)
+	public async Task GetClientConfig_SubjectThatIsNoKnownAccount_ShouldAnswerTheExpectedMode(string subject)
 	{
 		await using var harness = await StartAsync();
 		using var key = AccessTokenForger.ReadKey(harness.Factory.Secrets.CurrentKeyPem);
@@ -203,7 +209,7 @@ public sealed class ClientConfigEndpointTests
 		var response = await GetAsync(harness, AccessTokenForger.Create(key, subject));
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(OrdinaryMode);
+		(await response.Content.ReadFromJsonAsync<ClientConfigResponse>())!.DataSourceMode.Should().Be(ExpectedMode);
 	}
 
 	/// <summary>
@@ -243,7 +249,7 @@ public sealed class ClientConfigEndpointTests
 
 	#region Private Helpers
 	/// <summary>
-	/// Creates the settings of the tests: the owner on the allow-list, the owner mode and a minimum version below the latest one.
+	/// Creates the settings of the tests: the owner on the allow-list, the removed modes an older deployment still holds and a minimum version below the latest one.
 	/// </summary>
 	/// <returns>The settings.</returns>
 	private static Dictionary<string, string?> Settings()
@@ -251,8 +257,8 @@ public sealed class ClientConfigEndpointTests
 		return new Dictionary<string, string?>(StringComparer.Ordinal)
 		{
 			["Admin:Subjects"] = OwnerSubject,
-			["ClientConfig:DataSourceMode"] = OrdinaryMode,
-			["ClientConfig:OwnerDataSourceMode"] = OwnerMode,
+			["ClientConfig:DataSourceMode"] = RemovedMode,
+			["ClientConfig:OwnerDataSourceMode"] = RemovedOwnerMode,
 			["ClientConfig:MinimumAppVersion"] = "1.0.5",
 			["ClientConfig:PreviousMinimumAppVersion"] = "0.0.0",
 			["ClientConfig:MinimumAppVersionEffectiveOn"] = null,

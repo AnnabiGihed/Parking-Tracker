@@ -55,8 +55,6 @@ public sealed class SignInViewModelTests
 			Launcher.OpenAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>()).Returns(true);
 			Client.GetMeAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(Me));
 			Client.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-			Ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(DeviceDataErrors.NotStored, ResultExceptionType.NotFound));
-			Ui.Owner.BindAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 			Account = Ui.CreateAccount(Client, Google);
 			ViewModel = new SignInViewModel(Account, Google, Launcher);
 		}
@@ -69,7 +67,7 @@ public sealed class SignInViewModelTests
 		public UiFixture Ui { get; } = new();
 
 		/// <summary>
-		/// Gets the account whose sign-in and owner check the screen runs.
+		/// Gets the account whose sign-in the screen runs.
 		/// </summary>
 		public AccountViewModel Account { get; }
 
@@ -210,89 +208,6 @@ public sealed class SignInViewModelTests
 		rig.ViewModel.IsBusy.Should().BeFalse();
 		await rig.Client.Received(1).SignInAsync(Arg.Any<CancellationToken>());
 		changes.Should().Be(2);
-	}
-	#endregion
-
-	#region Owner Check Tests
-	/// <summary>
-	/// Verifies that an account that is already bound to the data of the phone stays signed in, verified, with no message.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task SignInAsync_WhenTheAccountOwnsThePhonesData_ShouldStaySignedInAndVerified()
-	{
-		using var rig = new Rig();
-		rig.Ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(DeviceOwnerHash.Of(Me.AccountId)));
-
-		await rig.ViewModel.SignInAsync();
-
-		rig.ViewModel.Failure.Should().Be(SignInFailure.None);
-		rig.Account.IsSignedIn.Should().BeTrue();
-		rig.Account.IsOwnerVerified.Should().BeTrue();
-		await rig.Client.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
-	}
-
-	/// <summary>
-	/// Verifies that a first account is bound to the data on the phone and stays signed in.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task SignInAsync_WhenNothingIsBoundYet_ShouldBindTheAccountAndStaySignedIn()
-	{
-		using var rig = new Rig();
-
-		await rig.ViewModel.SignInAsync();
-
-		rig.ViewModel.Failure.Should().Be(SignInFailure.None);
-		rig.Account.IsOwnerVerified.Should().BeTrue();
-		await rig.Ui.Owner.Received(1).BindAsync(DeviceOwnerHash.Of(Me.AccountId), Arg.Any<CancellationToken>());
-	}
-
-	/// <summary>
-	/// Verifies that an owner that cannot be read, or an account that cannot be bound, is rejected: the new account is signed out again and
-	/// the screen says why.
-	/// </summary>
-	/// <param name="ownerUnreadable">Whether the owner cannot be read (otherwise the binding fails).</param>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Theory]
-	[InlineData(true)]
-	[InlineData(false)]
-	public async Task SignInAsync_WhenTheOwnerCannotBeChecked_ShouldRejectAndSignTheAccountOut(bool ownerUnreadable)
-	{
-		using var rig = new Rig();
-		if (ownerUnreadable)
-		{
-			rig.Ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(new Error("x", "x")));
-		}
-		else
-		{
-			rig.Ui.Owner.BindAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Failure(new Error("x", "x")));
-		}
-
-		await rig.ViewModel.SignInAsync();
-
-		rig.ViewModel.Failure.Should().Be(SignInFailure.OwnerUnknown);
-		rig.ViewModel.Message.Should().Be(AccountViewModel.OwnerUnknownText);
-		rig.Account.IsSignedIn.Should().BeFalse();
-		await rig.Client.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
-	}
-
-	/// <summary>
-	/// Verifies that another account's data is neither removed nor taken over: the decision waits, as in the account sheet.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task SignInAsync_WhenThePhoneHoldsAnotherAccountsData_ShouldWaitForTheDecisionAndRemoveNothing()
-	{
-		using var rig = new Rig();
-		rig.Ui.Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Success("other"));
-
-		await rig.ViewModel.SignInAsync();
-
-		rig.Account.IsConfirmingOwnerChange.Should().BeTrue();
-		rig.Account.IsOwnerVerified.Should().BeFalse();
-		await rig.Ui.Wiper.DidNotReceiveWithAnyArgs().WipeProfileAsync();
-		await rig.Ui.Owner.DidNotReceiveWithAnyArgs().BindAsync(default!);
 	}
 	#endregion
 

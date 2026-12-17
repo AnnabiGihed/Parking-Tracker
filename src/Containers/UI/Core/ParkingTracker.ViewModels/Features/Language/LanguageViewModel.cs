@@ -59,11 +59,6 @@ public sealed partial class LanguageViewModel : ViewModelBase, IDialogViewModel,
 	private readonly INetworkStatus network;
 
 	/// <summary>
-	/// Whether the signed-in account is verified as the phone's owner, which the sync waits for.
-	/// </summary>
-	private readonly OwnerVerification verification;
-
-	/// <summary>
 	/// Records a failure of a sync that nobody waits for.
 	/// </summary>
 	private readonly ILogger<LanguageViewModel> logger;
@@ -118,24 +113,21 @@ public sealed partial class LanguageViewModel : ViewModelBase, IDialogViewModel,
 	/// <param name="applier">What the phone does when the language changes.</param>
 	/// <param name="locales">The languages of the phone.</param>
 	/// <param name="network">The connection status.</param>
-	/// <param name="verification">Whether the signed-in account is verified as the phone's owner.</param>
 	/// <param name="logger">Records a failure of a sync that nobody waits for.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public LanguageViewModel(ILanguageStore store, IPreferencesClient client, ILanguageApplier applier, IPhoneLocales locales, INetworkStatus network, OwnerVerification verification, ILogger<LanguageViewModel> logger)
+	public LanguageViewModel(ILanguageStore store, IPreferencesClient client, ILanguageApplier applier, IPhoneLocales locales, INetworkStatus network, ILogger<LanguageViewModel> logger)
 	{
 		ArgumentNullException.ThrowIfNull(store);
 		ArgumentNullException.ThrowIfNull(client);
 		ArgumentNullException.ThrowIfNull(applier);
 		ArgumentNullException.ThrowIfNull(locales);
 		ArgumentNullException.ThrowIfNull(network);
-		ArgumentNullException.ThrowIfNull(verification);
 		ArgumentNullException.ThrowIfNull(logger);
 		this.store = store;
 		this.client = client;
 		this.applier = applier;
 		this.locales = locales;
 		this.network = network;
-		this.verification = verification;
 		this.logger = logger;
 	}
 	#endregion
@@ -252,7 +244,7 @@ public sealed partial class LanguageViewModel : ViewModelBase, IDialogViewModel,
 	/// <inheritdoc />
 	public async Task SyncAsync(CancellationToken cancellationToken = default)
 	{
-		if (!network.IsOnline || !verification.IsVerified || !await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+		if (!network.IsOnline || !await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
 		{
 			return;
 		}

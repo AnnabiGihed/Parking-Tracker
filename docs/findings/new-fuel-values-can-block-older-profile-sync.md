@@ -22,8 +22,9 @@ Before a release writes either new fuel name to a shared profile, verify that su
 still apply other profile sections and that their writes preserve the newer vehicle value. Otherwise, keep
 the values out of the shared profile until the affected app versions are outside the supported range.
 
-[Fuel picker][picker] · [Profile mapping][mapping] · [Local profile store][store]
+[Fuel picker][picker] · [Profile mapping][mapping]
+
+The local profile store was removed with the phone database (ADR-0043 follow-up A).
 
 [picker]: ../../src/Containers/UI/Core/ParkingTracker.ViewModels/Features/Vehicles/VehicleOptions.cs
-[mapping]: ../../src/Core/ParkingTracker.Application/Features/ProfileSync/Services/ProfileMapping.cs
-[store]: ../../src/Infrastructure/ParkingTracker.Persistence.Device/Features/ProfileSync/ProfileLocalStore.cs
+[mapping]: ../../src/Core/ParkingTracker.Application/Features/AccountResources/Services/ProfileMapping.cs

@@ -112,12 +112,12 @@ public sealed class SettingsJsonTests
 
 	#region Car Tests
 	/// <summary>
-	/// Verifies that a car saved by the dialog of <c>app.js</c>, with milliseconds since 1970 and the HTML of the place, is read with the markup removed.
+	/// Verifies that a car saved with milliseconds since 1970 is read with its position, time and plain texts.
 	/// </summary>
 	[Fact]
-	public void ParseCar_CarFromAppJs_ShouldReadPositionTimeAndPlainTexts()
+	public void ParseCar_SavedCar_ShouldReadPositionTimeAndTexts()
 	{
-		const string json = """{"lat":50.82655,"lon":4.36505,"t":1763373600000,"status":"Free for you here","where":"<b>Avenue Louise 216</b>"}""";
+		const string json = """{"lat":50.82655,"lon":4.36505,"t":1763373600000,"status":"Free for you here","where":"Avenue Louise 216"}""";
 
 		var car = SettingsJson.ParseCar(json);
 
@@ -147,41 +147,6 @@ public sealed class SettingsJsonTests
 		var car = new ParkedCar(new GeoPoint(50.5, 4.25), DateTimeOffset.FromUnixTimeMilliseconds(1000), "PAY", string.Empty);
 
 		SettingsJson.SerializeCar(car).Should().Be("""{"lat":50.5,"lon":4.25,"t":1000,"status":"PAY","where":""}""");
-	}
-	#endregion
-
-	#region Layers Tests
-	/// <summary>
-	/// Verifies that the switches of <c>app.js</c> are read, and that a missing switch keeps its default.
-	/// </summary>
-	[Fact]
-	public void ParseLayers_PartialObject_ShouldKeepDefaultsForMissingSwitches()
-	{
-		var layers = SettingsJson.ParseLayers("""{"streets":false,"carparks":true}""");
-
-		layers.Should().Be(new LayerSettings(Streets: false, CarParks: true));
-	}
-
-	/// <summary>
-	/// Verifies that nothing saved or unreadable text gives the defaults.
-	/// </summary>
-	/// <param name="json">The saved text.</param>
-	[Theory]
-	[InlineData(null)]
-	[InlineData("garbage")]
-	[InlineData("5")]
-	public void ParseLayers_NothingUsable_ShouldGiveTheDefaults(string? json)
-	{
-		SettingsJson.ParseLayers(json).Should().Be(new LayerSettings());
-	}
-
-	/// <summary>
-	/// Verifies that the switches are written under the keys of <c>app.js</c>, with <c>carparks</c> in lower case.
-	/// </summary>
-	[Fact]
-	public void SerializeLayers_ShouldUseTheOldKeys()
-	{
-		SettingsJson.SerializeLayers(new LayerSettings()).Should().Be("""{"streets":true,"spaces":true,"works":true,"carparks":false,"chargers":false}""");
 	}
 	#endregion
 

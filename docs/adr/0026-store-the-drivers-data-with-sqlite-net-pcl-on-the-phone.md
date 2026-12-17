@@ -1,6 +1,6 @@
 # ADR-0026: Store the driver's data with sqlite-net-pcl on the phone
 
-- Status: Accepted
+- Status: Superseded by [ADR-0043](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md)
 - Date: 2026-11-18
 - Deciders: Gihed Annabi
 - Supersedes: ADR-0018

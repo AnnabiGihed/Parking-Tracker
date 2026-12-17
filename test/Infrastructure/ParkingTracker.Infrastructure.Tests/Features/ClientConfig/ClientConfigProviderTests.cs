@@ -19,7 +19,7 @@ public sealed class ClientConfigProviderTests
 {
 	#region Constants
 	/// <summary>
-	/// A good answer: the fallback mode, minimum 1.1.0 and a shorter age for the zones.
+	/// A good answer (the removed mode field is still sent for old apps): minimum 1.1.0 and a shorter age for the zones.
 	/// </summary>
 	private const string GoodAnswer = """{"dataSourceMode":"ApiWithUpstreamFallback","minimumAppVersion":"1.1.0","maximumAges":{"Zones":1800}}""";
 	#endregion
@@ -63,7 +63,7 @@ public sealed class ClientConfigProviderTests
 
 	#region Default Tests
 	/// <summary>
-	/// Verifies that before anything is loaded the configuration is the built-in default: Upstream, no minimum, the ages of the policy.
+	/// Verifies that before anything is loaded the configuration is the built-in default: no minimum, the ages of the policy.
 	/// </summary>
 	[Fact]
 	public void Current_BeforeAnythingIsLoaded_ShouldBeTheBuiltInDefault()
@@ -71,7 +71,6 @@ public sealed class ClientConfigProviderTests
 		var rig = new Rig();
 
 		rig.Provider.Current.Should().Be(ClientConfigSnapshot.Default);
-		rig.Provider.Current.Mode.Should().Be(DataSourceMode.Upstream);
 		rig.Provider.Current.MinimumAppVersion.Should().Be(new Version(0, 0, 0));
 		rig.Provider.Current.MaximumAges["Works"].Should().Be(TimeSpan.FromHours(3));
 		rig.Provider.IsUpdateRequired.Should().BeFalse();
@@ -91,7 +90,6 @@ public sealed class ClientConfigProviderTests
 		await rig.Provider.RefreshAsync();
 
 		rig.Provider.Current.Should().Be(ClientConfigSnapshot.Default);
-		rig.Provider.Current.AccountResources.Should().BeFalse();
 	}
 	#endregion
 
@@ -109,7 +107,6 @@ public sealed class ClientConfigProviderTests
 
 		await rig.Provider.RefreshAsync();
 
-		rig.Provider.Current.Mode.Should().Be(DataSourceMode.ApiWithUpstreamFallback);
 		rig.Provider.Current.MinimumAppVersion.Should().Be(new Version(1, 1, 0));
 		rig.Provider.Current.MaximumAges["Zones"].Should().Be(TimeSpan.FromMinutes(30));
 		changes.Should().Be(1);
@@ -148,7 +145,6 @@ public sealed class ClientConfigProviderTests
 	[Theory]
 	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"banana","maximumAges":{}}""")]
 	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"9.0.0","maximumAges":{}}""")]
-	[InlineData("""{"dataSourceMode":"Sideways","minimumAppVersion":"1.0.0","maximumAges":{}}""")]
 	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{"Zones":-5}}""")]
 	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"","maximumAges":{}}""")]
 	public async Task RefreshAsync_WithAnAnswerThatFailsACheck_ShouldNeitherUseNorKeepIt(string answer)
@@ -171,7 +167,6 @@ public sealed class ClientConfigProviderTests
 
 		await rig.Provider.RefreshAsync();
 
-		rig.Provider.Current.Mode.Should().Be(DataSourceMode.Api);
 		rig.Provider.Current.MaximumAges.Should().BeEquivalentTo(ClientConfigSnapshot.Default.MaximumAges);
 	}
 

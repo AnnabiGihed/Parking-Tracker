@@ -4,14 +4,12 @@ using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
-using ParkingTracker.Application.Features.ProfileSync.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
-using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
@@ -35,7 +33,6 @@ using ParkingTracker.ViewModels.Features.FirstRun;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Places;
-using ParkingTracker.ViewModels.Features.ProfileSync;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -97,17 +94,7 @@ internal sealed class UiFixture : IDisposable
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
 		Places = new PlacesViewModel(PlacesStore, Spot, Toast);
 		Vehicle = new VehicleViewModel(VehicleStore, Toast, Clock);
-		Wiper.WipeProfileAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Wiper.WipeAllAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Wiper.WipeProfileIfSavedAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(true));
-		Owner.GetAccountHashAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<string>(DeviceDataErrors.NotStored, ResultExceptionType.NotFound));
-		Owner.BindAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Owner.GetErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(false));
-		Owner.MarkErasePendingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Sync.State.Returns(ProfileSyncState.Synced);
-		Sync.SyncAsync(Arg.Any<CancellationToken>()).Returns(new ProfileSyncResult(true, ProfileSyncState.Synced));
-		LocalProfile.ReadAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(WithAHome));
-		Eraser = new LocalDataEraser(Wiper, ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<LocalDataEraser>.Instance);
+		Reset = new AccountDataReset(ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<AccountDataReset>.Instance);
 	}
 	#endregion
 
@@ -258,73 +245,34 @@ internal sealed class UiFixture : IDisposable
 	public VehicleViewModel Vehicle { get; }
 
 	/// <summary>
-	/// Gets the substitute for the wiper of the account data, which succeeds until a test says otherwise.
-	/// </summary>
-	public IDeviceDataWiper Wiper { get; } = Substitute.For<IDeviceDataWiper>();
-
-	/// <summary>
 	/// Gets the substitute for the store of the session tokens.
 	/// </summary>
 	public ISessionTokenStore Tokens { get; } = Substitute.For<ISessionTokenStore>();
 
 	/// <summary>
-	/// Gets the substitute for the store of the device owner, which holds no owner.
+	/// Gets the notice that tells the stores to forget the account.
 	/// </summary>
-	public IDeviceOwnerStore Owner { get; } = Substitute.For<IDeviceOwnerStore>();
+	public AccountDataResetNotice ResetNotice { get; } = new();
 
 	/// <summary>
-	/// Gets the notice that tells the stores about a wipe.
+	/// Gets the real reset of the account data on the screens, over the view models above.
 	/// </summary>
-	public DeviceDataResetNotice ResetNotice { get; } = new();
-
-	/// <summary>
-	/// Gets the real eraser of the account data, over <see cref="Wiper"/> and the view models above.
-	/// </summary>
-	public LocalDataEraser Eraser { get; }
-
-	/// <summary>
-	/// Gets the real record of whether the data on the phone belongs to the signed-in account.
-	/// </summary>
-	public OwnerVerification Verification { get; } = new();
-
-	/// <summary>
-	/// Gets the substitute for the profile sync, which ends synced until a test says otherwise.
-	/// </summary>
-	public IProfileSync Sync { get; } = Substitute.For<IProfileSync>();
+	public AccountDataReset Reset { get; }
 
 	/// <summary>
 	/// Gets the substitute for the language rule, which settles nothing; a test reads its calls.
 	/// </summary>
 	public ILanguageSync LanguageSync { get; } = Substitute.For<ILanguageSync>();
-
-	/// <summary>
-	/// Gets the substitute for the local profile, which holds a home place until a test says otherwise.
-	/// </summary>
-	public IProfileLocalStore LocalProfile { get; } = Substitute.For<IProfileLocalStore>();
-
-	/// <summary>
-	/// Gets a profile that holds one home place, so that the phone has something worth protecting.
-	/// </summary>
-	public static ProfileSnapshot WithAHome { get; } = new(
-		new ProfileDocument(ProfileDocument.SupportedSchemaVersion, new ProfilePlaceSection("Home", 50.85, 4.35, "Rue", DateTimeOffset.UnixEpoch), null, new ProfileFavouritesSection(DateTimeOffset.UnixEpoch, []), null, null),
-		SyncState.Empty);
-
-	/// <summary>
-	/// Gets a profile that holds nothing.
-	/// </summary>
-	public static ProfileSnapshot Nothing { get; } = new(
-		new ProfileDocument(ProfileDocument.SupportedSchemaVersion, null, null, new ProfileFavouritesSection(DateTimeOffset.UnixEpoch, []), null, null),
-		SyncState.Empty);
 	#endregion
 
 	#region Public Methods
 	/// <summary>
-	/// Builds the account view model over the given client and Google sign-in, with the owner store and the eraser of this fixture.
+	/// Builds the account view model over the given client and Google sign-in, with the reset of this fixture.
 	/// </summary>
 	/// <param name="client">The session client.</param>
 	/// <param name="google">Tells whether this build can sign in with Google.</param>
 	/// <returns>The account view model.</returns>
-	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Owner, Eraser, Verification, Sync, LocalProfile, Clock, Tokens, LanguageSync);
+	public AccountViewModel CreateAccount(ISessionClient client, IGoogleSignIn google) => new(client, google, Toast, Reset, LanguageSync);
 
 	/// <summary>
 	/// Makes every spot check answer with a decision.

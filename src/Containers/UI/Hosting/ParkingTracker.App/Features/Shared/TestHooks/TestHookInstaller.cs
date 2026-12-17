@@ -2,8 +2,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using ParkingTracker.ViewModels.Features.Language;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
 
 namespace ParkingTracker.App.Features.Shared.TestHooks;
@@ -38,25 +36,13 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	public TestHookService Hooks { get; set; } = null!;
 
 	/// <summary>
-	/// Gets or sets the migration of the saved data, whose marker the upgrade test reads.
-	/// </summary>
-	[Inject]
-	public LegacyDataMigration Migration { get; set; } = null!;
-
-	/// <summary>
 	/// Gets or sets the parking detection hooks.
 	/// </summary>
 	[Inject]
 	public ParkingDetectionHooks Parking { get; set; } = null!;
 
 	/// <summary>
-	/// Gets or sets the move of the card, car and timer into the device database, whose marker the test reads.
-	/// </summary>
-	[Inject]
-	public SettingsToDatabaseMigration DatabaseMigration { get; set; } = null!;
-
-	/// <summary>
-	/// Gets or sets the session and data source hooks.
+	/// Gets or sets the session hooks.
 	/// </summary>
 	[Inject]
 	public SessionTestHooks Session { get; set; } = null!;
@@ -93,7 +79,7 @@ public sealed class TestHookInstaller : ComponentBase, IDisposable
 	{
 #pragma warning disable BL0016 // This runs in the local Android WebView. A registration failure must surface in the emulator test. Gihed Annabi, 2026-12-09.
 		await JS.InvokeVoidAsync("eval", TestHookScript.Build(SessionTestHooks.Hooks)).ConfigureAwait(true);
-		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Migration, DatabaseMigration, Parking, Session, Language));
+		bridgeReference = DotNetObjectReference.Create(new TestHookBridge(Hooks, Parking, Session, Language));
 		await JS.InvokeVoidAsync(TestHookScript.InstallFunction, bridgeReference).ConfigureAwait(true);
 #pragma warning restore BL0016
 	}

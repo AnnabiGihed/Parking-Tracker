@@ -3,9 +3,9 @@ namespace ParkingTracker.ViewModels.Features.Shared.Settings;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The smallest view of the storage of the phone that <see cref="SettingsStore"/> needs: text values under a key. The
-///              host implements it twice, over the encrypted storage and over the plain preferences, so that everything that
-///              decides which key goes where, and in which JSON, stays in code that tests can run on any computer.
+/// Purpose     : The smallest view of the preferences of the phone that the stores need: text values under a key (ADR-0043 section 4 lists
+///              what the phone keeps there). The host implements it over the plain preferences, so that everything that decides which key
+///              holds what, and in which text, stays in code that tests can run on any computer.
 /// </summary>
 public interface IKeyValueStorage
 {
@@ -13,7 +13,7 @@ public interface IKeyValueStorage
 	/// <summary>
 	/// Reads a value.
 	/// </summary>
-	/// <param name="key">The key, for example <c>pt.card</c>.</param>
+	/// <param name="key">The key, for example <c>pt.language</c>.</param>
 	/// <returns>The value, or <see langword="null"/> when none is saved or the storage cannot read it.</returns>
 	Task<string?> ReadAsync(string key);
 
