@@ -93,6 +93,21 @@ public abstract class EncryptedAccountResource : LightweightAggregateRoot<UserAc
 		Payload = encrypted.Payload;
 		UpdatedOn = today;
 	}
+
+	/// <summary>
+	/// Initializes a new instance of the <see cref="EncryptedAccountResource"/> class at a revision above the first, for a document that
+	/// replaces another store of the same data (the vehicle copied out of the old profile), so a client's older <c>ETag</c> never matches.
+	/// </summary>
+	/// <param name="accountId">The account the resource belongs to.</param>
+	/// <param name="revision">The first revision of the row.</param>
+	/// <param name="schemaVersion">The schema version of the plain document.</param>
+	/// <param name="encrypted">The encrypted document, encrypted under <paramref name="revision"/>.</param>
+	/// <param name="today">The day of the write.</param>
+	protected EncryptedAccountResource(UserAccountId accountId, long revision, int schemaVersion, EncryptedProfile encrypted, DateOnly today)
+		: this(accountId, schemaVersion, encrypted, today)
+	{
+		Revision = revision;
+	}
 	#endregion
 
 	#region Domain Behaviours

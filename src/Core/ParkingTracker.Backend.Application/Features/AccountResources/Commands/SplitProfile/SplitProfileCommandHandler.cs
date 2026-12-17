@@ -8,7 +8,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="SplitProfileCommand"/> (ADR-0043): splits the profile of the account with <see cref="ProfileSplitter"/>,
+/// Purpose     : Handles <see cref="SplitProfileCommand"/> (ADR-0043): moves the profile of the account with <see cref="ProfileSplitter"/>,
 ///              the same split that the first access to the card or the places runs.
 /// </summary>
 public sealed class SplitProfileCommandHandler : ICommandHandler<SplitProfileCommand, bool>

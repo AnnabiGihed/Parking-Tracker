@@ -7,7 +7,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Queries.L
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="ListProfilesToSplitQuery"/> (ADR-0043): lists the accounts that need a split, from the plain columns of
+/// Purpose     : Handles <see cref="ListProfilesToSplitQuery"/> (ADR-0043): lists the accounts that still need to be moved, from the plain columns of
 ///              the profile rows; it decrypts nothing.
 /// </summary>
 public sealed class ListProfilesToSplitQueryHandler : IQueryHandler<ListProfilesToSplitQuery, IReadOnlyList<Guid>>

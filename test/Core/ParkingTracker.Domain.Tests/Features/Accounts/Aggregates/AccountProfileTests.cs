@@ -184,6 +184,45 @@ public sealed class AccountProfileTests
 	}
 	#endregion
 
+	#region Move Tests
+	/// <summary>
+	/// Verifies that a profile needs to be moved until it is split and its payload is emptied, and that emptying the payload records the day.
+	/// </summary>
+	[Fact]
+	public void ClearPayload_AfterTheSplit_ShouldLeaveNothingToMove()
+	{
+		var profile = AccountProfile.Create(UserAccountId.New(), 1, Encrypted(1), Today).Value;
+		profile.NeedsMove.Should().BeTrue();
+
+		profile.MarkMoved(Today);
+		profile.NeedsSplit.Should().BeFalse();
+		profile.NeedsMove.Should().BeTrue("the payload still holds the vehicle");
+
+		profile.ClearPayload(Today.AddDays(1));
+
+		profile.HasPayload.Should().BeFalse();
+		profile.PayloadReducedOn.Should().Be(Today.AddDays(1));
+		profile.NeedsMove.Should().BeFalse();
+		profile.Revision.Should().Be(AccountProfile.FirstRevision, "the revision belongs to the document and the clear does not write one");
+	}
+
+	/// <summary>
+	/// Verifies that a profile with a higher revision than the one that was split needs the split again, even when its payload is empty.
+	/// </summary>
+	[Fact]
+	public void NeedsMove_HigherRevisionThanTheSplitOne_ShouldBeTrueWithoutPayload()
+	{
+		var profile = AccountProfile.Create(UserAccountId.New(), 1, Encrypted(1), Today).Value;
+		profile.MarkMoved(Today);
+		profile.ClearPayload(Today);
+		_ = profile.Replace(1, Encrypted(2), Today);
+		profile.ClearPayload(Today);
+
+		profile.NeedsSplit.Should().BeTrue();
+		profile.NeedsMove.Should().BeTrue();
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Builds an encrypted profile of one byte.

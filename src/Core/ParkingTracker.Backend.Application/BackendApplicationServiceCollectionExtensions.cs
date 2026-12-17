@@ -35,7 +35,6 @@ public static class BackendApplicationServiceCollectionExtensions
 		_ = services.AddScoped<PublishedDataComposer>();
 		_ = services.AddScoped(typeof(ResourceStore<>));
 		_ = services.AddScoped<ProfileSplitter>();
-		_ = services.AddScoped<VehicleStore>();
 		return services;
 	}
 	#endregion

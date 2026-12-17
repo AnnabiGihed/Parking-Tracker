@@ -15,11 +15,10 @@ namespace ParkingTracker.ApiService.Features.AccountResources;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The vehicle of the signed-in user (ADR-0043), kept in the payload of the profile row: the read, the conditional
-///              write and the conditional delete. The  revision is the strong <c>ETag</c>; a write names what it is based on with
-///              <c>If-Match</c> or <c>If-None-Match: *</c>, a  delete with <c>If-Match</c>. The first access of an account whose
-///              profile was not split yet splits it. The revision is the one of the profile row. Limited per account  under the
-///              <c>profile</c> policy. The account comes from the <c>sub</c> claim.
+/// Purpose     : The vehicle of the signed-in user (ADR-0043), kept in its own row of <c>account_vehicles</c>: the read, the
+///              conditional write and the conditional delete. The revision is the strong <c>ETag</c>; a write names what it is based on
+///              with <c>If-Match</c> or <c>If-None-Match: *</c>, a delete with <c>If-Match</c>. The first access of an account whose
+///              profile still holds a vehicle copies it into the row. Limited per account under the <c>profile</c> policy. The account comes from the <c>sub</c> claim.
 /// </summary>
 [Route("api/v{version:apiVersion}/me/vehicle")]
 [ApiVersion(1.0)]
@@ -48,7 +47,7 @@ public sealed class VehicleController : AccountResourceController
 	[HttpGet]
 	[EndpointName("getVehicle")]
 	[EndpointSummary("Get the own vehicle")]
-	[EndpointDescription("Returns the vehicle of the account, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when the account has no vehicle. A stored profile that cannot be decrypted answers 500 without a cause. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Returns the vehicle of the account, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when the account has no vehicle. A stored vehicle that cannot be decrypted answers 500 without a cause. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<ProfileVehicleSection>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType(StatusCodes.Status304NotModified)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]

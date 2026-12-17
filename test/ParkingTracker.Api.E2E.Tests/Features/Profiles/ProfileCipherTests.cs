@@ -228,6 +228,7 @@ public sealed class ProfileCipherTests
 	[InlineData("card")]
 	[InlineData("places")]
 	[InlineData("parking-session")]
+	[InlineData("vehicle")]
 	public void Decrypt_AfterEncryptUnderAPurpose_ShouldReturnTheDocument(string purpose)
 	{
 		var cipher = Cipher(CurrentKey, null);
@@ -253,6 +254,7 @@ public sealed class ProfileCipherTests
 		cipher.Decrypt(account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
 		((IAccountResourceCipher)cipher).Decrypt("card", UserAccountId.New(), 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
 		((IAccountResourceCipher)cipher).Decrypt("card", account, 2, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
+		((IAccountResourceCipher)cipher).Decrypt("vehicle", account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
 	}
 
 	/// <summary>
@@ -263,7 +265,7 @@ public sealed class ProfileCipherTests
 	{
 		var cipher = Cipher(CurrentKey, null);
 
-		var act = () => cipher.Encrypt("vehicle", UserAccountId.New(), 1, 1, Document);
+		var act = () => cipher.Encrypt("garage", UserAccountId.New(), 1, 1, Document);
 
 		act.Should().Throw<ArgumentException>();
 	}

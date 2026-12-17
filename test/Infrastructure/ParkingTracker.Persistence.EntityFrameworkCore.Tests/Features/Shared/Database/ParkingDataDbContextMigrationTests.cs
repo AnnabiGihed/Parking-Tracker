@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(12);
+		applied.Should().HaveCount(13);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddAccountResources");
+		applied.Last().Should().EndWith("_AddAccountVehicles");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAccountResources");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAccountVehicles");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -263,7 +263,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.ExecuteSqlAsync($"INSERT INTO account_preferences (\"Id\", \"Language\", \"UpdatedOn\") VALUES ({account}, 'nl', '2026-12-11')");
 		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 
-		await migrator.MigrateAsync();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountResources", StringComparison.Ordinal)));
 
 		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("account_cards", "account_places", "account_parking_sessions");
@@ -271,6 +271,34 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.ExecuteSqlAsync($"UPDATE account_preferences SET \"Language\" = NULL");
 		(await context.Database.SqlQueryRaw<string?>("SELECT \"Language\" AS \"Value\" FROM account_preferences").ToListAsync()).Should().Equal((string?)null);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
+	}
+
+	/// <summary>
+	/// Verifies that AddAccountVehicles is additive: it adds only <c>account_vehicles</c>, which cascades with the account, and keeps the
+	/// accounts and the profile rows that hold the vehicle until the copy has run.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddAccountVehicles_FromTheAccountResourcesMigration_ShouldAddOnlyTheVehicleTableAndKeepData()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountResources", StringComparison.Ordinal)));
+		var account = Guid.NewGuid();
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({account}, {new string('a', 64)}, '2026-12-17', '2026-12-17', 1)");
+		await context.Database.ExecuteSqlAsync($"INSERT INTO account_profiles (\"Id\", \"Revision\", \"SchemaVersion\", \"KeyId\", \"Payload\", \"UpdatedOn\") VALUES ({account}, 1, 1, '0a1b2c3d', '\\x010203'::bytea, '2026-12-17')");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountVehicles", StringComparison.Ordinal)));
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("account_vehicles");
+		(await context.Database.SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM account_profiles").ToListAsync()).Should().Equal(1);
+		await context.Database.ExecuteSqlAsync($"INSERT INTO account_vehicles (\"Id\", \"Revision\", \"SchemaVersion\", \"KeyId\", \"Payload\", \"UpdatedOn\") VALUES ({account}, 1, 1, '0a1b2c3d', '\\x010203'::bytea, '2026-12-17')");
+		await context.Database.ExecuteSqlAsync($"DELETE FROM user_accounts WHERE \"Id\" = {account}");
+		(await context.Database.SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM account_vehicles").ToListAsync()).Should().ContainSingle().Which.Should().Be(0, "the vehicle goes with its account");
 	}
 
 	/// <summary>
@@ -297,7 +325,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(12);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(13);
 	}
 
 	/// <summary>
@@ -314,7 +342,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(12L);
+		(await read.ExecuteScalarAsync()).Should().Be(13L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

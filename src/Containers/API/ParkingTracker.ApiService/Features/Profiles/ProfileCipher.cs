@@ -17,7 +17,7 @@ namespace ParkingTracker.ApiService.Features.Profiles;
 /// Purpose     : Encrypts the profile document with AES-256-GCM (ADR-0032). The payload is the 12-byte random nonce, the cipher text
 ///              and the 16-byte tag. The associated data is <c>pt-{purpose}|v1|{account}|{revision}|{schemaVersion}</c>, so a payload cannot be moved to
 ///              another account, another resource or another revision. The purpose is <c>profile</c> for the profile document (ADR-0032) and
-///              <c>card</c>, <c>places</c> or <c>parking-session</c> for the account resources (ADR-0043); one key serves all of them. A key is named by the first 8 hexadecimal characters of its SHA-256;
+///              <c>card</c>, <c>places</c>, <c>vehicle</c> or <c>parking-session</c> for the account resources (ADR-0043); one key serves all of them. A key is named by the first 8 hexadecimal characters of its SHA-256;
 ///              the current key encrypts, and the current or the previous key decrypts, chosen by that name. Without a configured key
 ///              (Development only) it uses a random key for the life of the process; the options validator refuses that anywhere else.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class ProfileCipher : IProfileCipher, IAccountResourceCipher
 	/// <summary>
 	/// The purposes the cipher binds a payload to.
 	/// </summary>
-	private static readonly string[] Purposes = [ProfilePurpose, AccountCard.GetPurpose(), AccountPlaces.GetPurpose(), AccountParkingSession.GetPurpose()];
+	private static readonly string[] Purposes = [ProfilePurpose, AccountCard.GetPurpose(), AccountPlaces.GetPurpose(), AccountParkingSession.GetPurpose(), AccountVehicle.GetPurpose()];
 	#endregion
 
 	#region Fields

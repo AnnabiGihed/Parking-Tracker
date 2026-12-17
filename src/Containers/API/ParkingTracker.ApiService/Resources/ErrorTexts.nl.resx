@@ -52,6 +52,10 @@
     <value>De schemaversie van een profiel is 1 of hoger.</value>
     <comment>The text of the error with the code Account.Profile.SchemaVersionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.Profile.RevisionInvalid" xml:space="preserve">
+    <value>De revisie van een accountbron is 1 of hoger.</value>
+    <comment>The text of the error with the code Account.Profile.RevisionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Account.Language.Unsupported" xml:space="preserve">
     <value>De taal is een van en, fr en nl.</value>
     <comment>The text of the error with the code Account.Language.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
@@ -228,17 +232,9 @@
     <value>De sleutel die het opgeslagen profiel heeft versleuteld, is niet geconfigureerd.</value>
     <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
-  <data name="Profile.NotFound" xml:space="preserve">
-    <value>Het account heeft nog geen profiel.</value>
-    <comment>The text of the error with the code Profile.NotFound, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionFailed" xml:space="preserve">
-    <value>Het opgeslagen profiel is niet het profiel waarop de schrijfactie is gebaseerd.</value>
-    <comment>The text of the error with the code Profile.PreconditionFailed, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.TooLarge" xml:space="preserve">
-    <value>Het profieldocument is te groot.</value>
-    <comment>The text of the error with the code Profile.TooLarge, sent as the detail of a problem answer in the language of the request.</comment>
+  <data name="Profile.DocumentUnsupported" xml:space="preserve">
+    <value>Het opgeslagen profiel is geen document dat deze versie kan lezen.</value>
+    <comment>The text of the error with the code Profile.DocumentUnsupported, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="Session.SignIn.Failed" xml:space="preserve">
     <value>De aanmelding kon niet worden voltooid.</value>
@@ -347,14 +343,6 @@
   <data name="Persistence.Database" xml:space="preserve">
     <value>De database heeft de wijziging geweigerd.</value>
     <comment>The text of the error with the code Persistence.Database, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.Moved" xml:space="preserve">
-    <value>Het profiel is verplaatst naar de kaart en de plaatsen van het account.</value>
-    <comment>The text of the error with the code Profile.Moved, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="profile-moved" xml:space="preserve">
-    <value>Het profiel is verplaatst naar de kaart en de plaatsen van het account. Schrijf ze via hun eigen routes.</value>
-    <comment>The text of the error with the code profile-moved, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="AccountResource.Unreadable" xml:space="preserve">
     <value>De opgeslagen bron kan niet worden gelezen.</value>

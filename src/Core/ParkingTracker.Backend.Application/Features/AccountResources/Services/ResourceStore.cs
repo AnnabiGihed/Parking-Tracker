@@ -188,6 +188,51 @@ public sealed partial class ResourceStore<TResource>
 	}
 
 	/// <summary>
+	/// Stages the first row of an account at a revision the caller names, for a document that replaces another store of the same data.
+	/// </summary>
+	/// <typeparam name="TDocument">The type of the plain document.</typeparam>
+	/// <param name="accountId">The account.</param>
+	/// <param name="revision">The revision of the new row; the document is encrypted under it.</param>
+	/// <param name="schemaVersion">The schema version of the document.</param>
+	/// <param name="document">The plain document.</param>
+	/// <param name="factory">Builds the row at that revision from the encrypted document.</param>
+	/// <param name="cancellationToken">Cancels the write.</param>
+	/// <returns>The revision of the row, <see cref="AccountResourceErrors.TooLarge"/>, or the failure of the factory.</returns>
+	public async Task<Result<long>> StageCreateAtRevisionAsync<TDocument>(UserAccountId accountId, long revision, int schemaVersion, TDocument document, Func<UserAccountId, long, int, EncryptedProfile, DateOnly, Result<TResource>> factory, CancellationToken cancellationToken)
+		where TDocument : class
+	{
+		ArgumentNullException.ThrowIfNull(accountId);
+		ArgumentNullException.ThrowIfNull(factory);
+		var plain = ResourceJson.Serialize(document);
+		if (plain.Length > EncryptedProfile.MaximumPlainBytes)
+		{
+			return Result.Failure<long>(AccountResourceErrors.TooLarge, ResultExceptionType.ValidationError);
+		}
+
+		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+		var encrypted = cipher.Encrypt(TResource.GetPurpose(), accountId, revision, schemaVersion, plain);
+		var created = factory(accountId, revision, schemaVersion, encrypted, today);
+		if (created.IsFailure)
+		{
+			return Result.Failure<long>(created.Error, ResultExceptionType.ValidationError);
+		}
+
+		await rows.AddAsync(created.Value, cancellationToken).ConfigureAwait(false);
+		return revision;
+	}
+
+	/// <summary>
+	/// Finds the raw row of an account, a tombstone included.
+	/// </summary>
+	/// <param name="accountId">The account.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The row, or <see langword="null"/> when the account has none.</returns>
+	public Task<TResource?> FindRowAsync(UserAccountId accountId, CancellationToken cancellationToken)
+	{
+		return rows.FindByIdAsync(accountId, cancellationToken);
+	}
+
+	/// <summary>
 	/// Stages the deletion of a row, if it is at the revision the caller names; the row becomes a tombstone.
 	/// </summary>
 	/// <param name="existing">The row that is stored, or <see langword="null"/> for none.</param>

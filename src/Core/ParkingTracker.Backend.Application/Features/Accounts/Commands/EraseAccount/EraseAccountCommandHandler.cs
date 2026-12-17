@@ -11,7 +11,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.EraseAcc
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="EraseAccountCommand"/> (ADR-0015, architecture 6.1): deletes the account with its sessions, its encrypted profile and its preferences
-///              (and its card, places and parking session; the foreign key would cascade, but the deletion is staged explicitly so the intent does not hide in the schema) and
+///              (and its card, places, vehicle and parking session; the foreign key would cascade, but the deletion is staged explicitly so the intent does not hide in the schema) and
 ///              records its subject hash in the erasure log, staged together and saved by one unit of work, so either both happen or
 ///              neither does. It is idempotent: an account that is gone is a success, also when a second request erased it first. The erasure log is not a ban; the same Google
 ///              account can sign in again and gets a new account.
@@ -45,6 +45,11 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	private readonly IAccountResourceRepository<AccountPlaces> places;
 
 	/// <summary>
+	/// The encrypted vehicle.
+	/// </summary>
+	private readonly IAccountResourceRepository<AccountVehicle> vehicles;
+
+	/// <summary>
 	/// The encrypted parking session.
 	/// </summary>
 	private readonly IAccountResourceRepository<AccountParkingSession> parkingSessions;
@@ -74,18 +79,20 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	/// <param name="preferences">The preferences.</param>
 	/// <param name="cards">The encrypted card.</param>
 	/// <param name="places">The encrypted places.</param>
+	/// <param name="vehicles">The encrypted vehicle.</param>
 	/// <param name="parkingSessions">The encrypted parking session.</param>
 	/// <param name="erasureLog">The erasure log.</param>
 	/// <param name="unitOfWork">Saves the deletion and the record in one transaction.</param>
 	/// <param name="clock">The clock.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public EraseAccountCommandHandler(IUserAccountRepository accounts, IAccountProfileRepository profiles, IAccountPreferencesRepository preferences, IAccountResourceRepository<AccountCard> cards, IAccountResourceRepository<AccountPlaces> places, IAccountResourceRepository<AccountParkingSession> parkingSessions, IErasureLog erasureLog, IUnitOfWork unitOfWork, TimeProvider clock)
+	public EraseAccountCommandHandler(IUserAccountRepository accounts, IAccountProfileRepository profiles, IAccountPreferencesRepository preferences, IAccountResourceRepository<AccountCard> cards, IAccountResourceRepository<AccountPlaces> places, IAccountResourceRepository<AccountVehicle> vehicles, IAccountResourceRepository<AccountParkingSession> parkingSessions, IErasureLog erasureLog, IUnitOfWork unitOfWork, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(accounts);
 		ArgumentNullException.ThrowIfNull(profiles);
 		ArgumentNullException.ThrowIfNull(preferences);
 		ArgumentNullException.ThrowIfNull(cards);
 		ArgumentNullException.ThrowIfNull(places);
+		ArgumentNullException.ThrowIfNull(vehicles);
 		ArgumentNullException.ThrowIfNull(parkingSessions);
 		ArgumentNullException.ThrowIfNull(erasureLog);
 		ArgumentNullException.ThrowIfNull(unitOfWork);
@@ -95,6 +102,7 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 		this.preferences = preferences;
 		this.cards = cards;
 		this.places = places;
+		this.vehicles = vehicles;
 		this.parkingSessions = parkingSessions;
 		this.erasureLog = erasureLog;
 		this.unitOfWork = unitOfWork;
@@ -128,6 +136,7 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 
 		await DeleteRowAsync(cards, account.Id, cancellationToken).ConfigureAwait(false);
 		await DeleteRowAsync(places, account.Id, cancellationToken).ConfigureAwait(false);
+		await DeleteRowAsync(vehicles, account.Id, cancellationToken).ConfigureAwait(false);
 		await DeleteRowAsync(parkingSessions, account.Id, cancellationToken).ConfigureAwait(false);
 		await accounts.DeleteAsync(account, cancellationToken).ConfigureAwait(false);
 		var save = await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

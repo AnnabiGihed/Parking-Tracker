@@ -45,9 +45,9 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		["400"] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["IdToken"] = new JsonArray("The IdToken field is required.") } }, // not-user-text: example of the OpenAPI document, English by design
 		["401"] = new JsonObject { ["title"] = "Unauthorized", ["status"] = 401 },
 		["403"] = new JsonObject { ["title"] = "Forbidden", ["status"] = 403 },
-		["404"] = new JsonObject { ["type"] = "Profile.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The account has no profile yet." }, // not-user-text: example of the OpenAPI document, English by design
+		["404"] = new JsonObject { ["type"] = "AccountResource.NotFound", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The account has no such resource yet." }, // not-user-text: example of the OpenAPI document, English by design
 		["409"] = new JsonObject { ["type"] = "Persistence.Concurrency", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The data changed while it was being saved." }, // not-user-text: example of the OpenAPI document, English by design
-		["412"] = new JsonObject { ["type"] = "Profile.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "Read the profile again before writing." }, // not-user-text: example of the OpenAPI document, English by design
+		["412"] = new JsonObject { ["type"] = "AccountResource.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "The stored resource is not the one the write is based on." }, // not-user-text: example of the OpenAPI document, English by design
 		["413"] = new JsonObject { ["title"] = "Request body too large", ["status"] = 413 }, // not-user-text: example of the OpenAPI document, English by design
 		["428"] = new JsonObject { ["type"] = "Profile.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." }, // not-user-text: example of the OpenAPI document, English by design
 		["429"] = new JsonObject { ["title"] = "Too many requests", ["status"] = 429 }, // not-user-text: example of the OpenAPI document, English by design

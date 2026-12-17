@@ -13,7 +13,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Accounts
 /// Date        : 11-2026
 /// Purpose     : Tests for <c>account_profiles</c> and <see cref="AccountProfileRepository"/> on a real PostGIS server (ADR-0025,
 ///              ADR-0032): the round trip of a profile with its binary payload, the replacement that raises the revision, a stale
-///              revision refused by the concurrency token, the foreign key that refuses a profile without an account, the cascade of
+///              revision refused by the concurrency token, the discard of the pending changes, the foreign key that refuses a profile without an account, the cascade of
 ///              an account delete, the explicit delete, and the rights of the API role.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
@@ -29,6 +29,11 @@ public sealed class AccountProfileRepositoryTests
 	/// The day of the first write in the tests.
 	/// </summary>
 	private static readonly DateOnly Today = new(2026, 11, 26);
+
+	/// <summary>
+	/// The payload of the profile in the discard test.
+	/// </summary>
+	private static readonly byte[] StoredBytes = [1, 2, 3];
 	#endregion
 
 	#region Fields
@@ -126,6 +131,38 @@ public sealed class AccountProfileRepositoryTests
 		await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
 		await using var read = CreateContext(database.OwnerConnectionString);
 		(await new AccountProfileRepository(read).FindByIdAsync(accountId))!.Payload.Should().Equal(2);
+	}
+	#endregion
+
+	#region Discard Tests
+	/// <summary>
+	/// Verifies that discarding the pending changes forgets a staged change and every tracked entity, so the stored row is read again
+	/// as it is in the database and the discarded change is never saved.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task DiscardPendingChanges_AfterAStagedChange_ShouldEmptyTheTrackerAndReloadTheStoredRow()
+	{
+		var database = await CreateMigratedDatabaseAsync();
+		var accountId = await SaveAccountAsync(database, 'a');
+		await SaveProfileAsync(database, accountId, StoredBytes);
+		await using var context = CreateContext(database.OwnerConnectionString);
+		var repository = new AccountProfileRepository(context);
+		var profile = (await repository.FindByIdAsync(accountId))!;
+		profile.ClearPayload(Today);
+		await repository.UpdateAsync(profile);
+		context.ChangeTracker.Entries().Should().NotBeEmpty();
+
+		repository.DiscardPendingChanges();
+
+		context.ChangeTracker.Entries().Should().BeEmpty();
+		var reloaded = await repository.FindByIdAsync(accountId);
+		reloaded.Should().NotBeNull();
+		reloaded.Should().NotBeSameAs(profile);
+		reloaded.Payload.Should().Equal(StoredBytes);
+		_ = await context.SaveChangesAsync();
+		await using var check = CreateContext(database.OwnerConnectionString);
+		(await new AccountProfileRepository(check).FindByIdAsync(accountId))!.Payload.Should().Equal(StoredBytes);
 	}
 	#endregion
 

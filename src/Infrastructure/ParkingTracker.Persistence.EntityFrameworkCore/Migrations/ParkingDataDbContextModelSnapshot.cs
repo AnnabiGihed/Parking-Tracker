@@ -18,7 +18,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211134040_AddAccountResources";
+    public override string LastMigrationId => "20261217074955_AddAccountVehicles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -204,6 +204,35 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("account_profiles");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Domain.Features.Accounts.Aggregates.AccountVehicle", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("KeyId")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("text");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<long>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
+
+                b.Property<int>("SchemaVersion")
+                    .HasColumnType("integer");
+
+                b.Property<DateOnly>("UpdatedOn")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.ToTable("account_vehicles");
             });
 
         modelBuilder.Entity("ParkingTracker.Domain.Features.Accounts.Aggregates.DeviceSession", b =>
@@ -1221,6 +1250,15 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("ParkingTracker.Domain.Features.Accounts.Aggregates.UserAccount", null)
                     .WithOne()
                     .HasForeignKey("ParkingTracker.Domain.Features.Accounts.Aggregates.AccountProfile", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ParkingTracker.Domain.Features.Accounts.Aggregates.AccountVehicle", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.Accounts.Aggregates.UserAccount", null)
+                    .WithOne()
+                    .HasForeignKey("ParkingTracker.Domain.Features.Accounts.Aggregates.AccountVehicle", "Id")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

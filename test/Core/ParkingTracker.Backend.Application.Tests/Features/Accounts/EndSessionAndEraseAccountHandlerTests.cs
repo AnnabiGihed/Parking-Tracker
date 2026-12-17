@@ -47,6 +47,11 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	private readonly IAccountResourceRepository<AccountPlaces> places = Substitute.For<IAccountResourceRepository<AccountPlaces>>();
 
 	/// <summary>
+	/// The encrypted vehicles.
+	/// </summary>
+	private readonly IAccountResourceRepository<AccountVehicle> vehicles = Substitute.For<IAccountResourceRepository<AccountVehicle>>();
+
+	/// <summary>
 	/// The encrypted parking sessions.
 	/// </summary>
 	private readonly IAccountResourceRepository<AccountParkingSession> sessions = Substitute.For<IAccountResourceRepository<AccountParkingSession>>();
@@ -201,6 +206,29 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	}
 
 	/// <summary>
+	/// Verifies that the vehicle of the account is deleted in the same save as the account, a tombstone included, and that an account
+	/// without a vehicle row deletes none.
+	/// </summary>
+	/// <param name="hasVehicle">Whether the account has a vehicle row.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task Erase_AccountWithOrWithoutVehicle_ShouldDeleteTheVehicleInTheSameSave(bool hasVehicle)
+	{
+		var account = NewAccount();
+		var stored = AccountVehicle.Create(account.Id, EncryptedAccountResource.DocumentSchemaVersion, EncryptedProfile.Create("0a1b2c3d", new byte[40]).Value, new DateOnly(2026, 11, 20)).Value;
+		stored.Tombstone(new DateOnly(2026, 11, 21));
+		_ = vehicles.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(hasVehicle ? stored : null);
+
+		var result = await Handler().Handle(new EraseAccountCommand(account.Id.Value), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		await vehicles.Received(hasVehicle ? 1 : 0).DeleteAsync(stored, Arg.Any<CancellationToken>());
+		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
 	/// Verifies that erasing an account that is gone succeeds and records and deletes nothing.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -254,7 +282,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	/// Creates the erase handler on the replaced ports.
 	/// </summary>
 	/// <returns>The handler.</returns>
-	private EraseAccountCommandHandler Handler() => new(accounts, profiles, preferences, cards, places, sessions, erasureLog, unitOfWork, clock);
+	private EraseAccountCommandHandler Handler() => new(accounts, profiles, preferences, cards, places, vehicles, sessions, erasureLog, unitOfWork, clock);
 
 	/// <summary>
 	/// Makes an account and lets the repository find it by identifier.

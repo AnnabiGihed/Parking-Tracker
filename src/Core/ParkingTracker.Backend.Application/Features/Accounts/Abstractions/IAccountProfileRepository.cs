@@ -13,4 +13,10 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 /// </summary>
 public interface IAccountProfileRepository : IAsyncCommandRepository<AccountProfile, UserAccountId>
 {
+	#region Methods
+	/// <summary>
+	/// Forgets every change that is staged and every entity that was read, so the same work can start again after a save that lost a race.
+	/// </summary>
+	void DiscardPendingChanges();
+	#endregion
 }
