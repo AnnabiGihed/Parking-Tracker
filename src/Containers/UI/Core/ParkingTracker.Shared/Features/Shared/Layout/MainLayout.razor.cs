@@ -7,8 +7,6 @@ using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.FirstRun;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.Navigation;
-using ParkingTracker.ViewModels.Features.Shared.Settings;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using ParkingTracker.ViewModels.Features.Shell;
 
 namespace ParkingTracker.Shared.Features.Shared.Layout;
@@ -16,11 +14,8 @@ namespace ParkingTracker.Shared.Features.Shared.Layout;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The shell of the app: the page, which fills the screen, and the toast that every feature can use. Nothing is shown
-///              until the start-up gate finished (ADR-0008, ADR-0026): the copy of the saved data of the previous version, the
-///              schema of the device database and the move of the card, car and timer into it, so that no screen reads the card
-///              or the car before they were copied. The wait is bounded: every step ends, successfully or not, within its own time
-///              limit (<see cref="LegacyDataMigration.RunTimeout"/>) and the gate never throws, so the shell always opens.
+/// Purpose     : The shell of the app: the page, which fills the screen, and the toast that every feature can use. The phone keeps no saved data
+///              to prepare (ADR-0043), so nothing waits at start-up and the shell opens at once.
 ///              Then (stage S9) it decides what to show: the update screen when this app is older than the minimum version of the
 ///              server (also for the minimum kept from the last answer, so that an offline start is blocked too), the page while the
 ///              phone holds a session, and the sign-in screen otherwise (mandatory sign-in, ADR-0015). The session is read from the
@@ -36,12 +31,6 @@ namespace ParkingTracker.Shared.Features.Shared.Layout;
 public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 {
 	#region Injected Services
-	/// <summary>
-	/// Gets or sets the start-up gate: the migration of the saved data of the previous version and the device database.
-	/// </summary>
-	[Inject]
-	public StartupGate Gate { get; set; } = null!;
-
 	/// <summary>
 	/// Gets or sets the account on the API, which says whether the phone holds a session.
 	/// </summary>
@@ -150,7 +139,6 @@ public sealed partial class MainLayout : LayoutComponentBase, IDisposable
 	/// <inheritdoc />
 	protected override async Task OnInitializedAsync()
 	{
-		await Gate.RunOnceAsync();
 		await Config.InitializeAsync(lifetime.Token);
 		Tokens.SessionChanged += OnSessionChanged;
 		Config.Changed += OnConfigChanged;

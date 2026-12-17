@@ -24,21 +24,20 @@ namespace ParkingTracker.ViewModels.Features.AccountResources;
 /// Date        : 12-2026
 /// Purpose     : The <see cref="ISettingsStore"/> of the phone once the server holds the account resources (ADR-0043): the card, the parked car
 ///              with its timer, the map layers, the appearance and the navigation app come from the API and are held in memory for the life of
-///              the process; nothing is written to disk. It works only while <c>accountResources</c> is true in the client configuration; without
-///              it (a rollback to the previous API) every call goes to the device store, so the phone behaves as the release before. The alerts
-///              switch, the welcome mark and the permission snooze are device state and always stay in the preferences through the device store.
+///              the process; nothing of them is written to disk. The alerts
+///              switch, the welcome mark and the permission snooze are device state and stay in the preferences of the phone.
 ///              A card, layer, appearance or navigation edit without a network is refused (<c>Account.Offline.NotSaved</c>), never queued; the
 ///              parked car and the timer are the one exception (the single pending write of <see cref="SessionResource"/>). A value that was never
 ///              loaded while offline is a temporary <see cref="SavedDataUnreadableException"/>, never "nothing saved". The card is checked against its
-///              municipality before it is sent, as the device store did.
+///              municipality before it is sent.
 /// </summary>
 internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, IDisposable
 {
 	#region Fields
 	/// <summary>
-	/// The store of the previous release: the device state, and everything while the flag is off.
+	/// The preferences of the phone, which hold the device state.
 	/// </summary>
-	private readonly ISettingsStore legacy;
+	private readonly IKeyValueStorage devicePreferences;
 
 	/// <summary>
 	/// The port of the card.
@@ -61,19 +60,14 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	private readonly IReferenceData referenceData;
 
 	/// <summary>
-	/// The client configuration, which carries the flag.
-	/// </summary>
-	private readonly AccountResourcesSwitch configuration;
-
-	/// <summary>
 	/// The clock.
 	/// </summary>
 	private readonly TimeProvider clock;
 
 	/// <summary>
-	/// Tells this store that the data of the account was wiped or replaced.
+	/// Tells this store that the data of the account was reset (sign-out or deletion).
 	/// </summary>
-	private readonly DeviceDataResetNotice resetNotice;
+	private readonly AccountDataResetNotice resetNotice;
 
 	/// <summary>
 	/// The copy of the card.
@@ -95,42 +89,38 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ApiSettingsStore"/> class.
 	/// </summary>
-	/// <param name="legacy">The store of the previous release.</param>
+	/// <param name="devicePreferences">The preferences of the phone, which hold the device state.</param>
 	/// <param name="cards">The port of the card.</param>
 	/// <param name="preferences">The port of the preferences.</param>
 	/// <param name="session">The parked car and its timer.</param>
 	/// <param name="referenceData">The municipalities that a card is checked against.</param>
-	/// <param name="configuration">The client configuration, which carries the flag.</param>
 	/// <param name="clock">The clock.</param>
-	/// <param name="resetNotice">Tells this store that the data of the account was wiped; the store listens until it is disposed.</param>
+	/// <param name="resetNotice">Tells this store that the data of the account was reset; the store listens until it is disposed.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
 	public ApiSettingsStore(
-		ISettingsStore legacy,
+		IKeyValueStorage devicePreferences,
 		ICardClient cards,
 		IPreferencesClient preferences,
 		SessionResource session,
 		IReferenceData referenceData,
-		AccountResourcesSwitch configuration,
 		TimeProvider clock,
-		DeviceDataResetNotice resetNotice)
+		AccountDataResetNotice resetNotice)
 	{
-		ArgumentNullException.ThrowIfNull(legacy);
+		ArgumentNullException.ThrowIfNull(devicePreferences);
 		ArgumentNullException.ThrowIfNull(cards);
 		ArgumentNullException.ThrowIfNull(preferences);
 		ArgumentNullException.ThrowIfNull(session);
 		ArgumentNullException.ThrowIfNull(referenceData);
-		ArgumentNullException.ThrowIfNull(configuration);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(resetNotice);
-		this.legacy = legacy;
+		this.devicePreferences = devicePreferences;
 		this.cards = cards;
 		this.preferences = preferences;
 		this.session = session;
 		this.referenceData = referenceData;
-		this.configuration = configuration;
 		this.clock = clock;
 		this.resetNotice = resetNotice;
-		resetNotice.StaleRowsRemoved += OnReset;
+		resetNotice.DataReset += OnReset;
 	}
 	#endregion
 
@@ -138,11 +128,6 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task<ParkingCard?> GetCardAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetCardAsync().ConfigureAwait(false);
-		}
-
 		var loaded = await cardSlot.LoadAsync(revision => cards.GetAsync(revision), ToCard, clock.GetUtcNow()).ConfigureAwait(false);
 		return loaded.IsFailure ? throw Unreadable(loaded.Error, SavedDataUnreadableException.CardMessage) : cardSlot.Value;
 	}
@@ -151,12 +136,6 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	public async Task SaveCardAsync(ParkingCard card)
 	{
 		ArgumentNullException.ThrowIfNull(card);
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.SaveCardAsync(card).ConfigureAwait(false);
-			return;
-		}
-
 		var checkedCard = (await CreateCardAsync(card).ConfigureAwait(false)).ToParkingCard();
 		await WriteCardAsync(checkedCard).ConfigureAwait(false);
 	}
@@ -164,23 +143,12 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task ClearCardAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.ClearCardAsync().ConfigureAwait(false);
-			return;
-		}
-
 		await WriteCardAsync(null).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
 	public async Task<ParkedCar?> GetCarAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetCarAsync().ConfigureAwait(false);
-		}
-
 		var state = await session.GetAsync().ConfigureAwait(false);
 		return state.IsFailure ? throw Unreadable(state.Error, SavedDataUnreadableException.CarMessage) : state.Value.Car;
 	}
@@ -189,35 +157,18 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	public async Task SaveCarAsync(ParkedCar car)
 	{
 		ArgumentNullException.ThrowIfNull(car);
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.SaveCarAsync(car).ConfigureAwait(false);
-			return;
-		}
-
 		await session.ChangeAsync(car).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
 	public async Task ClearCarAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.ClearCarAsync().ConfigureAwait(false);
-			return;
-		}
-
 		await session.ClearCarAsync().ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
 	public async Task<ParkingTimer?> GetTimerAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetTimerAsync().ConfigureAwait(false);
-		}
-
 		var state = await session.GetAsync().ConfigureAwait(false);
 		return state.IsFailure ? throw Unreadable(state.Error, SavedDataUnreadableException.CarMessage) : state.Value.Timer;
 	}
@@ -226,41 +177,24 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	public async Task SaveTimerAsync(ParkingTimer timer)
 	{
 		ArgumentNullException.ThrowIfNull(timer);
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.SaveTimerAsync(timer).ConfigureAwait(false);
-			return;
-		}
-
 		await session.ChangeAsync(timer).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
 	public async Task ClearTimerAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.ClearTimerAsync().ConfigureAwait(false);
-			return;
-		}
-
 		await session.ChangeAsync((ParkingTimer?)null).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
-	public Task<bool> GetAlertsEnabledAsync() => legacy.GetAlertsEnabledAsync();
+	public async Task<bool> GetAlertsEnabledAsync() => SettingsJson.ParseAlertsEnabled(await devicePreferences.ReadAsync(SettingsJson.AlertsKey).ConfigureAwait(false));
 
 	/// <inheritdoc />
-	public Task SaveAlertsEnabledAsync(bool enabled) => legacy.SaveAlertsEnabledAsync(enabled);
+	public Task SaveAlertsEnabledAsync(bool enabled) => devicePreferences.WriteAsync(SettingsJson.AlertsKey, SettingsJson.SerializeAlertsEnabled(enabled));
 
 	/// <inheritdoc />
 	public async Task<LayerSettings> GetLayersAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetLayersAsync().ConfigureAwait(false);
-		}
-
 		var layers = (await ReadPreferencesAsync().ConfigureAwait(false))?.MapLayers;
 		return layers is null ? new LayerSettings() : new LayerSettings(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers);
 	}
@@ -269,35 +203,24 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	public async Task SaveLayersAsync(LayerSettings layers)
 	{
 		ArgumentNullException.ThrowIfNull(layers);
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.SaveLayersAsync(layers).ConfigureAwait(false);
-			return;
-		}
-
 		await WritePreferencesAsync(new PreferencesDocument(null, MapLayers: new MapLayersDocument(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers))).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
-	public Task<bool> GetWelcomeSeenAsync() => legacy.GetWelcomeSeenAsync();
+	public async Task<bool> GetWelcomeSeenAsync() => string.Equals(await devicePreferences.ReadAsync(SettingsJson.WelcomeSeenKey).ConfigureAwait(false), "true", StringComparison.Ordinal);
 
 	/// <inheritdoc />
-	public Task SaveWelcomeSeenAsync() => legacy.SaveWelcomeSeenAsync();
+	public Task SaveWelcomeSeenAsync() => devicePreferences.WriteAsync(SettingsJson.WelcomeSeenKey, "true");
 
 	/// <inheritdoc />
-	public Task<DateTimeOffset?> GetPermissionSnoozeUntilAsync() => legacy.GetPermissionSnoozeUntilAsync();
+	public async Task<DateTimeOffset?> GetPermissionSnoozeUntilAsync() => SettingsJson.ParsePermissionSnooze(await devicePreferences.ReadAsync(SettingsJson.PermissionSnoozeKey).ConfigureAwait(false));
 
 	/// <inheritdoc />
-	public Task SavePermissionSnoozeUntilAsync(DateTimeOffset until) => legacy.SavePermissionSnoozeUntilAsync(until);
+	public Task SavePermissionSnoozeUntilAsync(DateTimeOffset until) => devicePreferences.WriteAsync(SettingsJson.PermissionSnoozeKey, SettingsJson.SerializePermissionSnooze(until));
 
 	/// <inheritdoc />
 	public async Task<AppearanceMode> GetAppearanceAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetAppearanceAsync().ConfigureAwait(false);
-		}
-
 		var stored = (await ReadPreferencesAsync().ConfigureAwait(false))?.Appearance;
 		return stored is not null && Enum.TryParse<AppearanceMode>(stored, ignoreCase: false, out var mode) && Enum.IsDefined(mode)
 			? mode
@@ -307,23 +230,12 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task SaveAppearanceAsync(AppearanceMode mode)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.SaveAppearanceAsync(mode).ConfigureAwait(false);
-			return;
-		}
-
 		await WritePreferencesAsync(new PreferencesDocument(null, Appearance: mode.ToString())).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
 	public async Task<NavigationApp> GetNavigationAppAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return await legacy.GetNavigationAppAsync().ConfigureAwait(false);
-		}
-
 		var stored = (await ReadPreferencesAsync().ConfigureAwait(false))?.NavigationApp;
 		return stored is not null && Enum.TryParse<NavigationApp>(stored, ignoreCase: false, out var app) && Enum.IsDefined(app)
 			? app
@@ -333,12 +245,6 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task SaveNavigationAppAsync(NavigationApp app)
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			await legacy.SaveNavigationAppAsync(app).ConfigureAwait(false);
-			return;
-		}
-
 		await WritePreferencesAsync(new PreferencesDocument(null, NavigationApp: app.ToString())).ConfigureAwait(false);
 	}
 	#endregion
@@ -347,7 +253,7 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public async Task<bool> FlushAsync(CancellationToken cancellationToken = default)
 	{
-		return !await configuration.IsOnAsync().ConfigureAwait(false) || await session.FlushAsync(cancellationToken).ConfigureAwait(false);
+		return await session.FlushAsync(cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 
@@ -355,14 +261,14 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <inheritdoc />
 	public void Dispose()
 	{
-		resetNotice.StaleRowsRemoved -= OnReset;
+		resetNotice.DataReset -= OnReset;
 		writeGate.Dispose();
 	}
 	#endregion
 
 	#region Private Helpers
 	/// <summary>
-	/// Forgets every copy in memory, after the data of the account was wiped or another account signed in.
+	/// Forgets every copy in memory, after the account signed out or was deleted.
 	/// </summary>
 	/// <param name="sender">The notice.</param>
 	/// <param name="e">Not used.</param>
@@ -380,11 +286,6 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	/// <returns>A task with the preferences, or <see langword="null"/>.</returns>
 	private async Task<PreferencesDocument?> ReadPreferencesAsync()
 	{
-		if (!await configuration.IsOnAsync().ConfigureAwait(false))
-		{
-			return null;
-		}
-
 		var loaded = await preferencesSlot.LoadAsync(
 			async _ =>
 			{

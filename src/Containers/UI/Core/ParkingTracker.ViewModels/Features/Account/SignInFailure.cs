@@ -41,9 +41,4 @@ public enum SignInFailure
 	/// Any other failure, including one of the secure storage of the phone.
 	/// </summary>
 	Failed = 6,
-
-	/// <summary>
-	/// The sign-in worked, but the phone could not check which account its saved data belongs to, so it was undone.
-	/// </summary>
-	OwnerUnknown = 7,
 }

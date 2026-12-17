@@ -6,8 +6,8 @@ namespace ParkingTracker.Api.E2E.Tests.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Tests the client settings that ship in <c>appsettings.Production.json</c> for the release of ADR-0043: the data source mode
-///              is <c>Api</c> for every account, and the minimum app version is the next one, dated and valid, with the minimum answered
+/// Purpose     : Tests the client settings that ship in <c>appsettings.Production.json</c> for the release of ADR-0043: the file sets
+///              no data source mode (the server answers <c>Api</c> for every account), and the minimum app version is the next one, dated and valid, with the minimum answered
 ///              until then. The file is read from the repository, so a wrong edit fails here and not at the start of the server.
 /// </summary>
 public sealed class ClientConfigProductionSettingsTests
@@ -21,15 +21,15 @@ public sealed class ClientConfigProductionSettingsTests
 
 	#region Tests
 	/// <summary>
-	/// Verifies that every account reads the API, with no upstream fallback.
+	/// Verifies that the file holds no data source mode, so no removed mode ships.
 	/// </summary>
 	[Fact]
-	public void ProductionSettings_ShouldServeTheApiToEveryAccount()
+	public void ProductionSettings_ShouldSetNoDataSourceMode()
 	{
 		var options = Read();
 
-		options.DataSourceMode.Should().Be(ClientConfigOptions.Api);
-		options.OwnerDataSourceMode.Should().Be(ClientConfigOptions.Api);
+		options.DataSourceMode.Should().BeNull();
+		options.OwnerDataSourceMode.Should().BeNull();
 	}
 
 	/// <summary>

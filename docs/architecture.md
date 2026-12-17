@@ -615,47 +615,22 @@ already, checks the place.
 
 ### 5.5 Persisted data
 
-Only the six settings keys of ADR-0004, plus `pt.welcomeSeen` (new), `pt.migration` and `pt.migrationAttempts`. Their
-JSON is a contract with existing installs: changing a shape later needs a versioned reader. The card is kept in
-`SecureStorage`, everything else in `Preferences` (file `parkingtracker`).
+Since ADR-0043 (follow-up A) the phone persists no driver data. The card, places, parking session, preferences and
+vehicle live on the server ([architecture-v2.md](architecture-v2.md) 5.11) and the phone holds them in memory only. What
+stays on the phone:
 
-Migration of the Capacitor data (stage 6c,
-[ADR-0008](adr/0008-read-capacitor-data-from-leveldb-with-a-web-view-fallback.md), which supersedes the reading part of
-ADR-0004):
+- the session tokens, in the Android keystore (`SecureStorage`);
+- the alarms the phone scheduled (`AlarmManager`);
+- the device preferences in `Preferences` (file `parkingtracker`): the alerts switch (`pt.bgAlerts`), the permission
+  snooze (`pt.permSnooze`), the welcome mark (`pt.welcomeSeen`) and the language (`pt.language`), plus the marker
+  `pt.leftoverRemoved` of the deletion below.
 
-- `LegacyDataMigration` (`Features/Shared/Settings/Legacy` in `ParkingTracker.ViewModels`, next to the settings store)
-  runs once per process (`RunOnceAsync`, on a pool thread, started by `HostApplication` before the web view exists).
-  `MainLayout` renders the page and `PlatformRelay` starts the alerts only after it finished, so no screen reads the
-  card first. While `pt.migration` is absent it reads the old values through the port `ILegacyStorageReader`, validates
-  each with `SettingsJson` (a bad value is logged and skipped), saves the card with `ISettingsStore.SaveCardAsync` and
-  the other values unchanged to the preferences, never replaces a value that is already set, and writes the marker
-  `pt.migration` = `{ "version": 1, "outcome": "migrated" | "nothing" | "gaveUp", "reader": "leveldb" | "webview" |
-  "none", "found": [...], "at": ms }`.
-- The whole run is limited to 15 seconds (`LegacyDataMigration.RunTimeout`), so the start-up gate always opens. Every
-  failed attempt (a failed read, a value that cannot be saved, an unexpected exception, a time-out) writes no marker and
-  adds one to `pt.migrationAttempts`; the third one writes the marker with `gaveUp`, and the user enters the card again
-  through the welcome dialog (no card, dialog not seen).
-- "Nothing found" is final: no LevelDB directory, or no `pt.*` key after both readers. It gives the outcome `nothing`.
-  "Files present but unreadable" (both readers failed) is a failed attempt.
-- The port `ILegacyStorageReader` and its answer `LegacyStorageReading` are in `ParkingTracker.Application`
-  (`Features/Shared/Abstractions`). `CompositeLegacyStorageReader` asks the primary reader first and the fallback only
-  when the primary one fails; both are wired in `AppServiceInstaller`.
-- Primary reader, `LegacyLocalStorageReader` (`ParkingTracker.Infrastructure`, `Features/Shared/Legacy`): no web view.
-  Android keeps `app_webview/Default/Local Storage/leveldb` across an update of the same package, and
-  `ChromiumLocalStorageParser` reads its files (`LevelDb/`): the write-ahead `*.log` (32 KB blocks, write batches) and
-  the tables `*.ldb` (footer, index block, prefix-compressed blocks, Snappy, at most 4 MB per block). A key is
-  `_https://localhost` + `0x00` + a format byte + the name, a value a format byte (`1` Latin-1, `0` UTF-16LE) + the
-  text; the highest sequence number wins across all files and a deletion removes the key. A block with another
-  compression (Chromium may use Zstandard) makes the read fail instead of giving partial data, and so do database files
-  without any `pt.*` key. A log that ends at a cut or unknown record keeps the earlier writes and logs a warning.
-- Fallback reader, `WebViewLegacyStorageReader` (host, Android): a hidden `Android.Webkit.WebView`, created on the main
-  thread and not attached to a window, with JavaScript on. `EmptyPageClient.ShouldInterceptRequest` answers
-  `https://localhost/` with an empty page, and `EvaluateJavascript` returns `JSON.stringify` of the `pt.*` keys of
-  `localStorage` (`ResultCallback`). It is given 10 seconds, destroyed afterwards, and changes nothing in storage. It
-  cannot run in unit tests; the composite is tested in the .NET solution, and the fallback is proven on a device.
-- The host supplies the directory and wires the readers (`AppServiceInstaller`). The .NET solution tests the log and
-  table byte layouts. The upgrade test covers Chromium files (section 6.3).
-  The old data is never changed or deleted.
+**Leftover data of earlier releases.** The migration of the Capacitor data (ADR-0004, ADR-0008) and the device database
+(ADR-0026) are removed with their code. `LeftoverDataCleanup` runs once at the first start of this release, in the
+background (`HostApplication`), and deletes the device database and its journal files, `pt.dbKey`, the old keys of the
+card, car, timer, appearance, navigation app, layers and client configuration, the markers of the old migrations and of
+the move, and the web storage of the first version. It never touches the four device preferences above. The details are
+in [architecture-v2.md](architecture-v2.md) 5.8.
 
 ## 6. Cross-cutting concerns
 
@@ -679,7 +654,7 @@ UI count as test failures. Resilience is honesty, not retries: any failed source
 | Integration | Clients against recorded responses through a stub `HttpMessageHandler`: URLs, parsing, filters, timeouts, error mapping; reference data loading | `test/Infrastructure/ParkingTracker.Infrastructure.Tests` | locally and CI |
 | Live smoke | Clients against the real services, trait `Live` | Infrastructure tests | on demand, not a gate |
 | Device | Emulator test: Release APK with test hooks | `test/ParkingTracker.E2E.Tests/emulator-test.mjs` on a developer PC (ADR-0027) | before merging a change the app can show |
-| Upgrade | Capacitor build (tag `v1.0.11`), then MAUI build over it | `test/ParkingTracker.E2E.Tests/upgrade-test.mjs` on a developer PC (ADR-0027) | before merging a change to stored data or its migration |
+| Upgrade | Capacitor build (tag `v1.0.11`), then MAUI build over it | `test/ParkingTracker.E2E.Tests/upgrade-test.mjs` on a developer PC (ADR-0027) | before merging a change to what the app deletes or keeps on the phone |
 
 Stack: xUnit, FluentAssertions, NSubstitute (owner's choice; FluentAssertions 8 has a commercial licence for commercial
 use), `Microsoft.Extensions.TimeProvider.Testing` for the clock. Test names `Method_Scenario_ShouldExpectation`.
@@ -748,9 +723,10 @@ ADR-0027; both tests now run on a developer PC):
   after a delay), force-stops, starts the old app once more and waits 15 seconds (so that LevelDB recovery or compaction
   writes `.ldb` table files, as for a real user), force-stops again and records the files of `Local Storage/leveldb`
   (`run-as ... ls -la`). Then it installs the MAUI APK with `adb install -r`, launches it and checks through
-  `ptTest.getCard()`, `ptTest.getCar()` and `ptTest.migration()` that the card and the car came over, that the marker
-  says `migrated`, names the reader that was used (`leveldb` or `webview`) and lists the keys, and that `#welcomeDialog`
-  is not shown. Report (with the file list and the reader) and logcat go to the artifact `upgrade-report`.
+  `ptTest.getCard()` and `ptTest.getCar()` that the old card and car are not kept (ADR-0043: the phone keeps no driver
+  data, so the saved values are no longer read or moved), that the sign-in screen is shown and that `#firstRunScreen` is
+  not. Report and logcat go to the artifact `upgrade-report`. The script was adapted for follow-up A and has not been
+  run since; run it on the developer PC before the change is merged.
 
 ## 7. Infrastructure footprint and platform dependencies
 
@@ -837,7 +813,8 @@ separate pull requests into `chore/maui-migration` (or separate reviewed commits
    (card photo scan; done, the parser proven by CI): `ICardTextReader`, `CardTextParser`, `MlKitCardTextReader` and
    the scan button of the card dialog. Stage 6c (migration of saved data; done, proven by the upgrade job and the
    owner's phone): `LegacyDataMigration`, the LevelDB parser and the hidden web view
-   fallback (ADR-0008), the start-up gate and the upgrade job and script of section 6.3. Done when the emulator test's
+   fallback (ADR-0008), the start-up gate and the upgrade job and script of section 6.3. Removed by ADR-0043 follow-up A
+   (see 5.5). Done when the emulator test's
    background parking alert and timer checks pass and the upgrade test shows the card kept.
 7. **CI and cut-over** (done: the branch run is green, and on 2026-11-17 the owner installed the APK over v1.0.11
    on the phone with the card kept). Final `android.yml` (version and

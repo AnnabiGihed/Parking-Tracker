@@ -2,8 +2,6 @@
 using Microsoft.JSInterop;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using ParkingTracker.ViewModels.Features.Language;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Database;
-using ParkingTracker.ViewModels.Features.Shared.Settings.Legacy;
 using ParkingTracker.ViewModels.Features.Shared.TestHooks;
 
 namespace ParkingTracker.App.Features.Shared.TestHooks;
@@ -22,16 +20,6 @@ public sealed class TestHookBridge
 	/// The service that does the work.
 	/// </summary>
 	private readonly TestHookService hooks;
-
-	/// <summary>
-	/// The migration of the saved data of the previous version.
-	/// </summary>
-	private readonly LegacyDataMigration migration;
-
-	/// <summary>
-	/// The move of the card, car and timer into the device database.
-	/// </summary>
-	private readonly SettingsToDatabaseMigration databaseMigration;
 
 	/// <summary>
 	/// The parking detection hooks: inject an activity transition and read the detector state.
@@ -54,13 +42,11 @@ public sealed class TestHookBridge
 	/// Initializes a new instance of the <see cref="TestHookBridge"/> class.
 	/// </summary>
 	/// <param name="hooks">The service that does the work.</param>
-	/// <param name="migration">The migration of the saved data of the previous version.</param>
-	/// <param name="databaseMigration">The move of the card, car and timer into the device database.</param>
 	/// <param name="parking">The parking detection hooks.</param>
 	/// <param name="session">The session and data source hooks.</param>
 	/// <param name="language">The language of the app.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public TestHookBridge(TestHookService hooks, LegacyDataMigration migration, SettingsToDatabaseMigration databaseMigration, ParkingDetectionHooks parking, SessionTestHooks session, LanguageViewModel language)
+	public TestHookBridge(TestHookService hooks, ParkingDetectionHooks parking, SessionTestHooks session, LanguageViewModel language)
 	{
 		ArgumentNullException.ThrowIfNull(language);
 		this.language = language;
@@ -69,11 +55,7 @@ public sealed class TestHookBridge
 		this.parking = parking;
 		this.session = session;
 		ArgumentNullException.ThrowIfNull(hooks);
-		ArgumentNullException.ThrowIfNull(migration);
-		ArgumentNullException.ThrowIfNull(databaseMigration);
 		this.hooks = hooks;
-		this.migration = migration;
-		this.databaseMigration = databaseMigration;
 	}
 	#endregion
 
@@ -158,20 +140,6 @@ public sealed class TestHookBridge
 	public Task<string?> GetCar() => hooks.GetCarAsync();
 
 	/// <summary>
-	/// Reads the marker <c>pt.migration</c> that records the outcome of the migration of the previous version's data.
-	/// </summary>
-	/// <returns>A task with the JSON of the marker, or <see langword="null"/> when none is saved.</returns>
-	[JSInvokable("Migration")]
-	public Task<string?> Migration() => migration.ReadMarkerAsync();
-
-	/// <summary>
-	/// Reads the marker <c>pt.dbMigration</c> that records the outcome of the move of the card, car and timer into the device database.
-	/// </summary>
-	/// <returns>A task with the JSON of the marker, or <see langword="null"/> while the move has not finished.</returns>
-	[JSInvokable("DbMigration")]
-	public Task<string?> DbMigration() => databaseMigration.ReadMarkerAsync();
-
-	/// <summary>
 	/// Hands an activity transition that happened now to the parking detection.
 	/// </summary>
 	/// <param name="activity">The activity: InVehicle, OnBicycle, Walking, Running or Still.</param>
@@ -209,14 +177,14 @@ public sealed class TestHookBridge
 	public Task ClearSession() => session.ClearSessionAsync();
 
 	/// <summary>
-	/// Pins the data source mode and the minimum version.
+	/// Pins the minimum version.
 	/// </summary>
-	/// <param name="config">The mode and the minimum version.</param>
+	/// <param name="config">The minimum version.</param>
 	[JSInvokable("SetClientConfig")]
 	public void SetClientConfig(ClientConfigPin config)
 	{
 		ArgumentNullException.ThrowIfNull(config);
-		session.SetClientConfig(config.Mode, config.MinimumAppVersion);
+		session.SetClientConfig(config.MinimumAppVersion);
 	}
 
 	/// <summary>
@@ -231,13 +199,6 @@ public sealed class TestHookBridge
 		var parsed = AppLanguage.Parse(code);
 		return parsed.IsFailure ? throw new ArgumentException("The code is not an offered language.", nameof(code)) : language.ApplyLocallyAsync(parsed.Value);
 	}
-
-	/// <summary>
-	/// Reads which path answered the latest decisions.
-	/// </summary>
-	/// <returns>The entries, oldest first.</returns>
-	[JSInvokable("DataSourceLog")]
-	public IReadOnlyList<string> DataSourceLog() => session.DataSourceLog();
 	#endregion
 }
 #endif

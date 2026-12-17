@@ -106,33 +106,4 @@ public sealed class NavigationAppViewModelTests
 		NavigationAppViewModel.Choices.Select(NavigationAppViewModel.TextOf).Should().Equal("Waze", "Google Maps");
 	}
 	#endregion
-
-	#region Saved Form Tests
-	/// <summary>
-	/// Verifies the text kept for each application and that an unknown or missing text is Waze.
-	/// </summary>
-	/// <param name="text">The saved text.</param>
-	/// <param name="app">The choice expected.</param>
-	[Theory]
-	[InlineData("gmaps", NavigationApp.GoogleMaps)]
-	[InlineData("waze", NavigationApp.Waze)]
-	[InlineData("apple", NavigationApp.Waze)]
-	[InlineData(null, NavigationApp.Waze)]
-	public void ParseNavigationApp_Text_ShouldGiveTheChoice(string? text, NavigationApp app)
-	{
-		SettingsJson.ParseNavigationApp(text).Should().Be(app);
-	}
-
-	/// <summary>
-	/// Verifies that every application survives being written and read.
-	/// </summary>
-	/// <param name="app">The choice to write.</param>
-	[Theory]
-	[InlineData(NavigationApp.Waze)]
-	[InlineData(NavigationApp.GoogleMaps)]
-	public void SerializeNavigationApp_ThenParse_ShouldRoundTrip(NavigationApp app)
-	{
-		SettingsJson.ParseNavigationApp(SettingsJson.SerializeNavigationApp(app)).Should().Be(app);
-	}
-	#endregion
 }

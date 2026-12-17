@@ -5,7 +5,7 @@ namespace ParkingTracker.Api.E2E.Tests.Features.ClientConfig;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Tests that the API refuses to start with client settings the phone could not use: an unknown data source mode, an
+/// Purpose     : Tests that the API refuses to start with client settings the phone could not use: an
 ///              unparseable version and a minimum version above the latest one. The messages name the configuration key. The tests
 ///              need no database.
 /// </summary>
@@ -19,21 +19,6 @@ public sealed class ClientConfigStartupTests
 	#endregion
 
 	#region Tests
-	/// <summary>
-	/// Verifies that Production refuses a mode the server does not know.
-	/// </summary>
-	/// <param name="key">The setting that holds the bad mode.</param>
-	[Theory]
-	[InlineData("ClientConfig:DataSourceMode")]
-	[InlineData("ClientConfig:OwnerDataSourceMode")]
-	public void Start_ProductionWithAnUnknownMode_ShouldFailNamingTheKey(string key)
-	{
-		var settings = new Dictionary<string, string?>(StringComparer.Ordinal) { [key] = "Sometimes" };
-		var act = () => FailedStart.Start(() => new ApiFactory("Production", UnreachableConnection, settings: settings));
-
-		act.Should().Throw<OptionsValidationException>().WithMessage($"*{key}*");
-	}
-
 	/// <summary>
 	/// Verifies that Production refuses a minimum version above the latest one.
 	/// </summary>

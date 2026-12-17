@@ -418,47 +418,31 @@ new sign-in no longer gets the admin role. Confirm with `docker compose logs api
 `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` that it is ready. Keep the
 file mode 0400 and owner 1654.
 
-### Switch the data source mode
+### Client configuration: removed data source mode settings
 
-`GET /api/v1/client-config` gives each phone its data source mode (`Upstream`, `ApiWithUpstreamFallback` or `Api`). The
-accounts on the admin allow-list (see above) get `ClientConfig:OwnerDataSourceMode`, every other account gets
-`ClientConfig:DataSourceMode`; both are `Upstream` in the code and `Api` in `appsettings.Production.json` since the
-release
-of ADR-0043 (step 10), so every account reads the API and the upstream fallback is dormant. Merge that release only
-after
-the shadow comparison of 2026-12-18 passes. Either way, `api` must restart; the phones read the new value the next time
-they refresh
-their configuration.
+Since ADR-0043 (follow-up A) there is one data source: every phone reads the API. `GET /api/v1/client-config` always
+answers `dataSourceMode: "Api"` (old apps still read the field), and the phone ignores it. The upstream fallback and its
+kill switch are gone from the app, so there is nothing to switch.
 
-1. Edit `ClientConfig` in `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, open a pull
-   request
-   and merge it; the deployment restarts `api`. Or, for a switch without a merge, add the override under `environment:`
-   of the `api` service in `deploy/compose.yaml` on the server, for example
-   `ClientConfig__OwnerDataSourceMode: ApiWithUpstreamFallback`, and run `docker compose up -d api`.
-2. Confirm that `api` started: `docker compose logs api` shows no options validation error, and
-   `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready` answers `200`.
-   A value that is not one of the three modes, a version that is not `major.minor.build` or a minimum above the latest
-   version stops the start.
-3. To go back, set the value to `ApiWithUpstreamFallback` (the API first, upstream when the API fails) or `Upstream`
-   the same
-   way. That is the kill switch when the VPS is down for long: with `Api` every phone answers CAN'T VERIFY while it is.
-   No release is needed.
+The server still reads `ClientConfig:DataSourceMode` and `ClientConfig:OwnerDataSourceMode` on purpose, so that a
+deployment that still sets an old value starts. Any value other than `Api` (`Upstream`, `ApiWithUpstreamFallback`, a
+typo) is ignored: the API starts, answers `Api` and logs a warning such as
+`ClientConfig:OwnerDataSourceMode is ApiWithUpstreamFallback, a data source mode that was removed`.
 
-`ClientConfig:MinimumAppVersion` locks every older phone out of the app. Raise it only after the release it names is
-published (the GitHub release exists and the APK can be installed), and raise `LatestAppVersion` to that release first
-or
-in the same change, because the API refuses a minimum above the latest version.
+The scheduled task of 2026-12-18 sets `ClientConfig__OwnerDataSourceMode` to `ApiWithUpstreamFallback` on the
+production server for the owner's account. That value is still there when the release of follow-up A deploys, and it
+does no harm. After that deploy:
 
-A minimum can be dated, so a phone has time to update (ADR-0043 step 7). Set `ClientConfig:MinimumAppVersion` to the new
-version, `ClientConfig:PreviousMinimumAppVersion` to the minimum in force today and
-`ClientConfig:MinimumAppVersionEffectiveOn`
-to the first UTC day (`yyyy-mm-dd`) on which the new minimum applies. Until that day `GET /client-config` answers the
-previous minimum; from its first moment, the new one. The API refuses to start with a date and no minimum above the
-previous one, or with a previous minimum above the minimum. The release of ADR-0043 ships `1.0.203` from `2026-12-25`
-(previous `1.0.0`): if the merge is later than 2026-12-18, move the date to the merge day plus 7 days in the same pull
-request, and check before the date that release `1.0.203` exists on the GitHub Releases page; otherwise phones are
-locked out
-of an app they cannot download. Remove the date and the previous minimum from the file once the date has passed.
+1. Run `docker compose logs api | grep "data source mode that was removed"` on the server. A line for
+   `OwnerDataSourceMode` confirms the value is read and ignored.
+2. Remove the override: delete `ClientConfig__OwnerDataSourceMode` (and `ClientConfig__DataSourceMode`, if present)
+   under `environment:` of the `api` service in `deploy/compose.yaml` on the server, then run `docker compose up -d api`.
+3. Confirm that `api` started: `docker compose logs api` shows no options validation error and no warning about a
+   removed mode, and `curl -s -o /dev/null -w '%{http_code}' https://api.parking.pivotsoftwares.com/health/ready`
+   answers `200`.
+
+A version that is not `major.minor.build` or a minimum above the latest version still stops the start. When the VPS is
+down for long, every phone answers CAN'T VERIFY; the app has no other source to fall back to.
 
 ### Change a schedule
 
@@ -756,20 +740,19 @@ drivers sign in again; the owner re-enters the admin allow-list, and the run his
 
 The emulator test seeds a dummy session, because an emulator cannot do a Google sign-in
 ([test/ParkingTracker.E2E.Tests](../../test/ParkingTracker.E2E.Tests/README.md)). Before the owner's phone moves to
-another data source mode, and after each release that changes the sign-in, check these by hand with the APK of the
+the data or the sign-in, and after each release that changes the sign-in, check these by hand with the APK of the
 release (Google Play services and a Google account needed):
 
 1. On the emulator with Google APIs and on a real phone, install the APK over a clean install and open it: the sign-in
    screen is the only screen. Tap "Sign in with Google", choose the account and see the main screen.
-2. Install the release over a phone that has the previous version with data: the app opens on the sign-in screen, and
-   after signing in the places, vehicle and card are still there (local data is kept; the account's profile is merged).
+2. Install the release over a phone that has the previous version: the app opens on the sign-in screen, the leftover
+   data is deleted in the background, and after signing in the places, vehicle and card are those of the account on the
+   server.
 3. Open the Account tab and tap "Sign out". The app returns to the sign-in screen, and signing in again works.
 4. Switch the phone to airplane mode while signed in and restart the app: it opens on the main screen, with no
    sign-in screen.
-5. With the release of ADR-0043 the mode is `Api` for every account (see "Switch the data source mode"): reopen the
-   app on
-   the owner's phone and ask for a spot: the answer is the same as before. To rehearse the kill switch, set
-   `ClientConfig:OwnerDataSourceMode` to `ApiWithUpstreamFallback`, restart `api` and ask again.
+5. Reopen the app on the owner's phone and ask for a spot: the answer comes from the API. Stopping `api` for a minute
+   gives CAN'T VERIFY with "Server unavailable"; there is no fallback to rehearse.
 
 ## Admin web app
 

@@ -133,35 +133,4 @@ public sealed class AppearanceViewModelTests
 		viewModel.ModeText.Should().Be("Light");
 	}
 	#endregion
-
-	#region Saved Form Tests
-	/// <summary>
-	/// Verifies the text kept for each choice and that an unknown or missing text follows the phone.
-	/// </summary>
-	/// <param name="text">The saved text.</param>
-	/// <param name="mode">The choice expected.</param>
-	[Theory]
-	[InlineData("light", AppearanceMode.Light)]
-	[InlineData("dark", AppearanceMode.Dark)]
-	[InlineData("auto", AppearanceMode.FollowPhone)]
-	[InlineData("purple", AppearanceMode.FollowPhone)]
-	[InlineData(null, AppearanceMode.FollowPhone)]
-	public void ParseAppearance_Text_ShouldGiveTheChoice(string? text, AppearanceMode mode)
-	{
-		SettingsJson.ParseAppearance(text).Should().Be(mode);
-	}
-
-	/// <summary>
-	/// Verifies that every choice survives being written and read.
-	/// </summary>
-	/// <param name="mode">The choice to write.</param>
-	[Theory]
-	[InlineData(AppearanceMode.FollowPhone)]
-	[InlineData(AppearanceMode.Light)]
-	[InlineData(AppearanceMode.Dark)]
-	public void SerializeAppearance_ThenParse_ShouldRoundTrip(AppearanceMode mode)
-	{
-		SettingsJson.ParseAppearance(SettingsJson.SerializeAppearance(mode)).Should().Be(mode);
-	}
-	#endregion
 }

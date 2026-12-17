@@ -33,8 +33,6 @@ public static class TestHookScript
 		("parseCardText", "ParseCardText"),
 		("seedReferenceData", "SeedReferenceData"),
 		("getCar", "GetCar"),
-		("migration", "Migration"),
-		("dbMigration", "DbMigration"),
 		("injectTransition", "InjectTransition"),
 		("parkingState", "ParkingState"),
 	];

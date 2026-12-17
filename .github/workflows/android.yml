@@ -140,6 +140,11 @@ jobs:
       - name: Guard the Release APK (no session test hooks)
         run: bash tools/ci/test-hooks-guard.sh "$(dirname "$APP_PROJECT")/obj/Release"
 
+      # ADR-0043: the phone keeps no database, so the Release APK must carry no sqlite-net, SQLitePCLRaw or native SQLite library.
+      # The step also prints the APK size, which the budget check compares between two builds.
+      - name: Guard the Release APK (no SQLite stack) and print its size
+        run: bash tools/ci/apk-sqlite-guard.sh "$RUNNER_TEMP/apk/ParkingTracker.apk" "$(dirname "$APP_PROJECT")/obj/Release"
+
       # The test-hooks build changes a compile constant, so start from clean intermediate output of the host. It gets no
       # release key: it is only installed on emulators. Like pull request builds it takes the development Web client, because
       # the debug key's Android client is in the development project (the sign-in itself is not driven on the emulator).

@@ -2,13 +2,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
-using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
-using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
-using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.ViewModels.Features.Shared.Settings;
@@ -16,39 +12,20 @@ namespace ParkingTracker.ViewModels.Features.Shared.Settings;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Reads and writes the saved values as the first version of the app (<c>app.js</c>) wrote them to <c>localStorage</c>, so
-///              that a value copied from the old storage (ADR-0004) is read unchanged and a value written here can still be read by
-///              the old code. The readers forgive what <c>JSON.parse</c> plus the old defaults forgave: unreadable text and a missing
-///              field give "nothing saved" or the default, never an exception; a card without a municipality is a City of Brussels
-///              card. Property names, their order and the date format (<c>yyyy-MM-dd</c>) are the contract; do not change them.
+/// Purpose     : The keys and the text formats of the few values the phone keeps in its preferences (ADR-0043 section 4): the parking
+///              alerts switch, the postponed location banner, the welcome mark and the language. It also reads and writes a card and a
+///              parked car as the JSON of the first version of the app (<c>app.js</c>), which the emulator test hooks use to seed and read
+///              them. The readers forgive what <c>JSON.parse</c> plus the old defaults forgave: unreadable text and a missing field give
+///              "nothing saved" or the default, never an exception; a card without a municipality is a City of Brussels card. Property
+///              names, their order and the date format (<c>yyyy-MM-dd</c>) are the contract; do not change them.
 /// </summary>
 public static class SettingsJson
 {
 	#region Constants
 	/// <summary>
-	/// The key of the residents' card (encrypted storage).
-	/// </summary>
-	public const string CardKey = "pt.card";
-
-	/// <summary>
-	/// The key of the parked car.
-	/// </summary>
-	public const string CarKey = "pt.car";
-
-	/// <summary>
-	/// The key of the parking timer.
-	/// </summary>
-	public const string TimerKey = "pt.timer";
-
-	/// <summary>
 	/// The key of the parking alerts switch.
 	/// </summary>
 	public const string AlertsKey = "pt.bgAlerts";
-
-	/// <summary>
-	/// The key of the map layer switches.
-	/// </summary>
-	public const string LayersKey = "pt.layers";
 
 	/// <summary>
 	/// The key of the moment until which the location banner is postponed.
@@ -59,16 +36,6 @@ public static class SettingsJson
 	/// The key of the flag that the welcome dialog was seen; new in the .NET version, so the old storage has no such value.
 	/// </summary>
 	public const string WelcomeSeenKey = "pt.welcomeSeen";
-
-	/// <summary>
-	/// The key of the colour scheme choice; new in the .NET version, so the old storage has no such value.
-	/// </summary>
-	public const string AppearanceKey = "pt.appearance";
-
-	/// <summary>
-	/// The key of the navigation application choice; new in the .NET version, so the old storage has no such value.
-	/// </summary>
-	public const string NavigationAppKey = "pt.navigationApp";
 
 	/// <summary>
 	/// The key of the language of the app, a two-letter code (ADR-0044). It is a copy of the language of the account, kept so that a start
@@ -178,8 +145,8 @@ public static class SettingsJson
 		return new ParkedCar(
 			new GeoPoint(latitude, longitude),
 			FromUnixMilliseconds(ReadNumber(root, "t") ?? 0),
-			LegacyHtmlText.ToPlainText(ReadString(root, "status")),
-			LegacyHtmlText.ToPlainText(ReadString(root, "where")));
+			ReadString(root, "status") ?? string.Empty,
+			ReadString(root, "where") ?? string.Empty);
 	}
 
 	/// <summary>
@@ -204,42 +171,6 @@ public static class SettingsJson
 	}
 	#endregion
 
-	#region Timer
-	/// <summary>
-	/// Reads the <c>pt.timer</c> value: <c>end</c> (milliseconds since 1970) and <c>minutes</c>.
-	/// </summary>
-	/// <param name="json">The saved text, or <see langword="null"/> when nothing is saved.</param>
-	/// <returns>The timer, or <see langword="null"/> when the text is missing or has no end.</returns>
-	public static ParkingTimer? ParseTimer(string? json)
-	{
-		using var document = ParseObject(json);
-		if (document is null || ReadNumber(document.RootElement, "end") is not { } end)
-		{
-			return null;
-		}
-
-		return new ParkingTimer(FromUnixMilliseconds(end), (int)Math.Clamp(ReadNumber(document.RootElement, "minutes") ?? 0, 0, int.MaxValue));
-	}
-
-	/// <summary>
-	/// Writes a timer as the <c>pt.timer</c> value.
-	/// </summary>
-	/// <param name="timer">The timer to write.</param>
-	/// <returns>The JSON text.</returns>
-	/// <exception cref="ArgumentNullException">Thrown when <paramref name="timer"/> is <see langword="null"/>.</exception>
-	public static string SerializeTimer(ParkingTimer timer)
-	{
-		ArgumentNullException.ThrowIfNull(timer);
-		return Write(writer =>
-		{
-			writer.WriteStartObject();
-			writer.WriteNumber("end", timer.End.ToUnixTimeMilliseconds());
-			writer.WriteNumber("minutes", timer.Minutes);
-			writer.WriteEndObject();
-		});
-	}
-	#endregion
-
 	#region Alerts
 	/// <summary>
 	/// Reads the <c>pt.bgAlerts</c> value: a JSON boolean. The alerts are on unless the value is <c>false</c>, as <c>app.js</c> read it.
@@ -254,52 +185,6 @@ public static class SettingsJson
 	/// <param name="enabled">Whether the alerts are on.</param>
 	/// <returns><c>true</c> or <c>false</c> as text.</returns>
 	public static string SerializeAlertsEnabled(bool enabled) => enabled ? "true" : "false";
-	#endregion
-
-	#region Layers
-	/// <summary>
-	/// Reads the <c>pt.layers</c> value: <c>streets</c>, <c>spaces</c>, <c>works</c>, <c>carparks</c> and <c>chargers</c> as booleans.
-	/// </summary>
-	/// <param name="json">The saved text, or <see langword="null"/> when nothing is saved.</param>
-	/// <returns>The switches; a switch that is missing or not a boolean keeps its default.</returns>
-	public static LayerSettings ParseLayers(string? json)
-	{
-		var defaults = new LayerSettings();
-		using var document = ParseObject(json);
-		if (document is null)
-		{
-			return defaults;
-		}
-
-		var root = document.RootElement;
-		return new LayerSettings(
-			ReadBoolean(root, "streets") ?? defaults.Streets,
-			ReadBoolean(root, "spaces") ?? defaults.Spaces,
-			ReadBoolean(root, "works") ?? defaults.Works,
-			ReadBoolean(root, "carparks") ?? defaults.CarParks,
-			ReadBoolean(root, "chargers") ?? defaults.Chargers);
-	}
-
-	/// <summary>
-	/// Writes the switches as the <c>pt.layers</c> value.
-	/// </summary>
-	/// <param name="layers">The switches to write.</param>
-	/// <returns>The JSON text.</returns>
-	/// <exception cref="ArgumentNullException">Thrown when <paramref name="layers"/> is <see langword="null"/>.</exception>
-	public static string SerializeLayers(LayerSettings layers)
-	{
-		ArgumentNullException.ThrowIfNull(layers);
-		return Write(writer =>
-		{
-			writer.WriteStartObject();
-			writer.WriteBoolean("streets", layers.Streets);
-			writer.WriteBoolean("spaces", layers.Spaces);
-			writer.WriteBoolean("works", layers.Works);
-			writer.WriteBoolean("carparks", layers.CarParks);
-			writer.WriteBoolean("chargers", layers.Chargers);
-			writer.WriteEndObject();
-		});
-	}
 	#endregion
 
 	#region Permission Snooze
@@ -338,56 +223,6 @@ public static class SettingsJson
 	{
 		return until.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
 	}
-	#endregion
-
-	#region Appearance
-	/// <summary>
-	/// Reads the <c>pt.appearance</c> value: the text <c>light</c> or <c>dark</c>. Anything else, or nothing, follows the phone.
-	/// </summary>
-	/// <param name="text">The saved text, or <see langword="null"/> when nothing is saved.</param>
-	/// <returns>The saved choice.</returns>
-	public static AppearanceMode ParseAppearance(string? text) => text?.Trim() switch
-	{
-		"light" => AppearanceMode.Light,
-		"dark" => AppearanceMode.Dark,
-		_ => AppearanceMode.FollowPhone,
-	};
-
-	/// <summary>
-	/// Writes the colour scheme choice as the <c>pt.appearance</c> value.
-	/// </summary>
-	/// <param name="mode">The choice to keep.</param>
-	/// <returns><c>light</c>, <c>dark</c> or <c>auto</c> as text.</returns>
-	public static string SerializeAppearance(AppearanceMode mode) => mode switch
-	{
-		AppearanceMode.Light => "light",
-		AppearanceMode.Dark => "dark",
-		_ => "auto",
-	};
-	#endregion
-
-	#region Navigation App
-	/// <summary>
-	/// Reads the <c>pt.navigationApp</c> value: the text <c>gmaps</c> for Google Maps. Anything else, or nothing, is Waze.
-	/// </summary>
-	/// <param name="text">The saved text, or <see langword="null"/> when nothing is saved.</param>
-	/// <returns>The saved choice.</returns>
-	public static NavigationApp ParseNavigationApp(string? text) => text?.Trim() switch
-	{
-		"gmaps" => NavigationApp.GoogleMaps,
-		_ => NavigationApp.Waze,
-	};
-
-	/// <summary>
-	/// Writes the navigation application choice as the <c>pt.navigationApp</c> value.
-	/// </summary>
-	/// <param name="app">The choice to keep.</param>
-	/// <returns><c>gmaps</c> or <c>waze</c> as text.</returns>
-	public static string SerializeNavigationApp(NavigationApp app) => app switch
-	{
-		NavigationApp.GoogleMaps => "gmaps",
-		_ => "waze",
-	};
 	#endregion
 
 	#region Private Helpers
@@ -444,27 +279,6 @@ public static class SettingsJson
 		return element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)
 			? number
 			: null;
-	}
-
-	/// <summary>
-	/// Reads a boolean property.
-	/// </summary>
-	/// <param name="element">The object.</param>
-	/// <param name="name">The property name.</param>
-	/// <returns>The flag, or <see langword="null"/> when the property is missing or not a boolean.</returns>
-	private static bool? ReadBoolean(JsonElement element, string name)
-	{
-		if (!element.TryGetProperty(name, out var value))
-		{
-			return null;
-		}
-
-		return value.ValueKind switch
-		{
-			JsonValueKind.True => true,
-			JsonValueKind.False => false,
-			_ => null,
-		};
 	}
 
 	/// <summary>

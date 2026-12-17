@@ -8,8 +8,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.Shared.Settings;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Characterisation tests of the bridges between the aggregates and the saved values: a <c>pt.card</c>, <c>pt.car</c> or
-///              <c>pt.timer</c> value read through <see cref="SettingsJson"/> into <see cref="ResidentCard"/> or
+/// Purpose     : Characterisation tests of the bridges between the aggregates and the saved values: a <c>pt.card</c> or <c>pt.car</c> value read through <see cref="SettingsJson"/> into <see cref="ResidentCard"/> or
 ///              <see cref="ParkingSession"/> and back is written as the same text, so the storage does not change.
 /// </summary>
 public sealed class SettingsJsonBridgeTests
@@ -58,24 +57,21 @@ public sealed class SettingsJsonBridgeTests
 	}
 	#endregion
 
-	#region Car And Timer Tests
+	#region Car Tests
 	/// <summary>
-	/// Verifies that a saved car and timer go through the session and are written as the same texts.
+	/// Verifies that a saved car goes through the session and is written as the same text.
 	/// </summary>
 	[Fact]
-	public void Session_SavedCarAndTimer_ShouldBeWrittenAsTheSameTexts()
+	public void Session_SavedCar_ShouldBeWrittenAsTheSameText()
 	{
 		const string savedCar = """{"lat":50.8503,"lon":4.3517,"t":1794992400000,"status":"Paid parking","where":""}""";
-		const string savedTimer = """{"end":1794996000000,"minutes":60}""";
 		var car = SettingsJson.ParseCar(savedCar)!;
-		var timer = SettingsJson.ParseTimer(savedTimer)!;
 
-		var session = ParkingSession.FromParkedCar(car, timer).Value;
+		var session = ParkingSession.FromParkedCar(car, null).Value;
 
 		SettingsJson.SerializeCar(session.ToParkedCar()).Should().Be(SettingsJson.SerializeCar(car));
-		SettingsJson.SerializeTimer(session.Timer!).Should().Be(SettingsJson.SerializeTimer(timer));
 		session.ToParkedCar().Should().Be(car);
-		session.Timer.Should().Be(timer);
+		session.Timer.Should().BeNull();
 	}
 	#endregion
 }
