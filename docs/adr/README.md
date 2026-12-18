@@ -32,19 +32,19 @@
 | 28 | [Host on the shared OVH server, behind its Caddy, with OVH backups only](0028-host-on-the-shared-ovh-server-with-ovh-backups-only.md) | Accepted |
 | 29 | [Trust forwarded headers only with a proxy key from the shared Caddy](0029-trust-forwarded-headers-only-with-a-proxy-key-from-the-shared-caddy.md) | Accepted |
 | 30 | [Keep one map page with a side menu, map-mode pickers and dialogs through DialogService](0030-keep-one-map-page-with-a-side-menu-and-dialogs-through-dialogservice.md) | Accepted |
-| 31 | [Keep one vehicle profile on the phone](0031-keep-one-vehicle-profile-on-the-phone.md) | Proposed |
-| 32 | [Keep the driver's profile with the account, encrypted on the server](0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) | Accepted |
+| 31 | [Keep one vehicle profile on the phone](0031-keep-one-vehicle-profile-on-the-phone.md) | Superseded by [ADR-0042](0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) |
+| 32 | [Keep the driver's profile with the account, encrypted on the server](0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md) | Superseded by [ADR-0043](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md) |
 | 33 | [Detect parking from activity transitions and a confirmed drive, with GPS only while driving](0033-detect-parking-from-activity-transitions-and-a-confirmed-drive-with-gps-only-while-driving.md) | Accepted |
 | 34 | [Share the upstream parsers in a domain-only infrastructure project](0034-share-the-upstream-parsers-in-a-domain-only-infrastructure-project.md) | Accepted |
 | 35 | [Let the jobs host install and upgrade the Hangfire schema at start-up, as the owner of that schema](0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md) | Accepted |
 | 36 | [Restrict the egress network with host firewall rules that match only its own bridge](0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) | Accepted |
 | 37 | [Read the published data in process for the shadow comparison, and gate the S6 admin by an allow-list role](0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) | Accepted; the shared-audience part is superseded by [ADR-0038](0038-start-admin-sessions-only-from-the-admin-client.md) |
 | 38 | [Start admin sessions only from the admin client](0038-start-admin-sessions-only-from-the-admin-client.md) | Accepted |
-| 39 | [Give the owner data source mode to the admin allow-list](0039-give-the-owner-data-source-mode-to-the-admin-allow-list.md) | Proposed |
-| 40 | [Answer-first screens with a bottom tab bar over one kept map](0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) | Proposed |
+| 39 | [Give the owner data source mode to the admin allow-list](0039-give-the-owner-data-source-mode-to-the-admin-allow-list.md) | Deprecated |
+| 40 | [Answer-first screens with a bottom tab bar over one kept map](0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) | Accepted |
 | 41 | [Suggest addresses while typing with Photon](0041-suggest-addresses-while-typing-with-photon.md) | Accepted |
-| 42 | [Keep the vehicle with the account and pick it from a server catalogue of EEA and Open EV Data](0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) | Proposed |
+| 42 | [Keep the vehicle with the account and pick it from a server catalogue of EEA and Open EV Data](0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) | Accepted |
 | 43 | [Keep the driver's data and the reference data on the server, and run the phone without a database](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md) | Accepted |
 | 44 | [Offer French, English and Dutch from resources, with the language kept with the account](0044-offer-french-english-and-dutch-from-resources-with-the-language-kept-with-the-account.md) | Accepted |
-| 45 | [Share spot availability as thresholded counts per street segment, opt-in and without identities](0045-share-spot-availability-as-thresholded-counts-per-street-segment.md) | Proposed |
-| 46 | [Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory](0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) | Proposed |
+| 45 | [Share spot availability as thresholded counts per street segment, opt-in and without identities](0045-share-spot-availability-as-thresholded-counts-per-street-segment.md) | Accepted |
+| 46 | [Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory](0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) | Accepted |
