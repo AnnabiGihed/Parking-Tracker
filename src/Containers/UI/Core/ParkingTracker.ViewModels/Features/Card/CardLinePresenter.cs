@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.OfficialLists;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Card;

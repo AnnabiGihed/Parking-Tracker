@@ -4,7 +4,8 @@ using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
-using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Search;
+using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.ViewModels.Features.Places;

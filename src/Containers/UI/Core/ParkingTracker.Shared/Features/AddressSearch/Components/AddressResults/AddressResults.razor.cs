@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
-using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.AddressSearch.Components;

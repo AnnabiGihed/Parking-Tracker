@@ -4,6 +4,7 @@ using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;

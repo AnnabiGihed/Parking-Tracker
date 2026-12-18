@@ -3,6 +3,8 @@ using Npgsql;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.AccountResources;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Erasure;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 using ParkingTracker.Testing.PostgreSql;
 

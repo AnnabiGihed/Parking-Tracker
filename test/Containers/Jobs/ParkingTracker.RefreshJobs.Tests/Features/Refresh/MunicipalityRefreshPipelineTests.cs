@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
-using ParkingTracker.RefreshJobs.Features.Refresh;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.RefreshJobs.Tests.Features.Refresh;

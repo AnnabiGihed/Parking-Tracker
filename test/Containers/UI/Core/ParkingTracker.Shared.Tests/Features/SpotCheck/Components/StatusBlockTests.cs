@@ -9,6 +9,8 @@ using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Search;
+using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Shared.Tests.Features.SpotCheck.Components;

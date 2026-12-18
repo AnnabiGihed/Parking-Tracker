@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.Server;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh;
 

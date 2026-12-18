@@ -1,4 +1,4 @@
-using ParkingTracker.AdminWeb.Features.Authentication;
+using ParkingTracker.AdminWeb.Features.Authentication.AllowList;
 
 namespace ParkingTracker.AdminWeb.Tests.Features.Hosting;
 

@@ -478,7 +478,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("source_fetches");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.ErasureLogEntry", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Erasure.ErasureLogEntry", b =>
             {
                 b.Property<string>("SubjectHash")
                     .HasColumnType("text");
@@ -491,7 +491,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("erasure_log");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignInChallenge", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn.SignInChallenge", b =>
             {
                 b.Property<string>("Nonce")
                     .HasColumnType("text");
@@ -506,7 +506,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("sign_in_challenges");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPointRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPoints.AddressPointRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -538,7 +538,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("address_points");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlineRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlines.AreaOutlineRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -575,7 +575,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("area_outlines");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParkRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParks.CarParkRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -618,7 +618,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("car_parks");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ChargingPointRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ChargingPoints.ChargingPointRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -654,7 +654,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("charging_points");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectorRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectors.CitySectorRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -706,7 +706,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("reference_city_sectors");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.MunicipalityRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities.MunicipalityRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -750,7 +750,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("reference_municipalities");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocumentRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocuments.OfficialDocumentRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -780,7 +780,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("official_documents");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ParkingRuleRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ParkingRules.ParkingRuleRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -836,7 +836,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("parking_rules");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ReservedSpaceRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ReservedSpaces.ReservedSpaceRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -860,7 +860,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("reserved_spaces");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailleRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailles.SectorMailleRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -888,7 +888,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("sector_mailles");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectorRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors.ToleranceSectorRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -940,7 +940,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("reference_tolerance_sectors");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItemRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItems.WorkItemRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -993,7 +993,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("works");
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaceRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaces.ZoneSurfaceRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
                     .HasColumnType("uuid");
@@ -1338,7 +1338,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPointRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPoints.AddressPointRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1347,7 +1347,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlineRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlines.AreaOutlineRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1356,7 +1356,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParkRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParks.CarParkRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1365,7 +1365,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ChargingPointRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ChargingPoints.ChargingPointRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1374,7 +1374,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectorRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectors.CitySectorRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1383,7 +1383,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.MunicipalityRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities.MunicipalityRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1392,7 +1392,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocumentRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.OfficialDocuments.OfficialDocumentRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1401,7 +1401,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ParkingRuleRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ParkingRules.ParkingRuleRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1410,7 +1410,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ReservedSpaceRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ReservedSpaces.ReservedSpaceRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1419,7 +1419,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailleRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailles.SectorMailleRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1428,7 +1428,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectorRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors.ToleranceSectorRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1437,7 +1437,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItemRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItems.WorkItemRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()
@@ -1446,7 +1446,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
-        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaceRow", b =>
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaces.ZoneSurfaceRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()

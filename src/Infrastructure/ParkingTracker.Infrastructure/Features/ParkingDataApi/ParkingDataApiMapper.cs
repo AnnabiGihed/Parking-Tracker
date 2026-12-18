@@ -1,4 +1,11 @@
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.AddressPoints;
+using ParkingTracker.Contracts.Features.ParkingData.CarParks;
+using ParkingTracker.Contracts.Features.ParkingData.ChargingPoints;
+using ParkingTracker.Contracts.Features.ParkingData.Mailles;
+using ParkingTracker.Contracts.Features.ParkingData.ParkingRules;
+using ParkingTracker.Contracts.Features.ParkingData.ReservedSpaces;
+using ParkingTracker.Contracts.Features.ParkingData.Works;
+using ParkingTracker.Contracts.Features.ParkingData.Zones;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;

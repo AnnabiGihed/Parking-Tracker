@@ -7,7 +7,6 @@ using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Places;
-using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using SavedPlacesList = ParkingTracker.Domain.Features.SavedPlaces.Aggregates.SavedPlaces;
 

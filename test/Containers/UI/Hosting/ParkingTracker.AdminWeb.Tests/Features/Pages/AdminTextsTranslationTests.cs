@@ -7,7 +7,7 @@ using ParkingTracker.AdminWeb.Features.Freshness;
 using ParkingTracker.AdminWeb.Features.Shared;
 using ParkingTracker.AdminWeb.Features.Shell;
 using ParkingTracker.Contracts.Features.Admin;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.Freshness;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Tests.Features.Pages;

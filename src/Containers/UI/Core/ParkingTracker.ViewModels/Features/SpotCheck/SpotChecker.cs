@@ -4,6 +4,9 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.SpotCheck.Search;
+using ParkingTracker.ViewModels.Features.SpotCheck.Status;
+using ParkingTracker.ViewModels.Features.SpotCheck.Tracking;
 using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
 

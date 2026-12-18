@@ -125,7 +125,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.ToTable("user_accounts", (string)null);
                 });
 
-            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.ErasureLogEntry", b =>
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Erasure.ErasureLogEntry", b =>
                 {
                     b.Property<string>("SubjectHash")
                         .HasColumnType("text");
@@ -138,7 +138,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Migrations
                     b.ToTable("erasure_log", (string)null);
                 });
 
-            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignInChallenge", b =>
+            modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn.SignInChallenge", b =>
                 {
                     b.Property<string>("Nonce")
                         .HasColumnType("text");

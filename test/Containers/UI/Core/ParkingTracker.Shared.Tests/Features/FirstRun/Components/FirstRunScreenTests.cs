@@ -5,7 +5,6 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Shared.Features.FirstRun.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.FirstRun;
-using ParkingTracker.ViewModels.Features.Shared;
 
 namespace ParkingTracker.Shared.Tests.Features.FirstRun.Components;
 

@@ -12,8 +12,10 @@ using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.ParkingDetection;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Search;
 using ParkingTracker.ViewModels.Features.Vehicles;
 using Pivot.Framework.Tools.DependencyInjection.Abstractions;
 

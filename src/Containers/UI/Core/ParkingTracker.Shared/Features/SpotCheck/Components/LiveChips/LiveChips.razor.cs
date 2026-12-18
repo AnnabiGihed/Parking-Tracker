@@ -1,5 +1,6 @@
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 
 namespace ParkingTracker.Shared.Features.SpotCheck.Components;
 
