@@ -7,7 +7,7 @@ namespace ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Port that gives the Application layer the reference data (municipalities, sectors, tolerance
-///              agreements) that the API publishes (ADR-0043); the phone ships none.
+///              agreements, vehicle makes) that the API publishes (ADR-0043); the phone ships none.
 /// </summary>
 public interface IReferenceData
 {

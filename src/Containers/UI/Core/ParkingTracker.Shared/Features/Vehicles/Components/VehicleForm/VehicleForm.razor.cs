@@ -16,6 +16,11 @@ namespace ParkingTracker.Shared.Features.Vehicles.Components;
 /// </summary>
 public sealed partial class VehicleForm : ViewModelComponent<VehicleViewModel>
 {
+	#region Lifecycle Methods
+	/// <inheritdoc />
+	protected override Task OnInitializedAsync() => ViewModel.LoadMakesAsync();
+	#endregion
+
 	#region Event Handlers
 	/// <summary>
 	/// Handles a new make in the drop-down.

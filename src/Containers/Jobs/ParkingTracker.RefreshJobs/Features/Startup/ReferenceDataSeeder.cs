@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
@@ -93,6 +94,10 @@ public sealed partial class ReferenceDataSeeder
 			SourceKind.ToleranceSectors,
 			ReferenceSeedReader.ReadToleranceSectors(),
 			(stager, id, rows, token) => stager.StageToleranceSectorsAsync(id, rows, token)));
+		yield return (SourceKind.VehicleMakes, new SeedDownload<VehicleMakeEntry>(
+			SourceKind.VehicleMakes,
+			ReferenceSeedReader.ReadVehicleMakes(),
+			(stager, id, rows, token) => stager.StageVehicleMakesAsync(id, rows, token)));
 	}
 
 	/// <summary>

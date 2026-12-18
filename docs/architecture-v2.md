@@ -792,7 +792,7 @@ public Result PublishDataset(SourceKind source, DatasetSnapshotId snapshot, int 
 | `ResidentCard` (`LightweightAggregateRoot<ResidentCardId>`) | `MunicipalityCode`, optional `SectorCode`, `CardPeriod`, mailles, lims, tolerance codes, `CardNumber` and `LicencePlate` (encrypted) | Valid from before valid to; a sector only for a street-list municipality; mailles only for a maille municipality and only with its prefixes; lims only from the municipality's list; plate in capitals; `ToParkingCard()` returns the existing `ParkingCard` record | `pt.card` |
 | `SavedPlaces` (`LightweightAggregateRoot<SavedPlacesId>`, one per device) | child entities `SavedPlace` (`PlaceKind`: Home, Work, Favourite; label; `GeoPoint`, encrypted; address text) | At most one Home and one Work; at most 20 favourites; a point must be inside the Brussels box | new (R5) |
 | `ParkingSession` (`LightweightAggregateRoot<ParkingSessionId>`) | position (encrypted), parked at, decision headline, optional `ParkingTimer` | One open session; a timer between 5 and 1,440 minutes, after the parking moment; `End()` closes it; `ToParkedCar()` keeps the shape the view models use | `pt.car`, `pt.timer` |
-| `Vehicle` (`LightweightAggregateRoot<VehicleId>`, one per device, ADR-0031) | make code from `VehicleMakes`, model, model year, `FuelType`, `EuroNorm`, `ChargingConnector` set, battery kWh, range km, optional `LicencePlate` (encrypted, apart from the card's plate) | Make from the curated list or "Other"; model at most 60 characters; year from 1950 to the current year plus one (the caller passes the year); plugs, battery (1 to 250 kWh) and range (10 to 1,000 km) only for an electric car or a plug-in hybrid; `Create`, `Update`, `Restore`; `ToDetails()` returns the `VehicleDetails` record | new |
+| `Vehicle` (`LightweightAggregateRoot<VehicleId>`, one per device, ADR-0031) | make code (a code of the published vehicle makes, 5.10, or "other"), model, model year, `FuelType`, `EuroNorm`, `ChargingConnector` set, battery kWh, range km, optional `LicencePlate` (encrypted, apart from the card's plate) | Make not empty (the server checks it against the published vehicle makes, 5.10); model at most 60 characters; year from 1950 to the current year plus one (the caller passes the year); plugs, battery (1 to 250 kWh) and range (10 to 1,000 km) only for an electric car or a plug-in hybrid; `Create`, `Update`, `Restore`; `ToDetails()` returns the `VehicleDetails` record | new |
 
 The device database also holds a single `DeviceOwner` row (a SHA-256 hash of the signed-in Google account ID, 5.8).
 Device settings with no invariant (layer switches, alerts switch, welcome seen, permission snooze) stay in
@@ -827,7 +827,8 @@ risk parity for no modelling gain.
 | `CardNumber`, `LicencePlate` | value objects | Trimmed; plate in capitals; persisted encrypted; `LicencePlate` is shared by the card and the vehicle |
 | `PlaceKind` | enumeration | Home, Work, Favourite |
 | `FuelType`, `EuroNorm`, `ChargingConnector` | enumerations | Stored as their numbers, never renumbered (ADR-0031) |
-| `VehicleMakes` | curated list | Stable lower-case make codes with brand names, "Other" last; a code is never renamed or removed |
+| `VehicleMakes` | constant | Only the stable code `other` of the make that is not listed; the curated makes are reference data (5.10), not a list in the code |
+| `VehicleMakeEntry` | value object | A published make: stable lower-case code, brand name and aliases; a code is never renamed or removed |
 
 Domain event payloads use primitives (Guid, string, int, UTC DateTime) and declare the Newtonsoft constructor that
 keeps `Id` and `OccurredOnUtc`. There are no integration events.
@@ -902,7 +903,7 @@ parity tests touch is renamed or reshaped.
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | every 6 h | 7 h | `OfficialListStatus.Unverified`; City answers stop, as today |
-| City street lists, tolerance lists, municipalities (ADR-0043, step 2) | API, region: the sources `Municipalities`, `CitySectors` and `ToleranceSectors`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when a source was never published |
+| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors` and `VehicleMakes`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
@@ -1076,7 +1077,8 @@ and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches
 `account_places`, `account_vehicles`, `account_parking_sessions`, migrations
 `AddAccountResources` and `AddAccountVehicles`, 5.11) are read and written by `pt_api` only. The reference data tables
 (`reference_municipalities`,
-`reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043) are read by `pt_api`
+`reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043, and
+`reference_vehicle_makes`, migration `AddVehicleMakesReference`, R13) are read by `pt_api`
 and
 `pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors`, because the City
 documents check reads its list of documents there. Each row table has a deferrable snapshot key like the others; the
@@ -1101,7 +1103,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
 | `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
 | `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session |
-| `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
+| `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`); a make that is neither `other` nor a published vehicle make is `400` with the problem type `Vehicle.Make.Unknown` (5.10). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
 | `POST /sessions/refresh` | anonymous (holder of a refresh token), rate-limited per IP, a policy of its own: 30 per minute | body: refresh token; answer as `POST /sessions`; one generic `401` for an unknown, revoked, expired or reused token, and a reuse revokes the family |
@@ -1117,7 +1119,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /works?bbox=&at=` | signed-in user | roadworks and events active at `at` |
 | `GET /car-parks?bbox=`, `GET /charging-points?bbox=` | signed-in user | map markers and `asOf` |
 | `GET /official-lists/status` | signed-in user | City document status (Ok, Changed, Unverified) and checked at |
-| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, asOf}`: the 19 municipalities and the sectors of the City and of the tolerance agreements as the phone reads them today, with `asOf` (when each source was published). Strong `ETag` = hash of the three snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when a source was never published, never because of age |
+| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, vehicleMakes, asOf}`: the 19 municipalities, the sectors of the City and of the tolerance agreements as the phone reads them today, and the curated vehicle makes (`code`, `name`, in the order the screens show them, without the aliases and without "other", which the phone adds last), with `asOf` (when each source was published). Strong `ETag` = hash of the published snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when the municipalities or a sector list was never published, never because of age; vehicle makes never published are `200` with an empty `vehicleMakes` and a null `asOf.vehicleMakes` (stable `ETag`, which changes when they are published) |
 | `GET /freshness` | signed-in user | every area by source |
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
@@ -1136,7 +1138,8 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
   copy). A
   first load that fails is the failure `ReferenceData.Unavailable`, which the decision turns into CAN'T VERIFY, never
   into
-  an empty list. The phone embeds no reference file.
+  an empty list. The phone embeds no reference file; its list of vehicle makes is the `vehicleMakes` of this answer,
+  with "Other" added last.
 - **Revisioned resources** (`/me/card`, `/me/vehicle`, `/me/parking-session`, and the list of `/me/places`). A read
   sends the
   revision it holds as a strong `If-None-Match`; `304` keeps the copy in memory, `404` is "none". A replace sends
@@ -1522,6 +1525,19 @@ only pull request 2a (the domain rules and the Open EV Data parser) is built. Th
 dataset licence are not verified yet (the EEA services were down on 2026-12-06) and are checked before the EEA code
 starts.
 
+**Vehicle makes (R13).** The curated makes are server reference data, not a list in the code and not a data file of the
+catalogue project. `vehicle-makes.json` (code, name, aliases; the codes of ADR-0031 are never renamed) lives in
+`Persistence.EntityFrameworkCore/Seeding/` and is published once by the `ReferenceDataSeeder` as the source
+`VehicleMakes` (14) on the region, in the table `reference_vehicle_makes` (migration `AddVehicleMakesReference`), like
+the municipalities. `GET /reference-data` answers the makes (code and name) with their `asOf`, inside the strong `ETag`;
+the aliases stay on the server for the catalogue resolver. `PUT /me/vehicle` reads the published makes and refuses a
+code that is not among them with `400` and `Vehicle.Make.Unknown`; `other` is always accepted. The domain `Vehicle`
+only checks that a make is given. The phone lists the published makes, then "Other" in the language of the screen; when
+the reference data is unavailable it shows the usual `ReferenceData.Unavailable` message and lists only "Other". While
+the makes were never published (before the jobs host has seeded them after a deploy) the answer is `200` with an empty
+list and a null `asOf.vehicleMakes`: the form lists only "Other" and `PUT /me/vehicle` refuses other codes. A new make
+needs a versioned seed or the catalogue job of ADR-0042, because the seeder skips a published source.
+
 **Catalogue snapshots.** Three new sources on the `region` area, on the pipeline of
 [ADR-0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md): `VehicleRegistrations`
 (11, aggregated EEA rows read from Discodata, EU-wide, 2010 to the latest year), `EvSpecifications` (12, the Open EV
@@ -1574,7 +1590,7 @@ raised only after the release is published.
 | # | Pull request | Content |
 | --- | --- | --- |
 | 1 | Design | ADR-0042, this section, the Vehicle screen in `ui-design.md`, `THIRD-PARTY-NOTICES.md`; the EEA checks |
-| 2a | Domain and Open EV Data | `FuelType` gains `Hydrogen` and `FlexFuel`, the text keys, `vehicle-makes.json` with its resolver, `CatalogueVariantId`, `EuroNormHint`, the Open EV Data parser and its fixture |
+| 2a | Domain and Open EV Data | `FuelType` gains `Hydrogen` and `FlexFuel`, the text keys, `vehicle-makes.json` (since R13 seed data of the persistence project) with its resolver, `CatalogueVariantId`, `EuroNormHint`, the Open EV Data parser and its fixture |
 | 2b | EEA parser and builder | Source and job members, the EEA parser, `VehicleCatalogueBuilder`; waits for the EEA services, whose columns are not verified yet |
 | 3 | Job | Migration, grants, stagers, the job, schedule, freshness, alert, memory test |
 | 4 | Catalogue API | Routes, contracts, OpenAPI snapshot |

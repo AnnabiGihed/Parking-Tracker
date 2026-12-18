@@ -28,6 +28,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.Appearance.Services;
@@ -379,7 +380,7 @@ public abstract class UiTestContext : BunitContext
 		var ixelles = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, ["IXLR"], ["LIM_X"], null);
 		var louise = new SectorDefinition("louise", "Louise", "Louiza", null, null, [], [], []);
 		var tolerances = louise with { Tolerances = [new ToleranceAgreement("IXL_LOUISE", "Ixelles - Louise", "ixelles", [])] };
-		return new ReferenceDataSet([city, ixelles], [louise], [tolerances]);
+		return new ReferenceDataSet([city, ixelles], [louise], [tolerances], [new VehicleMakeEntry("renault", "Renault", []), new VehicleMakeEntry("tesla", "Tesla", [])]);
 	}
 	#endregion
 }

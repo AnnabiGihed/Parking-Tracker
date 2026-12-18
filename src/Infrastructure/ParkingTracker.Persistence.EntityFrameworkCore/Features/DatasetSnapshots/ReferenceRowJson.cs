@@ -5,6 +5,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
@@ -172,6 +173,16 @@ internal static class ReferenceRowJson
 	}
 
 	/// <summary>
+	/// Turns a vehicle make into its row values.
+	/// </summary>
+	/// <param name="make">The make.</param>
+	/// <returns>The column values, in the order of the columns of <c>reference_vehicle_makes</c>.</returns>
+	internal static object?[] ToValues(VehicleMakeEntry make)
+	{
+		return [make.Code, make.Name, WriteTexts(make.Aliases)];
+	}
+
+	/// <summary>
 	/// Turns a sector into its row values.
 	/// </summary>
 	/// <param name="sector">The sector.</param>
@@ -211,6 +222,16 @@ internal static class ReferenceRowJson
 			ReadTexts(row.Prefixes),
 			ReadTexts(row.Lims),
 			row.NoteKey);
+	}
+
+	/// <summary>
+	/// Turns a vehicle make row back into the make.
+	/// </summary>
+	/// <param name="row">The row.</param>
+	/// <returns>The make.</returns>
+	internal static VehicleMakeEntry ToVehicleMake(VehicleMakeRow row)
+	{
+		return new VehicleMakeEntry(row.MakeCode, row.Name, ReadTexts(row.Aliases));
 	}
 
 	/// <summary>

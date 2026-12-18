@@ -2,6 +2,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
 
@@ -98,6 +99,20 @@ public sealed class ReferenceRowJsonTests
 		};
 
 		ReferenceRowJson.ToMunicipality(row).Should().BeEquivalentTo(municipality, options => options.WithStrictOrdering());
+	}
+
+	/// <summary>
+	/// Verifies that a vehicle make comes back equal from its row values, with its aliases and its accented name.
+	/// </summary>
+	[Fact]
+	public void ToVehicleMake_FromTheValuesOfAMake_ShouldGiveTheMakeBack()
+	{
+		var make = new VehicleMakeEntry("citroen", "Citroën", ["Citroen", "Citroën C"]);
+		var values = ReferenceRowJson.ToValues(make);
+		var row = new VehicleMakeRow { MakeCode = (string)values[0]!, Name = (string)values[1]!, Aliases = (string)values[2]! };
+
+		ReferenceRowJson.ToVehicleMake(row).Should().BeEquivalentTo(make, options => options.WithStrictOrdering());
+		row.Aliases.Should().Be("[\"Citroen\",\"Citroën C\"]");
 	}
 
 	/// <summary>

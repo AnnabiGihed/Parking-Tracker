@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Makes;
@@ -8,20 +9,13 @@ namespace ParkingTracker.ViewModels.Features.Vehicles;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The lists of choices of the My vehicle dialog with the readable text of each: the makes of the domain list, the fuels, the
+/// Purpose     : The lists of choices of the My vehicle dialog with the readable text of each: the makes of the reference data, the fuels, the
 ///              emission standards and the plugs. The texts live here and not in the domain, because the domain stores codes and numbers
 ///              that are never renamed, while the texts are what the user reads.
 /// </summary>
 public static class VehicleOptions
 {
 	#region Properties
-	/// <summary>
-	/// Gets the makes in the order of <see cref="VehicleMakes.All"/>, with "Other" last in the language of the screen. It is built on each read,
-	/// so a change of language shows at the next screen.
-	/// </summary>
-	public static IReadOnlyList<VehicleOption<string>> Makes => Array.AsReadOnly(
-		[.. VehicleMakes.All.Select(make => new VehicleOption<string>(make.Code, string.Equals(make.Code, VehicleMakes.Other, StringComparison.Ordinal) ? VehicleTexts.MakeOther : make.Name))]);
-
 	/// <summary>
 	/// Gets the fuels with their readable names in the language of the screen.
 	/// </summary>
@@ -59,5 +53,23 @@ public static class VehicleOptions
 		new VehicleOption<ChargingConnector>(ChargingConnector.Chademo, "CHAdeMO"),
 		new VehicleOption<ChargingConnector>(ChargingConnector.Type1, "Type 1"), // not-user-text: the name of a plug standard, the same in every language
 	]);
+	#endregion
+
+	#region Public Methods
+	/// <summary>
+	/// Builds the makes the screen lists: the published makes with their names as published, then "Other" last in the language of the
+	/// screen. It is built on each call, so a change of language shows at the next screen.
+	/// </summary>
+	/// <param name="published">The vehicle makes of the reference data, in the order the server published them.</param>
+	/// <returns>The options; only "Other" when nothing is published.</returns>
+	public static IReadOnlyList<VehicleOption<string>> MakesOf(IReadOnlyList<VehicleMakeEntry> published)
+	{
+		ArgumentNullException.ThrowIfNull(published);
+		return Array.AsReadOnly(
+		[
+			.. published.Where(make => !string.Equals(make.Code, VehicleMakes.Other, StringComparison.Ordinal)).Select(make => new VehicleOption<string>(make.Code, make.Name)),
+			new VehicleOption<string>(VehicleMakes.Other, VehicleTexts.MakeOther),
+		]);
+	}
 	#endregion
 }

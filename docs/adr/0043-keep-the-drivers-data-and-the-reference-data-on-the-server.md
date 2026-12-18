@@ -353,6 +353,23 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
   `profile` cipher purpose are removed. The card, places, vehicle and parking session keep their own purposes and
   the same key, so stored rows still decrypt.
 
+### Delivery notes (R13, vehicle makes)
+
+- The curated `vehicle-makes.json` of ADR-0042 moved from an embedded file of `Infrastructure.Upstream` to
+  `Persistence.EntityFrameworkCore/Seeding/`. It is the reference source `VehicleMakes` (14), stored in
+  `reference_vehicle_makes` and seeded by the jobs host with the other reference lists.
+- `GET /reference-data` carries `vehicleMakes` (code and name, no aliases) with its own `asOf`, inside the strong
+  `ETag`. The phone builds its make list from it; the hard-coded `VehicleMakes` list of the Domain is gone.
+- `PUT /me/vehicle` refuses a make that is not published with `400` `Vehicle.Make.Unknown`; `other` is always
+  accepted.
+- The vehicle makes are the one source whose absence is not an error: while `VehicleMakes` was never published (before
+  the jobs host has started after a deploy) `GET /reference-data` answers `200` with an empty `vehicleMakes` and a null
+  `asOf.vehicleMakes`, and the `ETag` is stable and changes when the makes are published. Municipalities and the two
+  sector lists keep the `503` rule. The phone reads a missing or null `vehicleMakes` as an empty list and lists only
+  "Other"; the summary of a saved vehicle leaves the make out until the makes were read.
+- The seeder skips a source that already has a snapshot, so a new make needs the versioned seed or the catalogue job
+  of ADR-0042; the runbook says so.
+
 ### Delivery notes (steps 5 and 6, phone side)
 
 - Step 5 is complete: `IReferenceData.GetReferenceDataAsync`, `ApiReferenceData` (named client, `ETag`, `304`,

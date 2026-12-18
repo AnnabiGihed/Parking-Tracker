@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.VehicleCatalogue.Services;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Infrastructure.Upstream.Features.VehicleCatalogue;
 
@@ -87,7 +88,7 @@ public sealed class OpenEvDataParserTests
 	}
 
 	/// <summary>
-	/// Verifies that a range is read when the file has one, and that the brand spellings resolve through the make file.
+	/// Verifies that a range is read when the file has one, and that the brand spellings resolve through the curated makes.
 	/// </summary>
 	[Fact]
 	public void Parse_RangeAndBrands_ShouldReadTheRangeAndResolveTheMakes()
@@ -238,7 +239,7 @@ public sealed class OpenEvDataParserTests
 	}
 
 	/// <summary>
-	/// Verifies that a car of a make that the file does not list keeps its raw brand and has no make code.
+	/// Verifies that a car of a make that the curated makes do not list keeps its raw brand and has no make code.
 	/// </summary>
 	[Fact]
 	public void Parse_UnlistedBrand_ShouldKeepTheBrandWithoutMakeCode()
@@ -286,13 +287,19 @@ public sealed class OpenEvDataParserTests
 
 	#region Private Helpers
 	/// <summary>
-	/// Loads the make file.
+	/// Builds the resolver of the makes the sample uses, with the spellings of the curated makes of the reference data.
 	/// </summary>
-	/// <returns>The resolver of the embedded make file.</returns>
-	private static VehicleMakeResolver Makes() => VehicleMakeFile.LoadEmbedded().Value;
+	/// <returns>The resolver of the sample makes.</returns>
+	private static VehicleMakeResolver Makes() => VehicleMakeResolver.Create(
+	[
+		new VehicleMakeEntry("abarth", "Abarth", []),
+		new VehicleMakeEntry("audi", "Audi", []),
+		new VehicleMakeEntry("mercedes-benz", "Mercedes-Benz", ["Mercedes"]),
+		new VehicleMakeEntry("tesla", "Tesla", []),
+	]).Value;
 
 	/// <summary>
-	/// Parses a document with the embedded make file.
+	/// Parses a document with the sample makes.
 	/// </summary>
 	/// <param name="json">The document.</param>
 	/// <returns>The parse result, which must be a success.</returns>

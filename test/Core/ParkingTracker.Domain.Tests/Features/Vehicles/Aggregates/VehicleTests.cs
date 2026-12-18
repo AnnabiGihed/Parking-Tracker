@@ -91,18 +91,26 @@ public sealed class VehicleTests
 	}
 
 	/// <summary>
-	/// Verifies that the make must be a code of the curated list, compared exactly.
+	/// Verifies that an empty make is refused, and that any other code is left to the server, which checks it against the published makes.
 	/// </summary>
 	/// <param name="make">The make code.</param>
 	[Theory]
-	[InlineData("trabant")]
-	[InlineData("Tesla")]
 	[InlineData("")]
-	public void Create_MakeNotListed_ShouldFail(string make)
+	[InlineData("   ")]
+	public void Create_MakeEmpty_ShouldFail(string make)
 	{
 		var result = Vehicle.Create(Diesel() with { Make = make }, CurrentYear);
 
 		result.Error.Should().Be(VehicleErrors.MakeUnknown);
+	}
+
+	/// <summary>
+	/// Verifies that the domain holds no list of makes: a code it was not given a list for is accepted here.
+	/// </summary>
+	[Fact]
+	public void Create_AnyNonEmptyMake_ShouldSucceed()
+	{
+		Vehicle.Create(Diesel() with { Make = "trabant" }, CurrentYear).IsSuccess.Should().BeTrue();
 	}
 
 	/// <summary>
@@ -308,7 +316,7 @@ public sealed class VehicleTests
 	[Fact]
 	public void Restore_StoredValuesBreakARule_ShouldFail()
 	{
-		var result = Vehicle.Restore(VehicleId.New(), Diesel() with { Make = "atlantis" });
+		var result = Vehicle.Restore(VehicleId.New(), Diesel() with { Make = string.Empty });
 
 		result.Error.Should().Be(VehicleErrors.MakeUnknown);
 	}
@@ -321,22 +329,6 @@ public sealed class VehicleTests
 	{
 		Vehicle.Restore(VehicleId.New(), Diesel() with { Year = 2099 }).IsSuccess.Should().BeTrue();
 		Vehicle.Restore(VehicleId.New(), Diesel() with { Year = 1949 }).Error.Code.Should().Be("Vehicle.Year.OutOfRange");
-	}
-	#endregion
-
-	#region Make List Tests
-	/// <summary>
-	/// Verifies that the codes of the curated list are unique, lower case and end with "Other".
-	/// </summary>
-	[Fact]
-	public void VehicleMakes_Codes_ShouldBeUniqueLowerCaseAndEndWithOther()
-	{
-		var codes = VehicleMakes.All.Select(make => make.Code).ToList();
-
-		codes.Should().OnlyHaveUniqueItems();
-		codes.Should().OnlyContain(code => !code.Any(char.IsUpper));
-		codes[^1].Should().Be(VehicleMakes.Other);
-		VehicleMakes.IsKnown(null).Should().BeFalse();
 	}
 	#endregion
 }

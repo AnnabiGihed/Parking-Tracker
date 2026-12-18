@@ -48,7 +48,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
 		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
 		var referenceData = Substitute.For<IReferenceData>();
-		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [])));
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [], [])));
 		services.AddSingleton(referenceData);
 		services.AddSingleton(Substitute.For<INetworkStatus>());
 		new UiServiceInstaller().Install(services, new ConfigurationBuilder().Build());

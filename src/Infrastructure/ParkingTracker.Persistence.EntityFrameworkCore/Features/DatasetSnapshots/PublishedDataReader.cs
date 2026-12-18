@@ -14,6 +14,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -174,6 +175,12 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 	public Task<PublishedRows<SectorDefinition>> ReadToleranceSectorsAsync(DataQuery query, CancellationToken cancellationToken = default)
 	{
 		return ReadAsync<ToleranceSectorRow, SectorDefinition>(SourceKind.ToleranceSectors, query, null, ReferenceRowJson.ToSector, cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<PublishedRows<VehicleMakeEntry>> ReadVehicleMakesAsync(DataQuery query, CancellationToken cancellationToken = default)
+	{
+		return ReadAsync<VehicleMakeRow, VehicleMakeEntry>(SourceKind.VehicleMakes, query, null, ReferenceRowJson.ToVehicleMake, cancellationToken);
 	}
 
 	/// <inheritdoc />

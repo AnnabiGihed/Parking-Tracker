@@ -183,7 +183,8 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 				["tolerances"] = new JsonArray(),
 			}),
 			["toleranceSectors"] = new JsonArray(),
-			["asOf"] = new JsonObject { ["municipalities"] = "2026-12-11T03:00:00+00:00", ["citySectors"] = "2026-12-11T03:00:00+00:00", ["toleranceSectors"] = "2026-12-11T03:00:00+00:00" },
+			["vehicleMakes"] = new JsonArray(new JsonObject { ["code"] = "mercedes-benz", ["name"] = "Mercedes-Benz" }), // not-user-text: example value of the OpenAPI document, a brand name
+			["asOf"] = new JsonObject { ["municipalities"] = "2026-12-11T03:00:00+00:00", ["citySectors"] = "2026-12-11T03:00:00+00:00", ["toleranceSectors"] = "2026-12-11T03:00:00+00:00", ["vehicleMakes"] = "2026-12-11T03:00:00+00:00" },
 		},
 		[typeof(AdminScheduleResponse)] = ScheduleExample(),
 		[typeof(AdminAreaResponse)] = AreaExample(),

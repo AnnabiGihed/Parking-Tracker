@@ -24,7 +24,7 @@ public sealed class CardTextReadingTests
 	[Fact]
 	public async Task Read_Text_ShouldReturnTheParsedFields()
 	{
-		var result = await CardTextReading.ReadAsync(DataWith(Result.Success(new ReferenceDataSet([], [], []))), "8012-345-678");
+		var result = await CardTextReading.ReadAsync(DataWith(Result.Success(new ReferenceDataSet([], [], [], []))), "8012-345-678");
 
 		result.Value.Number.Should().Be("B012-345-678");
 	}
@@ -50,7 +50,7 @@ public sealed class CardTextReadingTests
 	[Fact]
 	public async Task Read_PatternTimesOut_ShouldFailWithScanFailed()
 	{
-		var data = DataWith(Result.Success(new ReferenceDataSet([], [], [])));
+		var data = DataWith(Result.Success(new ReferenceDataSet([], [], [], [])));
 
 		var result = await CardTextReading.ReadAsync(data, "x", (_, _) => throw new RegexMatchTimeoutException());
 

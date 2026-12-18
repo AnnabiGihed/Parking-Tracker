@@ -3,15 +3,17 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.VehicleCatalogue.Services;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Reads the three reference data seed files embedded in this assembly (ADR-0043, the one place R13 allows data files:
-///              seeding) into domain records. The files are the first version of the municipalities, the City sectors and the
-///              tolerance sectors; the seeder publishes them once and never again. They hold exactly the shape the phone reads today,
+/// Purpose     : Reads the four reference data seed files embedded in this assembly (ADR-0043, the one place R13 allows data files:
+///              seeding) into domain records. The files are the first version of the municipalities, the City sectors, the
+///              tolerance sectors and the curated vehicle makes (ADR-0042); the seeder publishes them once and never again. They hold exactly the shape the phone reads today,
 ///              so a street row is four texts (French name, Dutch name, odd side, even side) and a postcode when there is one. A
 ///              file that is missing or malformed is a defect of the build, not a runtime condition, so it throws.
 /// </summary>
@@ -32,6 +34,11 @@ public static class ReferenceSeedReader
 	/// The file name of the sectors that carry tolerance agreements.
 	/// </summary>
 	private const string ToleranceSectorsFile = "tolerance-sectors.json";
+
+	/// <summary>
+	/// The file name of the curated vehicle makes.
+	/// </summary>
+	private const string VehicleMakesFile = "vehicle-makes.json";
 
 	/// <summary>
 	/// The number of cells of a street row without a postcode.
@@ -79,6 +86,18 @@ public static class ReferenceSeedReader
 	{
 		return Read(ToleranceSectorsFile, ToSectors);
 	}
+
+	/// <summary>
+	/// Reads the curated vehicle makes seed file, in file order, which is the order the screens show them. The file keeps the shape
+	/// it had as an embedded data file of the upstream project: an object with a <c>makes</c> array of code, name and aliases. A
+	/// code listed twice or a spelling that leads to two makes makes the file invalid, as it does for the vehicle catalogue.
+	/// </summary>
+	/// <returns>The makes with their aliases.</returns>
+	/// <exception cref="InvalidDataException">The file is missing or malformed.</exception>
+	public static IReadOnlyList<VehicleMakeEntry> ReadVehicleMakes()
+	{
+		return Read(VehicleMakesFile, ToVehicleMakes);
+	}
 	#endregion
 
 	#region Private Helpers
@@ -112,6 +131,33 @@ public static class ReferenceSeedReader
 	private static List<SectorDefinition> ToSectors(JsonElement root)
 	{
 		return [.. root.EnumerateObject().Select(property => ToSector(property.Value))];
+	}
+
+	/// <summary>
+	/// Converts the root object of the vehicle makes file and checks that the spellings of its makes do not collide.
+	/// </summary>
+	/// <param name="root">The root element.</param>
+	/// <returns>The makes in file order.</returns>
+	/// <exception cref="FormatException">A code or a name is empty, or a code or a spelling is listed for two makes.</exception>
+	private static List<VehicleMakeEntry> ToVehicleMakes(JsonElement root)
+	{
+		var makes = root.GetProperty("makes").EnumerateArray().Select(ToVehicleMake).ToList();
+		var resolver = VehicleMakeResolver.Create(makes);
+		return resolver.IsSuccess ? makes : throw new FormatException(resolver.Error.Message);
+	}
+
+	/// <summary>
+	/// Converts a vehicle make element.
+	/// </summary>
+	/// <param name="element">The JSON object.</param>
+	/// <returns>The make.</returns>
+	private static VehicleMakeEntry ToVehicleMake(JsonElement element)
+	{
+		var code = Text(element, "code");
+		var name = Text(element, "name");
+		return code.Length == 0 || name.Length == 0
+			? throw new FormatException("A vehicle make needs a code and a name.")
+			: new VehicleMakeEntry(code, name, Texts(element, "aliases"));
 	}
 
 	/// <summary>

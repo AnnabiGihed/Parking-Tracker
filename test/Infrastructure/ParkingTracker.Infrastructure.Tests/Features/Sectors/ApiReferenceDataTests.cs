@@ -5,6 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
 
@@ -20,13 +21,14 @@ public sealed class ApiReferenceDataTests
 {
 	#region Constants
 	/// <summary>
-	/// An answer with one municipality, one City sector and one tolerance sector.
+	/// An answer with one municipality, one City sector, one tolerance sector and one vehicle make.
 	/// </summary>
 	private const string Body = """
 		{"municipalities":[{"id":"x","name":"X","nameNl":"Xn","mu":"X1","kind":"Streets","prefixes":["A"],"lims":[],"noteKey":null}],
 		"citySectors":[{"id":"s1","name":"S1","nameNl":"S1n","municipality":null,"area":{"south":1,"west":2,"north":3,"east":4},"sources":[{"url":"https://example.test/a.pdf","eTag":null,"length":5,"lastModified":null,"sha256":"ab"}],"streets":[{"frenchName":"Rue","dutchName":"Straat","odd":"","even":"2-4","postcode":"1000"}],"tolerances":[]}],
 		"toleranceSectors":[{"id":"t1","name":"T1","nameNl":"T1n","municipality":"x","area":null,"sources":[],"streets":[],"tolerances":[{"code":"c","label":"L","commune":"X","streets":[{"frenchName":"Rue","dutchName":"Straat","odd":"","even":"","postcode":null}]}]}],
-		"asOf":{"municipalities":"2026-12-01T00:00:00+00:00","citySectors":"2026-12-01T00:00:00+00:00","toleranceSectors":"2026-12-01T00:00:00+00:00"}}
+		"vehicleMakes":[{"code":"renault","name":"Renault"}],
+		"asOf":{"municipalities":"2026-12-01T00:00:00+00:00","citySectors":"2026-12-01T00:00:00+00:00","toleranceSectors":"2026-12-01T00:00:00+00:00","vehicleMakes":"2026-12-01T00:00:00+00:00"}}
 		""";
 	#endregion
 
@@ -113,6 +115,29 @@ public sealed class ApiReferenceDataTests
 		result.Value.CitySectors.Single().Streets.Single().EmptyMeansWholeSide.Should().BeTrue();
 		result.Value.ToleranceSectors.Single().Tolerances.Single().Streets.Single().EmptyMeansWholeSide.Should().BeFalse();
 		result.Value.CitySectors.Single().Area!.North.Should().Be(3);
+		result.Value.VehicleMakes.Should().ContainSingle().Which.Should().Be(new VehicleMakeEntry("renault", "Renault", []));
+	}
+
+	/// <summary>
+	/// Verifies that an answer without the vehicle makes, as a server that predates the field sends it, reads as an empty list.
+	/// </summary>
+	/// <param name="makes">The vehicle makes member of the answer, or an empty text to leave it out.</param>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Theory]
+	[InlineData("")]
+	[InlineData("\"vehicleMakes\":null,")]
+	[InlineData("\"vehicleMakes\":[],")]
+	public async Task GetReferenceDataAsync_WithoutVehicleMakes_ShouldReadAnEmptyList(string makes)
+	{
+		var body = Body.Replace("\"vehicleMakes\":[{\"code\":\"renault\",\"name\":\"Renault\"}],", makes, StringComparison.Ordinal)
+			.Replace(",\"vehicleMakes\":\"2026-12-01T00:00:00+00:00\"", string.Empty, StringComparison.Ordinal);
+		var data = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, body), out _, out _);
+
+		var result = await data.GetReferenceDataAsync();
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.VehicleMakes.Should().BeEmpty();
+		result.Value.Municipalities.Should().ContainSingle();
 	}
 
 	/// <summary>

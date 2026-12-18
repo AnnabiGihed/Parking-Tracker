@@ -266,7 +266,7 @@ public sealed class CardTextParserTests
 		var gilles = new Municipality("saint-gilles", "Saint-Gilles", "Sint-Gillis", "SAINT-GILLES", MunicipalityKind.Mailles, [], [], null);
 		var louise = new SectorDefinition("louise", "Louise", "Louiza", null, null, [], [], []);
 		var tolerance = louise with { Tolerances = [new ToleranceAgreement("BXL_LIM_IXL_LOUISE", "Ixelles - Louise", "ixelles", [])] };
-		return new ReferenceDataSet([city, anderlecht, ixelles, gilles], [louise], [tolerance]);
+		return new ReferenceDataSet([city, anderlecht, ixelles, gilles], [louise], [tolerance], []);
 	}
 	#endregion
 }

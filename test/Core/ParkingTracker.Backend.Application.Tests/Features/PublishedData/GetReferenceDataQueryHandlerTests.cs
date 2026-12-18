@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 
 namespace ParkingTracker.Backend.Application.Tests.Features.PublishedData;
 
@@ -16,7 +17,8 @@ namespace ParkingTracker.Backend.Application.Tests.Features.PublishedData;
 /// Date        : 12-2026
 /// Purpose     : Unit tests of <see cref="GetReferenceDataQueryHandler"/> with the reader replaced (ADR-0043): the three sets come back as
 ///              one row with one freshness entry each, the entity tag is the same for the same snapshots and another when one set is
-///              published again, and a set that was never published is the stale error, never an empty answer.
+///              published again, and a municipality or sector set that was never published is the stale error, never an empty answer, while unpublished vehicle makes
+///              are an empty list with a stable entity tag.
 /// </summary>
 public sealed class GetReferenceDataQueryHandlerTests
 {
@@ -29,20 +31,21 @@ public sealed class GetReferenceDataQueryHandlerTests
 
 	#region Answer Tests
 	/// <summary>
-	/// Verifies that the three sets are one row, with a fresh freshness entry per source.
+	/// Verifies that the four sets are one row, with a fresh freshness entry per source.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
 	public async Task Handle_WithThePublishedSets_ShouldAnswerOneRowWithAFreshEntryPerSource()
 	{
-		GivenPublished(DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
+		GivenPublished(DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
 
 		var result = await new GetReferenceDataQueryHandler(reader).Handle(new GetReferenceDataQuery(), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Rows.Should().ContainSingle();
 		result.Value.Rows[0].Municipalities.Should().ContainSingle();
-		result.Value.Freshness.Select(entry => entry.Source).Should().Equal(SourceKind.Municipalities, SourceKind.CitySectors, SourceKind.ToleranceSectors);
+		result.Value.Rows[0].VehicleMakes.Should().ContainSingle().Which.Code.Should().Be("renault");
+		result.Value.Freshness.Select(entry => entry.Source).Should().Equal(SourceKind.Municipalities, SourceKind.CitySectors, SourceKind.ToleranceSectors, SourceKind.VehicleMakes);
 		result.Value.Freshness.Should().OnlyContain(entry => entry.Status == FreshnessStatus.Fresh);
 		result.Value.EntityTag.Should().MatchRegex("^\"[0-9a-f]{32}\"$");
 	}
@@ -54,12 +57,55 @@ public sealed class GetReferenceDataQueryHandlerTests
 	[Fact]
 	public async Task Handle_WhenOneSetIsPublishedAgain_ShouldChangeTheEntityTagOnlyThen()
 	{
-		var (first, second, third, newer) = (DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
+		var (first, second, third, fourth, newer) = (DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
 		var handler = new GetReferenceDataQueryHandler(reader);
-		GivenPublished(first, second, third);
+		GivenPublished(first, second, third, fourth);
 		var before = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
 		var again = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
-		GivenPublished(first, newer, third);
+		GivenPublished(first, newer, third, fourth);
+		var afterSectors = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
+		GivenPublished(first, second, third, newer);
+
+		var afterMakes = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
+
+		again.Should().Be(before);
+		afterSectors.Should().NotBe(before);
+		afterMakes.Should().NotBe(before, "the vehicle makes are part of the entity tag");
+	}
+
+	/// <summary>
+	/// Verifies that vehicle makes never published are an empty list with no freshness entry, not an error.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_WithoutPublishedVehicleMakes_ShouldAnswerEmptyMakesAndTheOtherLists()
+	{
+		GivenPublished(DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
+		GivenMakesNeverPublished();
+
+		var result = await new GetReferenceDataQueryHandler(reader).Handle(new GetReferenceDataQuery(), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.Rows[0].Municipalities.Should().ContainSingle();
+		result.Value.Rows[0].VehicleMakes.Should().BeEmpty();
+		result.Value.Freshness.Select(entry => entry.Source).Should().Equal(SourceKind.Municipalities, SourceKind.CitySectors, SourceKind.ToleranceSectors);
+		result.Value.EntityTag.Should().MatchRegex("^\"[0-9a-f]{32}\"$");
+	}
+
+	/// <summary>
+	/// Verifies that the entity tag is stable while the makes are unpublished and changes once they are published.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_WhenTheMakesArePublishedLater_ShouldChangeTheEntityTag()
+	{
+		var (first, second, third) = (DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
+		var handler = new GetReferenceDataQueryHandler(reader);
+		GivenPublished(first, second, third, DatasetSnapshotId.New());
+		GivenMakesNeverPublished();
+		var before = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
+		var again = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
+		GivenPublished(first, second, third, DatasetSnapshotId.New());
 
 		var after = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value.EntityTag;
 
@@ -74,7 +120,7 @@ public sealed class GetReferenceDataQueryHandlerTests
 	[Fact]
 	public async Task Handle_WithASetNeverPublished_ShouldBeTheStaleError()
 	{
-		GivenPublished(DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
+		GivenPublished(DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
 		_ = reader.ReadCitySectorsAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<SectorDefinition>([], []));
 
 		var result = await new GetReferenceDataQueryHandler(reader).Handle(new GetReferenceDataQuery(), CancellationToken.None);
@@ -87,12 +133,21 @@ public sealed class GetReferenceDataQueryHandlerTests
 
 	#region Private Helpers
 	/// <summary>
+	/// Makes the reader answer that the vehicle makes were never published.
+	/// </summary>
+	private void GivenMakesNeverPublished()
+	{
+		_ = reader.ReadVehicleMakesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<VehicleMakeEntry>([], []));
+	}
+
+	/// <summary>
 	/// Makes the reader answer one published set per source, each from the given snapshot.
 	/// </summary>
 	/// <param name="municipalities">The snapshot of the municipalities.</param>
 	/// <param name="citySectors">The snapshot of the City sectors.</param>
 	/// <param name="toleranceSectors">The snapshot of the tolerance sectors.</param>
-	private void GivenPublished(DatasetSnapshotId municipalities, DatasetSnapshotId citySectors, DatasetSnapshotId toleranceSectors)
+	/// <param name="vehicleMakes">The snapshot of the vehicle makes.</param>
+	private void GivenPublished(DatasetSnapshotId municipalities, DatasetSnapshotId citySectors, DatasetSnapshotId toleranceSectors, DatasetSnapshotId vehicleMakes)
 	{
 		var moment = PublishedDataTestData.Now.AddHours(-1);
 		var municipality = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, [], [], null);
@@ -103,6 +158,8 @@ public sealed class GetReferenceDataQueryHandlerTests
 			.Returns(new PublishedRows<SectorDefinition>([sector], [PublishedDataTestData.ReadOf("region", citySectors, moment)]));
 		_ = reader.ReadToleranceSectorsAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())
 			.Returns(new PublishedRows<SectorDefinition>([sector], [PublishedDataTestData.ReadOf("region", toleranceSectors, moment)]));
+		_ = reader.ReadVehicleMakesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())
+			.Returns(new PublishedRows<VehicleMakeEntry>([new VehicleMakeEntry("renault", "Renault", ["Renault SA"])], [PublishedDataTestData.ReadOf("region", vehicleMakes, moment)]));
 	}
 	#endregion
 }

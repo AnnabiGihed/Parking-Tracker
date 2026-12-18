@@ -2,6 +2,7 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
@@ -120,6 +121,14 @@ public interface IPublishedDataReader
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>The rows and the datasets they came from.</returns>
 	Task<PublishedRows<SectorDefinition>> ReadToleranceSectorsAsync(DataQuery query, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the published vehicle makes with their aliases, in the order the screens show them.
+	/// </summary>
+	/// <param name="query">The area to read; the box is ignored.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows and the datasets they came from.</returns>
+	Task<PublishedRows<VehicleMakeEntry>> ReadVehicleMakesAsync(DataQuery query, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Finds the areas whose outline a bounding box touches. The box grows by 50 metres first, so a feature that sits just over the

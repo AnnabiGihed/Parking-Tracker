@@ -1,5 +1,7 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
@@ -7,6 +9,7 @@ using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Makes;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Resources;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ViewModels.Features.Vehicles;
 
@@ -16,7 +19,8 @@ namespace ParkingTracker.ViewModels.Features.Vehicles;
 /// Purpose     : The My vehicle dialog (ADR-0031): the make, model, year, fuel, emission standard and plate of the one vehicle profile and,
 ///              only for an electric vehicle or a plug-in hybrid, its plugs, battery and range. Switching to another fuel clears the plug
 ///              fields, the plate is shown in capitals while it is typed, and a save goes through the domain: the first rule the values break is
-///              shown next to the form and nothing is written. A save or a removal shows a toast and closes the dialog. The text for the side
+///              shown next to the form and nothing is written. The makes it offers are the vehicle makes of the reference data that the
+///              server publishes, with "Other" added last; the server checks the make again when the vehicle is saved. A save or a removal shows a toast and closes the dialog. The text for the side
 ///              menu comes from the saved profile. The dialog is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so
 ///              this class never references Radzen.
 /// </summary>
@@ -34,6 +38,11 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// Port to the saved vehicle.
 	/// </summary>
 	private readonly IVehicleStore store;
+
+	/// <summary>
+	/// Port to the reference data, which holds the vehicle makes.
+	/// </summary>
+	private readonly IReferenceData referenceData;
 
 	/// <summary>
 	/// Shows the messages of the dialog.
@@ -54,6 +63,11 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// The saved values, or <see langword="null"/> when no vehicle is saved.
 	/// </summary>
 	private VehicleDetails? saved;
+
+	/// <summary>
+	/// The vehicle makes of the reference data, or <see langword="null"/> while they were not read.
+	/// </summary>
+	private IReadOnlyList<VehicleMakeEntry>? publishedMakes;
 	#endregion
 
 	#region Constructors
@@ -61,15 +75,18 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// Initializes a new instance of the <see cref="VehicleViewModel"/> class; the saved vehicle is read by <see cref="LoadAsync"/>.
 	/// </summary>
 	/// <param name="store">Port to the saved vehicle.</param>
+	/// <param name="referenceData">Port to the reference data, which holds the vehicle makes.</param>
 	/// <param name="toast">Shows the messages of the dialog.</param>
 	/// <param name="clock">The clock that tells the current year.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public VehicleViewModel(IVehicleStore store, ToastViewModel toast, TimeProvider clock)
+	public VehicleViewModel(IVehicleStore store, IReferenceData referenceData, ToastViewModel toast, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(store);
+		ArgumentNullException.ThrowIfNull(referenceData);
 		ArgumentNullException.ThrowIfNull(toast);
 		ArgumentNullException.ThrowIfNull(clock);
 		this.store = store;
+		this.referenceData = referenceData;
 		this.toast = toast;
 		this.clock = clock;
 		ClearForm();
@@ -126,9 +143,15 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	public bool HasVehicle => saved is not null;
 
 	/// <summary>
-	/// Gets or sets the code of the make, one of <see cref="VehicleMakes.All"/>; empty until the user picks one.
+	/// Gets or sets the code of the make, one of <see cref="Makes"/>; empty until the user picks one.
 	/// </summary>
 	public string Make { get; set; } = string.Empty;
+
+	/// <summary>
+	/// Gets the makes the form lists: the published makes, then "Other" last in the language of the screen; only "Other" while the
+	/// reference data was not read.
+	/// </summary>
+	public IReadOnlyList<VehicleOption<string>> Makes => VehicleOptions.MakesOf(publishedMakes ?? []);
 
 	/// <summary>
 	/// Gets or sets the model as typed.
@@ -213,6 +236,24 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 			// Covers SavedDataUnreadableException, whose message tells the user what to do, and a refused read of the database.
 			saved = null;
 			toast.Show(failure is SavedDataUnreadableException ? failure.Message : ReadFailedText);
+		}
+
+		_ = await ReadMakesAsync(cancellationToken).ConfigureAwait(false);
+		NotifyChanged();
+	}
+
+	/// <summary>
+	/// Reads the vehicle makes of the reference data when they were not read yet. When the reference data is unavailable the form
+	/// shows the same message as the other lists of the reference data and lists only "Other"; the next call reads again.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task that completes when the makes were read or the reason they were not was shown.</returns>
+	public async Task LoadMakesAsync(CancellationToken cancellationToken = default)
+	{
+		var read = await ReadMakesAsync(cancellationToken).ConfigureAwait(false);
+		if (read.IsFailure)
+		{
+			FormError = ErrorCodeText.Of(read.Error);
 		}
 
 		NotifyChanged();
@@ -442,6 +483,28 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	}
 
 	/// <summary>
+	/// Reads the vehicle makes of the reference data unless they were read already.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>Success, or the failure of the reference data, which leaves the list at "Other" only.</returns>
+	private async Task<Result> ReadMakesAsync(CancellationToken cancellationToken)
+	{
+		if (publishedMakes is not null)
+		{
+			return Result.Success();
+		}
+
+		var data = await referenceData.GetReferenceDataAsync(cancellationToken).ConfigureAwait(false);
+		if (data.IsFailure)
+		{
+			return Result.Failure(data.Error);
+		}
+
+		publishedMakes = data.Value.VehicleMakes;
+		return Result.Success();
+	}
+
+	/// <summary>
 	/// Empties the plugs, the battery and the range.
 	/// </summary>
 	private void ClearCharging()
@@ -455,10 +518,13 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// Builds the menu text of a saved vehicle.
 	/// </summary>
 	/// <param name="details">The saved values.</param>
-	/// <returns>"Make Model · Year"; the make is its listed name.</returns>
-	private static string SummaryOf(VehicleDetails details)
+	/// <returns>"Make Model · Year"; the make is its listed name. While the makes were not read the make is left out rather than
+	/// shown as a code; once they were read a code that is not listed shows as it is.</returns>
+	private string SummaryOf(VehicleDetails details)
 	{
-		var make = VehicleMakes.All.FirstOrDefault(listed => string.Equals(listed.Code, details.Make, StringComparison.Ordinal))?.Name ?? details.Make;
+		var make = publishedMakes is null
+			? string.Empty
+			: Makes.FirstOrDefault(listed => string.Equals(listed.Value, details.Make, StringComparison.Ordinal))?.Text ?? details.Make;
 		return $"{make} {details.Model}".Trim() + " · " + details.Year;
 	}
 	#endregion

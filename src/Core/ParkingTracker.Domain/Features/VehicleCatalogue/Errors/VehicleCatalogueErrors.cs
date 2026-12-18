@@ -18,14 +18,14 @@ public static class VehicleCatalogueErrors
 
 	#region Factory Methods
 	/// <summary>
-	/// Builds the error for a make file in which one code is listed twice.
+	/// Builds the error for curated makes in which one code is listed twice.
 	/// </summary>
 	/// <param name="code">The code that is listed twice.</param>
 	/// <returns>The error, coded <c>VehicleCatalogue.MakeCode.Duplicate</c>.</returns>
 	public static Error MakeCodeDuplicate(string code) => new("VehicleCatalogue.MakeCode.Duplicate", $"The make code '{code}' is listed twice."); // not-user-text: the message of the error, for the log of the data check; never shown to a user
 
 	/// <summary>
-	/// Builds the error for a make file in which one alias leads to two different make codes.
+	/// Builds the error for curated makes in which one alias leads to two different make codes.
 	/// </summary>
 	/// <param name="key">The text key that leads to both codes.</param>
 	/// <param name="firstCode">The code that claimed the key first.</param>

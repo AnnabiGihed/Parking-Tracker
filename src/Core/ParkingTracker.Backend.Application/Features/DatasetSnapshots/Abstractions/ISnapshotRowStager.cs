@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -154,5 +155,15 @@ public interface ISnapshotRowStager
 	/// <returns>The number of rows written and their hash.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
 	Task<StagedRows> StageToleranceSectorsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<SectorDefinition> rows, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Writes the curated vehicle makes of a snapshot, each with its aliases.
+	/// </summary>
+	/// <param name="snapshotId">The snapshot the rows belong to.</param>
+	/// <param name="rows">The rows, in the order to keep.</param>
+	/// <param name="cancellationToken">Cancels the copy.</param>
+	/// <returns>The number of rows written and their hash.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
+	Task<StagedRows> StageVehicleMakesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleMakeEntry> rows, CancellationToken cancellationToken = default);
 	#endregion
 }

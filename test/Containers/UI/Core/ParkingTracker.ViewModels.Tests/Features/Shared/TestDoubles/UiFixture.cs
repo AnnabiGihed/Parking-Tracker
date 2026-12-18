@@ -23,6 +23,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Account;
@@ -93,7 +94,7 @@ internal sealed class UiFixture : IDisposable
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
 		Places = new PlacesViewModel(PlacesStore, Spot, Toast);
-		Vehicle = new VehicleViewModel(VehicleStore, Toast, Clock);
+		Vehicle = new VehicleViewModel(VehicleStore, ReferenceData, Toast, Clock);
 		Reset = new AccountDataReset(ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<AccountDataReset>.Instance);
 	}
 	#endregion
@@ -354,7 +355,7 @@ internal sealed class UiFixture : IDisposable
 		var etterbeek = new Municipality("etterbeek", "Etterbeek", "Etterbeek", "ETTERBEEK", MunicipalityKind.Whole, [], [], "Etterbeek");
 		var louise = new SectorDefinition("louise", "Louise", "Louiza", null, null, [], [], []);
 		var tolerances = louise with { Tolerances = [new ToleranceAgreement("IXL_LOUISE", "Ixelles - Louise", "ixelles", [])] };
-		return new ReferenceDataSet([city, ixelles, etterbeek], [louise], [tolerances]);
+		return new ReferenceDataSet([city, ixelles, etterbeek], [louise], [tolerances], [new VehicleMakeEntry("renault", "Renault", []), new VehicleMakeEntry("tesla", "Tesla", [])]);
 	}
 	#endregion
 }
