@@ -10,7 +10,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.EraseAcc
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Handles <see cref="EraseAccountCommand"/> (ADR-0015, architecture 6.1): deletes the account with its sessions, its encrypted profile and its preferences
+/// Purpose     : Handles <see cref="EraseAccountCommand"/> (ADR-0015, architecture 6.1): deletes the account with its sessions and its preferences
 ///              (and its card, places, vehicle and parking session; the foreign key would cascade, but the deletion is staged explicitly so the intent does not hide in the schema) and
 ///              records its subject hash in the erasure log, staged together and saved by one unit of work, so either both happen or
 ///              neither does. It is idempotent: an account that is gone is a success, also when a second request erased it first. The erasure log is not a ban; the same Google
@@ -23,11 +23,6 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	/// The accounts.
 	/// </summary>
 	private readonly IUserAccountRepository accounts;
-
-	/// <summary>
-	/// The encrypted profiles.
-	/// </summary>
-	private readonly IAccountProfileRepository profiles;
 
 	/// <summary>
 	/// The preferences.
@@ -75,7 +70,6 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	/// Initializes a new instance of the <see cref="EraseAccountCommandHandler"/> class.
 	/// </summary>
 	/// <param name="accounts">The accounts.</param>
-	/// <param name="profiles">The encrypted profiles.</param>
 	/// <param name="preferences">The preferences.</param>
 	/// <param name="cards">The encrypted card.</param>
 	/// <param name="places">The encrypted places.</param>
@@ -85,10 +79,9 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	/// <param name="unitOfWork">Saves the deletion and the record in one transaction.</param>
 	/// <param name="clock">The clock.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public EraseAccountCommandHandler(IUserAccountRepository accounts, IAccountProfileRepository profiles, IAccountPreferencesRepository preferences, IAccountResourceRepository<AccountCard> cards, IAccountResourceRepository<AccountPlaces> places, IAccountResourceRepository<AccountVehicle> vehicles, IAccountResourceRepository<AccountParkingSession> parkingSessions, IErasureLog erasureLog, IUnitOfWork unitOfWork, TimeProvider clock)
+	public EraseAccountCommandHandler(IUserAccountRepository accounts, IAccountPreferencesRepository preferences, IAccountResourceRepository<AccountCard> cards, IAccountResourceRepository<AccountPlaces> places, IAccountResourceRepository<AccountVehicle> vehicles, IAccountResourceRepository<AccountParkingSession> parkingSessions, IErasureLog erasureLog, IUnitOfWork unitOfWork, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(accounts);
-		ArgumentNullException.ThrowIfNull(profiles);
 		ArgumentNullException.ThrowIfNull(preferences);
 		ArgumentNullException.ThrowIfNull(cards);
 		ArgumentNullException.ThrowIfNull(places);
@@ -98,7 +91,6 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 		ArgumentNullException.ThrowIfNull(unitOfWork);
 		ArgumentNullException.ThrowIfNull(clock);
 		this.accounts = accounts;
-		this.profiles = profiles;
 		this.preferences = preferences;
 		this.cards = cards;
 		this.places = places;
@@ -122,12 +114,6 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 
 		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 		await erasureLog.RecordAsync(account.SubjectHash, today, cancellationToken).ConfigureAwait(false);
-		var profile = await profiles.FindByIdAsync(account.Id, cancellationToken).ConfigureAwait(false);
-		if (profile is not null)
-		{
-			await profiles.DeleteAsync(profile, cancellationToken).ConfigureAwait(false);
-		}
-
 		var stored = await preferences.FindByIdAsync(account.Id, cancellationToken).ConfigureAwait(false);
 		if (stored is not null)
 		{

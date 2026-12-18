@@ -339,9 +339,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   its contract and is served from it. Each vehicle is copied out of the old profile the first time the account is used
   and by the daily pass, which then empties the old payload (a vehicle written first is never overwritten, a deleted one
   does not come back). The copied vehicle starts one revision above the profile's, so an app that holds an older
-  `ETag` reads the vehicle again after a `412`. The table `account_profiles` is dropped by the next release, which
-  refuses to run while a
-  profile is unmoved or still holds a payload (runbook, "Account resources").
+  `ETag` reads the vehicle again after a `412`. The table `account_profiles` is dropped by release 2 without a check
+  (see "Removed").
 - The shadow comparison reads its points from the seed file `shadow-points.json` of the persistence project, like the
   other
   seeds (ADR-0043, step 12; rule R13). It moved there from the shadow tool, and the comparison is the same.
@@ -418,6 +417,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Removed
 
+- The `account_profiles` table and the copy of a profile on first access are removed (ADR-0043, follow-up B, release 2).
+  The migration `DropAccountProfiles` drops the table without a check, so a profile that was not yet copied into the
+  card, places and vehicle tables is dropped with it. The splitter, its daily pass, the profile cipher port and the
+  profile grants are gone; the profile key stays and encrypts the account resources.
 - `GET` and `PUT /me/profile` of the server (ADR-0043, follow-up B): the profile document is split into the card, the
   places and the vehicle, so the route, its `profile-moved` answer and the pass that reduced the kept payload to the
   vehicle are gone. A current app never calls the route (`accountResources` is on); an old one gets `404`.

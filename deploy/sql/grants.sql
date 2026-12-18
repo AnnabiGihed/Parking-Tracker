@@ -16,11 +16,11 @@ ALTER DEFAULT PRIVILEGES FOR ROLE pt_owner IN SCHEMA public REVOKE ALL ON SEQUEN
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow, pt_admin_hangfire;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM pt_api, pt_jobs, pt_shadow;
 
--- API: the accounts, sessions, sign-in challenges, erasure log, encrypted profiles and preferences it keeps (ADR-0014, ADR-0032, ADR-0044),
--- and the encrypted card, places, vehicle and parking session (ADR-0043). The jobs role has no right on any of them: the move of the profiles (split, vehicle copy) and
--- the daily clean-up of the account resources run in the API host, which holds the profile key.
+-- API: the accounts, sessions, sign-in challenges, erasure log and preferences it keeps (ADR-0014, ADR-0044),
+-- and the encrypted card, places, vehicle and parking session (ADR-0043). The jobs role has no right on any of them: the daily clean-up of the account resources runs
+-- in the API host, which holds the profile key.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_profiles, account_preferences,
+	user_accounts, device_sessions, sign_in_challenges, erasure_log, account_preferences,
 	account_cards, account_places, account_vehicles, account_parking_sessions
 	TO pt_api;
 

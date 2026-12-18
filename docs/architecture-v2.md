@@ -1558,8 +1558,8 @@ max-age=3600`:
 profile ([ADR-0032](adr/0032-keep-the-drivers-profile-with-the-account-encrypted-on-the-server.md)), with the profile
 key and an associated-data purpose of its own (`vehicle`), in its own table `account_vehicles` (5.11), and is erased
 with
-the account. It adds the catalogue variant id and the AC and DC maximum power. The first access copies the vehicle
-section of the old profile into the table (5.11). A user's Euro class is a hint from the first registration year that
+the account. It adds the catalogue variant id and the AC and DC maximum power. The old profile is gone (5.11). A
+user's Euro class is a hint from the first registration year that
 the user
 confirms.
 
@@ -1584,39 +1584,23 @@ raised only after the release is published.
 
 ### 5.11 Account resources: card, places, vehicle, parking session (T7, ADR-0043)
 
-The profile document is split into resources the phone reads and writes on their own. Each resource is one row per
+The profile document was split into resources the phone reads and writes on their own (ADR-0043). Each resource is one
+row per
 account in its own table (`account_cards`, `account_places`, `account_vehicles`, `account_parking_sessions`,
 migrations `AddAccountResources` and `AddAccountVehicles`), encrypted with the profile key under its own purpose: the
 associated data is `pt-{purpose}|v1|{account}|{revision}|{schemaVersion}` with the purposes `card`, `places`, `vehicle`
 and `parking-session`, so a
-payload cannot be moved to another resource, account or revision. The columns are those of `account_profiles`
-(`Revision` as the concurrency token, `SchemaVersion`, `KeyId`, `Payload`, `UpdatedOn`); the foreign key to
+payload cannot be moved to another resource, account or revision. The columns are `Id`,
+`Revision` as the concurrency token, `SchemaVersion`, `KeyId`, `Payload`, `UpdatedOn`; the foreign key to
 `user_accounts` cascades, so erasing an account removes the rows (6.1). `pt_api` has `SELECT`, `INSERT`, `UPDATE` and
 `DELETE` on the four tables in `deploy/sql/grants.sql`; `pt_jobs` has no right on them.
 
-- **The move.** `account_profiles` gains `MovedRevision` and `MovedOn`. A profile is split when `MovedRevision` is
-  empty or lower than its `Revision`; it still has to be moved while its payload holds a document. The move decrypts the
-  profile, writes the card and the places (the split) and copies the vehicle into `account_vehicles` (below), then
-  empties
-  the payload (`PayloadReducedOn` records the day); a part is
-  overwritten only when the section of the profile is newer than the stored one (`UpdatedAt`), so a second split never
-  replaces what the new app wrote; an empty favourites list that is newer replaces the stored favourites too. A payload
-  that is damaged for good (the authentication tag does not match) marks the profile moved without rows and its payload
-  is emptied, because nobody can read it. A key that is not configured (`Profile.KeyUnknown`), a payload that decrypts
-  but is not a document this release reads (`Profile.DocumentUnsupported`) or any other failure leaves the profile
-  unsplit and answers `500` without a
-  cause, because the key can be back with the next deploy and the document would be lost. The profile, the card, the
-  places and the vehicle are saved in one unit of work, so a move is all or nothing.
-- **Lazy and eager.** The first access of the card, the places or the vehicle moves an unmoved profile. A maintenance
-  pass in the API host (`AccountMaintenanceService`, one hour after the start and then every day; `AccountMaintenance`
-  settings) moves the others, one account per scope, and then clears the forgotten parking sessions. It runs in the API
-  host because only that host has the
-  profile key and the rights on the account tables; the jobs host stays without account access (ADR-0043 names the jobs
-  host, see the delivery notes of the ADR). One instance at a time runs a pass: it holds a PostgreSQL advisory lock
+- **Maintenance.** A pass in the API host (`AccountMaintenanceService`, one hour after the start and then every day;
+  `AccountMaintenance` settings) clears the forgotten parking sessions. It runs in the API host because only that host
+  has the rights on the account tables; the jobs host stays without account access (ADR-0043 names the jobs host, see
+  the delivery notes of the ADR). One instance at a time runs a pass: it holds a PostgreSQL advisory lock
   (`pg_try_advisory_lock`) on the connection of its scope, and an instance that does not get the lock skips the pass.
-  A profile that fails to move gets `MaintenanceFailedOn` set to today; the lists of that day leave it
-  out and put the profiles that failed on an earlier day after the ones that never failed, so one broken profile does
-  not use up the pass.
+  The log carries counts only.
 - **Revisions never restart.** A deleted card or a cleared parking session stays as a tombstone row (empty payload,
   revision raised by one). A read treats it as absent, and a create over it gets a revision above the deleted one, so an
   old `ETag` never matches a new resource.
@@ -1627,24 +1611,12 @@ payload cannot be moved to another resource, account or revision. The columns ar
 - **The vehicle.** `account_vehicles` follows `account_cards`: one row per account, the document is the
   `ProfileVehicleSection` of the contract encrypted under the purpose `vehicle`, with a revision, a strong `ETag`, a
   tombstone for a delete (the next create gets a higher revision) and a cascade with the account. `/me/vehicle` (`GET`,
-  `PUT`, `DELETE`, rate limit `profile`) keeps its contract. Every access first moves an unmoved profile. **Copy.** The
-  move copies the vehicle of the profile document into the table when the account has no vehicle row at all, so a
-  vehicle written through the route before the copy wins, and a deleted vehicle (a tombstone is a row) does not come
-  back, unless the vehicle of the profile is newer than the row (an older release wrote it after a rollback): then it
-  replaces the row at a higher revision. The copied row starts at the revision of the profile plus one, so an `ETag`
-  of the old profile revision gets a `412` and the phone reads again. Two moves of the same account that race end in
-  one winner: the loser starts again, finds the profile moved and answers normally.
-  The copy needs the profile key, which only the API host holds, so it runs there (the lazy access and the maintenance
-  pass), never in a migration.
-- **Clean-up.** The move empties the payload of a profile once it is copied (a profile without a vehicle ends with an
-  empty payload too), so no 30-day wait and no reduction pass remain. A key that is not configured leaves the payload
-  and tries again, because the document would be lost. The pass also clears the parking sessions last written more
-  than 30 days ago (the age is the day of the last write, because the park time is encrypted); the row stays as a
-  tombstone. The log carries counts only.
-- **The table of the profile.** `account_profiles` stays as an empty, moved row per account until a later release
-  drops it: that migration refuses to run while a row is unmoved or still holds a payload (ADR-0043, follow-up B), and
-  it can only run after the release that moves the profiles has run its maintenance pass, because the copy needs the
-  API host and the migrations run before the API starts (runbook, "Account resources").
+  `PUT`, `DELETE`, rate limit `profile`) reads and writes the row directly.
+- **Clean-up.** The pass clears the parking sessions last written more than 30 days ago (the age is the day of the last
+  write, because the park time is encrypted); the row stays as a tombstone.
+- **The table of the profile.** `account_profiles` is gone: the migration `DropAccountProfiles` (ADR-0043, follow-up B,
+  release 2) drops it, with the encrypted payload of an account whose profile was not yet copied into the resource
+  tables. Nothing moves a profile on first access any more, and erasing an account no longer deletes a profile row.
 - **Preferences.** `account_preferences` gains `Appearance`, `NavigationApp` and the five `MapLayers*` flags, all
   nullable, and `Language` becomes nullable. A previous release cannot read a row without a language; roll back only
   after the rows were checked.

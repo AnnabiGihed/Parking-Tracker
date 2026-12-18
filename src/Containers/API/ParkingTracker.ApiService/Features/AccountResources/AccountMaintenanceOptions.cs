@@ -14,11 +14,6 @@ public sealed class AccountMaintenanceOptions
 	/// The name of the configuration section.
 	/// </summary>
 	public const string SectionName = "AccountMaintenance";
-
-	/// <summary>
-	/// The most profiles one pass splits, so a first pass over a large base ends in bounded time and the next pass continues.
-	/// </summary>
-	public const int MaximumProfilesPerPass = 500;
 	#endregion
 
 	#region Properties

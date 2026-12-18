@@ -2,7 +2,6 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.Accounts.Queries.GetMe;
-using ParkingTracker.Backend.Application.Features.Accounts.Services;
 using ParkingTracker.Backend.Application.Features.PublishedData.Services;
 using Pivot.Framework.Application.Behaviors;
 using Pivot.Framework.Application.Messaging;
@@ -34,7 +33,6 @@ public static class BackendApplicationServiceCollectionExtensions
 		_ = services.AddValidatorsFromAssembly(AssemblyReference.Assembly);
 		_ = services.AddScoped<PublishedDataComposer>();
 		_ = services.AddScoped(typeof(ResourceStore<>));
-		_ = services.AddScoped<ProfileSplitter>();
 		return services;
 	}
 	#endregion

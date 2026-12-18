@@ -6,8 +6,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Services;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The plain document that is encrypted into <c>account_places</c>: the places and the moment each part was last changed.
-///              The moments are set by the server on a write, and by the split from the profile sections, so an old app that still
-///              reads the composed profile merges each section with the right time.
+///              The moments are set by the server on a write.
 /// </summary>
 /// <param name="Places">The places.</param>
 /// <param name="HomeAt">When the home was last changed, or <see langword="null"/> when it is not set.</param>

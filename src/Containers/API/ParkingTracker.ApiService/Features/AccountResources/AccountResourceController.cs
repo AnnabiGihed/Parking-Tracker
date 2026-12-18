@@ -197,7 +197,7 @@ public abstract class AccountResourceController : ApiController
 
 		if (IsUnreadable(code))
 		{
-			// One answer for every cause, also for the profile that the split or the vehicle reads: the cause is in the log, and the key being unknown must not be told to a client.
+			// One answer for every cause, also for the document that a resource reads: the cause is in the log, and the key being unknown must not be told to a client.
 			return Refuse(StatusCodes.Status500InternalServerError, "Internal Server Error", AccountResourceErrors.Unreadable.Code, null); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 

@@ -9,8 +9,8 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Stands in for the ports of the account handlers that only the API host implements (the token issuer, the admin session policy, the profile
-///              cipher, the account resource cipher, the subject hasher and the Google validator). The use-case assembly registers those handlers for every host, so the container
+/// Purpose     : Stands in for the ports of the account handlers that only the API host implements (the token issuer, the admin session policy, the account
+///              resource cipher, the subject hasher and the Google validator). The use-case assembly registers those handlers for every host, so the container
 ///              check at build time needs a registration for each port; the jobs host never calls them, and a call fails loudly.
 /// </summary>
 internal static class ApiOnlyPortGuard
@@ -32,7 +32,6 @@ internal static class ApiOnlyPortGuard
 	{
 		_ = services.AddSingleton<IAccessTokenIssuer, UnavailableAccessTokenIssuer>();
 		_ = services.AddSingleton<IAdminSessionPolicy, UnavailableAdminSessionPolicy>();
-		_ = services.AddSingleton<IProfileCipher, UnavailableProfileCipher>();
 		_ = services.AddSingleton<IAccountResourceCipher, UnavailableAccountResourceCipher>();
 		_ = services.AddSingleton<IGoogleIdTokenValidator, UnavailableGoogleIdTokenValidator>();
 		_ = services.AddSingleton<ISubjectHasher, UnavailableSubjectHasher>();
@@ -67,28 +66,6 @@ internal static class ApiOnlyPortGuard
 		#region IAdminSessionPolicy Implementation
 		/// <inheritdoc />
 		public bool IsAdminSession(SubjectHash subjectHash, string audience)
-		{
-			throw new InvalidOperationException(Message);
-		}
-		#endregion
-	}
-
-	/// <summary>
-	/// Author      : Gihed Annabi
-	/// Date        : 12-2026
-	/// Purpose     : Stand-in for <see cref="IProfileCipher"/>.
-	/// </summary>
-	private sealed class UnavailableProfileCipher : IProfileCipher
-	{
-		#region IProfileCipher Implementation
-		/// <inheritdoc />
-		public EncryptedProfile Encrypt(UserAccountId accountId, long revision, int schemaVersion, ReadOnlySpan<byte> plaintext)
-		{
-			throw new InvalidOperationException(Message);
-		}
-
-		/// <inheritdoc />
-		public Result<byte[]> Decrypt(UserAccountId accountId, long revision, int schemaVersion, EncryptedProfile encrypted)
 		{
 			throw new InvalidOperationException(Message);
 		}

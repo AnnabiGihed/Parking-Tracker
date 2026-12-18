@@ -1,6 +1,5 @@
 using ParkingTracker.Backend.Application.Features.AccountResources.Errors;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
-using ParkingTracker.Backend.Application.Features.Accounts.Services;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Shared;
@@ -10,7 +9,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="ChangePlacesCommand"/> (ADR-0043): splits the profile first when it still needs it, checks that the
+/// Purpose     : Handles <see cref="ChangePlacesCommand"/> (ADR-0043): checks that the
 ///              revision the caller read is the stored one (an account without a row has revision 0), applies the one change on the
 ///              current document with <see cref="PlacesEditor"/>, so a write changes one item and never replaces the list, and stores
 ///              the result under the next revision. A stale revision and a save that loses a race are precondition failures.
@@ -24,11 +23,6 @@ public sealed class ChangePlacesCommandHandler : ICommandHandler<ChangePlacesCom
 	private readonly ResourceStore<AccountPlaces> places;
 
 	/// <summary>
-	/// Splits the profile on first access.
-	/// </summary>
-	private readonly ProfileSplitter splitter;
-
-	/// <summary>
 	/// The clock.
 	/// </summary>
 	private readonly TimeProvider clock;
@@ -39,16 +33,13 @@ public sealed class ChangePlacesCommandHandler : ICommandHandler<ChangePlacesCom
 	/// Initializes a new instance of the <see cref="ChangePlacesCommandHandler"/> class.
 	/// </summary>
 	/// <param name="places">The places rows.</param>
-	/// <param name="splitter">Splits the profile on first access.</param>
 	/// <param name="clock">The clock.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ChangePlacesCommandHandler(ResourceStore<AccountPlaces> places, ProfileSplitter splitter, TimeProvider clock)
+	public ChangePlacesCommandHandler(ResourceStore<AccountPlaces> places, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(places);
-		ArgumentNullException.ThrowIfNull(splitter);
 		ArgumentNullException.ThrowIfNull(clock);
 		this.places = places;
-		this.splitter = splitter;
 		this.clock = clock;
 	}
 	#endregion
@@ -61,12 +52,6 @@ public sealed class ChangePlacesCommandHandler : ICommandHandler<ChangePlacesCom
 		if (account.IsFailure)
 		{
 			return Result.Failure<ChangePlacesResponse>(account.Error, account.ResultExceptionType);
-		}
-
-		var split = await splitter.SplitAsync(account.Value, cancellationToken).ConfigureAwait(false);
-		if (split.IsFailure)
-		{
-			return Result.Failure<ChangePlacesResponse>(split.Error, split.ResultExceptionType);
 		}
 
 		var row = await places.FindAsync(account.Value, cancellationToken).ConfigureAwait(false);
