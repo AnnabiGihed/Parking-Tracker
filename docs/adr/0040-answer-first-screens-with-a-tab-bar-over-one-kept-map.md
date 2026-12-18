@@ -1,9 +1,9 @@
 # ADR-0040: Answer-first screens with a bottom tab bar over one kept map
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-06
 - Deciders: Gihed Annabi
-- Supersedes: ADR-0030 in part (the side menu), on acceptance
+- Supersedes: ADR-0030 in part (the side menu)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-0031: Keep one vehicle profile on the phone
 
-- Status: Proposed
+- Status: Superseded by ADR-0042
 - Date: 2026-11-20
 - Deciders: Gihed Annabi
 

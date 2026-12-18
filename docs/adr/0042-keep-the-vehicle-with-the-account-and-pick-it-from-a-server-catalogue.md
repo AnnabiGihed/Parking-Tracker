@@ -1,10 +1,10 @@
 # ADR-0042: Keep the vehicle with the account and pick it from a server catalogue of EEA and Open EV Data
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-06
 - Deciders: Gihed Annabi
-- Supersedes: ADR-0031, on acceptance
-- Supersedes in part: ADR-0032 (the vehicle section of the profile document), on acceptance
+- Supersedes: ADR-0031
+- Supersedes in part: ADR-0032 (the vehicle section of the profile document)
 
 ## Context
 

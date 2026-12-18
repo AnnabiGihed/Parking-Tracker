@@ -1,6 +1,7 @@
 # ADR-0039: Give the owner data source mode to the admin allow-list
 
-- Status: Proposed
+- Status: Deprecated
+- Deprecated because: the owner data source mode was removed with ADR-0043, follow-up A (2026-12-18)
 - Date: 2026-12-06
 - Deciders: Gihed Annabi
 
