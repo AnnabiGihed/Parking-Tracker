@@ -12,6 +12,7 @@ using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ViewModels.Features.Shared.TestHooks;

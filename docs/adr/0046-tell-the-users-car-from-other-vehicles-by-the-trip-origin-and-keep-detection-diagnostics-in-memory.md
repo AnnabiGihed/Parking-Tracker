@@ -1,6 +1,6 @@
 # ADR-0046: Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Deciders: Gihed Annabi
 - Related: ADR-0033 (detection), ADR-0043 (data on the server, R1 and R13), ADR-0044 (texts), ADR-0045 (spot

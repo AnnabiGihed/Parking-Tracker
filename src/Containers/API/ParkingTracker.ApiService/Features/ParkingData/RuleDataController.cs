@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetParkingRules;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetWorks;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.ParkingRules;
+using ParkingTracker.Contracts.Features.ParkingData.Works;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.ParkingData;

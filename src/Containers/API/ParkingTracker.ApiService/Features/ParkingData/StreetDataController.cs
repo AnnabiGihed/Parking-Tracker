@@ -4,7 +4,10 @@ using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetMaill
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetMailles;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetReservedSpaces;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetZones;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.AddressPoints;
+using ParkingTracker.Contracts.Features.ParkingData.Mailles;
+using ParkingTracker.Contracts.Features.ParkingData.ReservedSpaces;
+using ParkingTracker.Contracts.Features.ParkingData.Zones;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.ParkingData;

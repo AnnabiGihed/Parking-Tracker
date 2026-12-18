@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
+using ParkingTracker.AdminWeb.Features.Authentication.Sessions;
 
 namespace ParkingTracker.AdminWeb.Features.Authentication;
 

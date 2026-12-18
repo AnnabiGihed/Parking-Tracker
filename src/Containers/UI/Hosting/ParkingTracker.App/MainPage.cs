@@ -6,7 +6,7 @@ using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.App.Features.Shared.TestHooks;
 #endif
 using ParkingTracker.Shared.Features.Shared.Layout;
-using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 
 namespace ParkingTracker.App;
 

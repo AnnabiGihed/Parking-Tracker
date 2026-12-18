@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-10
 - Deciders: Gihed Annabi
-- Supersedes: ADR-0024, ADR-0026 and ADR-0032, on acceptance
+- Supersedes: ADR-0024, ADR-0026 and ADR-0032
 - Supersedes in part: ADR-0009 (the reference data rule and "the phone owns the card, places and parked car"),
   ADR-0015 (the device binding and "the driver's data stays on the phone"; mandatory sign-in and retention stay),
   on acceptance

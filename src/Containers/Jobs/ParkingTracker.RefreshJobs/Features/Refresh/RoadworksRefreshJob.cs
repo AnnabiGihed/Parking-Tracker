@@ -1,5 +1,6 @@
 using Hangfire;
 using Hangfire.Server;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh;
 

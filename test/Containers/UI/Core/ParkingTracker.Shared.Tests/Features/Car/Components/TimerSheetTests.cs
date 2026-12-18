@@ -6,6 +6,7 @@ using ParkingTracker.Shared.Features.Car.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using Radzen.Blazor;
 
 namespace ParkingTracker.Shared.Tests.Features.Car.Components;

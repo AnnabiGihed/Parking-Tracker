@@ -4,7 +4,7 @@ using ParkingTracker.AdminWeb.Features.AdminApi;
 using ParkingTracker.AdminWeb.Features.Alerts;
 using ParkingTracker.AdminWeb.Features.Freshness;
 using ParkingTracker.Contracts.Features.Admin;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.Freshness;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Tests.Features.Pages;

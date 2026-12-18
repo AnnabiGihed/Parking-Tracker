@@ -9,6 +9,8 @@ using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Search;
+using ParkingTracker.ViewModels.Features.SpotCheck.Tracking;
 using ParkingTracker.ViewModels.Features.Vehicles;
 
 namespace ParkingTracker.Shared.Features.SpotCheck.Pages;

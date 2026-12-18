@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
 using ParkingTracker.RefreshJobs.Features.Hosting;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Shared;

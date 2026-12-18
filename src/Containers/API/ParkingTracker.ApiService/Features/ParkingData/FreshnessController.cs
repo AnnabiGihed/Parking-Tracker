@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetFreshness;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetOfficialDocuments;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.Freshness;
+using ParkingTracker.Contracts.Features.ParkingData.OfficialDocuments;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.ParkingData;

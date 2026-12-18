@@ -1,6 +1,7 @@
 @page "/"
 @inherits AdminPageBase
 @using ParkingTracker.Contracts.Features.ParkingData
+@using ParkingTracker.Contracts.Features.ParkingData.Freshness
 <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">@FreshnessTexts.Title</RadzenText>
 <ErrorNotice Message="@ErrorMessage" />
 @if (areas is null)

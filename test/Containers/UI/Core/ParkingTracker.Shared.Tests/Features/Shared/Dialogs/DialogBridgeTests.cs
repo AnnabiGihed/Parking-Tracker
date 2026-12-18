@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Shared.Features.Shared.Dialogs;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
-using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using Radzen;
 using Radzen.Blazor;
 

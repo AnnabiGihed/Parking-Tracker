@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetCarParks;
 using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetChargingPoints;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.CarParks;
+using ParkingTracker.Contracts.Features.ParkingData.ChargingPoints;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.ParkingData;

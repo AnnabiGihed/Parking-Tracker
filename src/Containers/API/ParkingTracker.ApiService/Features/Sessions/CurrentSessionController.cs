@@ -1,7 +1,7 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using ParkingTracker.ApiService.Features.Authentication;
+using ParkingTracker.ApiService.Features.Authentication.Tokens;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.EndSession;
 using Pivot.Framework.Application.Abstractions.Messaging;

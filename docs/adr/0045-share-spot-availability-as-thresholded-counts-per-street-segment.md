@@ -1,6 +1,6 @@
 # ADR-0045: Share spot availability as thresholded counts per street segment, opt-in and without identities
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Deciders: Gihed Annabi
 - Related: ADR-0009, ADR-0011, ADR-0015, ADR-0033, ADR-0043 (parking session on the server), ADR-0044 (texts),

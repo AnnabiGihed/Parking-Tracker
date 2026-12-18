@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.AdminWeb.Features.AdminApi;
-using ParkingTracker.AdminWeb.Features.Authentication;
+using ParkingTracker.AdminWeb.Features.Authentication.Sessions;
+using ParkingTracker.AdminWeb.Features.Authentication.Tokens;
 using ParkingTracker.Contracts.Features.Sessions;
 using Pivot.Framework.Domain.Shared;
 

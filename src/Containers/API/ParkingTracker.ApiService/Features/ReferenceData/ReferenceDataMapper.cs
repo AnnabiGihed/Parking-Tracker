@@ -1,5 +1,5 @@
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.OfficialDocuments;
 using ParkingTracker.Contracts.Features.ReferenceData;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;

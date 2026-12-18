@@ -10,6 +10,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.RefreshJobs.Features.Cleanup;
 using ParkingTracker.RefreshJobs.Features.Refresh;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using ParkingTracker.Testing.PostgreSql;
 using Pivot.Framework.Application.Abstractions.Messaging;
 

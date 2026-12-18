@@ -15,7 +15,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
-using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlines;
 using ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Shared.Database;
 using ParkingTracker.Testing.PostgreSql;
 

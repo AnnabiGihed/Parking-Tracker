@@ -1,4 +1,5 @@
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.AccountResources;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
 

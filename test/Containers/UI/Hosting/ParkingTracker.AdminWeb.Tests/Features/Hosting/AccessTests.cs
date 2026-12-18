@@ -2,7 +2,7 @@ using System.Net;
 using System.Web;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using ParkingTracker.AdminWeb.Features.Authentication;
+using ParkingTracker.AdminWeb.Features.Authentication.AllowList;
 using ParkingTracker.Contracts.Features.Sessions;
 using Pivot.Framework.Domain.Shared;
 
