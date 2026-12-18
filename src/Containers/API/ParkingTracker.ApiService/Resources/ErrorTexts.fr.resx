@@ -232,10 +232,6 @@
     <value>La clé qui a chiffré le profil enregistré n'est pas configurée.</value>
     <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
-  <data name="Profile.DocumentUnsupported" xml:space="preserve">
-    <value>Le profil enregistré n'est pas un document que cette version peut lire.</value>
-    <comment>The text of the error with the code Profile.DocumentUnsupported, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
   <data name="Session.SignIn.Failed" xml:space="preserve">
     <value>La connexion n'a pas pu être effectuée.</value>
     <comment>The text of the error with the code Session.SignIn.Failed, sent as the detail of a problem answer in the language of the request.</comment>
@@ -299,14 +295,6 @@
   <data name="ValidationError" xml:space="preserve">
     <value>Un problème de validation s'est produit.</value>
     <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionRequired" xml:space="preserve">
-    <value>Envoyez If-Match avec la révision, ou If-None-Match: * pour créer.</value>
-    <comment>The text of the error with the code Profile.PreconditionRequired, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionInvalid" xml:space="preserve">
-    <value>Envoyez soit If-Match avec une seule révision entre guillemets, soit If-None-Match: *.</value>
-    <comment>The text of the error with the code Profile.PreconditionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="parking-data-stale" xml:space="preserve">
     <value>Les données de stationnement ne sont pas à jour : {0}.</value>

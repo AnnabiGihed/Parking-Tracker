@@ -1,5 +1,4 @@
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
-using ParkingTracker.Backend.Application.Features.Accounts.Services;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Shared;
@@ -9,8 +8,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="SaveCardCommand"/> (ADR-0043): splits the profile first when it still needs it, so a card of the old
-///              profile is not lost under the new write, then stores the card with the moment of the write under the revision the row will
+/// Purpose     : Handles <see cref="SaveCardCommand"/> (ADR-0043): stores the card with the moment of the write under the revision the row will
 ///              have. The write must be based on what is stored: a create over an existing card and a replacement at another revision
 ///              are precondition failures, and so is a save that loses a race.
 /// </summary>
@@ -23,11 +21,6 @@ public sealed class SaveCardCommandHandler : ICommandHandler<SaveCardCommand, Re
 	private readonly ResourceStore<AccountCard> cards;
 
 	/// <summary>
-	/// Splits the profile on first access.
-	/// </summary>
-	private readonly ProfileSplitter splitter;
-
-	/// <summary>
 	/// The clock.
 	/// </summary>
 	private readonly TimeProvider clock;
@@ -38,16 +31,13 @@ public sealed class SaveCardCommandHandler : ICommandHandler<SaveCardCommand, Re
 	/// Initializes a new instance of the <see cref="SaveCardCommandHandler"/> class.
 	/// </summary>
 	/// <param name="cards">The card rows.</param>
-	/// <param name="splitter">Splits the profile on first access.</param>
 	/// <param name="clock">The clock.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public SaveCardCommandHandler(ResourceStore<AccountCard> cards, ProfileSplitter splitter, TimeProvider clock)
+	public SaveCardCommandHandler(ResourceStore<AccountCard> cards, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(cards);
-		ArgumentNullException.ThrowIfNull(splitter);
 		ArgumentNullException.ThrowIfNull(clock);
 		this.cards = cards;
-		this.splitter = splitter;
 		this.clock = clock;
 	}
 	#endregion
@@ -60,12 +50,6 @@ public sealed class SaveCardCommandHandler : ICommandHandler<SaveCardCommand, Re
 		if (account.IsFailure)
 		{
 			return Result.Failure<ResourceRevision>(account.Error, account.ResultExceptionType);
-		}
-
-		var split = await splitter.SplitAsync(account.Value, cancellationToken).ConfigureAwait(false);
-		if (split.IsFailure)
-		{
-			return Result.Failure<ResourceRevision>(split.Error, split.ResultExceptionType);
 		}
 
 		var existing = await cards.FindAsync(account.Value, cancellationToken).ConfigureAwait(false);

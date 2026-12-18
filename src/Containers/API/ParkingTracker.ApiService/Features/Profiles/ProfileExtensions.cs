@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Options;
 using ParkingTracker.ApiService.Features.AccountResources;
 using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
-using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 
 namespace ParkingTracker.ApiService.Features.Profiles;
 
@@ -9,7 +8,7 @@ namespace ParkingTracker.ApiService.Features.Profiles;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Registers the profile encryption of the API (ADR-0032): the settings with their start-up check, so that a missing or
-///              unusable key stops the host outside Development, and the cipher ports of the profile and of the account resources (one instance serves both).
+///              unusable key stops the host outside Development, and the cipher port of the account resources.
 /// </summary>
 public static class ProfileExtensions
 {
@@ -31,7 +30,6 @@ public static class ProfileExtensions
 		_ = services.AddSingleton<AccountMaintenanceRunner>();
 		_ = services.AddHostedService<AccountMaintenanceService>();
 		_ = services.AddSingleton<ProfileCipher>();
-		_ = services.AddSingleton<IProfileCipher>(provider => provider.GetRequiredService<ProfileCipher>());
 		_ = services.AddSingleton<IAccountResourceCipher>(provider => provider.GetRequiredService<ProfileCipher>());
 		return services;
 	}

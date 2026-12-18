@@ -61,7 +61,6 @@ public static class PersistenceServiceCollectionExtensions
 			connectionString,
 			options => options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));
 		_ = services.AddScoped<IUserAccountRepository>(provider => new UserAccountRepository(provider.GetRequiredService<ParkingDataDbContext>()));
-		_ = services.AddScoped<IAccountProfileRepository>(provider => new AccountProfileRepository(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountPreferencesRepository>(provider => new AccountPreferencesRepository(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountResourceRepository<AccountCard>>(provider => new AccountResourceRepository<AccountCard>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountResourceRepository<AccountPlaces>>(provider => new AccountResourceRepository<AccountPlaces>(provider.GetRequiredService<ParkingDataDbContext>()));

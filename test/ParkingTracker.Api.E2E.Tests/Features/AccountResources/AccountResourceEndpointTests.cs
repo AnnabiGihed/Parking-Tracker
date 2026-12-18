@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Api.E2E.Tests.Features.Authentication;
 using ParkingTracker.ApiService.Features.AccountResources;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
-using ParkingTracker.Backend.Application.Features.Accounts.Services;
 using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Contracts.Features.Profiles;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
@@ -21,8 +20,7 @@ namespace ParkingTracker.Api.E2E.Tests.Features.AccountResources;
 /// Date        : 12-2026
 /// Purpose     : End-to-end tests of the account resources of ADR-0043 on the real API composition and a real PostGIS server: the card, the
 ///              places, the parking session and its timer with their conditional writes (428, 400, 412, the strong <c>ETag</c> and the 304),
-///              the move of the old profile into the card, the places and the vehicle (lazy and by the maintenance pass; the old route
-///              is gone), the clean-up of the forgotten sessions, the payload at rest, and the erasure.
+///              the old profile route, which is gone, the clean-up of the forgotten sessions, the payload at rest, and the erasure.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
 public sealed class AccountResourceEndpointTests
@@ -311,114 +309,38 @@ public sealed class AccountResourceEndpointTests
 	}
 	#endregion
 
-	#region Split Tests
+	#region Removed Route Tests
 	/// <summary>
-	/// Verifies the lazy split: the first read of the card moves the profile (card, places and vehicle each into its own row, the payload
-	/// emptied), and the old profile route no longer exists.
+	/// Verifies that the old profile route no longer exists: neither a write nor a read finds it.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Split_OnTheFirstReadOfTheCard_ShouldMoveTheProfileAndFindNoOldRoute()
+	public async Task RemovedProfileRoute_ShouldAnswer404()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
-		await LegacyProfileSeeder.SeedAsync(harness, token, Profile(Vehicle()));
 
-		var card = await SendAsync(harness, HttpMethod.Get, CardRoute, token);
-		var places = await SendAsync(harness, HttpMethod.Get, PlacesRoute, token);
-		var vehicle = await SendAsync(harness, HttpMethod.Get, VehicleRoute, token);
-		var oldWrite = await SendAsync(harness, HttpMethod.Put, RemovedProfileRoute, token, Profile(), IfMatch("\"1\""));
+		var oldWrite = await SendAsync(harness, HttpMethod.Put, RemovedProfileRoute, token, Card(), IfMatch("\"1\""));
 		var oldRead = await SendAsync(harness, HttpMethod.Get, RemovedProfileRoute, token);
 
-		card.StatusCode.Should().Be(HttpStatusCode.OK);
-		(await card.Content.ReadFromJsonAsync<CardDocument>())!.Number.Should().Be(SecretNumber);
-		(await places.Content.ReadFromJsonAsync<PlacesDocument>())!.Home!.Label.Should().Be("Home");
-		vehicle.StatusCode.Should().Be(HttpStatusCode.OK);
-		vehicle.Headers.ETag!.Tag.Should().Be("\"2\"");
-		(await vehicle.Content.ReadFromJsonAsync<ProfileVehicleSection>()).Should().BeEquivalentTo(Vehicle());
 		oldWrite.StatusCode.Should().Be(HttpStatusCode.NotFound);
 		oldRead.StatusCode.Should().Be(HttpStatusCode.NotFound);
-		await using var context = harness.OpenContext();
-		var profile = await context.Set<AccountProfile>().SingleAsync();
-		profile.IsMoved.Should().BeTrue();
-		profile.HasPayload.Should().BeFalse();
-		(await context.Set<AccountVehicle>().CountAsync()).Should().Be(1);
-	}
-
-	/// <summary>
-	/// Verifies the eager move: the maintenance pass moves the profiles of accounts that never opened the new routes (card, places and
-	/// vehicle, payload emptied), and a second pass changes nothing.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Maintenance_WithAnUnsplitProfile_ShouldMoveItOnce()
-	{
-		await using var harness = await SignInHarness.StartAsync(server);
-		var token = (await harness.SignInAsync(Subject)).AccessToken;
-		await LegacyProfileSeeder.SeedAsync(harness, token, Profile(Vehicle()));
-		var runner = harness.Factory.Services.GetRequiredService<AccountMaintenanceRunner>();
-
-		await runner.RunOnceAsync(CancellationToken.None);
-		long cardRevisionAfterFirstPass;
-		await using (var context = harness.OpenContext())
-		{
-			var profile = await context.Set<AccountProfile>().SingleAsync();
-			profile.IsMoved.Should().BeTrue();
-			profile.HasPayload.Should().BeFalse();
-			cardRevisionAfterFirstPass = (await context.Set<AccountCard>().SingleAsync()).Revision;
-			(await context.Set<AccountVehicle>().SingleAsync()).Revision.Should().Be(2);
-		}
-
-		await runner.RunOnceAsync(CancellationToken.None);
-
-		await using var again = harness.OpenContext();
-		(await again.Set<AccountCard>().SingleAsync()).Revision.Should().Be(cardRevisionAfterFirstPass);
-		(await again.Set<AccountPlaces>().CountAsync()).Should().Be(1);
-		(await again.Set<AccountVehicle>().SingleAsync()).Revision.Should().Be(2);
-	}
-
-	/// <summary>
-	/// Verifies that a profile that needs a split again (an old app wrote it after the split) is split by the next pass.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Maintenance_AfterTheProfileWasWrittenAgain_ShouldSplitAgain()
-	{
-		await using var harness = await SignInHarness.StartAsync(server);
-		var token = (await harness.SignInAsync(Subject)).AccessToken;
-		await LegacyProfileSeeder.SeedAsync(harness, token, Profile());
-		var runner = harness.Factory.Services.GetRequiredService<AccountMaintenanceRunner>();
-		await runner.RunOnceAsync(CancellationToken.None);
-		await using (var context = harness.OpenContext())
-		{
-			_ = await context.Database.ExecuteSqlRawAsync("UPDATE account_profiles SET \"MovedRevision\" = 0");
-		}
-
-		await runner.RunOnceAsync(CancellationToken.None);
-
-		await using var after = harness.OpenContext();
-		var profile = await after.Set<AccountProfile>().SingleAsync();
-		profile.NeedsSplit.Should().BeFalse();
 	}
 	#endregion
 
 	#region Clean-Up Tests
 	/// <summary>
-	/// Verifies the pass: the vehicle of a profile is copied into <c>account_vehicles</c> and the payload of every profile is emptied (one
-	/// without a vehicle gets no row), the card and the places are split, a session that was not written for 30 days is cleared, and a
-	/// recent one stays.
+	/// Verifies the pass: a session that was not written for 30 days is cleared, and a recent one stays.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Maintenance_WithProfilesAndOldSessions_ShouldCopyTheVehicleAndCleanTheSessions()
+	public async Task Maintenance_WithOldSessions_ShouldClearOnlyTheStaleOnes()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
-		var withVehicle = (await harness.SignInAsync(Subject)).AccessToken;
-		var withoutVehicle = (await harness.SignInAsync(OtherSubject)).AccessToken;
-		await LegacyProfileSeeder.SeedAsync(harness, withVehicle, Profile(Vehicle()));
-		await LegacyProfileSeeder.SeedAsync(harness, withoutVehicle, Profile(null));
-		_ = (await SendAsync(harness, HttpMethod.Put, SessionRoute, withVehicle, Session(), CreateOnly)).EnsureSuccessStatusCode();
-		_ = (await SendAsync(harness, HttpMethod.Put, SessionRoute, withoutVehicle, Session(), CreateOnly)).EnsureSuccessStatusCode();
+		var first = (await harness.SignInAsync(Subject)).AccessToken;
+		var second = (await harness.SignInAsync(OtherSubject)).AccessToken;
+		_ = (await SendAsync(harness, HttpMethod.Put, SessionRoute, first, Session(), CreateOnly)).EnsureSuccessStatusCode();
+		_ = (await SendAsync(harness, HttpMethod.Put, SessionRoute, second, Session(), CreateOnly)).EnsureSuccessStatusCode();
 		var staleDay = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-StaleDays);
 		await using (var context = harness.OpenContext())
 		{
@@ -427,15 +349,9 @@ public sealed class AccountResourceEndpointTests
 
 		await harness.Factory.Services.GetRequiredService<AccountMaintenanceRunner>().RunOnceAsync(CancellationToken.None);
 
-		var read = await SendAsync(harness, HttpMethod.Get, VehicleRoute, withVehicle);
-		read.StatusCode.Should().Be(HttpStatusCode.OK);
-		(await read.Content.ReadFromJsonAsync<ProfileVehicleSection>()).Should().BeEquivalentTo(Vehicle());
-		(await SendAsync(harness, HttpMethod.Get, VehicleRoute, withoutVehicle)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 		await using var after = harness.OpenContext();
-		(await after.Set<AccountProfile>().CountAsync(profile => profile.Payload.Length > 0)).Should().Be(0, "every payload is copied, then emptied");
-		(await after.Set<AccountVehicle>().CountAsync()).Should().Be(1);
-		(await after.Set<AccountCard>().CountAsync()).Should().Be(2);
-		(await after.Set<AccountParkingSession>().CountAsync(session => session.Payload.Length > 0)).Should().Be(1, "the stale session stays only as a tombstone");
+		(await after.Set<AccountParkingSession>().CountAsync()).Should().Be(2, "the stale session stays as a tombstone");
+		(await after.Set<AccountParkingSession>().CountAsync(session => session.Payload.Length > 0)).Should().Be(1, "only the recent session keeps its payload");
 	}
 	#endregion
 
@@ -465,18 +381,16 @@ public sealed class AccountResourceEndpointTests
 	}
 
 	/// <summary>
-	/// Verifies that deleting the account also removes a vehicle that was deleted before (its tombstone) and the old profile row that
-	/// the move has not dropped yet.
+	/// Verifies that deleting the account also removes a vehicle that was deleted before (its tombstone).
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Erase_WithATombstoneAndAnOldProfile_ShouldRemoveThemToo()
+	public async Task Erase_WithAVehicleTombstone_ShouldRemoveItToo()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		_ = (await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle(), CreateOnly)).EnsureSuccessStatusCode();
 		_ = (await SendAsync(harness, HttpMethod.Delete, VehicleRoute, token, configure: IfMatch("\"1\""))).EnsureSuccessStatusCode();
-		await LegacyProfileSeeder.SeedAsync(harness, token, Profile());
 		await using (var before = harness.OpenContext())
 		{
 			(await before.Set<AccountVehicle>().SingleAsync()).HasPayload.Should().BeFalse("a deleted vehicle stays as a tombstone");
@@ -487,7 +401,6 @@ public sealed class AccountResourceEndpointTests
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 		await using var context = harness.OpenContext();
 		(await context.Set<AccountVehicle>().CountAsync()).Should().Be(0);
-		(await context.Set<AccountProfile>().CountAsync()).Should().Be(0);
 	}
 	#endregion
 
@@ -527,22 +440,6 @@ public sealed class AccountResourceEndpointTests
 	private static ProfileVehicleSection Vehicle()
 	{
 		return new ProfileVehicleSection("renault", "Zoe", 2021, "Electric", "Unknown", ["Type2", "Ccs"], 52.0, 300, "1-ABC-123", Moment);
-	}
-
-	/// <summary>
-	/// Builds an old profile with a card and a home.
-	/// </summary>
-	/// <param name="vehicle">The vehicle section; <see langword="null"/> for none.</param>
-	/// <returns>The profile.</returns>
-	private static ProfileDocument Profile(ProfileVehicleSection? vehicle = null)
-	{
-		return new ProfileDocument(
-			ProfileDocument.SupportedSchemaVersion,
-			new ProfilePlaceSection("Home", 50.8467, 4.3525, "Rue de la Loi 16", Moment),
-			null,
-			new ProfileFavouritesSection(Moment, []),
-			vehicle,
-			new ProfileCardSection("Bruxelles", "A1", new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1), ["T1"], ["M1"], ["Lim1"], SecretNumber, "1-ABC-123", Moment));
 	}
 
 	/// <summary>

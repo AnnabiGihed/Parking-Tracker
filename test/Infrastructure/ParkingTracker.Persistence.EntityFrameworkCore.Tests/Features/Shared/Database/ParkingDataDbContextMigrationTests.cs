@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(13);
+		applied.Should().HaveCount(14);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddAccountVehicles");
+		applied.Last().Should().EndWith("_DropAccountProfiles");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddAccountVehicles");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_DropAccountProfiles");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -302,6 +302,33 @@ public sealed class ParkingDataDbContextMigrationTests
 	}
 
 	/// <summary>
+	/// Verifies that DropAccountProfiles drops only <c>account_profiles</c>, with the rows it still holds, and keeps the accounts and the
+	/// resource tables, and that a database migrated to the latest migration has no such table.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task DropAccountProfiles_FromTheAccountVehiclesMigration_ShouldDropOnlyTheProfileTableAndKeepData()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAccountVehicles", StringComparison.Ordinal)));
+		var account = Guid.NewGuid();
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({account}, {new string('a', 64)}, '2026-12-18', '2026-12-18', 1)");
+		await context.Database.ExecuteSqlAsync($"INSERT INTO account_profiles (\"Id\", \"Revision\", \"SchemaVersion\", \"KeyId\", \"Payload\", \"UpdatedOn\") VALUES ({account}, 1, 1, '0a1b2c3d', '\\x010203'::bytea, '2026-12-18')");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		before.Should().Contain("account_profiles");
+
+		await migrator.MigrateAsync();
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		before.Except(after, StringComparer.Ordinal).Should().BeEquivalentTo("account_profiles");
+		after.Except(before, StringComparer.Ordinal).Should().BeEmpty();
+		(await context.Database.SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM user_accounts").ToListAsync()).Should().ContainSingle().Which.Should().Be(1);
+	}
+
+	/// <summary>
 	/// Verifies that the model has no change that is missing from the migrations, the equivalent of
 	/// <c>dotnet ef migrations has-pending-model-changes</c>.
 	/// </summary>
@@ -325,7 +352,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(13);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(14);
 	}
 
 	/// <summary>
@@ -342,7 +369,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(13L);
+		(await read.ExecuteScalarAsync()).Should().Be(14L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

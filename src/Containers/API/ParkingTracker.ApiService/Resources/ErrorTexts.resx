@@ -232,10 +232,6 @@
     <value>The key that encrypted the stored profile is not configured.</value>
     <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
-  <data name="Profile.DocumentUnsupported" xml:space="preserve">
-    <value>The stored profile is not a document this release can read.</value>
-    <comment>The text of the error with the code Profile.DocumentUnsupported, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
   <data name="Session.SignIn.Failed" xml:space="preserve">
     <value>The sign-in could not be completed.</value>
     <comment>The text of the error with the code Session.SignIn.Failed, sent as the detail of a problem answer in the language of the request.</comment>
@@ -299,14 +295,6 @@
   <data name="ValidationError" xml:space="preserve">
     <value>A validation problem occurred.</value>
     <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionRequired" xml:space="preserve">
-    <value>Send If-Match with the revision, or If-None-Match: * to create.</value>
-    <comment>The text of the error with the code Profile.PreconditionRequired, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionInvalid" xml:space="preserve">
-    <value>Send either If-Match with one revision in quotes, or If-None-Match: *.</value>
-    <comment>The text of the error with the code Profile.PreconditionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="parking-data-stale" xml:space="preserve">
     <value>Parking data is out of date: {0}.</value>

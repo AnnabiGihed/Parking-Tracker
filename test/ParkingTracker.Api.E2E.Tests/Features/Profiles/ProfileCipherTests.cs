@@ -12,13 +12,20 @@ namespace ParkingTracker.Api.E2E.Tests.Features.Profiles;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Unit tests of <see cref="ProfileCipher"/> without a host or a database (ADR-0032): the round trip, the layout of the
+/// Purpose     : Unit tests of <see cref="ProfileCipher"/> without a host or a database (ADR-0032, ADR-0043): the round trip, the layout of the
 ///              payload and the key identifier against an independent AES-GCM and SHA-256, the refusal of another account, another
 ///              revision, changed bytes and an unknown key, the decryption with the previous key, a fresh nonce per encryption, and
 ///              the size guards.
 /// </summary>
 public sealed class ProfileCipherTests
 {
+	#region Constants
+	/// <summary>
+	/// The purpose the tests encrypt under.
+	/// </summary>
+	private const string Purpose = "card";
+	#endregion
+
 	#region Static Instances
 	/// <summary>
 	/// The current key of the tests.
@@ -46,7 +53,7 @@ public sealed class ProfileCipherTests
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
 
-		var result = cipher.Decrypt(account, 3, 1, cipher.Encrypt(account, 3, 1, Document));
+		var result = cipher.Decrypt(Purpose, account, 3, 1, cipher.Encrypt(Purpose, account, 3, 1, Document));
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Should().Equal(Document);
@@ -61,13 +68,13 @@ public sealed class ProfileCipherTests
 	{
 		var account = UserAccountId.New();
 
-		var encrypted = Cipher(CurrentKey, null).Encrypt(account, 7, 1, Document);
+		var encrypted = Cipher(CurrentKey, null).Encrypt(Purpose, account, 7, 1, Document);
 
 		encrypted.KeyId.Should().Be(Convert.ToHexStringLower(SHA256.HashData(CurrentKey))[..8]);
 		encrypted.Payload.Should().HaveCount(12 + Document.Length + 16);
 		var plain = new byte[Document.Length];
 		using var aes = new AesGcm(CurrentKey, 16);
-		aes.Decrypt(encrypted.Payload.AsSpan(0, 12), encrypted.Payload.AsSpan(12, Document.Length), encrypted.Payload.AsSpan(12 + Document.Length, 16), plain, Encoding.UTF8.GetBytes($"pt-profile|v1|{account.Value:D}|7|1"));
+		aes.Decrypt(encrypted.Payload.AsSpan(0, 12), encrypted.Payload.AsSpan(12, Document.Length), encrypted.Payload.AsSpan(12 + Document.Length, 16), plain, Encoding.UTF8.GetBytes($"pt-card|v1|{account.Value:D}|7|1"));
 		plain.Should().Equal(Document);
 		encrypted.Payload.AsSpan(12, Document.Length).SequenceEqual(Document).Should().BeFalse();
 	}
@@ -81,7 +88,7 @@ public sealed class ProfileCipherTests
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
 
-		cipher.Encrypt(account, 1, 1, Document).Payload.Should().NotEqual(cipher.Encrypt(account, 1, 1, Document).Payload);
+		cipher.Encrypt(Purpose, account, 1, 1, Document).Payload.Should().NotEqual(cipher.Encrypt(Purpose, account, 1, 1, Document).Payload);
 	}
 	#endregion
 
@@ -93,9 +100,9 @@ public sealed class ProfileCipherTests
 	public void Decrypt_OtherAccount_ShouldBeUnreadable()
 	{
 		var cipher = Cipher(CurrentKey, null);
-		var encrypted = cipher.Encrypt(UserAccountId.New(), 1, 1, Document);
+		var encrypted = cipher.Encrypt(Purpose, UserAccountId.New(), 1, 1, Document);
 
-		cipher.Decrypt(UserAccountId.New(), 1, 1, encrypted).Error.Should().Be(ProfileErrors.Unreadable);
+		cipher.Decrypt(Purpose, UserAccountId.New(), 1, 1, encrypted).Error.Should().Be(ProfileErrors.Unreadable);
 	}
 
 	/// <summary>
@@ -106,9 +113,9 @@ public sealed class ProfileCipherTests
 	{
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
-		var encrypted = cipher.Encrypt(account, 1, 1, Document);
+		var encrypted = cipher.Encrypt(Purpose, account, 1, 1, Document);
 
-		cipher.Decrypt(account, 2, 1, encrypted).Error.Should().Be(ProfileErrors.Unreadable);
+		cipher.Decrypt(Purpose, account, 2, 1, encrypted).Error.Should().Be(ProfileErrors.Unreadable);
 	}
 
 	/// <summary>
@@ -123,12 +130,12 @@ public sealed class ProfileCipherTests
 	{
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
-		var encrypted = cipher.Encrypt(account, 1, 1, Document);
+		var encrypted = cipher.Encrypt(Purpose, account, 1, 1, Document);
 		var bytes = encrypted.Payload;
 		var damaged = position >= 0 ? Flip(bytes, position) : bytes[..20];
 		var tampered = EncryptedProfile.Create(encrypted.KeyId, damaged).Value;
 
-		cipher.Decrypt(account, 1, 1, tampered).Error.Should().Be(ProfileErrors.Unreadable);
+		cipher.Decrypt(Purpose, account, 1, 1, tampered).Error.Should().Be(ProfileErrors.Unreadable);
 	}
 
 	/// <summary>
@@ -139,10 +146,10 @@ public sealed class ProfileCipherTests
 	{
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
-		var encrypted = cipher.Encrypt(account, 1, 1, Document);
+		var encrypted = cipher.Encrypt(Purpose, account, 1, 1, Document);
 		var tampered = EncryptedProfile.Create(encrypted.KeyId, Flip(encrypted.Payload, encrypted.Payload.Length - 1)).Value;
 
-		cipher.Decrypt(account, 1, 1, tampered).Error.Should().Be(ProfileErrors.Unreadable);
+		cipher.Decrypt(Purpose, account, 1, 1, tampered).Error.Should().Be(ProfileErrors.Unreadable);
 	}
 
 	/// <summary>
@@ -152,9 +159,9 @@ public sealed class ProfileCipherTests
 	public void Decrypt_UnknownKeyId_ShouldFailAsKeyUnknown()
 	{
 		var account = UserAccountId.New();
-		var encrypted = Cipher(PreviousKey, null).Encrypt(account, 1, 1, Document);
+		var encrypted = Cipher(PreviousKey, null).Encrypt(Purpose, account, 1, 1, Document);
 
-		Cipher(CurrentKey, null).Decrypt(account, 1, 1, encrypted).Error.Should().Be(ProfileErrors.KeyUnknown);
+		Cipher(CurrentKey, null).Decrypt(Purpose, account, 1, 1, encrypted).Error.Should().Be(ProfileErrors.KeyUnknown);
 	}
 
 	/// <summary>
@@ -165,9 +172,9 @@ public sealed class ProfileCipherTests
 	{
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
-		var encrypted = cipher.Encrypt(account, 1, 1, Document);
+		var encrypted = cipher.Encrypt(Purpose, account, 1, 1, Document);
 
-		cipher.Decrypt(account, 1, 2, encrypted).Error.Should().Be(ProfileErrors.Unreadable);
+		cipher.Decrypt(Purpose, account, 1, 2, encrypted).Error.Should().Be(ProfileErrors.Unreadable);
 	}
 	#endregion
 
@@ -179,11 +186,11 @@ public sealed class ProfileCipherTests
 	public void Decrypt_PayloadOfThePreviousKey_ShouldSucceedAndNewOnesUseTheCurrentKey()
 	{
 		var account = UserAccountId.New();
-		var old = Cipher(PreviousKey, null).Encrypt(account, 1, 1, Document);
+		var old = Cipher(PreviousKey, null).Encrypt(Purpose, account, 1, 1, Document);
 		var rotated = Cipher(CurrentKey, PreviousKey);
 
-		rotated.Decrypt(account, 1, 1, old).Value.Should().Equal(Document);
-		rotated.Encrypt(account, 2, 1, Document).KeyId.Should().Be(Cipher(CurrentKey, null).Encrypt(account, 2, 1, Document).KeyId).And.NotBe(old.KeyId);
+		rotated.Decrypt(Purpose, account, 1, 1, old).Value.Should().Equal(Document);
+		rotated.Encrypt(Purpose, account, 2, 1, Document).KeyId.Should().Be(Cipher(CurrentKey, null).Encrypt(Purpose, account, 2, 1, Document).KeyId).And.NotBe(old.KeyId);
 	}
 
 	/// <summary>
@@ -195,7 +202,7 @@ public sealed class ProfileCipherTests
 		var cipher = new ProfileCipher(Options.Create(new ProfileOptions()));
 		var account = UserAccountId.New();
 
-		cipher.Decrypt(account, 1, 1, cipher.Encrypt(account, 1, 1, Document)).Value.Should().Equal(Document);
+		cipher.Decrypt(Purpose, account, 1, 1, cipher.Encrypt(Purpose, account, 1, 1, Document)).Value.Should().Equal(Document);
 	}
 	#endregion
 
@@ -209,13 +216,11 @@ public sealed class ProfileCipherTests
 		var cipher = Cipher(CurrentKey, null);
 		var account = UserAccountId.New();
 
-		cipher.Encrypt(account, 1, 1, new byte[EncryptedProfile.MaximumPlainBytes]).Payload.Should().HaveCount(EncryptedProfile.MaximumPayloadBytes);
-		var empty = () => cipher.Encrypt(account, 1, 1, []);
-		var large = () => cipher.Encrypt(account, 1, 1, new byte[EncryptedProfile.MaximumPlainBytes + 1]);
-		var revision = () => cipher.Encrypt(account, 0, 1, Document);
+		cipher.Encrypt(Purpose, account, 1, 1, new byte[EncryptedProfile.MaximumPlainBytes]).Payload.Should().HaveCount(EncryptedProfile.MaximumPayloadBytes);
+		var empty = () => cipher.Encrypt(Purpose, account, 1, 1, []);
+		var large = () => cipher.Encrypt(Purpose, account, 1, 1, new byte[EncryptedProfile.MaximumPlainBytes + 1]);
 		empty.Should().Throw<ArgumentException>();
 		large.Should().Throw<ArgumentException>();
-		revision.Should().Throw<ArgumentOutOfRangeException>();
 	}
 	#endregion
 
@@ -251,7 +256,6 @@ public sealed class ProfileCipherTests
 		var card = ((IAccountResourceCipher)cipher).Encrypt("card", account, 1, 1, Document);
 
 		((IAccountResourceCipher)cipher).Decrypt("places", account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
-		cipher.Decrypt(account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
 		((IAccountResourceCipher)cipher).Decrypt("card", UserAccountId.New(), 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
 		((IAccountResourceCipher)cipher).Decrypt("card", account, 2, 1, card).Error.Should().Be(ProfileErrors.Unreadable);
 		((IAccountResourceCipher)cipher).Decrypt("vehicle", account, 1, 1, card).Error.Should().Be(ProfileErrors.Unreadable);

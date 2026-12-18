@@ -8,10 +8,9 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The set-based reads and writes of the account maintenance on PostgreSQL (ADR-0043): which profiles still have to be moved
-///              into the account resources and the deletion of forgotten parking sessions. Every statement works
-///              on plain columns (the revision, the days), so none reads a document and none needs the key. The updates and deletes
-///              run as one statement each, outside the unit of work.
+/// Purpose     : The set-based write of the account maintenance on PostgreSQL (ADR-0043): the clearing of forgotten parking sessions.
+///              The statement works on plain columns (the revision, the days), so it reads no document and needs no key. It runs
+///              as one statement, outside the unit of work.
 /// </summary>
 internal sealed class AccountMaintenanceStore : IAccountMaintenanceStore
 {
@@ -35,31 +34,6 @@ internal sealed class AccountMaintenanceStore : IAccountMaintenanceStore
 	#endregion
 
 	#region IAccountMaintenanceStore Implementation
-	/// <inheritdoc />
-	public async Task<IReadOnlyList<UserAccountId>> ListProfilesToSplitAsync(DateOnly today, int limit, CancellationToken cancellationToken)
-	{
-		ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-		return await dbContext.Set<AccountProfile>()
-			.AsNoTracking()
-			.Where(profile => (profile.MovedRevision == null || profile.Revision > profile.MovedRevision || profile.Payload.Length > 0) && (profile.MaintenanceFailedOn == null || profile.MaintenanceFailedOn != today))
-			.OrderBy(profile => profile.MaintenanceFailedOn != null)
-			.ThenBy(profile => profile.MaintenanceFailedOn)
-			.ThenBy(profile => profile.UpdatedOn)
-			.Select(profile => profile.Id)
-			.Take(limit)
-			.ToListAsync(cancellationToken)
-			.ConfigureAwait(false);
-	}
-
-	/// <inheritdoc />
-	public Task RecordMaintenanceFailureAsync(UserAccountId accountId, DateOnly today, CancellationToken cancellationToken)
-	{
-		ArgumentNullException.ThrowIfNull(accountId);
-		return dbContext.Set<AccountProfile>()
-			.Where(profile => profile.Id == accountId)
-			.ExecuteUpdateAsync(setters => setters.SetProperty(profile => profile.MaintenanceFailedOn, today), cancellationToken);
-	}
-
 	/// <inheritdoc />
 	public Task<int> ClearStaleParkingSessionsAsync(DateOnly writtenBefore, DateOnly today, CancellationToken cancellationToken)
 	{

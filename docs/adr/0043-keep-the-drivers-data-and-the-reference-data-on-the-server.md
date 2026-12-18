@@ -293,7 +293,7 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 | 12 | `shadow-points.json` becomes seed data of the shadow schema (R13) | Seeder test; shadow comparison unchanged |
 | 13 | Workflow: the APK release waits for a successful deploy | Workflow run on a test branch |
 | F-A | Follow-up A: reader-code removal and the "no sqlite-net in the Release APK" test; size and cold start measured as in ADR-0026. Done in code (see "Delivery notes (follow-up A)"); the merge waits for the checks named there | As described in section 7; `tools/ci/apk-sqlite-guard.sh` with `tools/ci/tests` |
-| F-B | Follow-up B: `account_vehicles` and the copy, remove `/me/profile` (release 1, done); drop `account_profiles` (release 2) | Release 1: copy tests, `/me/vehicle` on the new table, erasure, OpenAPI snapshot. Release 2: migration refusal test |
+| F-B | Follow-up B: `account_vehicles` and the copy, remove `/me/profile` (release 1, done); drop `account_profiles` (release 2, done, unconditional) | Release 1: copy tests, `/me/vehicle` on the new table, erasure, OpenAPI snapshot. Release 2: migration test of the drop (no guard, by the owner's decision) |
 
 ### Delivery notes (steps 3, 4 and 9, server side)
 
@@ -342,6 +342,16 @@ merge. The two follow-ups are separate pull requests. Phone steps include an emu
 - Release 2 is the guarded drop of `account_profiles` (section 7, item 4). It also removes `AccountProfile`, the
   splitter and the profile cipher purpose once nothing reads the table. It must wait for release 1 to have run its
   maintenance pass: the runbook has the query that must say `0`.
+
+### Delivery notes (follow-up B, release 2)
+
+- The owner decided on 2026-12-18 to drop `account_profiles` at once, without waiting for the runbook count: there
+  are no real users and the data is not critical. Migration `DropAccountProfiles` drops the table with no guard; a
+  profile that was not yet copied is lost. This replaces the guarded drop of section 7 item 4, delivery step 9 and
+  the release 1 notes; the refusal test was not built.
+- The lazy split on first access, the daily split pass, `AccountProfile`, its repository, `ProfileSplitter` and the
+  `profile` cipher purpose are removed. The card, places, vehicle and parking session keep their own purposes and
+  the same key, so stored rows still decrypt.
 
 ### Delivery notes (steps 5 and 6, phone side)
 

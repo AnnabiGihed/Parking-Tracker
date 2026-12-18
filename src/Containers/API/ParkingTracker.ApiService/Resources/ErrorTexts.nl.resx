@@ -232,10 +232,6 @@
     <value>De sleutel die het opgeslagen profiel heeft versleuteld, is niet geconfigureerd.</value>
     <comment>The text of the error with the code Profile.KeyUnknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
-  <data name="Profile.DocumentUnsupported" xml:space="preserve">
-    <value>Het opgeslagen profiel is geen document dat deze versie kan lezen.</value>
-    <comment>The text of the error with the code Profile.DocumentUnsupported, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
   <data name="Session.SignIn.Failed" xml:space="preserve">
     <value>De aanmelding kon niet worden voltooid.</value>
     <comment>The text of the error with the code Session.SignIn.Failed, sent as the detail of a problem answer in the language of the request.</comment>
@@ -299,14 +295,6 @@
   <data name="ValidationError" xml:space="preserve">
     <value>Er is een validatieprobleem opgetreden.</value>
     <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionRequired" xml:space="preserve">
-    <value>Stuur If-Match met de revisie, of If-None-Match: * om aan te maken.</value>
-    <comment>The text of the error with the code Profile.PreconditionRequired, sent as the detail of a problem answer in the language of the request.</comment>
-  </data>
-  <data name="Profile.PreconditionInvalid" xml:space="preserve">
-    <value>Stuur ofwel If-Match met één revisie tussen aanhalingstekens, ofwel If-None-Match: *.</value>
-    <comment>The text of the error with the code Profile.PreconditionInvalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
   <data name="parking-data-stale" xml:space="preserve">
     <value>De parkeergegevens zijn niet up-to-date: {0}.</value>
