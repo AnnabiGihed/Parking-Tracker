@@ -7,7 +7,7 @@ namespace ParkingTracker.Domain.Features.VehicleCatalogue.Services;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Resolves the spelling of a make in a source to the stable make code, through the curated make file. A spelling is
+/// Purpose     : Resolves the spelling of a make in a source to the stable make code, through the curated makes of the reference data. A spelling is
 ///              compared by its compact key, so "Mercedes-Benz" and "MERCEDES BENZ" meet. A spelling that no entry lists has no
 ///              code here; giving a code to a make above the registration threshold is the job of the catalogue builder.
 /// </summary>
@@ -24,7 +24,7 @@ public sealed class VehicleMakeResolver
 	/// <summary>
 	/// Initializes a new instance of the <see cref="VehicleMakeResolver"/> class.
 	/// </summary>
-	/// <param name="entries">The entries of the make file.</param>
+	/// <param name="entries">The curated makes.</param>
 	/// <param name="codeByKey">The make code of every compact key.</param>
 	private VehicleMakeResolver(IReadOnlyList<VehicleMakeEntry> entries, Dictionary<string, string> codeByKey)
 	{
@@ -42,7 +42,7 @@ public sealed class VehicleMakeResolver
 
 	#region Factory Methods
 	/// <summary>
-	/// Builds the resolver from the entries of the make file.
+	/// Builds the resolver from the curated makes.
 	/// </summary>
 	/// <param name="entries">The entries; each code, display name and alias is a spelling of its make.</param>
 	/// <returns>The resolver, or a failure for a code listed twice or naming the first spelling that leads to two different codes. A missing alias list counts as empty, and the entries are copied.</returns>

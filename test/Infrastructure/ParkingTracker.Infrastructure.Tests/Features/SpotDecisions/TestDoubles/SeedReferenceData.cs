@@ -17,7 +17,7 @@ public sealed class SeedReferenceData : IReferenceData
 	/// <summary>
 	/// The seed data, read once.
 	/// </summary>
-	private static readonly ReferenceDataSet Data = new(ReferenceSeedReader.ReadMunicipalities(), ReferenceSeedReader.ReadCitySectors(), ReferenceSeedReader.ReadToleranceSectors());
+	private static readonly ReferenceDataSet Data = new(ReferenceSeedReader.ReadMunicipalities(), ReferenceSeedReader.ReadCitySectors(), ReferenceSeedReader.ReadToleranceSectors(), ReferenceSeedReader.ReadVehicleMakes());
 	#endregion
 
 	#region IReferenceData Implementation

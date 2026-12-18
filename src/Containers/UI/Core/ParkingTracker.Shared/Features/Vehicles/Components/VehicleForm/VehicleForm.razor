@@ -8,7 +8,7 @@
     <RadzenStack Gap="0.75rem">
         <RadzenStack Gap="0.3rem" class="field">
             <RadzenLabel Text="@VehicleTexts.MakeLabel" Component="vehicleMakeField" />
-            <RadzenDropDown TValue="string" Name="vehicleMakeField" id="vehicleMake" Style="width:100%" Data="VehicleOptions.Makes" TextProperty="Text" ValueProperty="Value"
+            <RadzenDropDown TValue="string" Name="vehicleMakeField" id="vehicleMake" Style="width:100%" Data="ViewModel.Makes" TextProperty="Text" ValueProperty="Value"
                             Placeholder="@VehicleTexts.MakePlaceholder" Value="ViewModel.Make" ValueChanged="OnMakeChanged" AllowClear="false" />
         </RadzenStack>
         <RadzenStack Gap="0.3rem" class="field">

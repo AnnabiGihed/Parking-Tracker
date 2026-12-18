@@ -90,7 +90,7 @@ public sealed class ReadCardQueryHandlerTests
 	{
 		var reader = Substitute.For<ICardTextReader>();
 		var data = Substitute.For<IReferenceData>();
-		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [])));
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [], [])));
 		return (new ReadCardQueryHandler(reader, data), reader, data);
 	}
 	#endregion

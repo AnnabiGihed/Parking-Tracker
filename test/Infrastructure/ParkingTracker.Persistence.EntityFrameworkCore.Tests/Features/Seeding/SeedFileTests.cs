@@ -33,6 +33,7 @@ public sealed class SeedFileTests
 	[InlineData("municipalities.json")]
 	[InlineData("city-sectors.json")]
 	[InlineData("tolerance-sectors.json")]
+	[InlineData("vehicle-makes.json")]
 	[InlineData("shadow-points.json")]
 	public void OpenRead_AnEmbeddedSeed_ShouldOpen(string fileName)
 	{

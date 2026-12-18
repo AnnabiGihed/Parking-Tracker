@@ -185,6 +185,7 @@ public sealed class AccountResourceHardeningTests
 	public async Task Vehicle_CreateReadAndReplace_ShouldFollowTheRevisions()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, SecretMake);
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		var missing = await SendAsync(harness, HttpMethod.Get, VehicleRoute, token);
 		var withoutPrecondition = await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle());
@@ -219,6 +220,7 @@ public sealed class AccountResourceHardeningTests
 	public async Task Vehicle_Created_ShouldBeStoredEncryptedInItsOwnRow()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, SecretMake);
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		_ = (await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle(), CreateOnly)).EnsureSuccessStatusCode();
 
@@ -252,6 +254,46 @@ public sealed class AccountResourceHardeningTests
 	}
 
 	/// <summary>
+	/// Verifies that a make that is not among the published vehicle makes is refused with a 400 and the code of the make error, in the
+	/// language of the request, and that nothing is stored.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Vehicle_WithAMakeThatIsNotPublished_ShouldAnswer400WithTheMakeErrorAndStoreNothing()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, SecretMake);
+		var token = (await harness.SignInAsync(Subject)).AccessToken;
+
+		var refused = await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle() with { Make = "trabant" }, request => { CreateOnly(request); request.Headers.AcceptLanguage.ParseAdd("fr"); });
+		var read = await SendAsync(harness, HttpMethod.Get, VehicleRoute, token);
+
+		refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
+		problem.RootElement.GetProperty("type").GetString().Should().Be("Vehicle.Make.Unknown");
+		problem.RootElement.GetProperty("detail").GetString().Should().Be("Choisissez la marque dans la liste, ou Autre.");
+		read.StatusCode.Should().Be(HttpStatusCode.NotFound);
+	}
+
+	/// <summary>
+	/// Verifies that "other" is accepted whatever the server has published, and that a published make is accepted too.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Vehicle_WithOtherOrAPublishedMake_ShouldBeStored()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, SecretMake);
+		var token = (await harness.SignInAsync(Subject)).AccessToken;
+
+		var other = await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle() with { Make = "other" }, CreateOnly);
+		var published = await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle(), IfMatch("\"1\""));
+
+		other.StatusCode.Should().Be(HttpStatusCode.OK);
+		published.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	/// <summary>
 	/// Verifies that a deleted vehicle stays deleted through the maintenance, and that a vehicle created again gets a revision above the
 	/// deleted one.
 	/// </summary>
@@ -260,6 +302,7 @@ public sealed class AccountResourceHardeningTests
 	public async Task Vehicle_Deleted_ShouldStayDeletedAndKeepTheRevisionsRising()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, SecretMake);
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		_ = (await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle(), CreateOnly)).EnsureSuccessStatusCode();
 		var runner = harness.Factory.Services.GetRequiredService<AccountMaintenanceRunner>();
@@ -283,6 +326,7 @@ public sealed class AccountResourceHardeningTests
 	public async Task Vehicle_WithAPayloadOfAnotherResource_ShouldFailWithoutTheCause()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, SecretMake);
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		_ = (await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle(), CreateOnly)).EnsureSuccessStatusCode();
 		_ = (await SendAsync(harness, HttpMethod.Put, CardRoute, token, Card(), CreateOnly)).EnsureSuccessStatusCode();

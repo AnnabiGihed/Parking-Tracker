@@ -18,7 +18,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218071918_DropAccountProfiles";
+    public override string LastMigrationId => "20261218083640_AddVehicleMakesReference";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -940,6 +940,31 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("reference_tolerance_sectors");
             });
 
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes.VehicleMakeRow", b =>
+            {
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Aliases")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("MakeCode")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("SnapshotId", "Ordinal");
+
+                b.ToTable("reference_vehicle_makes");
+            });
+
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItems.WorkItemRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
@@ -1429,6 +1454,15 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors.ToleranceSectorRow", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("SnapshotId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes.VehicleMakeRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()

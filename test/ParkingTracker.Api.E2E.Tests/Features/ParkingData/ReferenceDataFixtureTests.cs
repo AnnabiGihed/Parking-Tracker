@@ -43,6 +43,7 @@ public sealed class ReferenceDataFixtureTests
 			new(AreaCode.Region, SourceKind.Municipalities, PublishedAt, FreshnessStatus.Fresh),
 			new(AreaCode.Region, SourceKind.CitySectors, PublishedAt, FreshnessStatus.Fresh),
 			new(AreaCode.Region, SourceKind.ToleranceSectors, PublishedAt, FreshnessStatus.Fresh),
+			new(AreaCode.Region, SourceKind.VehicleMakes, PublishedAt, FreshnessStatus.Fresh),
 		};
 		var expected = JsonSerializer.Serialize(ReferenceDataMapper.ToResponse(data, published), Options);
 		var path = Path.Combine(RepositoryRoot(), "test", "fixtures", "reference-data", "reference-data.json");

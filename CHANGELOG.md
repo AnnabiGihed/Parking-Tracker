@@ -36,6 +36,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- `PUT /api/v1/me/vehicle` answers `400` with the problem type `Vehicle.Make.Unknown` (texts in English, French and
+  Dutch) for a make that is not among the published vehicle makes; `other` is always accepted.
 - The Release APK is checked for the SQLite stack (ADR-0043, follow-up A): `tools/ci/apk-sqlite-guard.sh` runs in
   `android.yml`, fails when the APK or the built assemblies hold `sqlite-net`, `SQLitePCLRaw` or the native SQLite
   library, and prints the APK size. `tools/ci/tests/test_apk_sqlite_guard.py` tests it.
@@ -333,6 +335,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The curated vehicle makes come from the server's reference data (R13, ADR-0042, ADR-0043). `vehicle-makes.json`
+  moved from the upstream project to the seed folder of the persistence project and is published once as the source
+  `VehicleMakes` (migration `AddVehicleMakesReference`, grants for `pt_api` and `pt_jobs`).
+  `GET /api/v1/reference-data` also answers `vehicleMakes` (code and name) and `asOf.vehicleMakes`, inside the `ETag`;
+  the phone lists them, with "Other" last, and the hard-coded list of the domain and the embedded data file are gone.
+  Until the jobs host has seeded the makes after a deploy the answer is `200` with an empty `vehicleMakes` and a null
+  `asOf.vehicleMakes` instead of `503`.
 - The vehicle has its own table on the server (ADR-0043, follow-up B, release 1). `account_vehicles` is encrypted
   under its own purpose, with revisions, an `ETag` and a tombstone, like the card and the places, and `/me/vehicle`
   keeps

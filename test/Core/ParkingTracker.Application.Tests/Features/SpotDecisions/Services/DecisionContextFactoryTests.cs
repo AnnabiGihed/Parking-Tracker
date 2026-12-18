@@ -42,7 +42,8 @@ public sealed class DecisionContextFactoryTests
 		],
 		[
 			new SectorDefinition("louise", "Louise", "Louiza", null, null, [new SourceFingerprint("https://a.test/1.pdf", null, 1, null, "aa"), new SourceFingerprint("https://a.test/2.pdf", null, 2, null, "bb")], [], []),
-		]);
+		],
+		[]);
 
 	/// <summary>
 	/// Creates a saved card for the given municipality and sector.
@@ -178,7 +179,7 @@ public sealed class DecisionContextFactoryTests
 	[Fact]
 	public async Task CreateAsync_NoCityInTheData_ShouldFail()
 	{
-		var withoutCity = new ReferenceDataSet([], [], []);
+		var withoutCity = new ReferenceDataSet([], [], [], []);
 		var (factory, _) = Factory(null, Result.Success(withoutCity));
 
 		var result = await factory.CreateAsync(Now, CancellationToken.None);

@@ -23,19 +23,21 @@ internal static class ReferenceDataMapper
 	/// Maps the reference data with the moment each source was published.
 	/// </summary>
 	/// <param name="data">The reference data.</param>
-	/// <param name="published">The freshness entries of the answer, one per source.</param>
+	/// <param name="published">The freshness entries of the answer, one per published source (the vehicle makes may have none).</param>
 	/// <returns>The transport record.</returns>
-	/// <exception cref="InvalidOperationException">An entry of one of the three sources is missing or has no moment.</exception>
+	/// <exception cref="InvalidOperationException">An entry of one of the three required sources is missing or has no moment.</exception>
 	public static ReferenceDataResponse ToResponse(ReferenceDataSet data, IReadOnlyList<FreshnessEntry> published)
 	{
 		return new ReferenceDataResponse(
 			[.. data.Municipalities.Select(ToResponse)],
 			[.. data.CitySectors.Select(ToResponse)],
 			[.. data.ToleranceSectors.Select(ToResponse)],
+			[.. data.VehicleMakes.Select(make => new ReferenceVehicleMakeResponse(make.Code, make.Name))],
 			new ReferenceDataAsOfResponse(
 				PublishedAt(published, SourceKind.Municipalities),
 				PublishedAt(published, SourceKind.CitySectors),
-				PublishedAt(published, SourceKind.ToleranceSectors)));
+				PublishedAt(published, SourceKind.ToleranceSectors),
+				PublishedAtOrNull(published, SourceKind.VehicleMakes)));
 	}
 	#endregion
 
@@ -52,6 +54,17 @@ internal static class ReferenceDataMapper
 		var moment = published.FirstOrDefault(entry => entry.Source == source)?.VerifiedAtUtc
 			?? throw new InvalidOperationException($"The reference data answer has no moment for {source}.");
 		return new DateTimeOffset(DateTime.SpecifyKind(moment, DateTimeKind.Utc));
+	}
+
+	/// <summary>
+	/// Finds when a source was published, for a source that may never have been.
+	/// </summary>
+	/// <param name="published">The freshness entries of the answer.</param>
+	/// <param name="source">The source.</param>
+	/// <returns>The moment, in UTC, or <see langword="null"/> when the source has no entry.</returns>
+	private static DateTimeOffset? PublishedAtOrNull(IReadOnlyList<FreshnessEntry> published, SourceKind source)
+	{
+		return published.Any(entry => entry.Source == source) ? PublishedAt(published, source) : null;
 	}
 
 	/// <summary>

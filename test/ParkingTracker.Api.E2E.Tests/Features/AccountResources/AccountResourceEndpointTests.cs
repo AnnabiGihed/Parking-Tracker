@@ -364,6 +364,7 @@ public sealed class AccountResourceEndpointTests
 	public async Task Erase_ShouldRemoveEveryAccountResource()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, "renault");
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		_ = (await SendAsync(harness, HttpMethod.Put, CardRoute, token, Card(), CreateOnly)).EnsureSuccessStatusCode();
 		_ = (await SendAsync(harness, HttpMethod.Put, PlacesRoute + "/home", token, Place("Home"), IfMatch("\"0\""))).EnsureSuccessStatusCode();
@@ -388,6 +389,7 @@ public sealed class AccountResourceEndpointTests
 	public async Task Erase_WithAVehicleTombstone_ShouldRemoveItToo()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
+		await VehicleMakesSeed.PublishAsync(harness, "renault");
 		var token = (await harness.SignInAsync(Subject)).AccessToken;
 		_ = (await SendAsync(harness, HttpMethod.Put, VehicleRoute, token, Vehicle(), CreateOnly)).EnsureSuccessStatusCode();
 		_ = (await SendAsync(harness, HttpMethod.Delete, VehicleRoute, token, configure: IfMatch("\"1\""))).EnsureSuccessStatusCode();

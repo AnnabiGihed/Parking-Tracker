@@ -23,7 +23,7 @@ public sealed class ParseCardTextQueryHandlerTests
 	public async Task Handle_Text_ShouldReturnTheParsedFields()
 	{
 		var data = Substitute.For<IReferenceData>();
-		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [])));
+		data.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [], [])));
 
 		var result = await new ParseCardTextQueryHandler(data).Handle(new ParseCardTextQuery("8012-345-678"), CancellationToken.None);
 

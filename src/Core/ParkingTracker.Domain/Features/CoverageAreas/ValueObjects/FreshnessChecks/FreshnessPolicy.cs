@@ -63,6 +63,7 @@ public sealed class FreshnessPolicy
 		[SourceKind.Municipalities] = ReferenceDataMaximumAge,
 		[SourceKind.CitySectors] = ReferenceDataMaximumAge,
 		[SourceKind.ToleranceSectors] = ReferenceDataMaximumAge,
+		[SourceKind.VehicleMakes] = ReferenceDataMaximumAge,
 	});
 	#endregion
 

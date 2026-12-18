@@ -357,6 +357,22 @@ that does is not built yet, so a change of the file needs that step first. The
 check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the
 refresh"); it has no alert yet.
 
+### The vehicle makes
+
+The vehicle makes (`reference_vehicle_makes`, the source `VehicleMakes`) are seeded from `vehicle-makes.json` of the
+persistence project by the jobs host at its start, like the other reference lists. After a deploy the list is empty
+until the jobs host has started: `GET /reference-data` then answers `200` with an empty `vehicleMakes` and
+`asOf.vehicleMakes` null (the other three lists keep their rule: `503` while never published), the vehicle form of
+the phone lists only "Other", and `PUT /me/vehicle` refuses every code except `other` with `Vehicle.Make.Unknown`.
+Check it with `docker compose logs jobs | grep "VehicleMakes"` (a line `seeded with ... rows`) and with
+`SELECT count(*) FROM reference_vehicle_makes`.
+
+Editing `vehicle-makes.json` is not enough to ship a new make: the seeder skips a source that already has a published
+snapshot, so a running server keeps the published list. The code has no command that publishes the makes again, and
+the versioned seed that would is not built yet. The planned path is the catalogue job of ADR-0042; until it exists a
+new make needs that versioned seed (a new seed version published once) in a reviewed change. Do not edit the table
+by hand.
+
 ### Dead-man checks of the refresh
 
 The five files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url`,

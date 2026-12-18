@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.ParkingData;
@@ -14,9 +15,10 @@ namespace ParkingTracker.Api.E2E.Tests.Features.ParkingData;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : End-to-end tests of <c>GET /api/v1/reference-data</c> (ADR-0043) on the real host and a real PostGIS server: the three sets
+/// Purpose     : End-to-end tests of <c>GET /api/v1/reference-data</c> (ADR-0043) on the real host and a real PostGIS server: the four sets
 ///              in one body with <c>asOf</c> per source, the strong entity tag, the 304 for a matching tag, <c>private, no-cache</c>,
-///              the 401 without a token, and the 503 only when a set was never published, never because of age.
+///              the 401 without a token, and the 503 only when a municipality or sector set was never published, never because of age; unpublished
+///              vehicle makes are an empty list.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
 public sealed class ReferenceDataEndpointTests
@@ -91,7 +93,7 @@ public sealed class ReferenceDataEndpointTests
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Get_WithThePublishedSets_ShouldAnswerThreeSetsWithAsOfAndAStrongTag()
+	public async Task Get_WithThePublishedSets_ShouldAnswerFourSetsWithAsOfAndAStrongTag()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
@@ -112,8 +114,12 @@ public sealed class ReferenceDataEndpointTests
 		body.RootElement.GetProperty("municipalities").EnumerateArray().Should().ContainSingle().Which.GetProperty("id").GetString().Should().Be("ixelles");
 		body.RootElement.GetProperty("citySectors").EnumerateArray().Should().ContainSingle().Which.GetProperty("id").GetString().Should().Be("louise");
 		body.RootElement.GetProperty("toleranceSectors").EnumerateArray().Should().ContainSingle();
+		var makes = body.RootElement.GetProperty("vehicleMakes").EnumerateArray().ToList();
+		makes.Select(make => make.GetProperty("code").GetString()).Should().Equal("renault", "tesla");
+		makes[0].GetProperty("name").GetString().Should().Be("Renault");
+		makes[0].TryGetProperty("aliases", out _).Should().BeFalse("the aliases stay on the server");
 		var asOf = body.RootElement.GetProperty("asOf");
-		foreach (var source in new[] { "municipalities", "citySectors", "toleranceSectors" })
+		foreach (var source in new[] { "municipalities", "citySectors", "toleranceSectors", "vehicleMakes" })
 		{
 			asOf.GetProperty(source).GetDateTimeOffset().Should().BeCloseTo(published, TimeSpan.FromSeconds(1), source);
 		}
@@ -144,21 +150,113 @@ public sealed class ReferenceDataEndpointTests
 		afterChange.StatusCode.Should().Be(HttpStatusCode.OK);
 		afterChange.Headers.ETag!.ToString().Should().NotBe(tag);
 	}
+
+	/// <summary>
+	/// Verifies that a vehicle makes set published again changes the entity tag, so a phone that holds the old makes is told.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WhenTheVehicleMakesArePublishedAgain_ShouldChangeTheEntityTag()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await PublishAllAsync(seeder, DateTimeOffset.UtcNow.AddHours(-1));
+		var tag = (await GetAsync(harness, device.AccessToken, null)).Headers.ETag!.ToString();
+
+		await PublishVehicleMakesAsync(seeder, DateTimeOffset.UtcNow, "Renault (edited)");
+		var afterChange = await GetAsync(harness, device.AccessToken, tag);
+
+		afterChange.StatusCode.Should().Be(HttpStatusCode.OK);
+		afterChange.Headers.ETag!.ToString().Should().NotBe(tag);
+	}
+
+	/// <summary>
+	/// Verifies that vehicle makes never published do not make the answer a 503: the other lists come back, the makes are empty,
+	/// <c>asOf.vehicleMakes</c> is null and the tag is stable.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WithoutPublishedVehicleMakes_ShouldAnswer200WithEmptyMakesAndANullAsOf()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await PublishSectorSourcesAsync(seeder, DateTimeOffset.UtcNow.AddHours(-1));
+
+		var response = await GetAsync(harness, device.AccessToken, null);
+		var again = await GetAsync(harness, device.AccessToken, response.Headers.ETag!.ToString());
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		response.Headers.ETag.IsWeak.Should().BeFalse();
+		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		body.RootElement.GetProperty("municipalities").EnumerateArray().Should().ContainSingle();
+		body.RootElement.GetProperty("vehicleMakes").EnumerateArray().Should().BeEmpty();
+		body.RootElement.GetProperty("asOf").GetProperty("vehicleMakes").ValueKind.Should().Be(JsonValueKind.Null);
+		again.StatusCode.Should().Be(HttpStatusCode.NotModified);
+	}
+
+	/// <summary>
+	/// Verifies that publishing the vehicle makes after an answer without them changes the entity tag and fills the list.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WhenTheVehicleMakesArePublishedLater_ShouldChangeTheEntityTagAndListThem()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await PublishSectorSourcesAsync(seeder, DateTimeOffset.UtcNow.AddHours(-1));
+		var tag = (await GetAsync(harness, device.AccessToken, null)).Headers.ETag!.ToString();
+
+		await PublishVehicleMakesAsync(seeder, DateTimeOffset.UtcNow, "Renault");
+		var afterChange = await GetAsync(harness, device.AccessToken, tag);
+
+		afterChange.StatusCode.Should().Be(HttpStatusCode.OK);
+		afterChange.Headers.ETag!.ToString().Should().NotBe(tag);
+		using var body = JsonDocument.Parse(await afterChange.Content.ReadAsStringAsync());
+		body.RootElement.GetProperty("vehicleMakes").EnumerateArray().Should().HaveCount(2);
+		body.RootElement.GetProperty("asOf").GetProperty("vehicleMakes").ValueKind.Should().Be(JsonValueKind.String);
+	}
 	#endregion
 
 	#region Private Helpers
 	/// <summary>
-	/// Publishes the three sets on the region.
+	/// Publishes the four sets on the region.
 	/// </summary>
 	/// <param name="seeder">The seeder.</param>
 	/// <param name="verifiedAt">When they were verified.</param>
 	/// <returns>A task that completes when the sets are published.</returns>
 	private static async Task PublishAllAsync(ParkingDataSeeder seeder, DateTimeOffset verifiedAt)
 	{
+		await PublishSectorSourcesAsync(seeder, verifiedAt).ConfigureAwait(false);
+		await PublishVehicleMakesAsync(seeder, verifiedAt, "Renault").ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Publishes the municipalities, the City sectors and the tolerance sectors on the region, but not the vehicle makes.
+	/// </summary>
+	/// <param name="seeder">The seeder.</param>
+	/// <param name="verifiedAt">When they were verified.</param>
+	/// <returns>A task that completes when the sets are published.</returns>
+	private static async Task PublishSectorSourcesAsync(ParkingDataSeeder seeder, DateTimeOffset verifiedAt)
+	{
 		var municipality = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, ["IXEL"], [], null);
 		await seeder.PublishAsync(AreaCode.RegionValue, SourceKind.Municipalities, verifiedAt, (stager, id) => stager.StageMunicipalitiesAsync(id, Stream(municipality))).ConfigureAwait(false);
 		await PublishCitySectorsAsync(seeder, verifiedAt, "louise").ConfigureAwait(false);
 		await seeder.PublishAsync(AreaCode.RegionValue, SourceKind.ToleranceSectors, verifiedAt, (stager, id) => stager.StageToleranceSectorsAsync(id, Stream(Sector("louise")))).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Publishes a vehicle makes set of two makes on the region.
+	/// </summary>
+	/// <param name="seeder">The seeder.</param>
+	/// <param name="verifiedAt">When it was verified.</param>
+	/// <param name="renaultName">The name of the first make, which makes the content differ.</param>
+	/// <returns>A task that completes when the set is published.</returns>
+	private static Task PublishVehicleMakesAsync(ParkingDataSeeder seeder, DateTimeOffset verifiedAt, string renaultName)
+	{
+		return seeder.PublishAsync(AreaCode.RegionValue, SourceKind.VehicleMakes, verifiedAt, (stager, id) => stager.StageVehicleMakesAsync(id, Stream(new VehicleMakeEntry("renault", renaultName, ["Renault SA"]), new VehicleMakeEntry("tesla", "Tesla", []))));
 	}
 
 	/// <summary>

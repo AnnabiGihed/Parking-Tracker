@@ -13,7 +13,7 @@ namespace ParkingTracker.Domain.Features.Vehicles.Aggregates;
 /// Date        : 11-2026
 /// Purpose     : The one vehicle profile of the user on this device (ADR-0031): make, model, year, fuel, emission standard, how it
 ///              charges and its plate, so that the app can later suggest where to charge or park and warn about the Brussels
-///              low-emission zone. The profile enforces the curated fields (a listed make, a short model, a plausible year, plugs and
+///              low-emission zone. The profile enforces the curated fields (a picked make, a short model, a plausible year, plugs and
 ///              a battery only for a vehicle that plugs in) and bridges to the <see cref="VehicleDetails"/> record the screens and the
 ///              device database use. The current year is passed in, so the aggregate does not read the clock.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class Vehicle : LightweightAggregateRoot<VehicleId>
 
 	#region Properties
 	/// <summary>
-	/// Gets the code of the make, one of <see cref="VehicleMakes.All"/>.
+	/// Gets the code of the make, one of the published vehicle makes or <see cref="VehicleMakes.Other"/>.
 	/// </summary>
 	public string Make { get; private set; }
 
@@ -240,7 +240,7 @@ public sealed class Vehicle : LightweightAggregateRoot<VehicleId>
 	/// <returns>Success, or the first broken rule.</returns>
 	private static Result CheckIdentity(VehicleDetails details, int? latestYear)
 	{
-		if (!VehicleMakes.IsKnown(details.Make))
+		if (string.IsNullOrWhiteSpace(details.Make))
 		{
 			return Result.Failure(VehicleErrors.MakeUnknown);
 		}

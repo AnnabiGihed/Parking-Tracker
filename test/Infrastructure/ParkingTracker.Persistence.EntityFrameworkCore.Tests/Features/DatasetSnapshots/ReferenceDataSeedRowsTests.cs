@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
@@ -112,6 +113,25 @@ public sealed class ReferenceDataSeedRowsTests
 	}
 
 	/// <summary>
+	/// Verifies that the published vehicle makes equal the file: the same codes, names and aliases in file order, which is the order
+	/// the screens show them in, and that "other" is not among them.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task VehicleMakes_SeededAndPublished_ShouldEqualTheFile()
+	{
+		var read = await SeedAndReadAsync();
+		using var file = ReadSeedFile("vehicle-makes.json");
+		var expected = file.RootElement.GetProperty("makes").EnumerateArray().ToList();
+
+		read.VehicleMakes.Rows.Should().HaveCount(39).And.HaveCount(expected.Count);
+		read.VehicleMakes.Rows.Select(make => make.Code).Should().Equal(expected.Select(make => make.GetProperty("code").GetString())).And.NotContain("other");
+		read.VehicleMakes.Rows.Select(make => make.Name).Should().Equal(expected.Select(make => make.GetProperty("name").GetString()));
+		read.VehicleMakes.Rows.Select(make => string.Join('|', make.Aliases)).Should().Equal(expected.Select(make => string.Join('|', make.GetProperty("aliases").EnumerateArray().Select(alias => alias.GetString()))));
+		read.VehicleMakes.Sources.Should().ContainSingle();
+	}
+
+	/// <summary>
 	/// Verifies that the same seed staged twice gives the same count and hash, and that a changed row gives another hash, which is
 	/// what lets the publication tell an unchanged dataset from a new one.
 	/// </summary>
@@ -159,9 +179,9 @@ public sealed class ReferenceDataSeedRowsTests
 	}
 
 	/// <summary>
-	/// Stages the three seed files into snapshots of the region, publishes them and reads the three sources back.
+	/// Stages the four seed files into snapshots of the region, publishes them and reads the four sources back.
 	/// </summary>
-	/// <returns>The three published sources.</returns>
+	/// <returns>The four published sources.</returns>
 	private async Task<SeedRead> SeedAndReadAsync()
 	{
 		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server).ConfigureAwait(false);
@@ -169,6 +189,7 @@ public sealed class ReferenceDataSeedRowsTests
 		await StageAndPublishAsync(connection, area, SourceKind.Municipalities, 1, (stager, id) => stager.StageMunicipalitiesAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadMunicipalities()))).ConfigureAwait(false);
 		await StageAndPublishAsync(connection, area, SourceKind.CitySectors, 2, (stager, id) => stager.StageCitySectorsAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadCitySectors()))).ConfigureAwait(false);
 		await StageAndPublishAsync(connection, area, SourceKind.ToleranceSectors, 3, (stager, id) => stager.StageToleranceSectorsAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadToleranceSectors()))).ConfigureAwait(false);
+		await StageAndPublishAsync(connection, area, SourceKind.VehicleMakes, 4, (stager, id) => stager.StageVehicleMakesAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadVehicleMakes()))).ConfigureAwait(false);
 		using (var save = ParkingDataTestSupport.CreateContext(connection))
 		{
 			await new CoverageAreaRepository(save).AddAsync(area).ConfigureAwait(false);
@@ -181,7 +202,8 @@ public sealed class ReferenceDataSeedRowsTests
 		var municipalities = await reader.ReadMunicipalitiesAsync(query).ConfigureAwait(false);
 		var citySectors = await reader.ReadCitySectorsAsync(query).ConfigureAwait(false);
 		var toleranceSectors = await reader.ReadToleranceSectorsAsync(query).ConfigureAwait(false);
-		return new SeedRead(municipalities, citySectors, toleranceSectors);
+		var vehicleMakes = await reader.ReadVehicleMakesAsync(query).ConfigureAwait(false);
+		return new SeedRead(municipalities, citySectors, toleranceSectors, vehicleMakes);
 	}
 
 	/// <summary>
@@ -206,14 +228,16 @@ public sealed class ReferenceDataSeedRowsTests
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026
-	/// Purpose     : The three reference sources as the published reader gave them back.
+	/// Purpose     : The four reference sources as the published reader gave them back.
 	/// </summary>
 	/// <param name="Municipalities">The municipalities.</param>
 	/// <param name="CitySectors">The City sectors.</param>
 	/// <param name="ToleranceSectors">The tolerance sectors.</param>
+	/// <param name="VehicleMakes">The curated vehicle makes.</param>
 	private sealed record SeedRead(
 		PublishedRows<Municipality> Municipalities,
 		PublishedRows<SectorDefinition> CitySectors,
-		PublishedRows<SectorDefinition> ToleranceSectors);
+		PublishedRows<SectorDefinition> ToleranceSectors,
+		PublishedRows<VehicleMakeEntry> VehicleMakes);
 	#endregion
 }

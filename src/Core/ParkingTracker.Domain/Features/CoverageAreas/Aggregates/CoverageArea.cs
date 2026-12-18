@@ -48,7 +48,7 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	/// (ADR-0043). No run requires them, so a run never waits for them and the freshness reports skip them. The City sectors are not
 	/// here: <see cref="RefreshJob.CitySectors"/> rebuilds them.
 	/// </summary>
-	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.ToleranceSectors];
+	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.ToleranceSectors, SourceKind.VehicleMakes];
 	#endregion
 
 	#region Fields

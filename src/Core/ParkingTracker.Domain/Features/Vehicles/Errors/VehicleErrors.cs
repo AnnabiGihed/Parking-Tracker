@@ -11,7 +11,7 @@ public static class VehicleErrors
 {
 	#region Static Instances
 	/// <summary>
-	/// The make is not a code of the curated list.
+	/// The make is empty, or (on the server) not a code of the published vehicle makes.
 	/// </summary>
 	public static readonly Error MakeUnknown = new("Vehicle.Make.Unknown", "Pick the make from the list, or Other.");
 

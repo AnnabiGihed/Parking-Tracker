@@ -10,7 +10,7 @@ namespace ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 ///              <see cref="Aggregates.Vehicle"/>. The values are not checked here: the aggregate checks them, with the current year
 ///              that only the caller knows, so that the domain stays free of the clock.
 /// </summary>
-/// <param name="Make">The code of a make of <see cref="VehicleMakes"/>.</param>
+/// <param name="Make">The code of a published vehicle make, or <see cref="VehicleMakes.Other"/>.</param>
 /// <param name="Model">The model as typed, at most 60 characters after trimming; empty or <see langword="null"/> when unknown.</param>
 /// <param name="Year">The model year, from 1950 to the year after the current one.</param>
 /// <param name="Fuel">What the vehicle runs on.</param>

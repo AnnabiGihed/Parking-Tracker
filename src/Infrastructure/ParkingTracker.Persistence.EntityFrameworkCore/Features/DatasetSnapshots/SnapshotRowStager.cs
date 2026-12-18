@@ -12,6 +12,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -225,6 +226,18 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 	public Task<StagedRows> StageToleranceSectorsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<SectorDefinition> rows, CancellationToken cancellationToken = default)
 	{
 		return CopyAsync("reference_tolerance_sectors", SectorColumns, snapshotId, rows, ReferenceRowJson.ToValues, cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<StagedRows> StageVehicleMakesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleMakeEntry> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync(
+			"reference_vehicle_makes",
+			[Text("MakeCode"), Text("Name"), Json("Aliases")],
+			snapshotId,
+			rows,
+			ReferenceRowJson.ToValues,
+			cancellationToken);
 	}
 	#endregion
 

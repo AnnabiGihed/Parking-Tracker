@@ -3,6 +3,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 
 namespace ParkingTracker.Infrastructure.Features.Sectors;
 
@@ -28,7 +29,8 @@ internal static class ReferenceDataMapper
 		return new ReferenceDataSet(
 			[.. response.Municipalities.Select(ToMunicipality)],
 			[.. response.CitySectors.Select(ToSector)],
-			[.. response.ToleranceSectors.Select(ToSector)]);
+			[.. response.ToleranceSectors.Select(ToSector)],
+			[.. (response.VehicleMakes ?? []).Select(make => new VehicleMakeEntry(make.Code, make.Name, []))]);
 	}
 	#endregion
 

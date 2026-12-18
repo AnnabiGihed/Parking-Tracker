@@ -51,11 +51,11 @@ public sealed class MunicipalityRefreshPipelineTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Status.Should().Be(RunStatus.Succeeded);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" IN ('Zones', 'Spaces', 'AddressPoints')")).Should().Be(3);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(3);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM zone_surfaces")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM reserved_spaces")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM address_points")).Should().Be(3);
-		(await host.OutboxAsync("DatasetPublished")).Should().Be(3 + 3, "three datasets of the area and the three reference sets the start seeded");
+		(await host.OutboxAsync("DatasetPublished")).Should().Be(3 + 4, "three datasets of the area and the four reference sets the start seeded");
 	}
 
 	/// <summary>
@@ -91,7 +91,7 @@ public sealed class MunicipalityRefreshPipelineTests
 		var result = await host.RunBruxellesAsync();
 
 		result.Value.Status.Should().Be(RunStatus.Failed);
-		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(2);
+		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(2);
 		(await host.CountAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'Spaces'")).Should().Be(0);
 		(await host.CountAsync("SELECT count(*) FROM zone_surfaces")).Should().Be(3);
 		(await host.CountAsync("SELECT count(*) FROM address_points")).Should().Be(3);

@@ -2,7 +2,10 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Errors;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
@@ -29,18 +32,36 @@ public sealed class VehicleViewModelTests
 	private static readonly VehicleDetails Electric = new("tesla", "Model 3", 2022, FuelType.Electric, EuroNorm.Unknown, new ChargingDetails([ChargingConnector.Type2, ChargingConnector.Ccs], 57.5, 450), "1ABC234");
 
 	/// <summary>
-	/// Builds the view model over a store that holds the given vehicle.
+	/// The reference data of the tests: two published makes, in the order the server publishes them.
+	/// </summary>
+	private static readonly ReferenceDataSet PublishedData = new([], [], [], [new VehicleMakeEntry("renault", "Renault", []), new VehicleMakeEntry("tesla", "Tesla", [])]);
+
+	/// <summary>
+	/// Builds the view model over a store that holds the given vehicle and a reference data that publishes two makes.
 	/// </summary>
 	/// <param name="stored">The vehicle the store holds, or <see langword="null"/> for none.</param>
 	/// <returns>The view model, the store and the toast.</returns>
 	private static (VehicleViewModel Vehicle, IVehicleStore Store, ToastViewModel Toast) Arrange(VehicleDetails? stored = null)
+	{
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(PublishedData));
+		return Arrange(referenceData, stored);
+	}
+
+	/// <summary>
+	/// Builds the view model over a store that holds the given vehicle and the given reference data.
+	/// </summary>
+	/// <param name="referenceData">The reference data the view model reads the makes from.</param>
+	/// <param name="stored">The vehicle the store holds, or <see langword="null"/> for none.</param>
+	/// <returns>The view model, the store and the toast.</returns>
+	private static (VehicleViewModel Vehicle, IVehicleStore Store, ToastViewModel Toast) Arrange(IReferenceData referenceData, VehicleDetails? stored)
 	{
 		var store = Substitute.For<IVehicleStore>();
 		store.GetAsync(Arg.Any<CancellationToken>()).Returns(stored);
 		store.SaveAsync(Arg.Any<VehicleDetails>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 10, 0, 0, TimeSpan.Zero));
 		var toast = new ToastViewModel(clock);
-		return (new VehicleViewModel(store, toast, clock), store, toast);
+		return (new VehicleViewModel(store, referenceData, toast, clock), store, toast);
 	}
 
 	/// <summary>
@@ -227,7 +248,92 @@ public sealed class VehicleViewModelTests
 		VehicleOptions.Fuels.Select(option => option.Text).Should().Equal("Petrol", "Diesel", "Hybrid", "Plug-in hybrid", "Electric", "LPG / CNG");
 		VehicleOptions.EuroNorms.Select(option => option.Text).Should().Equal("Euro 1", "Euro 2", "Euro 3", "Euro 4", "Euro 5", "Euro 6", "Unknown");
 		VehicleOptions.Connectors.Select(option => option.Text).Should().Equal("Type 2", "CCS", "CHAdeMO", "Type 1");
-		VehicleOptions.Makes[^1].Should().Be(new VehicleOption<string>("other", "Other"));
+	}
+
+	/// <summary>
+	/// Verifies that the makes of the form are the published makes with their published names, then "Other" last.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Makes_AfterLoad_ShouldBeThePublishedMakesThenOther()
+	{
+		var (vehicle, _, _) = Arrange();
+
+		await vehicle.LoadMakesAsync();
+
+		vehicle.Makes.Should().Equal(new VehicleOption<string>("renault", "Renault"), new VehicleOption<string>("tesla", "Tesla"), new VehicleOption<string>("other", "Other"));
+	}
+
+	/// <summary>
+	/// Verifies that an unavailable reference data leaves only "Other" and tells the user why, and that the next call reads again.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LoadMakes_ReferenceDataUnavailable_ShouldListOnlyOtherAndShowTheMessage()
+	{
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(
+			Result.Failure<ReferenceDataSet>(new Error("ReferenceData.Unavailable", "offline")),
+			Result.Success(PublishedData));
+		var (vehicle, _, _) = Arrange(referenceData, null);
+
+		await vehicle.LoadMakesAsync();
+
+		vehicle.Makes.Should().Equal(new VehicleOption<string>("other", "Other"));
+		vehicle.FormError.Should().NotBeEmpty();
+
+		await vehicle.LoadMakesAsync();
+
+		vehicle.Makes.Should().HaveCount(3);
+	}
+
+	/// <summary>
+	/// Verifies that a published list that is empty, as before the server seeded the makes, leaves only "Other" and no message.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LoadMakes_EmptyPublishedList_ShouldListOnlyOther()
+	{
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [], [])));
+		var (vehicle, _, _) = Arrange(referenceData, null);
+
+		await vehicle.LoadMakesAsync();
+
+		vehicle.Makes.Should().Equal(new VehicleOption<string>("other", "Other"));
+		vehicle.FormError.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the menu text never shows the raw code of the make while the makes could not be read.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SummaryText_MakesNotRead_ShouldLeaveTheMakeOut()
+	{
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<ReferenceDataSet>(new Error("ReferenceData.Unavailable", "offline")));
+		var (vehicle, _, _) = Arrange(referenceData, Electric);
+
+		await vehicle.LoadAsync();
+
+		vehicle.SummaryText.Should().Be("Model 3 · 2022");
+	}
+
+	/// <summary>
+	/// Verifies that once the makes were read, a code that none of them names is shown as it is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SummaryText_MakesReadWithoutTheCode_ShouldFallBackToTheCode()
+	{
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new ReferenceDataSet([], [], [], [])));
+		var (vehicle, _, _) = Arrange(referenceData, Electric);
+
+		await vehicle.LoadAsync();
+
+		vehicle.SummaryText.Should().Be("tesla Model 3 · 2022");
 	}
 	#endregion
 
@@ -240,6 +346,7 @@ public sealed class VehicleViewModelTests
 	public async Task Save_ValidPetrolCar_ShouldSaveToastAndClose()
 	{
 		var (vehicle, store, toast) = Arrange();
+		await vehicle.LoadMakesAsync();
 		vehicle.Open();
 		FillPetrol(vehicle);
 		vehicle.SetPlate("1abc234");
@@ -514,14 +621,17 @@ public sealed class VehicleViewModelTests
 	public void Constructor_NullArguments_ShouldThrowArgumentNullException()
 	{
 		var store = Substitute.For<IVehicleStore>();
+		var referenceData = Substitute.For<IReferenceData>();
 		var clock = new FakeTimeProvider();
 		var toast = new ToastViewModel(clock);
 
-		var noStore = () => new VehicleViewModel(null!, toast, clock); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new VehicleViewModel(store, null!, clock); // null on purpose: proves the guard clause rejects it
-		var noClock = () => new VehicleViewModel(store, toast, null!); // null on purpose: proves the guard clause rejects it
+		var noStore = () => new VehicleViewModel(null!, referenceData, toast, clock); // null on purpose: proves the guard clause rejects it
+		var noReferenceData = () => new VehicleViewModel(store, null!, toast, clock); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new VehicleViewModel(store, referenceData, null!, clock); // null on purpose: proves the guard clause rejects it
+		var noClock = () => new VehicleViewModel(store, referenceData, toast, null!); // null on purpose: proves the guard clause rejects it
 
 		noStore.Should().Throw<ArgumentNullException>();
+		noReferenceData.Should().Throw<ArgumentNullException>();
 		noToast.Should().Throw<ArgumentNullException>();
 		noClock.Should().Throw<ArgumentNullException>();
 	}

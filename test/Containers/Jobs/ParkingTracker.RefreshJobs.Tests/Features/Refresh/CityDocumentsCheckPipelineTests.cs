@@ -81,7 +81,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		var second = await host.RunCityDocumentsAsync();
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(1);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(10);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(1);
 		(await host.OutboxAsync("OfficialListChanged")).Should().Be(0);
@@ -102,7 +102,7 @@ public sealed class CityDocumentsCheckPipelineTests
 		var second = await host.RunCityDocumentsAsync();
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')")).Should().Be(2);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(2);
 		(await host.CountAsync("SELECT count(DISTINCT \"Sha256\") FROM official_documents")).Should().Be(2);
 		(await host.OutboxAsync("OfficialListChanged")).Should().Be(1);
 	}
@@ -260,7 +260,7 @@ public sealed class CityDocumentsCheckPipelineTests
 	private static async Task AssertPreviousDatasetKeptAsync(PipelineHost host)
 	{
 		(await host.CountAsync(PublishedCount).ConfigureAwait(false)).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors')").ConfigureAwait(false)).Should().Be(1);
+		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')").ConfigureAwait(false)).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM official_documents").ConfigureAwait(false)).Should().Be(10);
 		(await host.CountAsync("SELECT count(DISTINCT \"Sha256\") FROM official_documents").ConfigureAwait(false)).Should().Be(1);
 		(await host.OutboxAsync("OfficialListChanged").ConfigureAwait(false)).Should().Be(0);

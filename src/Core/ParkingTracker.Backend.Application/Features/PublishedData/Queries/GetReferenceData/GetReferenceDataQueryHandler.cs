@@ -16,10 +16,12 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetR
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetReferenceDataQuery"/>: reads the three published reference sources of the region and answers them
-///              together. Reference data never goes stale (ADR-0043), so no age check applies and every entry is reported fresh with
-///              the moment it was published; a source that was never published (the seeder has not run) fails the whole answer as
-///              missing, never as an empty list. The entity tag is the hash of the three snapshot identifiers, so it changes exactly
+/// Purpose     : Handles <see cref="GetReferenceDataQuery"/>: reads the four published reference sources of the region and answers them
+///              together. Reference data never goes stale (ADR-0043), so no age check applies and every published entry is reported
+///              fresh with the moment it was published; a municipality or sector source that was never published (the seeder has not
+///              run) fails the whole answer as missing, never as an empty list. The vehicle makes are the exception: while they were
+///              never published the answer carries an empty list and no entry for them, so the phone keeps working with only Other.
+///              The entity tag is the hash of the snapshot identifiers (a fixed marker for unpublished makes), so it changes exactly
 ///              when a source is published again.
 /// </summary>
 public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDataQuery, DataAnswer<ReferenceDataSet>>
@@ -29,6 +31,11 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 	/// How many bytes of the hash the entity tag keeps.
 	/// </summary>
 	private const int TagHashBytes = 16;
+
+	/// <summary>
+	/// What the entity tag hashes in place of a snapshot identifier while the vehicle makes were never published.
+	/// </summary>
+	private const string UnpublishedMarker = "none";
 	#endregion
 
 	#region Fields
@@ -59,6 +66,7 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 		var municipalities = await reader.ReadMunicipalitiesAsync(query, cancellationToken).ConfigureAwait(false);
 		var citySectors = await reader.ReadCitySectorsAsync(query, cancellationToken).ConfigureAwait(false);
 		var toleranceSectors = await reader.ReadToleranceSectorsAsync(query, cancellationToken).ConfigureAwait(false);
+		var vehicleMakes = await reader.ReadVehicleMakesAsync(query, cancellationToken).ConfigureAwait(false);
 
 		var entries = new List<(SourceKind Source, PublishedSource? Published)>
 		{
@@ -72,10 +80,22 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 			return Result.Failure<DataAnswer<ReferenceDataSet>>(PublishedDataErrors.Stale($"Parking data is out of date: {string.Join(", ", missing)}.")); // not-user-text: only the identifiers after the colon reach the answer; the sentence comes from ErrorTexts
 		}
 
+		var makesPublished = PublishedOf(vehicleMakes.Sources);
 		var published = entries.Select(entry => (entry.Source, Published: entry.Published!)).ToList(); // none is null: the missing ones returned above
+		if (makesPublished is not null)
+		{
+			published.Add((SourceKind.VehicleMakes, makesPublished));
+		}
+
 		var freshness = published.Select(entry => new FreshnessEntry(entry.Published.Area, entry.Source, entry.Published.VerifiedAtUtc, FreshnessStatus.Fresh)).ToList();
-		var data = new ReferenceDataSet(municipalities.Rows, citySectors.Rows, toleranceSectors.Rows);
-		return new DataAnswer<ReferenceDataSet>([data], freshness, TagOf(published.Select(entry => entry.Published)));
+		var data = new ReferenceDataSet(municipalities.Rows, citySectors.Rows, toleranceSectors.Rows, vehicleMakes.Rows);
+		var tagParts = published.Select(entry => entry.Published.SnapshotId.Value.ToString()).ToList();
+		if (makesPublished is null)
+		{
+			tagParts.Add(UnpublishedMarker);
+		}
+
+		return new DataAnswer<ReferenceDataSet>([data], freshness, TagOf(tagParts));
 	}
 	#endregion
 
@@ -90,11 +110,11 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 	/// <summary>
 	/// Builds the strong entity tag of the answer from the published snapshots.
 	/// </summary>
-	/// <param name="published">The three published sources, in a fixed order.</param>
+	/// <param name="parts">The snapshot identifiers of the published sources, in a fixed order, then the marker when the vehicle makes are unpublished.</param>
 	/// <returns>The tag, quoted.</returns>
-	private static string TagOf(IEnumerable<PublishedSource> published)
+	private static string TagOf(IEnumerable<string> parts)
 	{
-		var text = string.Join('|', published.Select(source => source.SnapshotId.Value));
+		var text = string.Join('|', parts);
 		var hash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
 		return $"\"{Convert.ToHexStringLower(hash.AsSpan(0, TagHashBytes))}\"";
 	}
