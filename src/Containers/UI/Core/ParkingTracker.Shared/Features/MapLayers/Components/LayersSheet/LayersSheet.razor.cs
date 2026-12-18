@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.MapLayers;
-using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 using ParkingTracker.ViewModels.Resources;
 
 namespace ParkingTracker.Shared.Features.MapLayers.Components;

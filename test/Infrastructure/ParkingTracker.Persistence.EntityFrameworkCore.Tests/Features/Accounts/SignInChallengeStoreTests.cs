@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 using ParkingTracker.Testing.PostgreSql;
 

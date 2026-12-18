@@ -1,4 +1,4 @@
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.OfficialDocuments;
 
 namespace ParkingTracker.Contracts.Features.ReferenceData;
 

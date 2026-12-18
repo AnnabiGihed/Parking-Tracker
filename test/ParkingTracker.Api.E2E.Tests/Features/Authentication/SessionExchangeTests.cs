@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.Contracts.Features.Sessions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
-using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn;
 using ParkingTracker.Testing.PostgreSql;
 using Pivot.Framework.Domain.Repositories;
 using Pivot.Framework.Domain.Shared;

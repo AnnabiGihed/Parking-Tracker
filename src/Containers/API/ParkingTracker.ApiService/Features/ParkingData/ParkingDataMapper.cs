@@ -1,6 +1,16 @@
 using ParkingTracker.ApiService.Resources;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.AddressPoints;
+using ParkingTracker.Contracts.Features.ParkingData.CarParks;
+using ParkingTracker.Contracts.Features.ParkingData.ChargingPoints;
+using ParkingTracker.Contracts.Features.ParkingData.Freshness;
+using ParkingTracker.Contracts.Features.ParkingData.Mailles;
+using ParkingTracker.Contracts.Features.ParkingData.OfficialDocuments;
+using ParkingTracker.Contracts.Features.ParkingData.ParkingRules;
+using ParkingTracker.Contracts.Features.ParkingData.ReservedSpaces;
+using ParkingTracker.Contracts.Features.ParkingData.Works;
+using ParkingTracker.Contracts.Features.ParkingData.Zones;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;

@@ -1,6 +1,7 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 
 namespace ParkingTracker.ViewModels.Features.FirstRun;
 

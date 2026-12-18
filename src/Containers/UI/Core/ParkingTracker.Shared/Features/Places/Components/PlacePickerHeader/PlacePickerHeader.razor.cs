@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.Places;
-using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 
 namespace ParkingTracker.Shared.Features.Places.Components;
 

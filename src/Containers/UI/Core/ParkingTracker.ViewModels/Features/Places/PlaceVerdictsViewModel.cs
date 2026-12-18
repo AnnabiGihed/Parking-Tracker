@@ -9,7 +9,6 @@ using ParkingTracker.Domain.Features.SpotDecisions.Errors;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Shared;
-using ParkingTracker.ViewModels.Features.SpotCheck;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ViewModels.Features.Places;

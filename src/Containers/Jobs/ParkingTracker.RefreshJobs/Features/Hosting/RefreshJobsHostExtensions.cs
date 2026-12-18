@@ -1,4 +1,6 @@
 using Hangfire;
+using ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;

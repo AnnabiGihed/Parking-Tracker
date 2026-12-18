@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using ParkingTracker.ApiService.Features.Authentication.Tokens;
 
 namespace ParkingTracker.ApiService.Features.Authentication;
 

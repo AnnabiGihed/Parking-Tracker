@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using ParkingTracker.AdminWeb.Features.Authentication.Sessions;
 
 namespace ParkingTracker.AdminWeb.Features.Authentication;
 

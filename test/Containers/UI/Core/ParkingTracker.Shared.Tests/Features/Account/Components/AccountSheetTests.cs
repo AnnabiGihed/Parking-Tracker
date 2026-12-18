@@ -6,8 +6,8 @@ using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Shared.Features.Account.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Account;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
-using ParkingTracker.ViewModels.Features.Shared;
 using Pivot.Framework.Domain.Shared;
 using Radzen.Blazor;
 

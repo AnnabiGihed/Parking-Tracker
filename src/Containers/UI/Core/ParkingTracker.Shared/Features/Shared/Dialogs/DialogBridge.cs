@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using Radzen;
 
 namespace ParkingTracker.Shared.Features.Shared.Dialogs;

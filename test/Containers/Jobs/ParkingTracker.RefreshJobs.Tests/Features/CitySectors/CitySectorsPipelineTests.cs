@@ -6,7 +6,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.RefreshJobs.Features.CitySectors;
-using ParkingTracker.RefreshJobs.Features.Refresh;
+using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
 using ParkingTracker.RefreshJobs.Tests.Features.Refresh;
 using ParkingTracker.Testing.PostgreSql;

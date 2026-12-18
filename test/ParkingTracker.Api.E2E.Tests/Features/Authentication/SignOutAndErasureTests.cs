@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
-using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Erasure;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.Authentication;

@@ -1,4 +1,4 @@
-using ParkingTracker.Contracts.Features.ParkingData;
+using ParkingTracker.Contracts.Features.ParkingData.Freshness;
 
 namespace ParkingTracker.Contracts.Features.Admin;
 

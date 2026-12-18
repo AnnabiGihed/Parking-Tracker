@@ -22,5 +22,5 @@ effect after the response arrives. Out-of-order responses from two submissions l
 
 [Search view model][search] · [Map page][map]
 
-[search]: ../../src/Containers/UI/Core/ParkingTracker.ViewModels/Features/SpotCheck/SearchViewModel.cs
+[search]: ../../src/Containers/UI/Core/ParkingTracker.ViewModels/Features/SpotCheck/Search/SearchViewModel.cs
 [map]: ../../src/Containers/UI/Core/ParkingTracker.Shared/Features/SpotCheck/Pages/Home.razor.cs

@@ -1,4 +1,4 @@
-using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using ParkingTracker.ViewModels.Features.Shell;
 
 namespace ParkingTracker.ViewModels.Tests.Features.Shell;

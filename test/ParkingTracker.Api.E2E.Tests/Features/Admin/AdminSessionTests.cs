@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using ParkingTracker.Api.E2E.Tests.Features.Authentication;
-using ParkingTracker.ApiService.Features.Authentication;
+using ParkingTracker.ApiService.Features.Authentication.Tokens;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Testing.PostgreSql;
 

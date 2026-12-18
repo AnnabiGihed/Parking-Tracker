@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
-using ParkingTracker.AdminWeb.Features.Authentication;
+using ParkingTracker.AdminWeb.Features.Authentication.Sessions;
 using ParkingTracker.Contracts.Features.Sessions;
 
 namespace ParkingTracker.AdminWeb.Tests.Features.Authentication;

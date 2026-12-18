@@ -3,7 +3,9 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
-using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectors;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.DatasetSnapshots;
 

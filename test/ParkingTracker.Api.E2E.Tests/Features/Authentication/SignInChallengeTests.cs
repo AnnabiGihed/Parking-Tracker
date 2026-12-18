@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Contracts.Features.Sessions;
-using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn;
 using ParkingTracker.Testing.PostgreSql;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.Authentication;

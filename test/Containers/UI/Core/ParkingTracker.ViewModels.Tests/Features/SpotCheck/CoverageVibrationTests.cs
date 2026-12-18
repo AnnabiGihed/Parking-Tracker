@@ -1,4 +1,4 @@
-using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Tracking;
 
 namespace ParkingTracker.ViewModels.Tests.Features.SpotCheck;
 
