@@ -333,19 +333,24 @@ next run.
 
 ### The City documents check
 
-`check:city-documents` (every 6 hours at :20, Brussels time) downloads the ten official PDF documents of the City of
-Brussels listed in the published City sectors (the table `reference_city_sectors`, seeded from `city-sectors.json` at
-the
-jobs host's start) and publishes their fingerprints (address, `ETag`, size, `Last-Modified` and
-SHA-256) as the `CityDocuments` source of `bruxelles`; `GET /official-documents` reads them. The data is stale after 14
-days ([ADR-0047](../adr/0047-trust-the-last-check-of-the-city-documents-for-14-days.md)).
+`check:city-documents` (every 6 hours at :20, Brussels time) downloads the eleven official PDF documents of the City of
+Brussels that the sectors need: the ten street lists of the published City sectors (the table `reference_city_sectors`)
+and the border agreement between Louise and Ixelles of the published tolerance sectors (the table
+`reference_tolerance_sectors`). The jobs host seeds both tables at its start. The check publishes their fingerprints
+(address, `ETag`, size, `Last-Modified` and SHA-256) as the `CityDocuments` source of `bruxelles`;
+`GET /official-lists/status` reads them. The data is stale after 14 days
+([ADR-0047](../adr/0047-trust-the-last-check-of-the-city-documents-for-14-days.md)).
 A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
 dataset and raises the official-list event. The first run after the release is the next one on the schedule. Check it
-with the `published_datasets` query above (`CityDocuments`, 10 rows) and with:
+with the `published_datasets` query above (`CityDocuments`, 11 rows) and with:
 
 ```bash
 docker compose exec -T postgres psql -U postgres -d parkingdata -c "SELECT \"Url\", \"Length\", \"Sha256\" FROM official_documents ORDER BY \"Url\""
 ```
+
+The migration `RecordBorderAgreementCheck` added the agreement to the dataset once, from a download on another network
+on 19 December 2026, because the City's site refused the server. It did not move `VerifiedAtUtc`: the 14 days still
+count from the last succeeded check of the ten street lists.
 
 To read a failure, look at the run line (`docker compose logs jobs | grep "CityDocuments"`) and the `LastFailureCode`
 of the source: `City.Unavailable` or `City.Timeout` is retried twice (after 5 and 15 minutes); `City.Refused` (the

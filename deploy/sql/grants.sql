@@ -64,12 +64,12 @@ GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_out
 	zone_surfaces, reserved_spaces, address_points, official_documents TO pt_jobs;
 
 -- Jobs host, reference data (ADR-0043): the seeder copies the municipalities, the two sector sets and the vehicle makes, and the City documents
--- check reads the addresses of the documents from the published City sectors, the one row table the jobs role may read.
+-- check reads the addresses of the documents from the published City sectors and tolerance sectors.
 GRANT INSERT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes TO pt_jobs;
-GRANT SELECT ON TABLE reference_city_sectors TO pt_jobs;
+GRANT SELECT ON TABLE reference_city_sectors, reference_tolerance_sectors TO pt_jobs;
 
 -- Jobs host, street segments of spot availability (ADR-0045): the rebuild reads the published zone surfaces, the one row table of the
--- parking data besides the City sectors that the jobs role may read, and writes the segments it builds, retires and deletes.
+-- parking data besides the two sector sets that the jobs role may read, and writes the segments it builds, retires and deletes.
 GRANT SELECT ON TABLE zone_surfaces TO pt_jobs;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE availability_segments TO pt_jobs;
 

@@ -205,12 +205,12 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	}
 
 	/// <summary>
-	/// Records the real City documents of the City sector builder: every document the check reads, the recorded PDF of that file.
+	/// Records the real City documents of the City sector builder: every street list, the recorded PDF of that file.
 	/// </summary>
 	/// <returns>The same handler.</returns>
 	public RecordedUpstreamHandler WithRecordedCityPdfs()
 	{
-		foreach (var url in TodaysCityDocuments.Urls)
+		foreach (var url in TodaysCityDocuments.StreetListUrls)
 		{
 			_ = DocumentBytes(FileOf(new Uri(url)), CitySectors.RecordedCityDocuments.Read(url));
 		}

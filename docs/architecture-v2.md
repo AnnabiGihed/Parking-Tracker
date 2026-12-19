@@ -1080,8 +1080,9 @@ and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches
 `reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043, and
 `reference_vehicle_makes`, migration `AddVehicleMakesReference`, R13) are read by `pt_api`
 and
-`pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors`, because the City
-documents check reads its list of documents there. Each row table has a deferrable snapshot key like the others; the
+`pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors` and
+`reference_tolerance_sectors`, because the City documents check reads its list of documents there.
+Each row table has a deferrable snapshot key like the others; the
 nested lists (documents, streets, tolerance agreements, prefixes) are `jsonb` columns of their row. `pt_jobs` owns the
 empty `hangfire` schema, has `CONNECTION
 LIMIT 10`, and no `CREATE` right on the database or
@@ -1374,19 +1375,25 @@ As built in S6 pull request 8c (the City documents check):
 - **Job.** `check:city-documents` runs the `CityDocuments` schedule of `bruxelles` (every 6 hours at :20 by default, in
   Brussels time) through the same pipeline as the other jobs: one source, `CityDocuments`, fresh for 14 days. It is
   retried twice, after 5 and 15 minutes, and only on a transient failure; one run at a time.
-- **What it reads.** The ten distinct PDF addresses of the published `CitySectors` source (the table
-  `reference_city_sectors`, ADR-0043), in address order. The jobs host seeds that source at its start from
-  `city-sectors.json` in `Persistence.EntityFrameworkCore/Seeding/` when it has none (the seed never overwrites a
-  published source and records no run), and the check fails with a clear message when none is published. The phone
-  still embeds the same file until the phone step of ADR-0043, so the phone and the server check the same documents.
+- **What it reads.** The eleven distinct PDF addresses of the published `CitySectors` and `ToleranceSectors` sources
+  (the tables `reference_city_sectors` and `reference_tolerance_sectors`, ADR-0043), in address order: ten street lists
+  and the border agreement of the sector Louise. The phone confirms every source of both before it answers for a
+  sector, so a document missing from the check stops the answers of that sector. The jobs host seeds both sources at
+  its start from `city-sectors.json` and `tolerance-sectors.json` in `Persistence.EntityFrameworkCore/Seeding/` when it
+  has none (the seed never overwrites a published source and records no run), and the check fails with a clear message
+  when either is not published.
   Each document is one GET through the shared upstream client, with the 2-per-host gate, the 30 s limit of a document
   and the `MaxResponseBytes` limit enforced while the body is read. The fingerprint logic (SHA-256, size and the `%PDF`
   signature) lives in the shared `DocumentFingerprint` of the Upstream project (ADR-0034); the phone's
   document client calls the same code.
-- **What it publishes.** Ten `SourceFingerprint` rows (`Url`, `ETag`, `Length`, `LastModified`, `Sha256`; the headers
-  of the GET) in `official_documents`, under the area `bruxelles`, read by `GET /official-documents`. An unchanged
+- **What it publishes.** Eleven `SourceFingerprint` rows (`Url`, `ETag`, `Length`, `LastModified`, `Sha256`; the headers
+  of the GET) in `official_documents`, under the area `bruxelles`, read by `GET /official-lists/status`. An unchanged
   rerun verifies the dataset unchanged and stores nothing; a document that changed gives a new snapshot, replaces the
   dataset and raises `OfficialListChangedDomainEvent`, which is what the alert of pull request 10 will listen to.
+- **Border agreement, added later.** The check read only the ten street lists until December 2026. The migration
+  `RecordBorderAgreementCheck` adds the agreement to the published dataset, from a download on another network, because
+  the City's site refused the server. It acts only on the dataset it was written for and keeps `VerifiedAtUtc`, so the
+  14 days of ADR-0047 still count from the last succeeded check.
 - **Failures.** A request that fails or times out, a non-success status (408, 429 and 5xx are `City.Unavailable`, any
   other status `City.Refused`) or a body that is not a PDF (`City.BadResponse`, for example a page of the website in
   place of the file) fails the source and stores nothing: the previous dataset stays published and goes stale after 14
