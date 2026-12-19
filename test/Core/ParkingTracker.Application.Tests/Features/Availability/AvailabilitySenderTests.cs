@@ -66,7 +66,8 @@ public sealed class AvailabilitySenderTests
 	}
 
 	/// <summary>
-	/// Advances the fake clock in steps until the task is done or the limit is reached; no real time passes.
+	/// Advances the fake clock in steps until the task is done or the limit is reached; no real time passes. Everything the sender does at
+	/// a step ends before the next one, so the clock never runs ahead of the sender.
 	/// </summary>
 	/// <param name="setup">The setup whose clock moves.</param>
 	/// <param name="task">The task to finish.</param>
@@ -75,10 +76,20 @@ public sealed class AvailabilitySenderTests
 	/// <returns>A task that completes when the given task is done.</returns>
 	private static async Task RunAsync(Setup setup, Task task, int stepSeconds = 1, int limitSeconds = 1200)
 	{
-		for (var elapsed = 0; elapsed < limitSeconds && !task.IsCompleted; elapsed += stepSeconds)
+		// With the context of xUnit in place, the sender continues on the thread pool after a wait. On a busy machine the clock then passes the
+		// limit of ten minutes first and the event is dropped. Without a context the sender continues inside Advance.
+		var context = SynchronizationContext.Current;
+		SynchronizationContext.SetSynchronizationContext(null);
+		try
 		{
-			setup.Clock.Advance(TimeSpan.FromSeconds(stepSeconds));
-			await Task.Yield();
+			for (var elapsed = 0; elapsed < limitSeconds && !task.IsCompleted; elapsed += stepSeconds)
+			{
+				setup.Clock.Advance(TimeSpan.FromSeconds(stepSeconds));
+			}
+		}
+		finally
+		{
+			SynchronizationContext.SetSynchronizationContext(context);
 		}
 
 		await task.ConfigureAwait(false);

@@ -82,7 +82,7 @@ public sealed class RecurringJobSyncTests
 	public async Task Start_WithADisabledSchedule_ShouldRemoveItsJob()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
-		await harness.StartAsync();
+		await StartAndDrainOutboxAsync(harness);
 		await harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(\"Schedules\", '{Roadworks,Enabled}', 'false') WHERE \"Code\" = 'region'");
 
 		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
@@ -99,7 +99,7 @@ public sealed class RecurringJobSyncTests
 	public async Task Synchronize_WithAStoredCronHangfireRefuses_ShouldSkipThatRowAndKeepTheOthers()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
-		await harness.StartAsync();
+		await StartAndDrainOutboxAsync(harness);
 		await harness.ExecuteAsync("UPDATE coverage_areas SET \"Schedules\" = jsonb_set(jsonb_set(\"Schedules\", '{Roadworks,Cron}', '\"99 * * * *\"'), '{Daily,Cron}', '\"15 3 * * *\"') WHERE \"Code\" = 'region'");
 
 		var act = () => harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
@@ -118,11 +118,7 @@ public sealed class RecurringJobSyncTests
 	public async Task Start_ShouldRemoveUnknownRecurringJobs()
 	{
 		await using var harness = await JobsHostHarness.PrepareAsync(server);
-		await harness.StartAsync();
-
-		// Seeding the areas writes schedule-changed events whose handler synchronizes again; wait for them so that sync
-		// cannot remove the stale job before the test looks for it.
-		(await JobsHostHarness.WaitUntilAsync(() => IsOutboxDrainedAsync(harness), OutboxTimeout)).Should().BeTrue();
+		await StartAndDrainOutboxAsync(harness);
 		harness.Host.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate("stale:job", () => Console.Write(string.Empty), "0 0 1 1 *");
 		(await Registered(harness)).Should().Contain("stale:job");
 
@@ -160,6 +156,18 @@ public sealed class RecurringJobSyncTests
 				.Where(seed => seed.Code is not ("region" or "bruxelles"))
 				.Select(seed => $"refresh:{seed.Code}"))
 			.ToArray();
+	}
+
+	/// <summary>
+	/// Starts the host and waits until the events of the start-up seeding are handled. Seeding the areas writes schedule-changed events whose
+	/// handler synchronizes again; one that still runs could undo what a test changes next.
+	/// </summary>
+	/// <param name="harness">The harness of the host.</param>
+	/// <returns>A task that completes when the host has started and no event is left.</returns>
+	private static async Task StartAndDrainOutboxAsync(JobsHostHarness harness)
+	{
+		await harness.StartAsync().ConfigureAwait(false);
+		(await JobsHostHarness.WaitUntilAsync(() => IsOutboxDrainedAsync(harness), OutboxTimeout).ConfigureAwait(false)).Should().BeTrue("the events of the start-up seeding must be handled first");
 	}
 
 	/// <summary>
