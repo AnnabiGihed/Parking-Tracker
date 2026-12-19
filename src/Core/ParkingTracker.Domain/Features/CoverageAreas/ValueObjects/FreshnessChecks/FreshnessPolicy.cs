@@ -27,9 +27,10 @@ public sealed class FreshnessPolicy
 	public static readonly TimeSpan RoadworksMaximumAge = TimeSpan.FromHours(3);
 
 	/// <summary>
-	/// The maximum age of the City documents, checked every six hours.
+	/// The maximum age of the City documents, checked every six hours. It is far longer than the interval because the documents
+	/// change rarely and the City's site can refuse the server for days, which must not stop every answer in the City (ADR-0047).
 	/// </summary>
-	public static readonly TimeSpan CityDocumentsMaximumAge = TimeSpan.FromHours(7);
+	public static readonly TimeSpan CityDocumentsMaximumAge = TimeSpan.FromDays(14);
 
 	/// <summary>
 	/// The maximum age of the car parks, the charging points and the municipality outlines: the first two only feed map layers, and
@@ -45,7 +46,7 @@ public sealed class FreshnessPolicy
 	public static readonly TimeSpan ReferenceDataMaximumAge = TimeSpan.FromDays(3650);
 
 	/// <summary>
-	/// The policy of the architecture: 36 hours for the daily layers, 3 hours for roadworks, 7 hours for the City documents and 7
+	/// The policy of the architecture: 36 hours for the daily layers, 3 hours for roadworks, 14 days for the City documents and 7
 	/// days for car parks, chargers and the municipality outlines.
 	/// </summary>
 	public static readonly FreshnessPolicy Default = new(new Dictionary<SourceKind, TimeSpan>

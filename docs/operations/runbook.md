@@ -337,8 +337,9 @@ next run.
 Brussels listed in the published City sectors (the table `reference_city_sectors`, seeded from `city-sectors.json` at
 the
 jobs host's start) and publishes their fingerprints (address, `ETag`, size, `Last-Modified` and
-SHA-256) as the `CityDocuments` source of `bruxelles`; `GET /official-documents` reads them. The data is stale after 7
-hours. A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
+SHA-256) as the `CityDocuments` source of `bruxelles`; `GET /official-documents` reads them. The data is stale after 14
+days ([ADR-0047](../adr/0047-trust-the-last-check-of-the-city-documents-for-14-days.md)).
+A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
 dataset and raises the official-list event. The first run after the release is the next one on the schedule. Check it
 with the `published_datasets` query above (`CityDocuments`, 10 rows) and with:
 
@@ -356,6 +357,18 @@ edited by hand. The seed does not replace a source that is already published, an
 that does is not built yet, so a change of the file needs that step first. The
 check pings the dead-man file `deadman_check_city_documents_url` after a run that succeeded (see "Dead-man checks of the
 refresh"); it has no alert yet.
+
+When every run ends with `City.Timeout`, check whether the City's site answers the server. Run this on the server and
+on another machine:
+
+```bash
+curl -4 -sS -m 15 -o /dev/null -w '%{response_code} %{time_total}s\n' https://www.bruxelles.be/
+```
+
+When only the server gets a timeout, the City's network probably refuses the address of the server, as it has since 17
+December 2026. Ask the City to allow it; nothing on our side can repair it. City answers continue for 14 days after the
+last succeeded check. During that time compare the PDF documents by hand from another machine, because a change goes
+unnoticed.
 
 ### The vehicle makes
 
