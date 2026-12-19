@@ -517,31 +517,30 @@ The `memory.peak` of each municipal run line in `docker compose logs jobs` must 
 ## Spot availability
 
 Drivers who switch it on share "parked" and "left" per street segment
-([ADR-0045](../adr/0045-share-spot-availability-as-thresholded-counts-per-street-segment.md)). The feature ships
-switched off: `Availability:Enabled` is `false`
+([ADR-0045](../adr/0045-share-spot-availability-as-thresholded-counts-per-street-segment.md)). `Availability:Enabled`
+is `false` by default and `true` in `appsettings.Production.json`
 ([configuration](../reference/configuration.md)).
 
 ### Switch it on
 
 Do the steps in this order; the notice must be live before the first driver can share.
 
-1. Publish the privacy notice: copy the merged `deploy/` folder to the server and run
-   `sudo bash deploy/server/provision.sh`. A merge alone does not publish it.
+1. Publish the privacy notice: copy the merged `deploy/` folder and `parking-deploy.pub` to the server and run
+   `sudo bash ~/deploy/server/provision.sh --deploy-key ~/parking-deploy.pub`. A merge alone does not publish it.
 2. Check that the live page carries the new section and the date 19 December 2026:
 
    ```bash
    curl -sS https://parking.pivotsoftwares.com/privacy | grep -E 'Last updated|Sharing spot availability'
    ```
 
-3. Update the data safety form in the Google Play console, if the app is listed there: approximate location, optional,
-   collected for app functionality.
-4. Add `"Availability": { "Enabled": true }` to
-   `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, merge it and let it deploy.
-5. Check that `availability` is `true`:
-
-   ```bash
-   curl -sS https://api.parking.pivotsoftwares.com/api/v1/client-config
-   ```
+3. Only if the app is listed on Google Play: update its data safety form (approximate location, optional, collected for
+   app functionality). On 19 December 2026 the app has no Play listing, so there is no form to update.
+4. Merge the pull request that sets `Availability:Enabled` to `true` in
+   `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json` and let it deploy. From then on drivers
+   can share. To go back, see [Switch it off](#switch-it-off).
+5. Check on a phone with a signed-in account that Account shows the switch "Share when I park and leave, anonymously".
+   The phone shows it only while `GET /api/v1/client-config` answers `availability: true`. That route needs a signed-in
+   account: a plain `curl` gets `401`.
 
 When the section on sharing changes in substance, give the notice a new date and set the same date in
 `AvailabilityRules.NoticeVersion`.
