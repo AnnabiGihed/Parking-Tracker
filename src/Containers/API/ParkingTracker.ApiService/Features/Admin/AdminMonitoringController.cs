@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetAlerts;
 using ParkingTracker.Backend.Application.Features.Administration.Queries.GetSourceHealth;
+using ParkingTracker.Backend.Application.Features.Availability.Queries.GetAvailabilityTotals;
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.ApiService.Features.Admin;
@@ -10,7 +12,8 @@ namespace ParkingTracker.ApiService.Features.Admin;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The admin endpoints that watch the pipeline (architecture 5.5): how each upstream service behaved over the last days
-///              and the open problems an admin should act on. Read only.
+///              and the open problems an admin should act on, and the region-wide daily totals of spot availability (ADR-0045), never per
+///              segment. Read only.
 /// </summary>
 [Tags("Admin")]
 public sealed class AdminMonitoringController : AdminController
@@ -53,6 +56,27 @@ public sealed class AdminMonitoringController : AdminController
 	{
 		var result = await Sender.Send(new GetSourceHealthQuery(days), cancellationToken).ConfigureAwait(false);
 		return result.IsFailure ? HandleFailure(result) : Ok(new SourceHealthReportResponse(days, result.Value.Select(AdminMapper.ToResponse).ToList()));
+	}
+
+	/// <summary>
+	/// Reads the region-wide daily totals of spot availability.
+	/// </summary>
+	/// <param name="days">The number of days to look back.</param>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>200 with one entry per day that has a total, newest first; 400 for a period outside 1 to 30 days; 401, 403, 429.</returns>
+	[HttpGet("availability/totals")]
+	[EndpointName("getAvailabilityTotals")]
+	[EndpointSummary("Get the daily totals of spot availability")]
+	[EndpointDescription("Returns, for each of the last days (default 30, from 1 to 30, the days the totals are kept), the events the server received, the events it counted and the segments it published as available, for the whole region and the Brussels day. There is never a figure per segment, area or account. Admins only. Limited per account: 60 requests per minute with a burst of 20.")]
+	[ProducesResponseType<AvailabilityTotalsResponse>(StatusCodes.Status200OK, "application/json")]
+	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+	public async Task<IActionResult> GetAvailabilityTotals([FromQuery(Name = "days")] int days = GetAvailabilityTotalsQueryValidator.MaximumDays, CancellationToken cancellationToken = default)
+	{
+		var result = await Sender.Send(new GetAvailabilityTotalsQuery(days), cancellationToken).ConfigureAwait(false);
+		return result.IsFailure ? HandleFailure(result) : Ok(new AvailabilityTotalsResponse(days, result.Value.Select(AdminMapper.ToResponse).ToList()));
 	}
 
 	/// <summary>

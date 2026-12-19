@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
@@ -15,7 +17,7 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetZ
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Handles <see cref="GetZonesQuery"/>: reads the published street surfaces that intersect the box from the datasets
-///              of the areas the box touches, and lets <see cref="PublishedDataComposer"/> check the freshness of the outlines and of those areas and build the answer.
+///              of the areas the box touches, and lets <see cref="PublishedDataComposer"/> check the freshness of the outlines and of those areas and build the answer. The tag also covers the segment keys of the rows, which a rebuild changes without a new snapshot.
 /// </summary>
 public sealed class GetZonesQueryHandler : IQueryHandler<GetZonesQuery, DataAnswer<ZoneSurface>>
 {
@@ -64,7 +66,22 @@ public sealed class GetZonesQueryHandler : IQueryHandler<GetZonesQuery, DataAnsw
 			return Result.Failure<DataAnswer<ZoneSurface>>(PublishedDataErrors.BoxTooLarge);
 		}
 
-		return await composer.ComposeForAreasAsync(SourceKind.Zones, touched, read.Sources, read.Rows, BoundingBoxText.Format(box.Value), cancellationToken).ConfigureAwait(false);
+		var variant = $"{BoundingBoxText.Format(box.Value)}|{SegmentsTag(read.Rows)}";
+		return await composer.ComposeForAreasAsync(SourceKind.Zones, touched, read.Sources, read.Rows, variant, cancellationToken).ConfigureAwait(false);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Hashes the segment keys the answer carries, in row order. A rebuild of the segments changes the keys without a new snapshot, so the
+	/// tag of the answer must change with them, or a phone holding the old tag would keep its old keys on a 304.
+	/// </summary>
+	/// <param name="rows">The surfaces of the answer.</param>
+	/// <returns>The hash, in hexadecimal.</returns>
+	private static string SegmentsTag(IReadOnlyList<ZoneSurface> rows)
+	{
+		var text = string.Join('\n', rows.Select(row => row.Segment ?? string.Empty));
+		return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 	}
 	#endregion
 }

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ShareLabel" xml:space="preserve">
+    <value>Partager quand je me gare et je pars, de façon anonyme</value>
+    <comment>The label of the switch in the Account tab that shares when the driver parks and leaves (ADR-0045).</comment>
+  </data>
+  <data name="ShareHint" xml:space="preserve">
+    <value>Désactivé par défaut. Les autres conducteurs voient seulement où une place s’est libérée.</value>
+    <comment>The line under the switch.</comment>
+  </data>
+  <data name="SheetTitle" xml:space="preserve">
+    <value>Partager quand je me gare et je pars</value>
+    <comment>The title of the explanation sheet that opens the first time the switch is turned on.</comment>
+  </data>
+  <data name="SheetSent" xml:space="preserve">
+    <value>Ce qui est envoyé : seulement le tronçon de rue et « garé » ou « parti », après une attente aléatoire de 30 secondes à 3 minutes. Ni position, ni plaque, ni heure, ni nom.</value>
+    <comment>The sheet paragraph that says what is sent.</comment>
+  </data>
+  <data name="SheetSeen" xml:space="preserve">
+    <value>Ce que les autres voient : seulement « une place s’est libérée ici récemment », par tronçon de rue, et seulement quand au moins trois conducteurs ont quitté ce tronçon durant les 30 dernières minutes.</value>
+    <comment>The sheet paragraph that says what other drivers see.</comment>
+  </data>
+  <data name="SheetKept" xml:space="preserve">
+    <value>Ce qui est conservé : le serveur compte l’événement sans garder votre compte à côté. Les comptages enregistrés ne peuvent pas être retracés jusqu’à vous ni supprimés, mais ils disparaissent en environ un jour.</value>
+    <comment>The sheet paragraph that says what the server keeps and that stored counts cannot be traced back or removed.</comment>
+  </data>
+  <data name="SheetStop" xml:space="preserve">
+    <value>Pour arrêter, désactivez l’option ici à tout moment. Plus rien n’est envoyé et les événements en attente sont abandonnés.</value>
+    <comment>The sheet paragraph that says how to stop.</comment>
+  </data>
+  <data name="SheetConfirm" xml:space="preserve">
+    <value>Activer</value>
+    <comment>The button that confirms and switches sharing on.</comment>
+  </data>
+  <data name="SheetCancel" xml:space="preserve">
+    <value>Pas maintenant</value>
+    <comment>The button that closes the sheet and leaves sharing off.</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Votre choix n’a pas pu être enregistré. Réessayez.</value>
+    <comment>The message when the choice could not be saved; the switch keeps the value the server holds.</comment>
+  </data>
+  <data name="LayerName" xml:space="preserve">
+    <value>Places libérées récemment</value>
+    <comment>The name of the map layer of streets where a spot was freed recently.</comment>
+  </data>
+  <data name="LayerHint" xml:space="preserve">
+    <value>Rues où d’autres conducteurs ont libéré une place récemment</value>
+    <comment>The line under the layer switch in the layers sheet.</comment>
+  </data>
+  <data name="PopupText" xml:space="preserve">
+    <value>Une place s’est libérée ici récemment, sans garantie</value>
+    <comment>The popup of a street where a spot was freed recently, and the note on a free-spot result on such a street. It must keep the wording not guaranteed.</comment>
+  </data>
+  <data name="StatusNotEnabled" xml:space="preserve">
+    <value>La disponibilité des places n’est pas encore activée dans cette zone.</value>
+    <comment>The layer status when spot availability is not enabled in the area; this is no signal and does not mean full.</comment>
+  </data>
+  <data name="StatusNoRecentSpot" xml:space="preserve">
+    <value>Aucune place ne s’est libérée récemment ici.</value>
+    <comment>The layer status when availability is enabled in the area and no spot was freed recently.</comment>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>Impossible de charger la disponibilité des places : {0}</value>
+    <comment>The layer status when the availability could not be loaded; {0} is the reason.</comment>
+  </data>
+  <data name="StatusShowing" xml:space="preserve">
+    <value>Les rues où une place s’est libérée récemment sont en vert, sans garantie.</value>
+    <comment>The layer status when streets with a recently freed spot are drawn.</comment>
+  </data>
+</root>

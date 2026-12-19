@@ -40,6 +40,10 @@
     <value>Jeux de données</value>
     <comment>The link to the datasets.</comment>
   </data>
+  <data name="NavAvailability" xml:space="preserve">
+    <value>Disponibilité des places</value>
+    <comment>The link to the spot availability totals.</comment>
+  </data>
   <data name="NavSourceHealth" xml:space="preserve">
     <value>Santé des sources</value>
     <comment>The link to the source health report.</comment>

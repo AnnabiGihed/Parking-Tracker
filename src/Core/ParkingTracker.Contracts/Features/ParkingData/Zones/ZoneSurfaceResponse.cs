@@ -12,4 +12,5 @@ namespace ParkingTracker.Contracts.Features.ParkingData.Zones;
 /// <param name="ColourCode">The colour code of the zone, or <see langword="null"/>.</param>
 /// <param name="ZoneCode">The zone code, or <see langword="null"/>.</param>
 /// <param name="Polygons">The surface: polygons of rings of <c>[x, y]</c> positions in EPSG:3857.</param>
-public sealed record ZoneSurfaceResponse(string? Id, string FrenchName, string DutchName, string Municipality, int? ColourCode, string? ZoneCode, IReadOnlyList<IReadOnlyList<IReadOnlyList<double[]>>> Polygons);
+/// <param name="Segment">The key of the street segment of spot availability (ADR-0045) the surface belongs to, or <see langword="null"/> when none is built yet; an older server leaves it out.</param>
+public sealed record ZoneSurfaceResponse(string? Id, string FrenchName, string DutchName, string Municipality, int? ColourCode, string? ZoneCode, IReadOnlyList<IReadOnlyList<IReadOnlyList<double[]>>> Polygons, string? Segment = null);

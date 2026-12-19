@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.Availability.Models;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -93,6 +95,8 @@ public abstract class UiTestContext : BunitContext
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		Settings.GetAlertsEnabledAsync().Returns(true);
+		AvailabilityConsent.RefreshAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new AvailabilityConsentState(false, null)));
+		AvailabilityConsent.SetAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		Google.IsAvailable.Returns(false);
 		Services.AddSingleton(Google);
 		Services.AddSingleton(Session);
@@ -140,6 +144,16 @@ public abstract class UiTestContext : BunitContext
 	/// Gets the substitute for what the phone asked at launch; it has no request pending.
 	/// </summary>
 	protected ILaunchRequests LaunchRequests { get; } = Substitute.For<ILaunchRequests>();
+
+	/// <summary>
+	/// Gets the substitute for the sender of spot availability events.
+	/// </summary>
+	protected IAvailabilitySender AvailabilitySender { get; } = Substitute.For<IAvailabilitySender>();
+
+	/// <summary>
+	/// Gets the substitute for the consent to share spot availability; it holds no consent until a test says otherwise.
+	/// </summary>
+	protected IAvailabilityConsent AvailabilityConsent { get; } = Substitute.For<IAvailabilityConsent>();
 
 	/// <summary>
 	/// Gets the fake clock.
@@ -341,6 +355,9 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Tokens);
 		Services.AddSingleton(Config);
 		Services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
+		Services.AddSingleton(AvailabilitySender);
+		Services.AddSingleton(AvailabilityConsent);
+		Services.AddSingleton(Substitute.For<IAppVisibility>());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		Services.AddSingleton<AccountDataResetNotice>();
 	}

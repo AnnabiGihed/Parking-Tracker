@@ -90,6 +90,28 @@ public abstract class ParkingDataController : ApiController
 	}
 	#endregion
 
+	#region Internal Methods
+	/// <summary>
+	/// Tells whether an If-None-Match header names the current tag, with the weak comparison that GET uses. The availability route shares it.
+	/// </summary>
+	/// <param name="header">The header value; empty for none.</param>
+	/// <param name="entityTag">The current tag, quotes included.</param>
+	/// <returns><see langword="true"/> when one of the listed tags is the current one, or the list is <c>*</c>.</returns>
+	internal static bool MatchesAny(string header, string entityTag)
+	{
+		foreach (var part in header.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+		{
+			var tag = part.StartsWith(WeakPrefix, StringComparison.Ordinal) ? part[WeakPrefix.Length..] : part;
+			if (string.Equals(tag, AnyValue, StringComparison.Ordinal) || string.Equals(tag, entityTag, StringComparison.Ordinal))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Maps a failed query: 503 for data that is not fresh, 413 for a box with too many rows, the usual mapping for the rest.
@@ -138,26 +160,6 @@ public abstract class ParkingDataController : ApiController
 	private static string WithLanguage(string entityTag)
 	{
 		return $"{entityTag.TrimEnd('"')}-{CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}\"";
-	}
-
-	/// <summary>
-	/// Tells whether an If-None-Match header names the current tag, with the weak comparison that GET uses.
-	/// </summary>
-	/// <param name="header">The header value; empty for none.</param>
-	/// <param name="entityTag">The current tag, quotes included.</param>
-	/// <returns><see langword="true"/> when one of the listed tags is the current one, or the list is <c>*</c>.</returns>
-	private static bool MatchesAny(string header, string entityTag)
-	{
-		foreach (var part in header.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-		{
-			var tag = part.StartsWith(WeakPrefix, StringComparison.Ordinal) ? part[WeakPrefix.Length..] : part;
-			if (string.Equals(tag, AnyValue, StringComparison.Ordinal) || string.Equals(tag, entityTag, StringComparison.Ordinal))
-			{
-				return true;
-			}
-		}
-
-		return false;
 	}
 	#endregion
 }

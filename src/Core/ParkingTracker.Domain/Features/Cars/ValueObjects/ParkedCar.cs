@@ -12,4 +12,8 @@ namespace ParkingTracker.Domain.Features.Cars.ValueObjects;
 /// <param name="Time">When the position was saved.</param>
 /// <param name="Status">The headline the app showed, for example <c>Paid parking</c>; empty when unknown.</param>
 /// <param name="Where">Where the car is, in words; empty when unknown.</param>
-public sealed record ParkedCar(GeoPoint Point, DateTimeOffset Time, string Status, string Where);
+/// <param name="AccuracyMetres">
+/// The accuracy of the fix the car was saved at, in metres, or <see langword="null"/> when it was saved at a pin or at an old fix, or when the
+/// device gave none.
+/// </param>
+public sealed record ParkedCar(GeoPoint Point, DateTimeOffset Time, string Status, string Where, double? AccuracyMetres = null);

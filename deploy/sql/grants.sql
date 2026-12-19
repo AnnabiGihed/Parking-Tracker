@@ -34,6 +34,14 @@ GRANT SELECT ON TABLE
 -- API: the reference data it serves to the phone (ADR-0043).
 GRANT SELECT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes TO pt_api;
 
+-- API: the street segments of spot availability, to give each zone surface the key of its segment in GET /zones (ADR-0045).
+GRANT SELECT ON TABLE availability_segments TO pt_api;
+
+-- API: the counters of spot availability and the region-wide daily totals (ADR-0045). The API raises a counter with one upsert
+-- (INSERT and UPDATE), reads the last three buckets to publish, and never deletes: the hourly job of the jobs host does. Neither table
+-- holds an account, so the right to read them tells nothing about a person.
+GRANT SELECT, INSERT, UPDATE ON TABLE availability_counts, availability_daily_totals TO pt_api;
+
 -- API: the admin endpoints (S6 PR 9): change a schedule, approve a rejected snapshot (the area publishes it) or discard one, and
 -- raise the events that the jobs host drains. Never a DELETE on the published rows or the runs, never a change to the outbox
 -- messages. The delete of a snapshot cascades to its rows as the owner of the row tables, so the API needs no right on them.
@@ -59,6 +67,15 @@ GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_out
 -- check reads the addresses of the documents from the published City sectors, the one row table the jobs role may read.
 GRANT INSERT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes TO pt_jobs;
 GRANT SELECT ON TABLE reference_city_sectors TO pt_jobs;
+
+-- Jobs host, street segments of spot availability (ADR-0045): the rebuild reads the published zone surfaces, the one row table of the
+-- parking data besides the City sectors that the jobs role may read, and writes the segments it builds, retires and deletes.
+GRANT SELECT ON TABLE zone_surfaces TO pt_jobs;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE availability_segments TO pt_jobs;
+
+-- Jobs host, clean-up of the spot availability counters older than 24 hours and of the daily totals older than 30 days (ADR-0045). SELECT is
+-- needed because the DELETE filters on a column; the jobs role never writes a count.
+GRANT SELECT, DELETE ON TABLE availability_counts, availability_daily_totals TO pt_jobs;
 
 -- Jobs host, outbox (ADR-0012): writes the events of its own saves, claims and marks messages, records the inbox.
 GRANT SELECT, INSERT, UPDATE ON TABLE "OutboxMessages" TO pt_jobs;

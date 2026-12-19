@@ -25,7 +25,8 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `Admin:Subjects` | empty | yes | The Google `sub` of each admin, one per line (the server's `admin_subjects` file); hashed with the subject hash key when the API starts, so a change needs a restart of the API. Empty means nobody is an admin; the admin endpoints answer `403` (ADR-0037) |
 | `ClientConfig:DataSourceMode` | none | no | Removed (ADR-0043, follow-up A). The server reads it and ignores any value: `GET /api/v1/client-config` always answers `Api`, and a value other than `Api` logs a warning at start-up and does not stop it. Delete the setting (runbook, "Client configuration: removed data source mode settings") |
 | `ClientConfig:OwnerDataSourceMode` | none | no | Removed (ADR-0043, follow-up A). The server reads it and ignores any value: `GET /api/v1/client-config` always answers `Api`, and a value other than `Api` logs a warning at start-up and does not stop it. Delete the setting (runbook, "Client configuration: removed data source mode settings") |
-| `ClientConfig:MinimumAppVersion` | `0.0.0`; `1.0.203` in `appsettings.Production.json` | no | The oldest app version that may run, as `major.minor.build`, served to the phone. Raise it only after the release is published; a value above `LatestAppVersion` stops the start |
+| `Availability:Enabled` | `false` | no | The kill switch of spot availability (ADR-0045): off, the events route answers `503`, the read route answers empty lists, nothing is published and `GET /client-config` says `availability: false` |
+| `ClientConfig:MinimumAppVersion` | `0.0.0`; `1.0.203` in `appsettings.Production.json` | no | The oldest app version that may run, as `major.minor.build`, served to the phone. Raise it only after the release is published; a value above `LatestAppVersion` stops the start. It is also the oldest app version whose spot availability events are counted (ADR-0045), for the day in force, dated change included; an older or unreadable `X-App-Version` is accepted with `202` and not counted |
 | `ClientConfig:PreviousMinimumAppVersion` | `0.0.0`; `1.0.0` in `appsettings.Production.json` | no | The minimum that `GET /client-config` answers until `MinimumAppVersionEffectiveOn`, as `major.minor.build`; not used for the answer when there is no date (it is still validated). A value above `MinimumAppVersion` stops the start (ADR-0043 step 7) |
 | `ClientConfig:MinimumAppVersionEffectiveOn` | none; `2026-12-25` in `appsettings.Production.json` | no | The first UTC day (`yyyy-mm-dd`) on which `MinimumAppVersion` applies. Without it the minimum applies at once. A date with a minimum that is not above `PreviousMinimumAppVersion` stops the start (runbook, "Client configuration: removed data source mode settings") |
 | `ClientConfig:LatestAppVersion` | `0.0.0`; the current release in `appsettings.Production.json` | no | The newest published app version, as `major.minor.build`. It only guards the minimum: set it to the release when it is published |
@@ -41,6 +42,8 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `RefreshJobs:WorkerCount` | `2` | no | The number of jobs that run at the same time (1 to 4) |
 | `RefreshJobs:HeartbeatCron` | `*/5 * * * *` | no | The schedule of the `heartbeat` job, read in Europe/Brussels time |
 | `RefreshJobs:CleanupCron` | `10 5 * * *` | no | The schedule of the `cleanup:snapshots` job, read in Europe/Brussels time |
+| `RefreshJobs:AvailabilitySegmentsCron` | `40 4 * * *` | no | The schedule of the `availability:segments` job, read in Europe/Brussels time; it is the daily safety net after the last municipality refresh (04:15); a publication of the zones of an area and a start-up with no stored segment queue a rebuild too |
+| `RefreshJobs:AvailabilityCleanupCron` | `25 * * * *` | no | The schedule of the `cleanup:availability` job, read in Europe/Brussels time; it deletes spot availability counters older than 24 hours and daily totals older than 30 days |
 | `RefreshJobs:StuckRunAfter` | `02:00:00` | no | How long a refresh run may stay running before the next start of its job abandons it as stuck (10 minutes to 24 hours) |
 | `RefreshJobs:HangfirePoolSize` | `5` | no | The maximum size of the pool Hangfire keeps on the database, next to the 4 of the domain data |
 | `RefreshJobs:Outbox:PollingInterval` | `00:00:05` | no | The time between two polls of the outbox |
@@ -68,8 +71,10 @@ value, or an address that is not https, means no ping; the address is never writ
 
 The refresh schedules stored in `coverage_areas` (changed through `PUT /api/v1/admin/areas/{code}/schedules/{job}`) must
 have five numeric cron fields and no run closer than 5 minutes (the minute field is checked, wrap to the next hour
-included); the rule is `CronScheduleRule` and the runbook, "Change a schedule", lists it. `RefreshJobs:HeartbeatCron`
-and `RefreshJobs:CleanupCron` are not checked by it.
+included); the rule is `CronScheduleRule` and the runbook, "Change a schedule", lists it. `RefreshJobs:HeartbeatCron`,
+`RefreshJobs:CleanupCron`, `RefreshJobs:AvailabilitySegmentsCron` and `RefreshJobs:AvailabilityCleanupCron` are not
+checked by it; the options validator of the jobs host checks each of them at start-up and refuses a value that is not
+a cron expression.
 
 ## Shadow host (`ParkingTracker.ShadowCompare`)
 

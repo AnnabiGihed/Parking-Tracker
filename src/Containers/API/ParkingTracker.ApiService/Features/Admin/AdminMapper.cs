@@ -1,6 +1,8 @@
 using ParkingTracker.ApiService.Features.ParkingData;
 using ParkingTracker.Backend.Application.Features.Administration.Models;
+using ParkingTracker.Backend.Application.Features.Availability.Models;
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 
 namespace ParkingTracker.ApiService.Features.Admin;
 
@@ -95,6 +97,17 @@ internal static class AdminMapper
 	public static SourceHealthResponse ToResponse(SourceHealthEntry entry)
 	{
 		return new SourceHealthResponse(entry.Source.ToString(), entry.Fetches, entry.SuccessRate, entry.MedianDurationMs);
+	}
+
+	/// <summary>
+	/// Maps the totals of one day of spot availability to their transport record.
+	/// </summary>
+	/// <param name="total">The totals of the day.</param>
+	/// <returns>The transport record.</returns>
+	public static AvailabilityDailyTotalResponse ToResponse(DailyTotal total)
+	{
+		ArgumentNullException.ThrowIfNull(total);
+		return new AvailabilityDailyTotalResponse(total.Day, total.EventsReceived, total.EventsCounted, total.SegmentsPublished);
 	}
 
 	/// <summary>

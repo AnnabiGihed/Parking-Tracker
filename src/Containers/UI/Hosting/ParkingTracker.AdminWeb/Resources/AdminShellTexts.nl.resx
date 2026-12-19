@@ -40,6 +40,10 @@
     <value>Datasets</value>
     <comment>The link to the datasets.</comment>
   </data>
+  <data name="NavAvailability" xml:space="preserve">
+    <value>Beschikbaarheid van plaatsen</value>
+    <comment>The link to the spot availability totals.</comment>
+  </data>
   <data name="NavSourceHealth" xml:space="preserve">
     <value>Brongezondheid</value>
     <comment>The link to the source health report.</comment>

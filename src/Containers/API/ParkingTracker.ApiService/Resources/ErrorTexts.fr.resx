@@ -380,4 +380,24 @@
     <value>L'application de navigation est Waze ou GoogleMaps.</value>
     <comment>The text of the error with the code Account.NavigationApp.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.AvailabilityNotice.Invalid" xml:space="preserve">
+    <value>Le partage de la disponibilité des places demande la version de l'avis qui a été affiché, 32 caractères au plus.</value>
+    <comment>The text of the error with the code Account.AvailabilityNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Disabled" xml:space="preserve">
+    <value>La disponibilité des places est désactivée.</value>
+    <comment>The text of the error with the code Availability.Disabled, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Consent.Missing" xml:space="preserve">
+    <value>Le partage de la disponibilité des places n'est pas activé pour ce compte.</value>
+    <comment>The text of the error with the code Availability.Consent.Missing, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Kind.Unsupported" xml:space="preserve">
+    <value>Le type est Parked ou Left.</value>
+    <comment>The text of the error with the code Availability.Kind.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Segment.Unknown" xml:space="preserve">
+    <value>Le tronçon de rue est inconnu.</value>
+    <comment>The text of the error with the code Availability.Segment.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

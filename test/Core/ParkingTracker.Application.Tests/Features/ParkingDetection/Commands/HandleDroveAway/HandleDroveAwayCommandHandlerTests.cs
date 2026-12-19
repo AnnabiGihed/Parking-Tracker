@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -45,7 +46,8 @@ public sealed class HandleDroveAwayCommandHandlerTests
 	/// <param name="Settings">The settings substitute.</param>
 	/// <param name="Alarms">The alarm scheduler substitute.</param>
 	/// <param name="Notifier">The notifier substitute.</param>
-	private sealed record Setup(HandleDroveAwayCommandHandler Handler, ISettingsStore Settings, IAlarmScheduler Alarms, INotifier Notifier);
+	/// <param name="Availability">The substitute for the sender of spot availability events.</param>
+	private sealed record Setup(HandleDroveAwayCommandHandler Handler, ISettingsStore Settings, IAlarmScheduler Alarms, INotifier Notifier, IAvailabilitySender Availability);
 
 	/// <summary>
 	/// Builds the handler with a saved car, or none.
@@ -56,12 +58,13 @@ public sealed class HandleDroveAwayCommandHandlerTests
 	private static Setup Build(bool hasCar, bool visible = false)
 	{
 		var settings = Substitute.For<ISettingsStore>();
-		settings.GetCarAsync().Returns(hasCar ? new ParkedCar(Spot, Saved, "Paid parking", string.Empty) : null);
+		settings.GetCarAsync().Returns(hasCar ? new ParkedCar(Spot, Saved, "Paid parking", string.Empty, 8) : null);
 		var alarms = Substitute.For<IAlarmScheduler>();
 		var notifier = Substitute.For<INotifier>();
 		var visibility = Substitute.For<IAppVisibility>();
 		visibility.IsVisible.Returns(visible);
-		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility), settings, alarms, notifier);
+		var availability = Substitute.For<IAvailabilitySender>();
+		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability), settings, alarms, notifier, availability);
 	}
 
 	/// <summary>
@@ -89,6 +92,56 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		await setup.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
 		await setup.Notifier.Received(1).NotifyDepartureAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, Arg.Any<CancellationToken>());
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
+	}
+
+	/// <summary>
+	/// Verifies that the departure is offered with the place and the accuracy of the parked car, and only once the car is cleared.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_DroveAway_ShouldOfferTheParkedPlaceAfterClearingTheCar()
+	{
+		var setup = Build(hasCar: true);
+
+		await setup.Handler.Handle(Drove(), CancellationToken.None);
+
+		Received.InOrder(() =>
+		{
+			_ = setup.Settings.ClearCarAsync();
+			_ = setup.Availability.ReportLeftAsync(Spot, 8);
+		});
+	}
+
+	/// <summary>
+	/// Verifies that a clear that fails offers nothing, so that the next fix cannot repeat the event.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_ClearFails_ShouldOfferNothing()
+	{
+		var setup = Build(hasCar: true);
+		setup.Settings.ClearCarAsync().Returns(_ => Task.FromException(new InvalidOperationException("Storage down")));
+
+		var act = () => setup.Handler.Handle(Drove(), CancellationToken.None);
+
+		await act.Should().ThrowAsync<InvalidOperationException>();
+		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportLeftAsync(default, default);
+	}
+
+	/// <summary>
+	/// Verifies that a saved car that the user has not left offers nothing, keeps the car and answers "still parked".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_CarNotLeft_ShouldOfferNothingAndStayParked()
+	{
+		var setup = Build(hasCar: true);
+
+		var result = await setup.Handler.Handle(new HandleDroveAwayCommand(Saved.AddMinutes(-10), null, null, null), CancellationToken.None);
+
+		result.Value.Should().Be(DroveAwayOutcome.StillParked);
+		await setup.Settings.DidNotReceive().ClearCarAsync();
+		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportLeftAsync(default, default);
 	}
 
 	/// <summary>

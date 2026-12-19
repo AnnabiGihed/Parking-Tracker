@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Administration.Abstractions;
+using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
@@ -16,6 +17,7 @@ using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Maintenan
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Preferences;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Administration;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;
@@ -80,6 +82,9 @@ public static class PersistenceServiceCollectionExtensions
 		_ = services.AddScoped<IPublicationTransactions>(provider => new PublicationTransactions(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IExpiredDataCleaner>(provider => new ExpiredDataCleaner(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IPublishedDataReader>(provider => new PublishedDataReader(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IAvailabilitySegmentStore>(provider => new AvailabilitySegmentStore(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IAvailabilityCountStore>(provider => new AvailabilityCountStore(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IAvailabilityAccountReader>(provider => new AvailabilityAccountReader(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAdminReader>(provider => new AdminReader(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IOutboxRepository<ParkingDataDbContext>>(provider => new OutboxRepository<ParkingDataDbContext>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IDomainEventPublisher<ParkingDataDbContext>>(provider => new DomainEventPublisher<ParkingDataDbContext>(

@@ -159,14 +159,14 @@ public static class AreaDecider
 		if (status.Kind == SurfaceKind.Covered)
 		{
 			var closest = surface.Shape.ClosestTo(origin);
-			yield return new FreeSpot(closest.Point, GeoMath.Distance(origin, closest.Point), surface.FrenchName, surface.Municipality, status.Street?.FrenchName ?? surface.FrenchName);
+			yield return new FreeSpot(closest.Point, GeoMath.Distance(origin, closest.Point), surface.FrenchName, surface.Municipality, status.Street?.FrenchName ?? surface.FrenchName, surface.Segment);
 		}
 		else if (status.Kind == SurfaceKind.Mixed)
 		{
 			foreach (var address in status.Near.Where(entry => entry.IsCovered).Select(entry => entry.Address))
 			{
 				var closest = surface.Shape.ClosestTo(address.Position);
-				yield return new FreeSpot(closest.Point, GeoMath.Distance(origin, closest.Point), surface.FrenchName, surface.Municipality, $"{status.Street!.FrenchName} {address.Text}");
+				yield return new FreeSpot(closest.Point, GeoMath.Distance(origin, closest.Point), surface.FrenchName, surface.Municipality, $"{status.Street!.FrenchName} {address.Text}", surface.Segment);
 			}
 		}
 	}

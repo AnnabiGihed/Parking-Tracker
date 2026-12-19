@@ -11,4 +11,5 @@ namespace ParkingTracker.Contracts.Features.ClientConfig;
 /// <param name="MinimumAppVersion">The oldest app version that may run, as <c>major.minor.build</c>, for example <c>1.0.202</c>.</param>
 /// <param name="MaximumAges">The maximum age of each source, in seconds, keyed by the source name (Zones, Spaces, Mailles, AddressPoints, Rules, Works, CarParks, Chargers, CityDocuments, AreaOutlines).</param>
 /// <param name="AccountResources"><see langword="true"/> once the server holds the account resources of ADR-0043 (card, places, parking session, preferences); kept only for earlier app versions, which start their move only when they see it. The current app ignores it.</param>
-public sealed record ClientConfigResponse(string DataSourceMode, string MinimumAppVersion, IReadOnlyDictionary<string, int> MaximumAges, bool AccountResources = false);
+/// <param name="Availability"><see langword="true"/> while the server receives and publishes spot availability (ADR-0045); the phone sends and shows it only then. An answer without the field, from an older server or a kept copy, reads as <see langword="false"/>.</param>
+public sealed record ClientConfigResponse(string DataSourceMode, string MinimumAppVersion, IReadOnlyDictionary<string, int> MaximumAges, bool AccountResources = false, bool Availability = false);

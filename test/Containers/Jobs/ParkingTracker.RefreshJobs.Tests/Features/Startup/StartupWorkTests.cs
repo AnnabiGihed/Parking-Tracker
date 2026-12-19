@@ -1,4 +1,6 @@
+using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
@@ -192,6 +194,41 @@ public sealed class StartupWorkTests
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_municipalities")).Should().Be(19L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors WHERE \"Name\" = 'Edited by a newer set'")).Should().Be(10L);
 		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" = 'CitySectors'")).Should().Be(1L);
+	}
+	#endregion
+
+	#region Availability Segment Tests
+	/// <summary>
+	/// Verifies that a start with no stored segment queues one full rebuild of the availability segments.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithAnEmptySegmentTable_ShouldQueueTheFirstRebuild()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server, HangfireServerRemoval.Remove);
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM hangfire.job WHERE \"invocationdata\"::text LIKE '%AvailabilitySegmentsJob%'")).Should().Be(1L);
+		(await harness.ScalarAsync("SELECT \"statename\" FROM hangfire.job WHERE \"invocationdata\"::text LIKE '%AvailabilitySegmentsJob%'")).Should().Be("Enqueued");
+	}
+
+	/// <summary>
+	/// Verifies that a start after segments are stored queues no rebuild, so the first rebuild is queued only once.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithAStoredSegment_ShouldQueueNoRebuild()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server, HangfireServerRemoval.Remove);
+		await harness.StartAsync();
+		await harness.StopAsync();
+		await harness.ExecuteAsync("DELETE FROM hangfire.job");
+		await harness.ExecuteAsync("INSERT INTO availability_segments (segment_key, area_code, french_street, dutch_street, geometry, enabled) VALUES ('0000000000000001', 'ixelles', 'Rue Faider', 'Rue Faider', ST_GeomFromText('MULTIPOLYGON(((0 0, 10 0, 10 10, 0 0)))', 3857), true)");
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM hangfire.job WHERE \"invocationdata\"::text LIKE '%AvailabilitySegmentsJob%'")).Should().Be(0L);
 	}
 	#endregion
 

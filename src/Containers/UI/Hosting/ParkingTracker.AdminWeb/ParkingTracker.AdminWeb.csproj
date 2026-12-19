@@ -112,6 +112,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Update="Resources\AvailabilityTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AvailabilityTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.AdminWeb.Resources"
+                      StronglyTypedClassName="AvailabilityTexts" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Update="Resources\ApiErrorTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)ApiErrorTexts.g.cs"
                       StronglyTypedLanguage="CSharp"

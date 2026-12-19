@@ -380,4 +380,24 @@
     <value>De navigatie-app is Waze of GoogleMaps.</value>
     <comment>The text of the error with the code Account.NavigationApp.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.AvailabilityNotice.Invalid" xml:space="preserve">
+    <value>Het delen van de beschikbaarheid van plaatsen vraagt de versie van de getoonde kennisgeving, hoogstens 32 tekens.</value>
+    <comment>The text of the error with the code Account.AvailabilityNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Disabled" xml:space="preserve">
+    <value>De beschikbaarheid van plaatsen is uitgeschakeld.</value>
+    <comment>The text of the error with the code Availability.Disabled, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Consent.Missing" xml:space="preserve">
+    <value>Het delen van de beschikbaarheid van plaatsen is niet ingeschakeld voor dit account.</value>
+    <comment>The text of the error with the code Availability.Consent.Missing, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Kind.Unsupported" xml:space="preserve">
+    <value>Het type is Parked of Left.</value>
+    <comment>The text of the error with the code Availability.Kind.Unsupported, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="Availability.Segment.Unknown" xml:space="preserve">
+    <value>Het straatdeel is onbekend.</value>
+    <comment>The text of the error with the code Availability.Segment.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

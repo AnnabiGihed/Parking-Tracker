@@ -1,17 +1,20 @@
 using Bunit;
 using NSubstitute;
-using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
-using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
-using Radzen.Blazor;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.MapLayers.Queries.GetMapLayers;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.GetAreaStatuses;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.MapLayers.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Domain.Shared;
+using Radzen.Blazor;
 
 namespace ParkingTracker.Shared.Tests.Features.MapLayers.Components;
 
@@ -75,6 +78,37 @@ public sealed class LayersSheetTests : UiTestContext
 
 		_ = Settings.Received(1).SaveLayersAsync(new LayerSettings(false, true, true, false, false));
 		host.FindComponents<RadzenSwitch>()[0].Instance.Value.Should().BeFalse();
+	}
+	#endregion
+
+	#region Availability Layer Tests
+	/// <summary>
+	/// Verifies that the switch of the layer of recently freed spots is not drawn while the server does not offer the feature.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_AvailabilityNotOffered_ShouldNotShowItsSwitch()
+	{
+		var host = await OpenAsync();
+
+		host.FindAll("[data-layer=availability]").Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the switch is drawn off when the server offers the feature, and that turning it on is kept in the view model.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Toggle_AvailabilityOffered_ShouldTurnTheLayerOn()
+	{
+		Config.Current.Returns(ClientConfigSnapshot.Default with { Availability = true });
+		var host = await OpenAsync();
+		host.FindAll("[data-layer=availability]").Should().HaveCount(1);
+		host.Find("[data-layer=availability]").GetAttribute("aria-label").Should().Be(AvailabilityTexts.LayerName);
+
+		await host.Find("[data-layer=availability]").ClickAsync();
+
+		Resolve<AvailabilityLayerViewModel>().IsOn.Should().BeTrue();
 	}
 	#endregion
 

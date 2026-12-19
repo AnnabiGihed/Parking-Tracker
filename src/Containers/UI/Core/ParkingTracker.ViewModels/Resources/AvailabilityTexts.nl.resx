@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ShareLabel" xml:space="preserve">
+    <value>Delen wanneer ik parkeer en vertrek, anoniem</value>
+    <comment>The label of the switch in the Account tab that shares when the driver parks and leaves (ADR-0045).</comment>
+  </data>
+  <data name="ShareHint" xml:space="preserve">
+    <value>Standaard uit. Andere bestuurders zien alleen waar een plaats vrijkwam.</value>
+    <comment>The line under the switch.</comment>
+  </data>
+  <data name="SheetTitle" xml:space="preserve">
+    <value>Delen wanneer ik parkeer en vertrek</value>
+    <comment>The title of the explanation sheet that opens the first time the switch is turned on.</comment>
+  </data>
+  <data name="SheetSent" xml:space="preserve">
+    <value>Wat wordt verzonden: alleen het straatdeel en ‘geparkeerd’ of ‘vertrokken’, na een willekeurige wachttijd van 30 seconden tot 3 minuten. Geen positie, nummerplaat, tijd of naam.</value>
+    <comment>The sheet paragraph that says what is sent.</comment>
+  </data>
+  <data name="SheetSeen" xml:space="preserve">
+    <value>Wat anderen zien: alleen ‘hier kwam recent een plaats vrij’, per straatdeel, en alleen wanneer minstens drie bestuurders dat straatdeel de laatste 30 minuten verlieten.</value>
+    <comment>The sheet paragraph that says what other drivers see.</comment>
+  </data>
+  <data name="SheetKept" xml:space="preserve">
+    <value>Wat wordt bewaard: de server telt de gebeurtenis zonder uw account ernaast te bewaren. Opgeslagen tellingen kunnen niet naar u herleid of verwijderd worden, maar verdwijnen binnen ongeveer een dag.</value>
+    <comment>The sheet paragraph that says what the server keeps and that stored counts cannot be traced back or removed.</comment>
+  </data>
+  <data name="SheetStop" xml:space="preserve">
+    <value>Om te stoppen schakelt u dit hier op elk moment uit. Er wordt niets meer verzonden en wachtende gebeurtenissen worden weggegooid.</value>
+    <comment>The sheet paragraph that says how to stop.</comment>
+  </data>
+  <data name="SheetConfirm" xml:space="preserve">
+    <value>Inschakelen</value>
+    <comment>The button that confirms and switches sharing on.</comment>
+  </data>
+  <data name="SheetCancel" xml:space="preserve">
+    <value>Niet nu</value>
+    <comment>The button that closes the sheet and leaves sharing off.</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Uw keuze kon niet worden opgeslagen. Probeer opnieuw.</value>
+    <comment>The message when the choice could not be saved; the switch keeps the value the server holds.</comment>
+  </data>
+  <data name="LayerName" xml:space="preserve">
+    <value>Recent vrijgekomen plaatsen</value>
+    <comment>The name of the map layer of streets where a spot was freed recently.</comment>
+  </data>
+  <data name="LayerHint" xml:space="preserve">
+    <value>Straten waar andere bestuurders recent een plaats vrijmaakten</value>
+    <comment>The line under the layer switch in the layers sheet.</comment>
+  </data>
+  <data name="PopupText" xml:space="preserve">
+    <value>Hier kwam recent een plaats vrij, zonder garantie</value>
+    <comment>The popup of a street where a spot was freed recently, and the note on a free-spot result on such a street. It must keep the wording not guaranteed.</comment>
+  </data>
+  <data name="StatusNotEnabled" xml:space="preserve">
+    <value>Plaatsbeschikbaarheid is in dit gebied nog niet ingeschakeld.</value>
+    <comment>The layer status when spot availability is not enabled in the area; this is no signal and does not mean full.</comment>
+  </data>
+  <data name="StatusNoRecentSpot" xml:space="preserve">
+    <value>Hier kwam recent geen plaats vrij.</value>
+    <comment>The layer status when availability is enabled in the area and no spot was freed recently.</comment>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>Plaatsbeschikbaarheid kon niet worden geladen: {0}</value>
+    <comment>The layer status when the availability could not be loaded; {0} is the reason.</comment>
+  </data>
+  <data name="StatusShowing" xml:space="preserve">
+    <value>Straten waar recent een plaats vrijkwam staan in het groen, zonder garantie.</value>
+    <comment>The layer status when streets with a recently freed spot are drawn.</comment>
+  </data>
+</root>

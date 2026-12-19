@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.Appearance;
+using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.FirstRun;
@@ -62,6 +63,8 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<ParkedOnScreenResponder>();
 		services.AddScoped<DroveAwayOnScreenResponder>();
 		services.AddScoped<MapLayersViewModel>();
+		services.AddScoped<AvailabilityLayerViewModel>();
+		services.AddScoped<AvailabilitySharingViewModel>();
 		services.AddScoped<LayersSheetViewModel>();
 		services.AddScoped<SpotDetailsViewModel>();
 		services.AddScoped<AppearanceViewModel>();

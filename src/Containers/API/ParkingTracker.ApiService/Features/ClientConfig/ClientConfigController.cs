@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ParkingTracker.ApiService.Features.RateLimiting;
+using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
 using ParkingTracker.Contracts.Features.ClientConfig;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
@@ -35,6 +36,11 @@ public sealed class ClientConfigController : ApiController
 	/// The clock that decides whether a dated minimum version applies.
 	/// </summary>
 	private readonly TimeProvider clock;
+
+	/// <summary>
+	/// The kill switch of spot availability, which the answer tells the phone.
+	/// </summary>
+	private readonly IAvailabilitySettings availability;
 	#endregion
 
 	#region Constructors
@@ -44,14 +50,17 @@ public sealed class ClientConfigController : ApiController
 	/// <param name="sender">Sends the queries to their handlers.</param>
 	/// <param name="options">The client settings.</param>
 	/// <param name="clock">The clock that decides whether a dated minimum version applies.</param>
+	/// <param name="availability">The kill switch of spot availability, which the answer tells the phone.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, TimeProvider clock)
+	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, TimeProvider clock, IAvailabilitySettings availability)
 		: base(sender)
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		ArgumentNullException.ThrowIfNull(clock);
+		ArgumentNullException.ThrowIfNull(availability);
 		this.options = options.Value;
 		this.clock = clock;
+		this.availability = availability;
 	}
 	#endregion
 
@@ -63,7 +72,7 @@ public sealed class ClientConfigController : ApiController
 	[HttpGet]
 	[EndpointName("getClientConfig")]
 	[EndpointSummary("Get the configuration of the phone")]
-	[EndpointDescription("Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<ClientConfigResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
@@ -72,7 +81,7 @@ public sealed class ClientConfigController : ApiController
 		var maximumAges = FreshnessPolicy.Default.MaximumAges.ToDictionary(pair => pair.Key.ToString(), pair => (int)pair.Value.TotalSeconds, StringComparer.Ordinal);
 		Response.Headers.CacheControl = "private, no-cache";
 		Response.Headers.Vary = "Authorization";
-		return Ok(new ClientConfigResponse(ClientConfigOptions.Api, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true));
+		return Ok(new ClientConfigResponse(ClientConfigOptions.Api, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true, Availability: availability.Enabled));
 	}
 	#endregion
 }

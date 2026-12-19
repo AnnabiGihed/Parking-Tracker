@@ -1,3 +1,5 @@
+using ParkingTracker.Domain.Features.Availability.Services;
+
 namespace ParkingTracker.ApiService.Features.RateLimiting;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ParkingTracker.ApiService.Features.RateLimiting;
 /// Date        : 11-2026
 /// Purpose     : The names and limits of the rate limits, in one place: the health policy, the per-address policy of the session endpoints,
 ///              the per-address policy of the refresh endpoint, the per-account policy of the authenticated endpoints, the per-account policy of
-///              the profile endpoints, the per-account policy of the data endpoints and the per-account policy of the admin endpoints.
+///              the profile endpoints, the per-account policy of the data endpoints, the per-account policy of the spot availability events and the per-account policy of the admin endpoints.
 /// </summary>
 public static class RateLimitSettings
 {
@@ -43,9 +45,19 @@ public static class RateLimitSettings
 	public const string DataPolicyName = "data";
 
 	/// <summary>
+	/// The name of the policy of the spot availability events (ADR-0045 section 6), per account.
+	/// </summary>
+	public const string AvailabilityPolicyName = "availability";
+
+	/// <summary>
 	/// The name of the policy of the admin endpoints, per account.
 	/// </summary>
 	public const string AdminPolicyName = "admin";
+
+	/// <summary>
+	/// The number of segments the hour of the availability policy slides in.
+	/// </summary>
+	public const int AvailabilitySegmentsPerWindow = 6;
 
 	/// <summary>
 	/// The number of requests the whole API handles at once; more are refused, none waits.
@@ -133,6 +145,11 @@ public static class RateLimitSettings
 	/// The window of the health policy.
 	/// </summary>
 	public static readonly TimeSpan HealthWindow = TimeSpan.FromMinutes(1);
+
+	/// <summary>
+	/// The window of the availability policy: one hour, in which an account may send <see cref="AvailabilityThresholds.EventsPerAccountPerHour"/> events.
+	/// </summary>
+	public static readonly TimeSpan AvailabilityWindow = TimeSpan.FromHours(1);
 
 	/// <summary>
 	/// The window of the session policy.

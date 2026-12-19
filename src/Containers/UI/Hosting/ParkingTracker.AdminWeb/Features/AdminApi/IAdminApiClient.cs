@@ -1,4 +1,5 @@
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Features.AdminApi;
@@ -74,6 +75,14 @@ public interface IAdminApiClient
 	/// <param name="cancellationToken">A token to cancel the call.</param>
 	/// <returns>The report, or the failure.</returns>
 	Task<Result<SourceHealthReportResponse>> GetSourceHealthAsync(int days, CancellationToken cancellationToken);
+
+	/// <summary>
+	/// Reads the region-wide daily totals of spot availability.
+	/// </summary>
+	/// <param name="days">The number of days to look back, from 1 to 30.</param>
+	/// <param name="cancellationToken">A token to cancel the call.</param>
+	/// <returns>The totals, or the failure.</returns>
+	Task<Result<AvailabilityTotalsResponse>> GetAvailabilityTotalsAsync(int days, CancellationToken cancellationToken);
 
 	/// <summary>
 	/// Changes the schedule of one refresh job of an area.

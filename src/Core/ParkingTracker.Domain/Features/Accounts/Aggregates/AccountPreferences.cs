@@ -10,13 +10,21 @@ namespace ParkingTracker.Domain.Features.Accounts.Aggregates;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The preferences of one account, in plain columns because none of them is sensitive (ADR-0043, ADR-0044): the language
-///              the app and the API answers use, the colour scheme, the navigation app and the map layers. The server reads the language
+///              the app and the API answers use, the colour scheme, the navigation app and the map layers, and the record of the consent to
+///              share spot availability (ADR-0045): the switch, the day and the notice version. The server reads the language
 ///              on every request to answer in it, so the preferences are kept apart from the encrypted resources. A preference that was
 ///              never chosen is <see langword="null"/>. It shares the identifier of its account, so an account has at most one. Writes
 ///              are last-write-wins, field by field: there is no revision. The aggregate holds no clock, and dispatches no domain event.
 /// </summary>
 public sealed class AccountPreferences : LightweightAggregateRoot<UserAccountId>
 {
+	#region Constants
+	/// <summary>
+	/// The most characters of the version of the privacy notice a consent was given under; the handler, the column and the error texts all state this number.
+	/// </summary>
+	public const int MaximumNoticeVersionLength = 32;
+	#endregion
+
 	#region Properties
 	/// <summary>
 	/// Gets the language the account chose, or <see langword="null"/> when it never chose one.
@@ -37,6 +45,27 @@ public sealed class AccountPreferences : LightweightAggregateRoot<UserAccountId>
 	/// Gets the map layers the account switched on, or <see langword="null"/> when it never chose them.
 	/// </summary>
 	public LayerSettings? MapLayers { get; private set; }
+
+	/// <summary>
+	/// Gets a value indicating whether the account consents to share when it parks and leaves (ADR-0045 section 4); <see langword="false"/> until it is switched on.
+	/// </summary>
+	public bool ShareAvailability { get; private set; }
+
+	/// <summary>
+	/// Gets the day the consent was last given, or <see langword="null"/> when it never was. Withdrawing keeps it, as the record of the consent.
+	/// </summary>
+	public DateOnly? ShareAvailabilitySince { get; private set; }
+
+	/// <summary>
+	/// Gets the version of the privacy notice the consent was given under, or <see langword="null"/> when it never was. Withdrawing keeps it.
+	/// </summary>
+	public string? AvailabilityNoticeVersion { get; private set; }
+
+	/// <summary>
+	/// Gets a value indicating whether the account shows the layer of recently freed spots on its map; <see langword="false"/> until it is switched on.
+	/// It is kept apart from <see cref="MapLayers"/>, whose columns can be <see langword="null"/> in rows written before the layer existed.
+	/// </summary>
+	public bool ShowAvailabilityLayer { get; private set; }
 
 	/// <summary>
 	/// Gets the day of the last write, to the day.
@@ -122,6 +151,17 @@ public sealed class AccountPreferences : LightweightAggregateRoot<UserAccountId>
 	}
 
 	/// <summary>
+	/// Replaces the choice to show the layer of recently freed spots.
+	/// </summary>
+	/// <param name="show">Whether the layer is shown.</param>
+	/// <param name="today">The day of the write.</param>
+	public void ChangeAvailabilityLayer(bool show, DateOnly today)
+	{
+		ShowAvailabilityLayer = show;
+		UpdatedOn = today;
+	}
+
+	/// <summary>
 	/// Replaces the navigation app.
 	/// </summary>
 	/// <param name="navigationApp">The new navigation app.</param>
@@ -142,6 +182,33 @@ public sealed class AccountPreferences : LightweightAggregateRoot<UserAccountId>
 	{
 		ArgumentNullException.ThrowIfNull(mapLayers);
 		MapLayers = mapLayers;
+		UpdatedOn = today;
+	}
+
+	/// <summary>
+	/// Gives the consent to share spot availability under a version of the notice. The day is kept while the same version stays
+	/// consented to, and is today when the consent is new or the version changed.
+	/// </summary>
+	/// <param name="noticeVersion">The version of the privacy notice that was shown, already checked.</param>
+	/// <param name="today">The day of the write.</param>
+	/// <exception cref="ArgumentException"><paramref name="noticeVersion"/> is <see langword="null"/> or blank.</exception>
+	public void GiveAvailabilityConsent(string noticeVersion, DateOnly today)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(noticeVersion);
+		var unchanged = ShareAvailability && string.Equals(AvailabilityNoticeVersion, noticeVersion, StringComparison.Ordinal);
+		ShareAvailability = true;
+		AvailabilityNoticeVersion = noticeVersion;
+		ShareAvailabilitySince = unchanged ? ShareAvailabilitySince : today;
+		UpdatedOn = today;
+	}
+
+	/// <summary>
+	/// Withdraws the consent. The day and the version stay as the record of the last consent.
+	/// </summary>
+	/// <param name="today">The day of the write.</param>
+	public void WithdrawAvailabilityConsent(DateOnly today)
+	{
+		ShareAvailability = false;
 		UpdatedOn = today;
 	}
 	#endregion

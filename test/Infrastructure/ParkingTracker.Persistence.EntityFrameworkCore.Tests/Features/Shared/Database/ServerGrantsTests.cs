@@ -32,6 +32,7 @@ public sealed class ServerGrantsTests
 		"refresh_runs", "source_fetches",
 		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
 		"reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors", "reference_vehicle_makes",
+		"availability_segments",
 	];
 
 	/// <summary>
@@ -45,6 +46,11 @@ public sealed class ServerGrantsTests
 		["OutboxMessages"] = "INSERT",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};
+
+	/// <summary>
+	/// The tables of spot availability the API writes, with its rights: it raises counters and totals with an upsert and never deletes (ADR-0045).
+	/// </summary>
+	private static readonly string[] ApiCountTables = ["availability_counts", "availability_daily_totals"];
 
 	/// <summary>
 	/// The tables the shadow role reads, the published data and what it hangs from; it writes none of them.
@@ -71,7 +77,10 @@ public sealed class ServerGrantsTests
 		["charging_points"] = "INSERT",
 		["area_outlines"] = "INSERT",
 		["sector_mailles"] = "INSERT",
-		["zone_surfaces"] = "INSERT",
+		["zone_surfaces"] = "INSERT,SELECT",
+		["availability_segments"] = "DELETE,INSERT,SELECT,UPDATE",
+		["availability_counts"] = "DELETE,SELECT",
+		["availability_daily_totals"] = "DELETE,SELECT",
 		["reserved_spaces"] = "INSERT",
 		["address_points"] = "INSERT",
 		["official_documents"] = "INSERT",
@@ -136,6 +145,37 @@ public sealed class ServerGrantsTests
 		await connection.OpenAsync();
 		using var command = new NpgsqlCommand("SELECT count(*) FROM zone_surfaces", connection);
 		(await command.ExecuteScalarAsync()).Should().Be(0L);
+	}
+
+	/// <summary>
+	/// Verifies that the API role raises the counters and the totals of spot availability (select, insert, update) and cannot delete
+	/// them: the hourly job of the jobs role does.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ApiRole_OnTheAvailabilityCountTables_ShouldSelectInsertAndUpdateButNotDelete()
+	{
+		var database = await MigrateAndApplyPolicyAsync();
+
+		foreach (var table in ApiCountTables)
+		{
+			(await PrivilegesOfAsync(database, PostgisServer.ApiRole, table)).Should().Be("INSERT,SELECT,UPDATE", table);
+		}
+	}
+
+	/// <summary>
+	/// Verifies that the jobs role cannot write a count: it holds select and delete on the counters and the totals, nothing else.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task JobsRole_OnTheAvailabilityCountTables_ShouldSelectAndDeleteButNeverInsertOrUpdate()
+	{
+		var database = await MigrateAndApplyPolicyAsync();
+
+		foreach (var table in ApiCountTables)
+		{
+			(await PrivilegesOfAsync(database, PostgisServer.JobsRole, table)).Should().Be("DELETE,SELECT", table);
+		}
 	}
 
 	/// <summary>

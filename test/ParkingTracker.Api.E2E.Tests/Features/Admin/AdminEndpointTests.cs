@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Api.E2E.Tests.Features.Authentication;
 using ParkingTracker.Api.E2E.Tests.Features.ParkingData;
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
@@ -42,6 +43,11 @@ public sealed class AdminEndpointTests
 	/// The route of the admin area list.
 	/// </summary>
 	private const string AreasRoute = "/api/v1/admin/areas";
+
+	/// <summary>
+	/// The route of the availability totals.
+	/// </summary>
+	private const string TotalsRoute = "/api/v1/admin/availability/totals";
 
 	/// <summary>
 	/// The count of the outbox messages of a type.
@@ -349,6 +355,47 @@ public sealed class AdminEndpointTests
 	}
 
 	/// <summary>
+	/// Verifies the availability totals: an admin reads the stored days with their values mapped, newest first, and the route refuses 0 and 31 days.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AvailabilityTotals_ShouldAnswerTheMappedDaysAndRefuseAWindowOutOfRange()
+	{
+		await using var harness = await StartAsync();
+		var admin = await harness.SignInAsync(AdminSubject, TestGoogleIssuer.AdminAudience);
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+		await SeedTotalsAsync(harness, today, 12, 9, 4);
+
+		var report = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/availability/totals?days=2", admin.AccessToken);
+		var tooMany = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/availability/totals?days=31", admin.AccessToken);
+		var none = await SendAsync(harness, HttpMethod.Get, "/api/v1/admin/availability/totals?days=0", admin.AccessToken);
+
+		report.StatusCode.Should().Be(HttpStatusCode.OK);
+		var body = (await report.Content.ReadFromJsonAsync<AvailabilityTotalsResponse>())!;
+		body.Days.Should().Be(2);
+		body.Totals.Should().ContainSingle().Which.Should().Match<AvailabilityDailyTotalResponse>(total => total.EventsReceived == 12 && total.EventsCounted == 9 && total.SegmentsPublished == 4);
+		tooMany.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		none.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	/// <summary>
+	/// Verifies that the availability totals are answered 401 without a token and 403 to a driver.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AvailabilityTotals_NoTokenOrDriverToken_ShouldAnswer401Or403()
+	{
+		await using var harness = await StartAsync();
+		var driver = await harness.SignInAsync(DriverSubject);
+
+		var anonymous = await SendAsync(harness, HttpMethod.Get, TotalsRoute, token: null);
+		var forbidden = await SendAsync(harness, HttpMethod.Get, TotalsRoute, driver.AccessToken);
+
+		anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+		forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+	}
+
+	/// <summary>
 	/// Verifies the alerts: a failed run and a rejected snapshot are listed, and the rejected snapshot leaves the list once it
 	/// is discarded.
 	/// </summary>
@@ -374,6 +421,21 @@ public sealed class AdminEndpointTests
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Stores the totals of one day.
+	/// </summary>
+	/// <param name="harness">The harness.</param>
+	/// <param name="day">The day.</param>
+	/// <param name="received">The events received.</param>
+	/// <param name="counted">The events counted.</param>
+	/// <param name="published">The segments published.</param>
+	/// <returns>A task that completes when the row is stored.</returns>
+	private static async Task SeedTotalsAsync(SignInHarness harness, DateOnly day, int received, int counted, int published)
+	{
+		using var context = harness.OpenContext();
+		_ = await context.Database.ExecuteSqlAsync($"INSERT INTO availability_daily_totals (day, events_received, events_counted, segments_published) VALUES ({day}, {received}, {counted}, {published})").ConfigureAwait(false);
+	}
+
 	/// <summary>
 	/// Starts the host with the admin subject on the allow-list.
 	/// </summary>

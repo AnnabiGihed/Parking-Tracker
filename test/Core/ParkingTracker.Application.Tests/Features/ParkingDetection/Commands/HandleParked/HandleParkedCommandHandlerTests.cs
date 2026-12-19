@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -56,7 +57,8 @@ public sealed class HandleParkedCommandHandlerTests
 	/// <param name="Settings">The settings substitute.</param>
 	/// <param name="Notifier">The notifier substitute.</param>
 	/// <param name="Visibility">The substitute that says whether the app is on screen; it says no.</param>
-	private sealed record Setup(HandleParkedCommandHandler Handler, ISender Sender, ISettingsStore Settings, INotifier Notifier, IAppVisibility Visibility);
+	/// <param name="Availability">The substitute for the sender of spot availability events.</param>
+	private sealed record Setup(HandleParkedCommandHandler Handler, ISender Sender, ISettingsStore Settings, INotifier Notifier, IAppVisibility Visibility, IAvailabilitySender Availability);
 
 	/// <summary>
 	/// Builds the handler and makes the decision query answer with the given decision.
@@ -71,7 +73,8 @@ public sealed class HandleParkedCommandHandlerTests
 		var settings = Substitute.For<ISettingsStore>();
 		var notifier = Substitute.For<INotifier>();
 		var visibility = Substitute.For<IAppVisibility>();
-		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock()), sender, settings, notifier, visibility);
+		var availability = Substitute.For<IAvailabilitySender>();
+		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability), sender, settings, notifier, visibility, availability);
 	}
 
 	/// <summary>
@@ -101,7 +104,7 @@ public sealed class HandleParkedCommandHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Should().Be(new ParkedOutcome("Free for you here", ParkedDelivery.Notified));
-		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Free for you here", string.Empty));
+		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Free for you here", string.Empty, 8));
 		await setup.Notifier.Received(1).NotifyAsync("Free with your card", DetailText, Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}
@@ -193,9 +196,66 @@ public sealed class HandleParkedCommandHandlerTests
 
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Headline.Should().Be("Can't verify right now");
-		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Can't verify right now", string.Empty));
+		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Can't verify right now", string.Empty, 8));
 		await setup.Notifier.Received(1).NotifyAsync("Can't check right now", "Unexpected error.", Arg.Any<CancellationToken>());
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the confirmed stop is offered to the availability sender with its place and accuracy, once.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_ConfirmedStop_ShouldOfferTheStopToTheAvailabilitySender()
+	{
+		var setup = Build(InZone(Verdict.Free, HourlyRule));
+
+		await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
+
+		_ = setup.Availability.Received(1).ReportStopConfirmedAsync(Place, 8);
+	}
+
+	/// <summary>
+	/// Verifies that a run that is repeated after a failed notification does not offer the same stop twice: the car is already saved at the place.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_RepeatedAfterNotificationFailure_ShouldOfferTheStopOnce()
+	{
+		var setup = Build(InZone(Verdict.Free, HourlyRule));
+		var saved = new List<ParkedCar>();
+		setup.Settings.GetCarAsync().Returns(_ => saved.Count == 0 ? null : saved[^1]);
+		setup.Settings.SaveCarAsync(Arg.Do<ParkedCar>(saved.Add)).Returns(Task.CompletedTask);
+		setup.Notifier.NotifyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+			_ => Task.FromException(new InvalidOperationException("Notification service down")),
+			_ => Task.CompletedTask);
+		var command = new HandleParkedCommand(Place.Latitude, Place.Longitude, 8);
+
+		var first = () => setup.Handler.Handle(command, CancellationToken.None);
+		await first.Should().ThrowAsync<InvalidOperationException>();
+		await setup.Handler.Handle(command, CancellationToken.None);
+
+		_ = setup.Availability.Received(1).ReportStopConfirmedAsync(Place, 8);
+	}
+
+	/// <summary>
+	/// Verifies that a car saved by hand at the same place is not offered a second time by the detected stop, and that a stop at another place is.
+	/// </summary>
+	/// <param name="samePlace">Whether the car was saved by hand at the place of the stop.</param>
+	/// <param name="expectedOffers">How many times the stop is offered.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(true, 0)]
+	[InlineData(false, 1)]
+	public async Task Handle_CarSavedByHandBefore_ShouldOfferTheStopOnlyAtAnotherPlace(bool samePlace, int expectedOffers)
+	{
+		var setup = Build(InZone(Verdict.Free, HourlyRule));
+		var elsewhere = new GeoPoint(Place.Latitude + 0.01, Place.Longitude);
+		setup.Settings.GetCarAsync().Returns(new ParkedCar(samePlace ? Place : elsewhere, new FixedClock().GetLocalNow(), "Parked", string.Empty));
+
+		await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
+
+		_ = setup.Availability.Received(expectedOffers).ReportStopConfirmedAsync(Arg.Any<GeoPoint>(), Arg.Any<double?>());
 	}
 
 	/// <summary>
@@ -212,7 +272,7 @@ public sealed class HandleParkedCommandHandlerTests
 		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8), CancellationToken.None);
 
 		result.Value.Should().Be(new ParkedOutcome("Paid parking", ParkedDelivery.OnScreen));
-		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Paid parking", string.Empty));
+		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Paid parking", string.Empty, 8));
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
 	}

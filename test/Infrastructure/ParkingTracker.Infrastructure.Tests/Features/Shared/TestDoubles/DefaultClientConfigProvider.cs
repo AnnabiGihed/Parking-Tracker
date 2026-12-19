@@ -40,6 +40,9 @@ public sealed class DefaultClientConfigProvider : IClientConfigProvider
 	public ClientConfigSnapshot Current { get; private set; }
 
 	/// <inheritdoc />
+	public bool IsLoaded { get; private set; }
+
+	/// <inheritdoc />
 	public bool IsUpdateRequired => MinimumVersionRule.IsUpdateRequired(new Version(1, 0, 0), Current.MinimumAppVersion);
 	#endregion
 
@@ -54,6 +57,7 @@ public sealed class DefaultClientConfigProvider : IClientConfigProvider
 	public void Pin(ClientConfigSnapshot snapshot)
 	{
 		Current = snapshot;
+		IsLoaded = true;
 		Changed?.Invoke(this, EventArgs.Empty);
 	}
 	#endregion

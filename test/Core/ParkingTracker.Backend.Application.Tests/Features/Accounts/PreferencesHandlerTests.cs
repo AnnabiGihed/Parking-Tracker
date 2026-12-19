@@ -196,6 +196,115 @@ public sealed class PreferencesHandlerTests
 	}
 	#endregion
 
+	#region Consent Tests
+	/// <summary>
+	/// Verifies that an older phone, which sends no consent field, neither gives nor withdraws a consent that is stored.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Save_WithoutTheConsentFields_ShouldLeaveTheConsentAsItIs()
+	{
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.English, new DateOnly(2026, 12, 1));
+		stored.GiveAvailabilityConsent("v1", new DateOnly(2026, 12, 1));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(stored);
+
+		var result = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, "nl"), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		stored.ShareAvailability.Should().BeTrue();
+		stored.AvailabilityNoticeVersion.Should().Be("v1");
+	}
+
+	/// <summary>
+	/// Verifies that switching the consent on stores the day and the notice version, also on a first write with nothing else.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Save_ConsentOnAFirstWrite_ShouldStoreTheDayAndTheVersion()
+	{
+		var result = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, null, ShareAvailability: true, AvailabilityNoticeVersion: "v1"), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		await preferences.Received(1).AddAsync(Arg.Is<AccountPreferences>(stored => stored.ShareAvailability && stored.AvailabilityNoticeVersion == "v1" && stored.ShareAvailabilitySince == new DateOnly(2026, 12, 10)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the choice to show the layer of recently freed spots is stored when sent, and that a write that does not send it leaves it
+	/// as it is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Save_AvailabilityLayer_ShouldStoreItOnlyWhenSent()
+	{
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.English, new DateOnly(2026, 12, 1));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(stored);
+
+		var alone = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, null, ShowAvailabilityLayer: true), CancellationToken.None);
+		var other = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, "nl"), CancellationToken.None);
+
+		alone.IsSuccess.Should().BeTrue();
+		other.IsSuccess.Should().BeTrue();
+		stored.ShowAvailabilityLayer.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that withdrawing switches the consent off and keeps the day and the version.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Save_Withdrawal_ShouldKeepTheDayAndTheVersion()
+	{
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.English, new DateOnly(2026, 12, 1));
+		stored.GiveAvailabilityConsent("v1", new DateOnly(2026, 12, 2));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(stored);
+
+		var result = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, null, ShareAvailability: false), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		stored.ShareAvailability.Should().BeFalse();
+		stored.ShareAvailabilitySince.Should().Be(new DateOnly(2026, 12, 2));
+		stored.AvailabilityNoticeVersion.Should().Be("v1");
+	}
+
+	/// <summary>
+	/// Verifies that switching the consent on without a usable notice version is a validation failure and stores nothing.
+	/// </summary>
+	/// <param name="version">The version that was sent.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData("   ")]
+	[InlineData("123456789012345678901234567890123")]
+	public async Task Save_ConsentWithoutAUsableVersion_ShouldFailValidation(string? version)
+	{
+		var result = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, "fr", ShareAvailability: true, AvailabilityNoticeVersion: version), CancellationToken.None);
+
+		result.Error.Should().Be(AccountErrors.AvailabilityNoticeInvalid);
+		result.ResultExceptionType.Should().Be(ResultExceptionType.ValidationError);
+		await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the stored consent is answered with its version and day, and that nothing stored answers off.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_ShouldAnswerTheConsent()
+	{
+		var none = await new GetPreferencesQueryHandler(accounts, preferences).Handle(new GetPreferencesQuery(account.Id.Value), CancellationToken.None);
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.English, new DateOnly(2026, 12, 1));
+		stored.GiveAvailabilityConsent("v1", new DateOnly(2026, 12, 2));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(stored);
+		var given = await new GetPreferencesQueryHandler(accounts, preferences).Handle(new GetPreferencesQuery(account.Id.Value), CancellationToken.None);
+
+		none.Value.ShareAvailability.Should().BeFalse();
+		given.Value.ShareAvailability.Should().BeTrue();
+		given.Value.AvailabilityNoticeVersion.Should().Be("v1");
+		given.Value.ShareAvailabilitySince.Should().Be(new DateOnly(2026, 12, 2));
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Builds the save handler over the replaced ports.

@@ -36,12 +36,41 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Spot availability on the phone (ADR-0045, T10 batch 3), shown only while client-config says `availability` is on: the
+  Account switch "Share when I park and leave, anonymously" with its first-time sheet, an anonymous sender for a
+  confirmed stop, a car saved by hand at a fresh accurate fix, and a detected drive away (random 30 to 180 s wait, 10
+  minutes in memory at most, retried only when the request did not leave the phone), the map layer "Spots freed
+  recently", and a ranking of available segments first in the free-spot search. English, French and Dutch texts. The
+  layer switch is saved with the account (`showAvailabilityLayer` of `/me/preferences`, below) and forgotten with it.
+  The segment lookup asks for a fixed grid cell, never a box centred on the car. Switching sharing off stops sending at
+  once. A background start loads the client configuration itself before it decides. A run repeated at the same place
+  offers a stop once. The accuracy of the fix is now saved with the parked car (`accuracyMeters` of
+  `/me/parking-session`, until now always empty), and a departure is shared only when it was 20 m or better.
+- Spot availability, server side (ADR-0045, T10 batch 2), off until `Availability:Enabled` is set: `POST
+  /api/v1/availability/events` (`202` also when not counted, `400`, `403`, `429` above 20 per account per hour, `503`
+  while off), `GET /api/v1/availability?bbox=` with a strong entity tag and no count, the field `availability` of
+  `GET /api/v1/client-config`, the additive consent fields `shareAvailability`, `availabilityNoticeVersion` and
+  `shareAvailabilitySince` and `showAvailabilityLayer` (the layer switch of the phone, a boolean column apart
+  from the layer settings, `null` changes nothing) of `/me/preferences`, the tables
+  `availability_counts` and `availability_daily_totals`, the
+  hourly job `cleanup:availability` (`RefreshJobs:AvailabilityCleanupCron`), and the admin page and
+  `GET /api/v1/admin/availability/totals` with region-wide daily totals. The event route needs the header
+  `X-App-Version`. An event counts for an app at or above the minimum that
+  `GET /api/v1/client-config` serves for the day (`ClientConfig:MinimumAppVersion` with its dated change); there is no
+  `Availability:MinimumAppVersion` setting. The daily total of segments published is added once per boundary within the
+  process, and a failed counter write leaves the event uncounted rather than risk counting a driver twice.
+- `GET /api/v1/zones` gains an additive, nullable `segment` field on each surface (ADR-0045, T10 batch 1): the key of
+  the street segment of spot availability that holds the surface, built by the new job `availability:segments` (daily,
+  04:40, `RefreshJobs:AvailabilitySegmentsCron`) into the table `availability_segments`, and also for one area when its
+  zones are published and once at start-up when no segment is stored. The entity tag of `/zones` changes with the
+  served keys. The field is `null` until the segments are built, and an app that does not know it ignores it.
+  Nothing is counted from this field alone.
 - `PUT /api/v1/me/vehicle` answers `400` with the problem type `Vehicle.Make.Unknown` (texts in English, French and
   Dutch) for a make that is not among the published vehicle makes; `other` is always accepted.
 - The Release APK is checked for the SQLite stack (ADR-0043, follow-up A): `tools/ci/apk-sqlite-guard.sh` runs in
   `android.yml`, fails when the APK or the built assemblies hold `sqlite-net`, `SQLitePCLRaw` or the native SQLite
   library, and prints the APK size. `tools/ci/tests/test_apk_sqlite_guard.py` tests it.
-- Detection accuracy (T9, ADR-0046, Proposed). The detection derives a mobility state (unknown, walking, starting,
+- Detection accuracy (T9, ADR-0046). The detection derives a mobility state (unknown, walking, starting,
   driving, riding, parked) with a pure rule, and tells the user's car from another vehicle by where the trip began
   compared with the saved car. Boarding a bus or a tram more than 150 m from the car no longer says "You drove away",
   and a stop at the end of that ride no longer saves a parking. Account has a "Detection diagnostics" row, in English,
@@ -488,6 +517,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The privacy notice (`deploy/site/privacy-notice.html`) now describes the data kept on the server since ADR-0043 (the
+  parked car, the timer, the card, the places, the vehicle and the settings), the direct map services the app calls,
+  and has a new section on sharing where a spot was freed (ADR-0045).
+- The daily rebuild of the availability segments no longer reports an area as kept every day when its only stored
+  segments are retired.
 - The Car tab shows the time the car was parked, the reminder time and the end of the timer in the phone's time zone
   (track T5). A car or timer read back from the phone's store showed them in UTC, one hour behind in Brussels in
   winter; the end of a timer that crosses the change to or from summer time is shown in the new local time too.

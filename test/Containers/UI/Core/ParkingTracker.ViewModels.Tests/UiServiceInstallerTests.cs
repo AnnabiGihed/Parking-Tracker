@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
@@ -90,6 +91,9 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ILanguageStore>());
 		services.AddSingleton(Substitute.For<ILanguageApplier>());
 		services.AddSingleton(Substitute.For<IPhoneLocales>());
+		services.AddSingleton(Substitute.For<IAvailabilitySender>());
+		services.AddSingleton(Substitute.For<IAvailabilityConsent>());
+		services.AddSingleton(Substitute.For<IAppVisibility>());
 		services.AddSingleton<AccountDataResetNotice>();
 		services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
 		new UiServiceInstaller().Install(services, new ConfigurationBuilder().Build());

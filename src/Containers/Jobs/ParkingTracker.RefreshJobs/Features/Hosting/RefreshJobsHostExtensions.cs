@@ -5,9 +5,12 @@ using Pivot.Framework.Application.Abstractions.Messaging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ParkingTracker.Backend.Application;
+using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
+using ParkingTracker.Backend.Application.Features.Availability.Services;
 using ParkingTracker.Domain.Features.CoverageAreas.Events;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
+using ParkingTracker.RefreshJobs.Features.Availability;
 using ParkingTracker.RefreshJobs.Features.Cleanup;
 using ParkingTracker.RefreshJobs.Features.CitySectors;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
@@ -160,9 +163,15 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddTransient<CityDocumentsCheckJob>();
 		_ = services.AddTransient<CitySectorsRefreshJob>();
 		_ = services.AddTransient<SnapshotCleanupJob>();
+		_ = services.AddTransient<AvailabilityCleanupJob>();
+		_ = services.AddTransient<AvailabilitySegmentsJob>();
+		_ = services.AddSingleton<IAvailabilitySettings, JobsAvailabilitySettings>();
+		_ = services.AddSingleton<IContributionLedger, ContributionLedger>();
+		_ = services.AddSingleton<IPublishedAvailability, PublishedAvailabilityState>();
 		_ = services.AddSingleton<RecurringJobSynchronizer>();
 		_ = services.AddTransient<INotificationHandler<DomainEventNotification<RefreshRequestedDomainEvent>>, RefreshRequestedHandler>();
 		_ = services.AddTransient<INotificationHandler<DomainEventNotification<CoverageAreaScheduleChangedDomainEvent>>, CoverageAreaScheduleChangedHandler>();
+		_ = services.AddTransient<INotificationHandler<DomainEventNotification<DatasetPublishedDomainEvent>>, ZonesPublishedHandler>();
 	}
 	#endregion
 }

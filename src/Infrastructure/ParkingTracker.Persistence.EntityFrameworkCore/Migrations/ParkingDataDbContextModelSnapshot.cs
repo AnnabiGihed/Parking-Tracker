@@ -18,7 +18,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218083640_AddVehicleMakesReference";
+    public override string LastMigrationId => "20261219001734_AddSpotAvailabilityCounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -126,6 +126,11 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(16)
                     .HasColumnType("text");
 
+                b.Property<string>("AvailabilityNoticeVersion")
+                    .HasMaxLength(32)
+                    .HasColumnType("text")
+                    .HasColumnName("availability_notice_version");
+
                 b.Property<string>("Language")
                     .HasMaxLength(2)
                     .HasColumnType("text");
@@ -133,6 +138,22 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("NavigationApp")
                     .HasMaxLength(16)
                     .HasColumnType("text");
+
+                b.Property<bool>("ShareAvailability")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("share_availability");
+
+                b.Property<DateOnly?>("ShareAvailabilitySince")
+                    .HasColumnType("date")
+                    .HasColumnName("share_availability_since");
+
+                b.Property<bool>("ShowAvailabilityLayer")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("show_availability_layer");
 
                 b.Property<DateOnly>("UpdatedOn")
                     .HasColumnType("date");
@@ -504,6 +525,101 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ExpiresAtUtc");
 
                 b.ToTable("sign_in_challenges");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability.AvailabilityCountRow", b =>
+            {
+                b.Property<string>("SegmentKey")
+                    .HasColumnType("text")
+                    .HasColumnName("segment_key");
+
+                b.Property<DateTimeOffset>("BucketStart")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("bucket_start");
+
+                b.Property<int>("Left")
+                    .HasColumnType("integer")
+                    .HasColumnName("left");
+
+                b.Property<int>("Parked")
+                    .HasColumnType("integer")
+                    .HasColumnName("parked");
+
+                b.HasKey("SegmentKey", "BucketStart");
+
+                b.HasIndex("BucketStart");
+
+                b.ToTable("availability_counts");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability.AvailabilityDailyTotalRow", b =>
+            {
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<int>("EventsCounted")
+                    .HasColumnType("integer")
+                    .HasColumnName("events_counted");
+
+                b.Property<int>("EventsReceived")
+                    .HasColumnType("integer")
+                    .HasColumnName("events_received");
+
+                b.Property<int>("SegmentsPublished")
+                    .HasColumnType("integer")
+                    .HasColumnName("segments_published");
+
+                b.HasKey("Day");
+
+                b.ToTable("availability_daily_totals");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability.AvailabilitySegmentRow", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text")
+                    .HasColumnName("segment_key");
+
+                b.Property<string>("AreaCode")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("area_code");
+
+                b.Property<string>("DutchStreet")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("dutch_street");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("enabled");
+
+                b.Property<string>("FrenchStreet")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("french_street");
+
+                b.Property<DateOnly?>("RetiredOn")
+                    .HasColumnType("date")
+                    .HasColumnName("retired_on");
+
+                b.Property<MultiPolygon>("Shape")
+                    .IsRequired()
+                    .HasColumnType("geometry(MultiPolygon,3857)")
+                    .HasColumnName("geometry");
+
+                b.HasKey("Key");
+
+                b.HasIndex("AreaCode");
+
+                b.HasIndex("RetiredOn");
+
+                var index = b.HasIndex("Shape");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gist");
+
+                b.ToTable("availability_segments");
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPoints.AddressPointRow", b =>

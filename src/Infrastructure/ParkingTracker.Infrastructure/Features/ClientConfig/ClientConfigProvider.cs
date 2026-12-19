@@ -63,6 +63,11 @@ internal sealed partial class ClientConfigProvider : IClientConfigProvider, IDis
 	/// The configuration in force; replaced as a whole, so that a reader sees one consistent value.
 	/// </summary>
 	private volatile ClientConfigSnapshot current = ClientConfigSnapshot.Default;
+
+	/// <summary>
+	/// Whether a snapshot other than the built-in default was ever taken.
+	/// </summary>
+	private volatile bool loaded;
 	#endregion
 
 	#region Constructors
@@ -92,6 +97,9 @@ internal sealed partial class ClientConfigProvider : IClientConfigProvider, IDis
 	#region IClientConfigProvider Implementation
 	/// <inheritdoc />
 	public ClientConfigSnapshot Current => current;
+
+	/// <inheritdoc />
+	public bool IsLoaded => loaded;
 
 	/// <inheritdoc />
 	public bool IsUpdateRequired => MinimumVersionRule.IsUpdateRequired(appVersion.Current, current.MinimumAppVersion);
@@ -150,6 +158,7 @@ internal sealed partial class ClientConfigProvider : IClientConfigProvider, IDis
 	private void Replace(ClientConfigSnapshot snapshot)
 	{
 		current = snapshot;
+		loaded = true;
 		Changed?.Invoke(this, EventArgs.Empty);
 	}
 
@@ -190,7 +199,7 @@ internal sealed partial class ClientConfigProvider : IClientConfigProvider, IDis
 	{
 		var minimum = MinimumVersionRule.TryAccept(answer.MinimumAppVersion, appVersion.Current);
 		var ages = ToAges(answer.MaximumAges);
-		return minimum is null || ages is null ? null : new ClientConfigSnapshot(minimum, ages);
+		return minimum is null || ages is null ? null : new ClientConfigSnapshot(minimum, ages, answer.Availability);
 	}
 
 	/// <summary>

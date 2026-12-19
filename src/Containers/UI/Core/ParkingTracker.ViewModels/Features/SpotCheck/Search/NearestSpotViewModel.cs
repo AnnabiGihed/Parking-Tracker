@@ -1,9 +1,12 @@
 using System.Globalization;
+using ParkingTracker.Application.Features.Availability.Queries.ReadAvailableSegments;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Domain.Features.Availability.Services;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Errors;
+using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -29,6 +32,16 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// The walking speed used for the estimate, in metres per minute.
 	/// </summary>
 	private const double WalkingMetresPerMinute = 80;
+
+	/// <summary>
+	/// How many spots the search is asked for, so that spots on available segments can move to the front; only <see cref="ShownCount"/> are shown.
+	/// </summary>
+	private const int CandidateCount = 12;
+
+	/// <summary>
+	/// How many spots are shown: the best one and two others.
+	/// </summary>
+	private const int ShownCount = 3;
 	#endregion
 
 	#region Fields
@@ -56,6 +69,11 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// The last search that started.
 	/// </summary>
 	private SpotSearch? lastSearch;
+
+	/// <summary>
+	/// The keys of the segments listed as available around the last search; empty when the read failed, the feature is off or none is listed.
+	/// </summary>
+	private IReadOnlySet<string> availableSegments = new HashSet<string>(StringComparer.Ordinal);
 	#endregion
 
 	#region Constructors
@@ -93,6 +111,12 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	/// Gets why the search failed, when <see cref="State"/> is <see cref="NearestSpotState.Failed"/>.
 	/// </summary>
 	public string FailureMessage { get; private set; } = string.Empty;
+
+	/// <summary>
+	/// Gets the note that a spot was freed recently on the street of the best spot, or an empty text. It is a hint from other drivers and
+	/// never changes the verdict of a spot check.
+	/// </summary>
+	public string AvailabilityNote => Best?.Segment is { } key && availableSegments.Contains(key) ? AvailabilityTexts.PopupText : string.Empty;
 
 	/// <summary>
 	/// Gets the line under the best spot: that the card covers it, how far it is and how long the walk takes.
@@ -136,7 +160,10 @@ public sealed class NearestSpotViewModel : ViewModelBase
 		Others = [];
 		FailureMessage = string.Empty;
 		NotifyChanged();
-		var result = await sender.Send(new FindFreeSpotsQuery(from.Latitude, from.Longitude), cancellationToken).ConfigureAwait(false);
+		var search = sender.Send(new FindFreeSpotsQuery(from.Latitude, from.Longitude, CandidateCount), cancellationToken);
+		var available = ReadAvailableSegmentsAsync(from, cancellationToken);
+		var result = await search.ConfigureAwait(false);
+		var keys = await available.ConfigureAwait(false);
 		if (mine != sequence)
 		{
 			return null;
@@ -149,7 +176,9 @@ public sealed class NearestSpotViewModel : ViewModelBase
 		}
 		else
 		{
-			Apply(result.Value);
+			availableSegments = keys;
+			IReadOnlyList<FreeSpot> shown = [.. SpotRanking.AvailableFirst(result.Value, keys).Take(ShownCount)];
+			Apply(shown);
 		}
 
 		NotifyChanged();
@@ -209,6 +238,20 @@ public sealed class NearestSpotViewModel : ViewModelBase
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Reads which segments around the search are listed as available. A failed or disabled read gives none, which leaves the order of the
+	/// search as it is.
+	/// </summary>
+	/// <param name="from">Where the search starts.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with the keys of the available segments, empty when there are none or the read failed.</returns>
+	private async Task<IReadOnlySet<string>> ReadAvailableSegmentsAsync(GeoPoint from, CancellationToken cancellationToken)
+	{
+		var box = GeoBox.Around(from, AreaDecider.SearchDelta);
+		var read = await sender.Send(new ReadAvailableSegmentsQuery(box.South, box.West, box.North, box.East), cancellationToken).ConfigureAwait(false);
+		return read is { IsSuccess: true } ? read.Value.Keys : new HashSet<string>(StringComparer.Ordinal);
+	}
+
 	/// <summary>
 	/// Takes the spots of a finished search.
 	/// </summary>

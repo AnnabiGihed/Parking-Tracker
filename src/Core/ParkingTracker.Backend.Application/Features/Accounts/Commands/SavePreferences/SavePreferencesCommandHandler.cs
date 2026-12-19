@@ -18,7 +18,8 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.SavePref
 /// Purpose     : Handles <see cref="SavePreferencesCommand"/> (ADR-0043, ADR-0044): reads each field that is present (the language
 ///              with <see cref="AppLanguage.Parse"/>, the colour scheme and the navigation app by the exact name of a member) and
 ///              stores it, creating the preferences of the account or replacing only the fields that were sent; the last write
-///              wins. A write that sends nothing is refused with the language error, as a write without a language always was.
+///              wins. A write that sends nothing is refused with the language error, as a write without a language always was. The consent
+///              to share spot availability (ADR-0045) is given with the version of the notice and withdrawn without one; a write that omits it leaves it as it is.
 ///              The values are checked here and not in a FluentValidation validator because the validation pipeline names its
 ///              failures after the property, and the answer must carry the code of <c>AccountErrors.LanguageUnsupported</c>. An
 ///              unknown account is an authentication failure. Two first writes that race both create the row; the loser fails the
@@ -123,8 +124,14 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 			return Result.Failure<ParsedPreferences>(navigationApp.Error);
 		}
 
+		var consent = ParseConsent(request);
+		if (consent.IsFailure)
+		{
+			return Result.Failure<ParsedPreferences>(consent.Error);
+		}
+
 		var layers = request.MapLayers is { } sent ? new LayerSettings(sent.Streets, sent.Spaces, sent.Works, sent.CarParks, sent.Chargers) : null;
-		return new ParsedPreferences(language.Value.Value, appearance.Value.Value, navigationApp.Value.Value, layers);
+		return new ParsedPreferences(language.Value.Value, appearance.Value.Value, navigationApp.Value.Value, layers, consent.Value, request.ShowAvailabilityLayer);
 	}
 
 	/// <summary>
@@ -134,7 +141,7 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	/// <returns>The language, or <see langword="null"/> inside the success when none was sent next to other fields; the failure of a language that is not offered.</returns>
 	private static Result<SentLanguage> ParseLanguage(SavePreferencesCommand request)
 	{
-		var nothingElse = request.Appearance is null && request.NavigationApp is null && request.MapLayers is null;
+		var nothingElse = request.Appearance is null && request.NavigationApp is null && request.MapLayers is null && request.ShareAvailability is null && request.ShowAvailabilityLayer is null;
 		if (request.Language is null && !nothingElse)
 		{
 			return new SentLanguage(null);
@@ -142,6 +149,24 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 
 		var parsed = AppLanguage.Parse(request.Language);
 		return parsed.IsFailure ? Result.Failure<SentLanguage>(parsed.Error) : new SentLanguage(parsed.Value);
+	}
+
+	/// <summary>
+	/// Reads the consent to share spot availability: switching it on needs the version of the notice that was shown.
+	/// </summary>
+	/// <param name="request">The command.</param>
+	/// <returns>The consent that was sent (nothing when the field was not sent), or the failure of a switch-on without a usable notice version.</returns>
+	private static Result<SentConsent> ParseConsent(SavePreferencesCommand request)
+	{
+		if (request.ShareAvailability is not true)
+		{
+			return new SentConsent(request.ShareAvailability, null);
+		}
+
+		var version = request.AvailabilityNoticeVersion;
+		return string.IsNullOrWhiteSpace(version) || version.Length > AccountPreferences.MaximumNoticeVersionLength
+			? Result.Failure<SentConsent>(AccountErrors.AvailabilityNoticeInvalid)
+			: new SentConsent(true, version);
 	}
 
 	/// <summary>
@@ -177,6 +202,24 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	}
 
 	/// <summary>
+	/// Gives or withdraws the consent to share spot availability when the write sent it.
+	/// </summary>
+	/// <param name="row">The preferences being written.</param>
+	/// <param name="consent">The consent that was sent.</param>
+	/// <param name="today">The day of the write.</param>
+	private static void ApplyConsent(AccountPreferences row, SentConsent consent, DateOnly today)
+	{
+		if (consent.Share is true && consent.NoticeVersion is { } version)
+		{
+			row.GiveAvailabilityConsent(version, today);
+		}
+		else if (consent.Share is false)
+		{
+			row.WithdrawAvailabilityConsent(today);
+		}
+	}
+
+	/// <summary>
 	/// Stages the preferences that were sent: a replacement of the stored fields, or the first preferences of the account.
 	/// </summary>
 	/// <param name="accountId">The account.</param>
@@ -208,6 +251,12 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 			row.ChangeMapLayers(parsed.MapLayers, today);
 		}
 
+		ApplyConsent(row, parsed.Consent, today);
+		if (parsed.ShowAvailabilityLayer is { } show)
+		{
+			row.ChangeAvailabilityLayer(show, today);
+		}
+
 		if (existing is null)
 		{
 			await preferences.AddAsync(row, cancellationToken).ConfigureAwait(false);
@@ -228,7 +277,19 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	/// <param name="Appearance">The colour scheme.</param>
 	/// <param name="NavigationApp">The navigation app.</param>
 	/// <param name="MapLayers">The map layers.</param>
-	private sealed record ParsedPreferences(AppLanguage? Language, AppearanceMode? Appearance, NavigationApp? NavigationApp, LayerSettings? MapLayers);
+	/// <param name="Consent">The consent to share spot availability.</param>
+	/// <param name="ShowAvailabilityLayer">Whether the layer of recently freed spots is shown, or <see langword="null"/> when it was not sent.</param>
+	private sealed record ParsedPreferences(AppLanguage? Language, AppearanceMode? Appearance, NavigationApp? NavigationApp, LayerSettings? MapLayers, SentConsent Consent, bool? ShowAvailabilityLayer);
+
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The consent to share spot availability of a write: <see langword="null"/> when it was not sent (a <see cref="Result"/> cannot carry <see langword="null"/>).
+	/// </summary>
+	/// <param name="Share">Whether to give or withdraw the consent, or <see langword="null"/> to leave it.</param>
+	/// <param name="NoticeVersion">The version of the notice shown, set when the consent is given.</param>
+	private sealed record SentConsent(bool? Share, string? NoticeVersion);
+
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026

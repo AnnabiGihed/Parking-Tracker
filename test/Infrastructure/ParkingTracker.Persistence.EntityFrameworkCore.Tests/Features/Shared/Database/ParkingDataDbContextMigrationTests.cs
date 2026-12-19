@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(15);
+		applied.Should().HaveCount(17);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddVehicleMakesReference");
+		applied.Last().Should().EndWith("_AddSpotAvailabilityCounts");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddVehicleMakesReference");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddSpotAvailabilityCounts");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -271,6 +271,71 @@ public sealed class ParkingDataDbContextMigrationTests
 	}
 
 	/// <summary>
+	/// Verifies that AddAvailabilitySegments is additive: it adds only <c>availability_segments</c>, with a GiST index on the geometry
+	/// column and the retirement day, and keeps the accounts.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddAvailabilitySegments_FromTheVehicleMakesMigration_ShouldAddOnlyTheSegmentsTableWithItsIndexes()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddVehicleMakesReference", StringComparison.Ordinal)));
+		var hash = new string('b', 64);
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({Guid.NewGuid()}, {hash}, '2026-12-18', '2026-12-18', 1)");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAvailabilitySegments", StringComparison.Ordinal)));
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("availability_segments");
+		var columns = await context.Database.SqlQueryRaw<string>("SELECT column_name || ':' || data_type AS \"Value\" FROM information_schema.columns WHERE table_name = 'availability_segments'").ToListAsync();
+		columns.Should().BeEquivalentTo("segment_key:text", "area_code:text", "french_street:text", "dutch_street:text", "geometry:USER-DEFINED", "enabled:boolean", "retired_on:date");
+		var geometryType = await context.Database.SqlQueryRaw<string>("SELECT format_type(atttypid, atttypmod) AS \"Value\" FROM pg_attribute WHERE attrelid = 'availability_segments'::regclass AND attname = 'geometry'").ToListAsync();
+		geometryType.Should().Equal("geometry(MultiPolygon,3857)");
+		var gist = await context.Database.SqlQueryRaw<string>("SELECT indexname AS \"Value\" FROM pg_indexes WHERE tablename = 'availability_segments' AND indexdef LIKE '%USING gist%'").ToListAsync();
+		gist.Should().Equal("IX_availability_segments_geometry");
+		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
+	}
+
+	/// <summary>
+	/// Verifies that AddSpotAvailabilityCounts is additive: it adds the counters and the daily totals with their keys, three consent columns
+	/// and the choice to show the layer, which default to no consent and no layer for the accounts that exist, and keeps the stored preferences. No column of the new tables names an account.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddSpotAvailabilityCounts_FromTheSegmentsMigration_ShouldAddTheCountTablesAndTheConsentColumns()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddAvailabilitySegments", StringComparison.Ordinal)));
+		var accountId = Guid.NewGuid();
+		var hash = new string('c', 64);
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({accountId}, {hash}, '2026-12-18', '2026-12-18', 1)");
+		await context.Database.ExecuteSqlAsync($"INSERT INTO account_preferences (\"Id\", \"Language\", \"UpdatedOn\") VALUES ({accountId}, 'fr', '2026-12-18')");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddSpotAvailabilityCounts", StringComparison.Ordinal)));
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("availability_counts", "availability_daily_totals");
+		var counts = await context.Database.SqlQueryRaw<string>("SELECT column_name || ':' || data_type AS \"Value\" FROM information_schema.columns WHERE table_name = 'availability_counts'").ToListAsync();
+		counts.Should().BeEquivalentTo("segment_key:text", "bucket_start:timestamp with time zone", "parked:integer", "left:integer");
+		var countKey = await context.Database.SqlQueryRaw<string>("SELECT a.attname AS \"Value\" FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) WHERE i.indrelid = 'availability_counts'::regclass AND i.indisprimary").ToListAsync();
+		countKey.Should().BeEquivalentTo("segment_key", "bucket_start");
+		var totals = await context.Database.SqlQueryRaw<string>("SELECT column_name || ':' || data_type AS \"Value\" FROM information_schema.columns WHERE table_name = 'availability_daily_totals'").ToListAsync();
+		totals.Should().BeEquivalentTo("day:date", "events_received:integer", "events_counted:integer", "segments_published:integer");
+		var consent = await context.Database.SqlQueryRaw<string>("SELECT share_availability::text || '|' || coalesce(share_availability_since::text, 'null') || '|' || coalesce(availability_notice_version, 'null') || '|' || show_availability_layer::text AS \"Value\" FROM account_preferences").ToListAsync();
+		consent.Should().Equal("false|null|null|false");
+		(await context.Database.SqlQueryRaw<string>("SELECT \"Language\" AS \"Value\" FROM account_preferences").ToListAsync()).Should().Equal("fr");
+		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
+	}
+
+	/// <summary>
 	/// Verifies that AddAccountResources is additive: it adds only the three account resource tables, keeps the accounts and the
 	/// stored language, and lets a preferences row hold no language.
 	/// </summary>
@@ -378,7 +443,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(15);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(17);
 	}
 
 	/// <summary>
@@ -395,7 +460,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(15L);
+		(await read.ExecuteScalarAsync()).Should().Be(17L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

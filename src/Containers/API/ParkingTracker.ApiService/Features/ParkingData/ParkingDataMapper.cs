@@ -52,7 +52,7 @@ internal static class ParkingDataMapper
 	/// <returns>The transport record.</returns>
 	public static ZoneSurfaceResponse ToResponse(ZoneSurface zone)
 	{
-		return new ZoneSurfaceResponse(zone.Id, zone.FrenchName, zone.DutchName, zone.Municipality, zone.ColourCode, zone.ZoneCode, ToPolygons(zone.Shape));
+		return new ZoneSurfaceResponse(zone.Id, zone.FrenchName, zone.DutchName, zone.Municipality, zone.ColourCode, zone.ZoneCode, ToPolygons(zone.Shape), zone.Segment);
 	}
 
 	/// <summary>

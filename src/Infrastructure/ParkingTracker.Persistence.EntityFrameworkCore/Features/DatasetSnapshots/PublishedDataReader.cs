@@ -20,6 +20,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPoints;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlines;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParks;
@@ -42,7 +43,8 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapsho
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Reads the rows the server serves, through no-tracking queries on the server context (architecture 5.5). A row is
+/// Purpose     : Reads the rows the server serves, through no-tracking queries on the server context (architecture 5.5); the zone surfaces
+///              carry the key of their availability segment. A row is
 ///              visible only when a <c>published_datasets</c> row points to its snapshot for the source in question. The read has
 ///              two steps that agree by construction: the first statement joins the published datasets to their snapshots, ordered
 ///              by area code, and gives the snapshots and the moment each was verified; the second statement selects the rows of
@@ -85,14 +87,11 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 
 	#region IPublishedDataReader Implementation
 	/// <inheritdoc />
-	public Task<PublishedRows<ZoneSurface>> ReadZoneSurfacesAsync(DataQuery query, CancellationToken cancellationToken = default)
+	public async Task<PublishedRows<ZoneSurface>> ReadZoneSurfacesAsync(DataQuery query, CancellationToken cancellationToken = default)
 	{
-		return ReadAsync<ZoneSurfaceRow, ZoneSurface>(
-			SourceKind.Zones,
-			query,
-			rectangle => row => row.Shape.Intersects(rectangle),
-			row => new ZoneSurface(row.ZoneId, row.FrenchName, row.DutchName, row.Municipality, row.ColourCode, row.ZoneCode, SnapshotGeometry.ToShape(row.Shape)),
-			cancellationToken);
+		var rows = await ReadAsync<ZoneSurfaceRow, ZoneSurfaceRow>(SourceKind.Zones, query, rectangle => row => row.Shape.Intersects(rectangle), row => row, cancellationToken).ConfigureAwait(false);
+		var surfaces = await new ZoneSegmentResolver(dbContext).ResolveAsync(rows.Rows, rows.Sources, query.Box, cancellationToken).ConfigureAwait(false);
+		return new PublishedRows<ZoneSurface>(surfaces, rows.Sources, rows.Exceeded);
 	}
 
 	/// <inheritdoc />

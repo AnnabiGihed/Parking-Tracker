@@ -1,4 +1,5 @@
 using System.Globalization;
+using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
@@ -20,11 +21,14 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="HandleParkedCommand"/> as the first version of the app did when it noticed parking: decides the
-///              spot, saves the car with the headline of the answer, and notifies the verdict first, in the words of the banner (<see cref="DecisionTextFormatter.AlertTitle"/>), with the explanation, the tariff
-///              and, when parking is not free in a known zone, the nearest free spot. With the app on screen it sends no
-///              notification and reports <see cref="ParkedDelivery.OnScreen"/>, so that the screen shows a message and checks the
-///              place. A failed search for a free spot only leaves the suggestion out; a failed decision (broken reference data)
-///              becomes the answer "can't verify", which is saved and notified like any other, because the user must be told.
+///              spot, saves the car with the headline of the answer, and notifies the verdict first, in the words of the banner
+///              (<see cref="DecisionTextFormatter.AlertTitle"/>), with the explanation, the tariff and, when parking is not free in a
+///              known zone, the nearest free spot. With the app on screen it sends no notification and reports
+///              <see cref="ParkedDelivery.OnScreen"/>, so that the screen shows a message and checks the place. A failed search for a
+///              free spot only leaves the suggestion out; a failed decision (broken reference data) becomes the answer "can't verify",
+///              which is saved and notified like any other, because the user must be told. The confirmed stop is also offered to the
+///              availability sender (ADR-0045), once per stop: a run repeated after a failed notification finds the car already saved
+///              at the place and offers nothing, and the sender never waits and never fails.
 /// </summary>
 public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCommand, ParkedOutcome>
 {
@@ -65,6 +69,11 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// Clock that stamps the saved car.
 	/// </summary>
 	private readonly TimeProvider clock;
+
+	/// <summary>
+	/// Shares the confirmed stop when the driver switched sharing on.
+	/// </summary>
+	private readonly IAvailabilitySender availability;
 	#endregion
 
 	#region Constructors
@@ -76,13 +85,15 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// <param name="notifier">Shows the alert.</param>
 	/// <param name="visibility">Tells whether the app is on screen, in which case no notification is sent.</param>
 	/// <param name="clock">Clock that stamps the saved car.</param>
-	public HandleParkedCommandHandler(ISender sender, ISettingsStore settings, INotifier notifier, IAppVisibility visibility, TimeProvider clock)
+	/// <param name="availability">Shares the confirmed stop when the driver switched sharing on.</param>
+	public HandleParkedCommandHandler(ISender sender, ISettingsStore settings, INotifier notifier, IAppVisibility visibility, TimeProvider clock, IAvailabilitySender availability)
 	{
 		this.sender = sender;
 		this.settings = settings;
 		this.notifier = notifier;
 		this.visibility = visibility;
 		this.clock = clock;
+		this.availability = availability;
 	}
 	#endregion
 
@@ -95,7 +106,13 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		var decision = await DecideAsync(place, accuracy, cancellationToken).ConfigureAwait(false);
 		var culture = CultureInfo.CurrentUICulture;
 		var headline = DecisionTextFormatter.Headline(decision, culture);
-		await settings.SaveCarAsync(new ParkedCar(place, clock.GetLocalNow(), headline, string.Empty)).ConfigureAwait(false);
+		var alreadySaved = await settings.GetCarAsync().ConfigureAwait(false) is { } saved && saved.Point == place;
+		await settings.SaveCarAsync(new ParkedCar(place, clock.GetLocalNow(), headline, string.Empty, request.AccuracyMeters)).ConfigureAwait(false);
+		if (!alreadySaved)
+		{
+			_ = availability.ReportStopConfirmedAsync(place, request.AccuracyMeters);
+		}
+
 		if (visibility.IsVisible)
 		{
 			return Result.Success(new ParkedOutcome(headline, ParkedDelivery.OnScreen));

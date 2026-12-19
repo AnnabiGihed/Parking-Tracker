@@ -13,6 +13,7 @@ using ParkingTracker.AdminWeb.Features.Authentication;
 using ParkingTracker.AdminWeb.Features.Authentication.Tokens;
 using ParkingTracker.AdminWeb.Features.ReverseProxy;
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using ParkingTracker.Contracts.Features.Sessions;
 using Pivot.Framework.Domain.Shared;
 
@@ -88,6 +89,24 @@ public sealed class AdminApiClientTests
 		var uri = handler.Received.Single().Uri;
 		uri.AbsolutePath.Should().Be("/api/v1/admin/refresh-runs");
 		uri.Query.Should().Contain("area=BE-BRU").And.Contain("status=Failed").And.Contain("page=2");
+	}
+
+	/// <summary>
+	/// Verifies that the availability totals are read from their route with the number of days in the query.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetAvailabilityTotals_ShouldPutTheDaysInTheQuery()
+	{
+		var handler = new StubHandler((_, _) => Json(new AvailabilityTotalsResponse(14, [])));
+		await using var provider = Build(handler);
+
+		var result = await provider.GetRequiredService<IAdminApiClient>().GetAvailabilityTotalsAsync(14, CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		var uri = handler.Received.Single().Uri;
+		uri.AbsolutePath.Should().Be("/api/v1/admin/availability/totals");
+		uri.Query.Should().Be("?days=14");
 	}
 
 	/// <summary>

@@ -1,3 +1,4 @@
+using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Resources;
@@ -13,7 +14,9 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDr
 /// Purpose     : Handles <see cref="HandleDroveAwayCommand"/>: reads the saved car and, when <see cref="CarDeparture.HasLeft"/> says
 ///              the user drove away from it, clears the car, its timer and the alarms of the timer, the same three steps as
 ///              "I left" on the Car tab. The user hears about it once: the car is gone afterwards, so the rule cannot fire again.
-///              With the app on screen no notification is sent and the outcome is <see cref="DroveAwayOutcome.OnScreen"/>.
+///              With the app on screen no notification is sent and the outcome is <see cref="DroveAwayOutcome.OnScreen"/>. The departure is
+///              also offered to the availability sender (ADR-0045) with the place of the car, read before the car is cleared and
+///              offered once it is cleared, so that a failed clear cannot repeat the event; the sender never waits and never fails.
 /// </summary>
 public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveAwayCommand, DroveAwayOutcome>
 {
@@ -37,6 +40,11 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 	/// Tells whether the app is on screen, in which case no notification is sent.
 	/// </summary>
 	private readonly IAppVisibility visibility;
+
+	/// <summary>
+	/// Shares the departure when the driver switched sharing on.
+	/// </summary>
+	private readonly IAvailabilitySender availability;
 	#endregion
 
 	#region Constructors
@@ -47,12 +55,14 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 	/// <param name="alarms">Cancels the alarms of the timer.</param>
 	/// <param name="notifier">Shows the alert.</param>
 	/// <param name="visibility">Tells whether the app is on screen, in which case no notification is sent.</param>
-	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility)
+	/// <param name="availability">Shares the departure when the driver switched sharing on.</param>
+	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility, IAvailabilitySender availability)
 	{
 		this.settings = settings;
 		this.alarms = alarms;
 		this.notifier = notifier;
 		this.visibility = visibility;
+		this.availability = availability;
 	}
 	#endregion
 
@@ -70,6 +80,9 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 		await alarms.CancelAsync(cancellationToken).ConfigureAwait(false);
 		await settings.ClearTimerAsync().ConfigureAwait(false);
 		await settings.ClearCarAsync().ConfigureAwait(false);
+
+		// Offered only now: a clear that failed leaves the car saved, and the next fix would offer the same departure again.
+		_ = availability.ReportLeftAsync(car.Point, car.AccuracyMetres);
 		if (visibility.IsVisible)
 		{
 			return Result.Success(DroveAwayOutcome.OnScreen);
