@@ -46,7 +46,7 @@ public sealed class MapLayerDrawingsTests
 		var drawn = MapLayerDrawings.Available([Surface, Surface]);
 
 		drawn.Should().HaveCount(2);
-		drawn.Should().OnlyContain(item => item.Style == MapLayerDrawings.AvailableStyle && item.Popup!.Contains(AvailabilityTexts.PopupText, StringComparison.Ordinal));
+		drawn.Should().OnlyContain(item => string.Equals(item.Style, MapLayerDrawings.AvailableStyle, StringComparison.Ordinal) && item.Popup!.Contains(AvailabilityTexts.PopupText, StringComparison.Ordinal));
 		MapLayerDrawings.Available([]).Should().BeEmpty();
 	}
 	#endregion
