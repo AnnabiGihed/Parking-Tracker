@@ -48,6 +48,16 @@ public sealed class RefreshJobsOptions
 	public string CleanupCron { get; set; } = "10 5 * * *";
 
 	/// <summary>
+	/// Gets or sets the cron expression of the rebuild of the availability segments, read in Europe/Brussels time; it runs after the last daily refresh of a municipality.
+	/// </summary>
+	public string AvailabilitySegmentsCron { get; set; } = "40 4 * * *";
+
+	/// <summary>
+	/// Gets or sets the cron expression of the hourly clean-up of the availability counters and daily totals, read in Europe/Brussels time.
+	/// </summary>
+	public string AvailabilityCleanupCron { get; set; } = "25 * * * *";
+
+	/// <summary>
 	/// Gets or sets the settings of the outbox drain.
 	/// </summary>
 	public OutboxDrainSettings Outbox { get; set; } = new();

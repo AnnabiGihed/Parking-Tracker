@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
+using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -48,6 +49,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public LocationPermissionViewModel Permission { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the layer of recently freed spots, which stops reading while the app is off screen.
+	/// </summary>
+	[Inject]
+	public AvailabilityLayerViewModel AvailabilityLayer { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the connection status, which reports a change between online and offline.
@@ -227,7 +234,8 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 
 	/// <summary>
 	/// Stops following the position when the app goes off screen and follows it again when it comes back, so that the GPS does not
-	/// run in the pocket and no coverage change is announced there (ADR-0033).
+	/// run in the pocket and no coverage change is announced there (ADR-0033). The layer of recently freed spots stops reading
+	/// while the app is off screen and reads again when it is back.
 	/// </summary>
 	/// <param name="sender">The visibility of the app.</param>
 	/// <param name="e">Whether the app is on screen now.</param>
@@ -240,6 +248,14 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			{
 				// The state now, not the one of the event: a quick off and on ends with the app on screen.
 				await (Visibility.IsVisible ? Spot.ResumeFromBackgroundAsync() : Spot.PauseForBackgroundAsync()).ConfigureAwait(false);
+				if (Visibility.IsVisible)
+				{
+					await AvailabilityLayer.ResumeFromBackgroundAsync().ConfigureAwait(false);
+				}
+				else
+				{
+					AvailabilityLayer.PauseForBackground();
+				}
 			}
 			finally
 			{

@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Text;
+using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.Availability.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ViewModels.Features.AccountResources;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -131,6 +134,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// Writes the pending change of the parked car when the network returns.
 	/// </summary>
 	private readonly IPendingWriteFlusher flusher;
+
+	/// <summary>
+	/// Shares a car saved by hand at the car when the driver switched sharing on.
+	/// </summary>
+	private readonly IAvailabilitySender availability;
 	#endregion
 
 	#region Constructors
@@ -147,8 +155,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="alertCoordinator">Starts and stops the background service that follows the alerts switch.</param>
 	/// <param name="activity">Asks for the permission to read the physical activity.</param>
 	/// <param name="flusher">Writes the pending change of the parked car when the network returns.</param>
+	/// <param name="availability">Shares a car saved by hand at the car when the driver switched sharing on.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -160,6 +169,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(alertCoordinator);
 		ArgumentNullException.ThrowIfNull(activity);
 		ArgumentNullException.ThrowIfNull(flusher);
+		ArgumentNullException.ThrowIfNull(availability);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -170,6 +180,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.alertCoordinator = alertCoordinator;
 		this.activity = activity;
 		this.flusher = flusher;
+		this.availability = availability;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
@@ -469,11 +480,12 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			return false;
 		}
 
-		var car = new ParkedCar(at, clock.GetLocalNow(), spot.LastHeadline, string.Empty);
+		var car = new ParkedCar(at, clock.GetLocalNow(), spot.LastHeadline, string.Empty, FreshAccuracyAt(at));
 		await settings.SaveCarAsync(car).ConfigureAwait(false);
 		Car = car;
 		NotifyChanged();
 		toast.Show(CarTabTexts.ToastCarSaved);
+		ShareHandSavedCar(at);
 		return true;
 	}
 
@@ -687,6 +699,33 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="moment">The moment, in any offset.</param>
 	/// <returns>The same moment in the phone's local time.</returns>
 	private DateTimeOffset ToLocal(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, clock.LocalTimeZone);
+
+	/// <summary>
+	/// Offers a car saved by hand to the availability sender when it was saved at the position of the phone and not at a pin; the sender
+	/// itself asks for a fresh and accurate fix. It does not wait for the sender, which never fails (see <see cref="IAvailabilitySender"/>).
+	/// </summary>
+	/// <param name="at">Where the car was saved.</param>
+	private void ShareHandSavedCar(GeoPoint at)
+	{
+		if (spot.Me is not { } position || position.Fix.Point != at)
+		{
+			return;
+		}
+
+		_ = availability.ReportSavedByHandAsync(at, position.Fix.AccuracyMetres, position.ReceivedAt);
+	}
+
+	/// <summary>
+	/// Gets the accuracy of the fix the car is saved at, which later decides whether its departure may be shared.
+	/// </summary>
+	/// <param name="at">Where the car is saved.</param>
+	/// <returns>The accuracy in metres, or <see langword="null"/> for a pin or for a fix that is too old to say where the car stands.</returns>
+	private double? FreshAccuracyAt(GeoPoint at)
+	{
+		return spot.Me is { } position && position.Fix.Point == at && clock.GetUtcNow() - position.ReceivedAt < AvailabilityRules.FreshFixLimit
+			? position.Fix.AccuracyMetres
+			: null;
+	}
 
 	/// <summary>
 	/// Replaces the scheduled reminders with those of the timer, saves it and makes it the running timer.

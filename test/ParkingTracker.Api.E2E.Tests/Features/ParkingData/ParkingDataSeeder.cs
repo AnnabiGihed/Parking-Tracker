@@ -1,7 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
+using ParkingTracker.Backend.Application.Features.Availability.Models;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
+using ParkingTracker.Domain.Features.Availability.Services;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
@@ -85,6 +89,50 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 	public Task PublishZonesAsync(string area, DateTimeOffset verifiedAt)
 	{
 		return PublishAsync(area, SourceKind.Zones, verifiedAt, (stager, id) => stager.StageZoneSurfacesAsync(id, Stream(Zone("in", Inside), Zone("out", Outside))));
+	}
+
+	/// <summary>
+	/// Publishes two street surfaces with different names, both inside the box, for the zones of an area.
+	/// </summary>
+	/// <param name="area">The area code.</param>
+	/// <param name="verifiedAt">When the dataset was verified.</param>
+	/// <returns>A task that completes when the dataset is published.</returns>
+	public Task PublishTwoZonesInTheBoxAsync(string area, DateTimeOffset verifiedAt)
+	{
+		var north = new GeoPoint(Inside.Latitude + 0.003, Inside.Longitude);
+		return PublishAsync(area, SourceKind.Zones, verifiedAt, (stager, id) => stager.StageZoneSurfacesAsync(id, Stream(Zone("in", Inside), Zone("north", north))));
+	}
+
+	/// <summary>
+	/// Builds and stores the street segments of the published zones, as the segment job does, and returns their keys.
+	/// </summary>
+	/// <returns>A task with the keys of the segments, in the order of their streets.</returns>
+	public async Task<IReadOnlyList<string>> BuildSegmentsAsync()
+	{
+		var scope = provider.CreateAsyncScope();
+		await using (scope.ConfigureAwait(false))
+		{
+			var store = scope.ServiceProvider.GetRequiredService<IAvailabilitySegmentStore>();
+			var areas = await store.ReadPublishedZoneSurfacesAsync(null, CancellationToken.None).ConfigureAwait(false);
+			var produced = areas.SelectMany(area => SegmentBuilder.Build(area.AreaCode, area.Surfaces, [])).ToList();
+			var today = DateOnly.FromDateTime(DateTime.UtcNow);
+			_ = await store.ApplyAsync(new SegmentChanges(produced, [.. areas.Select(area => area.AreaCode)], today, today.AddDays(-30)), CancellationToken.None).ConfigureAwait(false);
+			return [.. produced.Select(segment => segment.Key)];
+		}
+	}
+
+	/// <summary>
+	/// Gives every stored segment another key, as a rebuild that moved the blocks would, without a new snapshot.
+	/// </summary>
+	/// <returns>A task that completes when the keys are changed.</returns>
+	public async Task ReplaceSegmentKeysAsync()
+	{
+		var scope = provider.CreateAsyncScope();
+		await using (scope.ConfigureAwait(false))
+		{
+			var context = scope.ServiceProvider.GetRequiredService<ParkingDataDbContext>();
+			_ = await context.Database.ExecuteSqlAsync($"UPDATE availability_segments SET segment_key = 'f' || substr(segment_key, 2)").ConfigureAwait(false);
+		}
 	}
 
 	/// <summary>

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using ParkingTracker.Shared.Features.Shared.Components;
+using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 using ParkingTracker.ViewModels.Resources;
@@ -22,6 +23,12 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	/// </summary>
 	[Inject]
 	public LayersSheetViewModel Sheet { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the layer of recently freed spots, whose switch and status line this sheet shows while the server offers it.
+	/// </summary>
+	[Inject]
+	public AvailabilityLayerViewModel Availability { get; set; } = null!;
 	#endregion
 
 	#region Properties
@@ -41,6 +48,28 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	];
 	#endregion
 
+	#region Lifecycle Methods
+	/// <inheritdoc />
+	protected override void OnInitialized()
+	{
+		base.OnInitialized();
+		Availability.Changed += OnAvailabilityChanged;
+	}
+	#endregion
+
+	#region Protected Methods
+	/// <inheritdoc />
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			Availability.Changed -= OnAvailabilityChanged;
+		}
+
+		base.Dispose(disposing);
+	}
+	#endregion
+
 	#region Event Handlers
 	/// <summary>
 	/// Handles a switch.
@@ -49,6 +78,20 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	/// <param name="isOn">Whether the switch is now on.</param>
 	/// <returns>A task that completes when the layers were loaded.</returns>
 	private Task OnToggleAsync(string layer, bool isOn) => ViewModel.SetLayerAsync(layer, isOn);
+
+	/// <summary>
+	/// Handles the switch of the layer of recently freed spots.
+	/// </summary>
+	/// <param name="isOn">Whether the switch is now on.</param>
+	/// <returns>A task that completes when the layer was read or cleared.</returns>
+	private Task OnToggleAvailabilityAsync(bool isOn) => Availability.SetOnAsync(isOn);
+
+	/// <summary>
+	/// Renders the sheet again when the layer or the offer of the server changed. The event can come from any thread.
+	/// </summary>
+	/// <param name="sender">The layer view model.</param>
+	/// <param name="e">Not used.</param>
+	private void OnAvailabilityChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
 	#endregion
 
 	#region Nested Types

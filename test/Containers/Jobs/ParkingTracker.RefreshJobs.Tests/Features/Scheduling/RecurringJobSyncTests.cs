@@ -55,12 +55,14 @@ public sealed class RecurringJobSyncTests
 
 		await harness.StartAsync();
 
-		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "cleanup:availability", "availability:segments", "heartbeat"));
 		(await FieldAsync(harness, "check:city-documents", "Cron")).Should().Be("20 */6 * * *");
 		(await FieldAsync(harness, "refresh:bruxelles", "Cron")).Should().Be("45 2 * * *");
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("30 2 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
 		(await FieldAsync(harness, "cleanup:snapshots", "Cron")).Should().Be("10 5 * * *");
+		(await FieldAsync(harness, "availability:segments", "Cron")).Should().Be("40 4 * * *", "after the last daily refresh of a municipality");
+		(await FieldAsync(harness, "cleanup:availability", "Cron")).Should().Be("25 * * * *", "every hour, so a count never outlives 24 hours by much");
 		foreach (var seed in SeededCoverageAreas.All.Where(seed => seed.Code is not ("region" or "bruxelles")))
 		{
 			(await FieldAsync(harness, $"refresh:{seed.Code}", "Cron")).Should().Be(seed.Schedules[RefreshJob.Daily].CronExpression, seed.Code);
@@ -85,7 +87,7 @@ public sealed class RecurringJobSyncTests
 
 		_ = await harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
-		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "cleanup:availability", "availability:segments", "heartbeat"));
 	}
 
 	/// <summary>
@@ -103,7 +105,7 @@ public sealed class RecurringJobSyncTests
 		var act = () => harness.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None);
 
 		_ = await act.Should().NotThrowAsync();
-		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "heartbeat"));
+		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "cleanup:availability", "availability:segments", "heartbeat"));
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("15 3 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");
 	}
@@ -141,7 +143,7 @@ public sealed class RecurringJobSyncTests
 		await harness.StartAsync();
 
 		(await Registered(harness)).Where(id => id.Contains("document", StringComparison.Ordinal)).Should().Equal("check:city-documents");
-		(await Registered(harness)).Should().HaveCount(25);
+		(await Registered(harness)).Should().HaveCount(27);
 	}
 	#endregion
 

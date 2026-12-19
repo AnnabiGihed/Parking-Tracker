@@ -9,6 +9,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.Services;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
+using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Navigation;
@@ -63,6 +64,11 @@ public static class MapLayerDrawings
 	public const string MarkerStyle = "marker";
 
 	/// <summary>
+	/// The style key of a street where a spot was freed recently.
+	/// </summary>
+	public const string AvailableStyle = "available";
+
+	/// <summary>
 	/// The number of decimals kept for coordinates.
 	/// </summary>
 	private const int CoordinateDecimals = 6;
@@ -80,6 +86,18 @@ public static class MapLayerDrawings
 	{
 		ArgumentNullException.ThrowIfNull(statuses);
 		return [.. statuses.Select(status => new MapSurface(StyleOf(status, now), Shape(status.Surface.Shape), null))];
+	}
+
+	/// <summary>
+	/// Draws the street surfaces where a spot was freed recently, each with the popup that says it is not guaranteed (ADR-0045).
+	/// </summary>
+	/// <param name="surfaces">The surfaces of the available segments.</param>
+	/// <returns>The areas to draw, with popup.</returns>
+	public static IReadOnlyList<MapSurface> Available(IReadOnlyList<ZoneSurface> surfaces)
+	{
+		ArgumentNullException.ThrowIfNull(surfaces);
+		var popup = WebUtility.HtmlEncode(AvailabilityTexts.PopupText);
+		return [.. surfaces.Select(surface => new MapSurface(AvailableStyle, Shape(surface.Shape), popup))];
 	}
 
 	/// <summary>

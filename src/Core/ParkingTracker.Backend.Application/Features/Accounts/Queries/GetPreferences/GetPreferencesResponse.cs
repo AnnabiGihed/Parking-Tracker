@@ -12,4 +12,8 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Queries.GetPrefer
 /// <param name="Appearance">The name of the stored colour scheme, or <see langword="null"/>.</param>
 /// <param name="NavigationApp">The name of the stored navigation app, or <see langword="null"/>.</param>
 /// <param name="MapLayers">The stored map layers, or <see langword="null"/>.</param>
-public sealed record GetPreferencesResponse(string? Language, string? Appearance = null, string? NavigationApp = null, MapLayersDocument? MapLayers = null);
+/// <param name="ShareAvailability">Whether the account consents to share spot availability; <see langword="false"/> until it does.</param>
+/// <param name="AvailabilityNoticeVersion">The notice version of the last consent, kept after a withdrawal, or <see langword="null"/>.</param>
+/// <param name="ShareAvailabilitySince">The day of the last consent, kept after a withdrawal, or <see langword="null"/>.</param>
+/// <param name="ShowAvailabilityLayer">Whether the account shows the layer of recently freed spots; <see langword="false"/> until it does.</param>
+public sealed record GetPreferencesResponse(string? Language, string? Appearance = null, string? NavigationApp = null, MapLayersDocument? MapLayers = null, bool ShareAvailability = false, string? AvailabilityNoticeVersion = null, DateOnly? ShareAvailabilitySince = null, bool ShowAvailabilityLayer = false);

@@ -24,6 +24,17 @@
             <RadzenSwitch data-layer="chargers" aria-label="@MapTexts.LayerChargersName" Value="ViewModel.Switches.Chargers" ValueChanged="@(isOn => OnToggleAsync("chargers", isOn))" />
             <span><b>@MapTexts.LayerChargersName</b><small>@MapTexts.LayerChargersHint</small></span>
         </RadzenStack>
+        @if (Availability.IsOffered)
+        {
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem" class="switch">
+                <RadzenSwitch data-layer="availability" aria-label="@AvailabilityTexts.LayerName" Value="Availability.IsOn" ValueChanged="@(isOn => OnToggleAvailabilityAsync(isOn))" />
+                <span><b>@AvailabilityTexts.LayerName</b><small>@AvailabilityTexts.LayerHint</small></span>
+            </RadzenStack>
+            @if (!string.IsNullOrEmpty(Availability.StatusText))
+            {
+                <RadzenText id="availabilityState" TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@Availability.StatusText</RadzenText>
+            }
+        }
         <h3 class="sheet-heading">@MapTexts.LegendHeading</h3>
         <div id="layersLegend" class="chips legend-row">
             @foreach (var entry in Legend)

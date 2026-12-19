@@ -1,0 +1,34 @@
+@page "/availability"
+@using System.Globalization
+@using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals
+@inherits AdminPageBase
+<RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1">@AvailabilityTexts.Title</RadzenText>
+<p>@AvailabilityTexts.Explanation</p>
+<RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.End" class="filter-bar">
+    <label>@AvailabilityTexts.Period
+        <RadzenDropDown id="totalsDays" TValue="int" Value="days" ValueChanged="OnDaysChangedAsync" Data="Periods" aria-label="@AvailabilityTexts.PeriodAriaLabel" />
+    </label>
+    <span>@AvailabilityTexts.Days</span>
+</RadzenStack>
+<ErrorNotice Message="@ErrorMessage" />
+@if (report is not null && report.Totals.Count == 0)
+{
+    <p>@AvailabilityTexts.Empty</p>
+}
+else if (report is not null)
+{
+    <RadzenDataGrid id="totalsTable" Data="report.Totals" TItem="AvailabilityDailyTotalResponse" AllowPaging="false" AllowSorting="false">
+        <Columns>
+            <RadzenDataGridColumn TItem="AvailabilityDailyTotalResponse" Title="@AvailabilityTexts.ColumnDay">
+                <Template Context="total">@total.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="AvailabilityDailyTotalResponse" Title="@AvailabilityTexts.ColumnReceived" Property="EventsReceived" />
+            <RadzenDataGridColumn TItem="AvailabilityDailyTotalResponse" Title="@AvailabilityTexts.ColumnCounted" Property="EventsCounted" />
+            <RadzenDataGridColumn TItem="AvailabilityDailyTotalResponse" Title="@AvailabilityTexts.ColumnPublished" Property="SegmentsPublished" />
+        </Columns>
+    </RadzenDataGrid>
+}
+else if (IsLoading)
+{
+    <p>@AvailabilityTexts.Loading</p>
+}

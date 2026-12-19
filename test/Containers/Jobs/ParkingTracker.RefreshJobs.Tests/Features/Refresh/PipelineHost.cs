@@ -87,6 +87,7 @@ internal sealed class PipelineHost : IAsyncDisposable
 				options.Upstream.MaxResponseBytes = 1_048_576;
 				options.HeartbeatCron = NeverCron;
 				options.CleanupCron = NeverCron;
+				options.AvailabilitySegmentsCron = NeverCron;
 			});
 			services.Replace(ServiceDescriptor.Singleton(new SourceTimeouts(TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(30))));
 			_ = services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(() => upstream);

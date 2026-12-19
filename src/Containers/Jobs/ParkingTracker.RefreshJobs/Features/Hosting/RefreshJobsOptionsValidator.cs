@@ -30,15 +30,7 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 			failures.Add($"{RefreshJobsOptions.SectionName}:WorkerCount must be between 1 and 4."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 
-		if (RefreshSchedule.Create(options.HeartbeatCron, enabled: true).IsFailure)
-		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:HeartbeatCron must be a cron expression of five or six fields."); // not-user-text: diagnostic of the jobs host, logged and never shown
-		}
-
-		if (RefreshSchedule.Create(options.CleanupCron, enabled: true).IsFailure)
-		{
-			failures.Add($"{RefreshJobsOptions.SectionName}:CleanupCron must be a cron expression of five or six fields."); // not-user-text: diagnostic of the jobs host, logged and never shown
-		}
+		ValidateSchedules(options, failures);
 
 		if (options.StuckRunAfter < TimeSpan.FromMinutes(10) || options.StuckRunAfter > TimeSpan.FromHours(24))
 		{
@@ -73,6 +65,25 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Checks that each recurring schedule of the host is a cron expression.
+	/// </summary>
+	/// <param name="options">The settings.</param>
+	/// <param name="failures">Collects the messages of the values that are refused.</param>
+	private static void ValidateSchedules(RefreshJobsOptions options, List<string> failures)
+	{
+		var schedules = new (string Key, string Cron)[]
+		{
+			(nameof(RefreshJobsOptions.HeartbeatCron), options.HeartbeatCron),
+			(nameof(RefreshJobsOptions.CleanupCron), options.CleanupCron),
+			(nameof(RefreshJobsOptions.AvailabilitySegmentsCron), options.AvailabilitySegmentsCron),
+			(nameof(RefreshJobsOptions.AvailabilityCleanupCron), options.AvailabilityCleanupCron),
+		};
+		failures.AddRange(schedules
+			.Where(schedule => RefreshSchedule.Create(schedule.Cron, enabled: true).IsFailure)
+			.Select(schedule => $"{RefreshJobsOptions.SectionName}:{schedule.Key} must be a cron expression of five or six fields.")); // not-user-text: diagnostic of the jobs host, logged and never shown
+	}
+
 	/// <summary>
 	/// Checks the outbox drain settings.
 	/// </summary>

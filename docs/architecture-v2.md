@@ -1256,6 +1256,8 @@ Recurring jobs, all in `Europe/Brussels` time, staggered so that at most two run
 | `refresh:roadworks` | roadworks and traffic events | hourly |
 | `check:city-documents` | fingerprints of the City sector documents | every 6 hours |
 | `refresh:city-sectors` | the City sectors, rebuilt from their documents when a document changed (5.6) | daily, 04:30 |
+| `availability:segments` | the street segments of spot availability, rebuilt from the published zones (5.13) | daily, 04:40 |
+| `cleanup:availability` | spot availability counters older than 24 hours and daily totals older than 30 days (5.14) | hourly, minute 25 |
 | `cleanup:snapshots` | superseded snapshots after 7 days, rejected after 30, runs after 400 days, Hangfire history after 30 days, erasure log after 6 months | daily, 05:10 |
 
 The nightly backup runs at 02:00 before the window, and the unattended OS reboot at 05:30 after it (7.1).
@@ -1673,6 +1675,145 @@ turns the codes into text from `DetectionDiagnosticsTexts` (English, French, Dut
 position. The thresholds stay constants in the Domain. The field-test protocol is in
 [detection-field-tests.md](operations/detection-field-tests.md).
 
+### 5.13 Spot availability: street segments (T10, ADR-0045)
+
+Batch 1 of T10 builds the street segments that the availability counts hang from;
+5.14 describes how they are counted and published.
+`SegmentBuilder` (Domain, pure) takes the published zone surfaces of one municipality and puts the surfaces of each
+street in order along it. It packs them into blocks that cover about 100 to 200 m of street, measured as the longest
+straight distance across the block, so the two sides of a stretch count once and belong to the same block. A last
+piece under 50 m joins the block before it. Lengths are in metres on the ground: the geometry is stored in Web
+Mercator (EPSG:3857), so a distance is multiplied by the cosine of the latitude, as `SurfaceShape.ClosestTo` does.
+The domain holds no NetTopologySuite type (ADR-0010) and is shared with the phone, so the measures are managed code.
+
+Each segment has a stable `segment_key`: the first 16 hexadecimal characters of the SHA-256 hash of the area code
+(the municipality), the normalised French street name and the block ordinal. A block whose bounding box moved by no
+more than 20 m keeps the key of the earlier segment, and a block that did not match gets the next ordinal key that no
+earlier segment of the area, retired ones included, ever held.
+
+The table `availability_segments` (`segment_key` primary key, `area_code`, `french_street`, `dutch_street`,
+`geometry(MultiPolygon,3857)` with a GiST index, `enabled`, `retired_on`; migration `AddAvailabilitySegments`) is
+written by the job `availability:segments`, which runs in three situations: daily at 04:40
+(`RefreshJobs:AvailabilitySegmentsCron`, after the last municipality refresh at 04:15) for every area as the safety net;
+for one area when its zones are published, by a refresh or by an administrator's approval (the outbox drain of the jobs
+host dispatches `DatasetPublishedDomainEvent`, which `ZonesPublishedHandler` turns into a queued one-area rebuild; the
+API writes the event to the shared outbox and only the jobs host drains it); and once at start-up when no segment is
+stored (first deploy), queued without delaying the start. A queued run waits up to 300 s for the one-at-a-time lock
+instead of failing, since many areas publish close together, and a write takes a database advisory lock, so two
+overlapping rebuilds cannot insert the same key. The job is idempotent: it adds or updates the produced segments, marks
+the keys no longer produced as retired for 30 days, so older apps still resolve them, then deletes them. An area without
+a published zones snapshot is left as it is, and so is an area whose surfaces produce no segment while segments are
+stored for it: it is counted and logged as a warning with its area code, and nothing of it is retired. A rebuild never
+changes `enabled`. One snapshot area is one municipality (the refresh filters the zone layer on `mu_name_fr`), so
+streets of the same name in two municipalities are never in one build; a park of another municipality that appears in
+a bounding-box recording does not appear in the snapshot of the area. `pt_jobs` writes the table and reads
+`zone_surfaces`; `pt_api` reads the table.
+
+`GET /api/v1/zones` carries an additive, nullable `segment` on each surface: the key of the active segment of its
+area and street that holds a point inside the surface (when several overlap, the one sharing the most area with the
+surface, then the lowest key), or `null` before the segments are built. The entity tag of the answer also covers the
+served keys, so a rebuild that changes a key invalidates a tag taken before it. The phone maps it
+into `ZoneSurface.Segment` and treats a missing field as `null`. The key stability evidence is in
+`SegmentKeyStabilityTests`, which builds the segments from the zone surfaces of the recorded parity scenarios.
+
+### 5.14 Spot availability: counts and publication (T10, ADR-0045)
+
+A phone that belongs to an account that consented sends `POST /api/v1/availability/events` with `{kind, segment}`
+(`Parked` or `Left`) and the header `X-App-Version`. The answer is `202` without a body, also when the event is not
+counted, so a driver cannot tell. It is `400` for an unknown kind or segment (a retired key still resolves for 30 days),
+`403` without consent, `429` above 20 events per account per hour (policy `availability`) and `503` while
+`Availability:Enabled` is off. An event is counted only when the account is at least 7 days old, the app version is not
+below the minimum that `GET /client-config` serves for the current date (`ClientConfig:MinimumAppVersion`, with its dated
+change `PreviousMinimumAppVersion` and `MinimumAppVersionEffectiveOn`; there is no separate availability minimum; a
+missing or unreadable header is not counted) and the in-memory ledger has not seen the same account, segment and kind
+in the last 30 minutes. The ledger takes the receive time the handler read once, so its 30-minute window and the bucket
+share one clock reading. The ledger is asked first and the counter written after: when that write fails or is cancelled
+the event stays uncounted, because the write may have been committed and releasing the ledger entry could count a driver
+twice. The version travels in a header because the server
+stored none; it is compared and dropped, never stored.
+
+The ledger is a singleton that holds a keyed hash of the account identifier (a per-process random key, so a restart
+forgets and at most one extra count follows) with the segment and kind and an expiry. It is bounded to 100,000 entries
+and never logged or written. The only stored counter is `availability_counts` (`segment_key`, `bucket_start`, `parked`,
+`left`; primary key on the first two), raised by one atomic upsert per counted event. No table holds an account next to
+a segment or a bucket; `AvailabilityPrivacyModelTests` fails when an entity gets both. The bucket is the 10-minute
+bucket of the receive time on the Brussels clock, which is the UTC bucket because Brussels is a whole number of hours
+from UTC (checked on both clock changes of 2026). The region-wide totals of the admin page are kept in
+`availability_daily_totals` (day, events received, counted, segments published) for 30 days. `segments_published` is
+added once per boundary within the process: a second publication of the same boundary (start-up then the timer, or an
+early timer) adds nothing, and a restart inside a boundary may add the segments once more. Counter rows live up to about
+25 hours: the hourly job deletes a row once it is older than 24 hours, so it can stay until the next run.
+
+At each 10-minute boundary and once at start-up, `AvailabilityPublisherService` runs `PublishAvailabilityCommand`. A
+segment is available when, over the last three closed buckets, it has at least 3 departures and more departures than
+arrivals, the newest departure lies in the last two buckets, the segment is enabled and not retired, and the region has
+at least 50 opted-in accounts seen in the last 30 days (`AvailabilityEvaluator` and `AvailabilityThresholds`). The result
+is held in memory and served until the next boundary; when a computation fails, nothing is served after that boundary.
+
+`GET /api/v1/availability?bbox=` answers `{asOf, enabledAreas, available}` for every area the box touches, because a
+segment that is not listed in an enabled area means not available, so the answer names each area it speaks for. It has
+the same box cap as `/zones`, the rate limit `data`, `Cache-Control: private, max-age=60` and a strong entity tag of the
+boundary and the content (`304` on a match). It holds no count. While the feature is off or the region is not activated
+it answers `200` with empty lists. `GET /api/v1/client-config` carries `availability`, which a phone reads as `false`
+when it is missing. Consent is `share_availability` (default false), `share_availability_since` and
+`availability_notice_version` on `account_preferences`, next to `show_availability_layer` (the phone's layer
+switch): an older phone that omits them changes nothing, withdrawing
+keeps the day and the version, and erasing the account deletes the row. The hourly job `cleanup:availability` deletes
+what is past its retention.
+
+### 5.15 Spot availability: the phone (T10, ADR-0045)
+
+The Account tab has the switch "Share when I park and leave, anonymously", off by default. It is saved through the
+preferences client (`shareAvailability` with `availabilityNoticeVersion`, the date in
+`AvailabilityRules.NoticeVersion`, which the privacy notice must repeat). The first time it is switched on, a sheet
+says what is sent, what others see, that stored counts cannot be traced back or removed but disappear within about a
+day, and how to stop; only its confirmation saves, and closing it leaves the switch off; a failed save keeps the sheet
+open with a message so the driver can retry, and a second confirmation while the save runs is ignored. Switching off
+drops the events that wait and stops sending at once, before the save is awaited; when that save fails the dropped
+events stay dropped and the switch is redrawn at the value of the server. The switch is hidden while client-config
+says `availability` is `false`, unless sharing is already on. The consent is held in memory only
+(`AvailabilityConsentStore`, with a generation counter so that a read that started before a reset or a newer choice
+never overwrites it) and forgotten with the account (`AccountDataResetNotice`).
+
+`AvailabilitySender` sends an event only when the server offers the feature, parking alerts are on, the consent is on,
+the driver is signed in, and the event is one of: a confirmed detected stop (`HandleParkedCommandHandler`) with a fix
+of at most 20 m; a car saved by hand at a fix younger than 2 minutes and at most 20 m; a detected drive away
+(`HandleDroveAwayCommandHandler`), which uses the place and the accuracy saved with the parked car, so a car saved at
+a pin, at an old fix or at a fix worse than 20 m shares no departure. The manual "I left, clear my car", timers, spot
+checks, searches and map moves send nothing. A run repeated at a place where the car is already saved (a retry after a
+notification failure, or a hand-saved car) offers nothing a second time; the server ledger covers the rest. The
+segment comes from the zone surfaces (`SegmentLocator` over `GET /zones`, field `segment`). The lookup asks for the
+fixed grid cell that holds the place (0.005 by 0.008 degrees) grown by a margin, never a box centred on the car, so
+the request reveals only that cell; a position is never sent, and no segment means no event. When a service starts the
+process without the screen, eligibility loads the client configuration itself (10 seconds at most, signed in and after
+the local switches and the consent), and again when the loaded one did not offer sharing; a failure means not
+eligible. The event waits a random 30 to 180 seconds, then conditions are checked again, and is held in memory for at
+most 10 minutes; nothing is written to disk. A change of consent, a sign-out or an account change drops everything
+that waits. Only a failure before the request left the phone (a refused or unreachable connection, a failed name
+lookup or handshake) is retried every 30 seconds inside the 10 minutes; a reset after sending, a timeout or any answer
+is not. A sender fault never reaches detection, the notification or the clearing of the car, and nothing is logged. On
+Android the process can end during the wait; the event is then lost, which is the safe side.
+
+The layer "Spots freed recently" (off by default, saved with the account as `showAvailabilityLayer` in the
+preferences, a column kept apart from the other layer switches, forgotten with the account on the phone, hidden when
+client-config says off) draws the surfaces whose `segment` is listed by `GET /api/v1/availability?bbox=` with the
+popup "A spot was freed here recently, not guaranteed". The phone cannot map a surface to an area, so "not enabled" is
+an empty `enabledAreas` for the box, and "no recent spot" an empty `available`. It honours the entity tag and
+`max-age=60`, reads again at the lifetime of the answer while the map is visible, stops in the background, clears when
+the zoom drops below the street zoom, and arms no timer while the layer is off or not offered. The free-spot search
+asks for 12 candidates, moves spots on listed segments first with the same wording, and shows 3; a failed or empty
+read leaves the order as it was. The verdict of a spot check never changes.
+
+The build fills in details that ADR-0045 leaves open or words differently; the decision itself is unchanged:
+
+- The minimum app version is the one of `GET /client-config`; there is no separate availability setting.
+- The zones are asked for a fixed grid cell that holds the car, not for a box around it.
+- A count row lives 24 hours plus at most one hour, because the clean-up job runs hourly.
+- The region-wide daily totals for the administrator are kept for 30 days.
+- The switch of the map layer is saved with the account, because the phone keeps no data.
+- How often real departures reach the threshold of 3 drivers is not measured yet; the daily totals show it once the
+  feature is on.
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -1773,10 +1914,13 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 
 | Personal data | Where | Purpose and protection | Retention |
 | --- | --- | --- | --- |
-| Card number, plate | Phone only, encrypted field (after S5A, ADR-0032: also in the account's encrypted profile on the server) | Card display | Until the user deletes it or the app (after S5A: until erasure) |
-| Home, work, favourite places | Phone only, encrypted coordinates (after S5A: also in the account's encrypted profile) | Shortcuts (R5) | Until deleted (after S5A: until erasure) |
-| Vehicle profile (S5A) | Phone, plate encrypted; server, inside the encrypted profile (ADR-0032) | Suggestions for charging and low-emission zones; follows the account | Until deleted or erasure; backups 6 months |
-| Parked car position and timer | Phone only, encrypted coordinates | As today | Open session plus the last one |
+| Card number, plate | Account resource on the server, encrypted field (ADR-0043); the phone keeps no copy | Card display; follows the account | Until the user deletes it or the account is erased; backups 6 months |
+| Home, work, favourite places | Account resource on the server, encrypted coordinates (ADR-0043) | Shortcuts (R5); follow the account | Until deleted or erasure; backups 6 months |
+| Vehicle profile | Account resource on the server, plate and fields encrypted (ADR-0032, ADR-0043) | Suggestions for charging and low-emission zones; follows the account | Until deleted or erasure; backups 6 months |
+| Parked car position and timer | Account resource on the server, encrypted coordinates (ADR-0043) | Parked-car tab, reminders; follows the account | Until the user clears it or the account is erased; the parked car is also cleared after 30 days without a write |
+| Preferences: language, appearance, navigation app, map layers, the layer of recently freed spots, the consent to share availability with its day and notice version | Account preferences, plain columns (the language is read on every request, so it is not encrypted) | Answer in the user's language, restore the settings, and prove the consent (ADR-0045) | Until erasure; withdrawing the consent keeps the day and the version as its record |
+| Spot availability counters (`availability_counts`) | API database; per street segment and 10-minute bucket, with no account, no position and no time of the driver | Segments where a spot was freed recently (ADR-0045) | 24 hours plus at most one hour for the cleanup job; daily totals of events 30 days |
+| Session tokens, device settings (alerts switch, welcome seen, permission snooze, language copy), Android reminders | Phone only; the tokens in the secure store | Session, behaviour of the app without a network | Until sign-out, app data removal or uninstall |
 | Google ID token | Phone memory and the exchange request only | Sign-in; never stored on the server | Seconds |
 | Keyed hash of the Google account ID | API database | Contract (sign-in), abuse protection | Until erasure, or 24 months of inactivity |
 | Created on, last seen on (day), session rows | API database | Session management, abuse protection | Same; sessions 90 days at most |

@@ -514,6 +514,72 @@ docker compose exec postgres psql -U pt_owner -d parkingdata -c "SELECT \"AreaCo
 
 The `memory.peak` of each municipal run line in `docker compose logs jobs` must stay below 240 MiB.
 
+## Spot availability
+
+Drivers who switch it on share "parked" and "left" per street segment
+([ADR-0045](../adr/0045-share-spot-availability-as-thresholded-counts-per-street-segment.md)). The feature ships
+switched off: `Availability:Enabled` is `false`
+([configuration](../reference/configuration.md)).
+
+### Switch it on
+
+Do the steps in this order; the notice must be live before the first driver can share.
+
+1. Publish the privacy notice: copy the merged `deploy/` folder to the server and run
+   `sudo bash deploy/server/provision.sh`. A merge alone does not publish it.
+2. Check that the live page carries the new section and the date 19 December 2026:
+
+   ```bash
+   curl -sS https://parking.pivotsoftwares.com/privacy | grep -E 'Last updated|Sharing spot availability'
+   ```
+
+3. Update the data safety form in the Google Play console, if the app is listed there: approximate location, optional,
+   collected for app functionality.
+4. Add `"Availability": { "Enabled": true }` to
+   `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, merge it and let it deploy.
+5. Check that `availability` is `true`:
+
+   ```bash
+   curl -sS https://api.parking.pivotsoftwares.com/api/v1/client-config
+   ```
+
+When the section on sharing changes in substance, give the notice a new date and set the same date in
+`AvailabilityRules.NoticeVersion`.
+
+### Switch it off
+
+Set `Enabled` to `false` in that section (or remove the section), merge and deploy. The API then refuses events with
+`503`, publishes nothing and tells the phones to stop sending and to hide the layer. The counters already stored are
+still cleaned up.
+
+### What to expect
+
+The map stays empty for a long time, and that is not a fault. Nothing is published before 50 accounts share and were
+seen in the last 30 days. After that, a segment needs three distinct drivers who left within 30 minutes. Accounts
+younger than 7 days are not counted.
+
+### Read the totals
+
+The availability page of the admin web app shows one row per day for the whole region, kept for 30 days:
+
+| Total | Meaning |
+| --- | --- |
+| Events received | Events the API accepted (`202`), counted or not |
+| Events counted | Events that raised a counter |
+| Segments published | Available segments, added up over every 10-minute publication of the day |
+
+Received far above counted points to new accounts, repeated events or old app versions. The page never shows a street.
+
+### The jobs
+
+| Job | When (Brussels time) | What it does |
+| --- | --- | --- |
+| `availability:segments` | Daily at 04:40; also queued after the zones of an area are published, and at start-up when no segment is stored | Rebuilds the street segments |
+| `cleanup:availability` | Hourly at minute 25 | Deletes counters older than 24 hours and totals older than 30 days |
+
+The privacy notice promises the deletion after 24 hours. When `cleanup:availability` fails, fix it the same day, or
+switch the feature off until it runs.
+
 ## The shadow comparison
 
 The `shadow` service (`ParkingTracker.ShadowCompare`, 128 MB, networks `data` and `egress`, role `pt_shadow`, no

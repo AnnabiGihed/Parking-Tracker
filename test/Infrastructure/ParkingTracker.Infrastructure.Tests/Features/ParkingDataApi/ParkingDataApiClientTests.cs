@@ -192,6 +192,26 @@ public sealed class ParkingDataApiClientTests
 	}
 
 	/// <summary>
+	/// Verifies that the key of the street segment of a surface is carried to the domain, and that an answer without the field (an
+	/// older server) or with a null maps to no segment.
+	/// </summary>
+	/// <param name="segmentField">The text added to the surface of the answer.</param>
+	/// <param name="expected">The segment the surface should carry.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(",\"segment\":\"0a1b2c3d4e5f6071\"", "0a1b2c3d4e5f6071")]
+	[InlineData(",\"segment\":null", null)]
+	[InlineData("", null)]
+	public async Task GetZonesAsync_WithOrWithoutASegment_ShouldCarryTheKeyOrNull(string segmentField, string? expected)
+	{
+		var body = ZonesBody(FreshJson).Replace("[[[[1.5,2.5],[3.5,2.5],[3.5,4.5],[1.5,2.5]]]]", "[[[[1.5,2.5],[3.5,2.5],[3.5,4.5],[1.5,2.5]]]]" + segmentField, StringComparison.Ordinal);
+
+		var result = await Always(HttpStatusCode.OK, body).GetZonesAsync(Box, CancellationToken.None);
+
+		result.Value.Should().ContainSingle().Which.Segment.Should().Be(expected);
+	}
+
+	/// <summary>
 	/// Verifies that the rules are mapped to a dictionary by code, with the days, type and tariff.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

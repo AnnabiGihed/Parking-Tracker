@@ -246,6 +246,7 @@ public sealed class ParkingDataEndpointTests
 		zones.GetArrayLength().Should().Be(1);
 		zones[0].GetProperty("id").GetString().Should().Be("in");
 		zones[0].GetProperty("zoneCode").GetString().Should().Be("A1");
+		zones[0].GetProperty("segment").ValueKind.Should().Be(JsonValueKind.Null, "no segment is built yet");
 		var corner = zones[0].GetProperty("polygons")[0][0][0];
 		corner.GetArrayLength().Should().Be(2);
 		corner[0].GetDouble().Should().BeInRange(480000, 490000, "EPSG:3857 metres, not degrees");
@@ -256,6 +257,62 @@ public sealed class ParkingDataEndpointTests
 		entry.GetProperty("source").GetString().Should().Be("Zones");
 		entry.GetProperty("status").GetString().Should().Be("Fresh");
 		entry.GetProperty("verifiedAt").GetDateTimeOffset().Should().BeCloseTo(verifiedAt, TimeSpan.FromSeconds(1));
+	}
+
+	/// <summary>
+	/// Verifies that, once the segments are built, each zone surface carries the key of the segment that holds it, the same on a second read.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_Zones_WithBuiltSegments_ShouldCarryTheSegmentKeyOfEachSurface()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		var verifiedAt = DateTimeOffset.UtcNow.AddHours(-1);
+		await seeder.PublishOutlinesAsync(verifiedAt, "bruxelles");
+		await seeder.PublishTwoZonesInTheBoxAsync("bruxelles", verifiedAt);
+		var keys = await seeder.BuildSegmentsAsync();
+
+		var first = await ReadAsync(await GetAsync(harness, ZonesRoute, device.AccessToken));
+		var second = await ReadAsync(await GetAsync(harness, ZonesRoute, device.AccessToken));
+
+		keys.Should().HaveCount(2, "the two surfaces have two street names");
+		var firstKeys = first.RootElement.GetProperty("zones").EnumerateArray().Select(zone => zone.GetProperty("segment").GetString()).ToList();
+		var secondKeys = second.RootElement.GetProperty("zones").EnumerateArray().Select(zone => zone.GetProperty("segment").GetString()).ToList();
+		firstKeys.Should().HaveCount(2).And.OnlyContain(key => key != null && key.Length == 16);
+		firstKeys.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(keys);
+		secondKeys.Should().Equal(firstKeys);
+	}
+
+	/// <summary>
+	/// Verifies that the entity tag of the zones follows the segment keys: a tag taken before the segments are rebuilt no longer
+	/// matches after it, even though no new snapshot was published, the new answer carries the new key, and its own tag gives a 304.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_Zones_AfterARebuildOfTheSegments_ShouldAnswerTheNewKeyThenNotModified()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		var verifiedAt = DateTimeOffset.UtcNow.AddHours(-1);
+		await seeder.PublishOutlinesAsync(verifiedAt, "bruxelles");
+		await seeder.PublishZonesAsync("bruxelles", verifiedAt);
+		_ = await seeder.BuildSegmentsAsync();
+		var before = await GetAsync(harness, ZonesRoute, device.AccessToken);
+		var beforeTag = before.Headers.ETag!.ToString();
+		var unchanged = await GetAsync(harness, ZonesRoute, device.AccessToken, beforeTag);
+
+		await seeder.ReplaceSegmentKeysAsync();
+		var after = await GetAsync(harness, ZonesRoute, device.AccessToken, beforeTag);
+		var again = await GetAsync(harness, ZonesRoute, device.AccessToken, after.Headers.ETag!.ToString());
+
+		unchanged.StatusCode.Should().Be(HttpStatusCode.NotModified);
+		after.StatusCode.Should().Be(HttpStatusCode.OK);
+		after.Headers.ETag.ToString().Should().NotBe(beforeTag);
+		(await ReadAsync(after)).RootElement.GetProperty("zones")[0].GetProperty("segment").GetString().Should().StartWith("f");
+		again.StatusCode.Should().Be(HttpStatusCode.NotModified);
 	}
 
 	/// <summary>

@@ -5,6 +5,8 @@ using Microsoft.OpenApi;
 using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
+using ParkingTracker.Contracts.Features.Availability;
 using ParkingTracker.Contracts.Features.ParkingData.AddressPoints;
 using ParkingTracker.Contracts.Features.ParkingData.CarParks;
 using ParkingTracker.Contracts.Features.ParkingData.ChargingPoints;
@@ -67,7 +69,13 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["appearance"] = "Dark",
 			["navigationApp"] = "Waze",
 			["mapLayers"] = new JsonObject { ["streets"] = true, ["spaces"] = true, ["works"] = false, ["carParks"] = true, ["chargers"] = false },
+			["shareAvailability"] = true,
+			["availabilityNoticeVersion"] = "2026-12-18",
+			["shareAvailabilitySince"] = "2026-12-18",
+			["showAvailabilityLayer"] = true,
 		},
+		[typeof(AvailabilityEventRequest)] = new JsonObject { ["kind"] = "Left", ["segment"] = "9f3a1c5e7b2d4a60" },
+		[typeof(AvailabilityResponse)] = new JsonObject { ["asOf"] = "2026-12-18T14:30:00+00:00", ["enabledAreas"] = new JsonArray("ixelles"), ["available"] = new JsonArray("9f3a1c5e7b2d4a60") },
 		[typeof(ResourceRevisionResponse)] = new JsonObject { ["revision"] = 3 },
 		[typeof(FavouriteCreatedResponse)] = new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["revision"] = 4 },
 		[typeof(CardDocument)] = new JsonObject
@@ -208,6 +216,8 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 		[typeof(DatasetSnapshotsResponse)] = new JsonObject { ["snapshots"] = new JsonArray(SnapshotExample()) },
 		[typeof(SourceHealthResponse)] = HealthExample(),
 		[typeof(SourceHealthReportResponse)] = new JsonObject { ["days"] = 30, ["sources"] = new JsonArray(HealthExample()) },
+		[typeof(AvailabilityDailyTotalResponse)] = TotalsExample(),
+		[typeof(AvailabilityTotalsResponse)] = new JsonObject { ["days"] = 30, ["totals"] = new JsonArray(TotalsExample()) },
 		[typeof(AdminAlertResponse)] = AlertExample(),
 		[typeof(AdminAlertsResponse)] = new JsonObject { ["alerts"] = new JsonArray(AlertExample()) },
 		[typeof(ProblemDetails)] = new JsonObject { ["type"] = "Error.Code", ["title"] = "Short title of the problem", ["status"] = 400, ["detail"] = "What went wrong, without private data." }, // not-user-text: example value of the OpenAPI document, English by design
@@ -344,6 +354,15 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 	private static JsonObject HealthExample()
 	{
 		return new JsonObject { ["source"] = "Zones", ["fetches"] = 30, ["successRate"] = 0.9667, ["medianDurationMs"] = 17800 };
+	}
+
+	/// <summary>
+	/// Builds the example of the availability totals of one day.
+	/// </summary>
+	/// <returns>The example.</returns>
+	private static JsonObject TotalsExample()
+	{
+		return new JsonObject { ["day"] = "2026-12-18", ["eventsReceived"] = 42, ["eventsCounted"] = 31, ["segmentsPublished"] = 6 };
 	}
 
 	/// <summary>

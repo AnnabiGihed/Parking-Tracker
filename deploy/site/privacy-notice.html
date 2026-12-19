@@ -46,17 +46,37 @@ a {
 <body>
 <main>
 <h1>Parking Tracker: privacy notice</h1>
-<p>Last updated: 6 December 2026</p>
+<p>Last updated: 19 December 2026</p>
 
 <h2>Who is responsible</h2>
 <p>Parking Tracker is a personal project by Gihed Annabi, Belgium. Questions or requests: <a href="mailto:contact@pivotsoftwares.com">contact@pivotsoftwares.com</a>.</p>
 
 <h2>What follows your account</h2>
-<p>Your Home and Work places, your favourite places, your vehicle profile (make, model, year, fuel, emission standard, charging details and plate) and your parking card (number, plate, municipality, areas, dates) are kept with your account so that they come back when you sign in on a new phone. On the phone they are stored in an encrypted database. On our server they are stored as one encrypted document per account. The encryption protects them if the database alone is ever exposed, for example a copy of it; it does not protect them if the whole server is compromised, because the key is kept on that server.</p>
-<p>We keep them to provide the service you asked for (performance of the contract). When you sign out, they are saved to your account and removed from that phone.</p>
+<p>Our server keeps these with your account, so that they are there on every phone you sign in on:</p>
+<ul>
+<li>your Home and Work places and your favourite places;</li>
+<li>your vehicle (make, model, year, fuel, emission standard, charging details and plate);</li>
+<li>your parking card (number, plate, municipality, areas, dates);</li>
+<li>your parked car, while it is parked: its position and accuracy, the address shown, the time you parked, the parking answer you got and your timer;</li>
+<li>your settings: language, appearance, navigation app, map layers, and whether you share spot availability.</li>
+</ul>
+<p>The places, vehicle, card and parked car are each stored as an encrypted document. The encryption protects them if the database alone is ever exposed, for example a copy of it; it does not protect them if the whole server is compromised, because the key is kept on that server. The settings are not encrypted.</p>
+<p>We keep them to provide the service you asked for (performance of the contract). We keep no history of where you parked: a new parking replaces the previous one, and the position is erased when you clear the car, when the app notices that you drove away, or by a daily clean-up once it has not changed for 30 days.</p>
 
 <h2>What stays on your phone</h2>
-<p>Your parked car's position and your timer are stored only on your phone and are never sent to our server. Card photos are read on the phone and are not kept or sent anywhere. Your position, and if you allow it your physical activity (driving, walking or standing still, read from the phone's activity recognition), are used on the phone to check where you may park and to send parking alerts; the physical activity is never sent anywhere.</p>
+<p>The app keeps no copy of that data in the phone's storage; it holds it in memory while it runs. The phone stores only your sign-in tokens, a few app settings (such as whether parking alerts are on, and the language) and the timer reminders you set.</p>
+<p>Card photos are read on the phone and are not kept or sent anywhere. Your position, and if you allow it your physical activity (driving, walking or standing still, read from the phone's activity recognition), are used on the phone to check where you may park and to send parking alerts. The physical activity is never sent anywhere. The map area around you is sent to get parking data (see "Map areas and searches"), and the position of your parked car is saved with your account as described above.</p>
+
+<h2>Sharing spot availability (only if you switch it on)</h2>
+<p>This is off unless you switch on "Share when I park and leave, anonymously" in Account. It helps other drivers see where a spot was freed recently. It may not be offered yet in your version of the app.</p>
+<ul>
+<li><strong>What is sent.</strong> When you park or drive away, the app sends the street segment (a stretch of about 100 to 200 metres of one street) and the word "parked" or "left", after a random wait of 30 seconds to 3 minutes. It sends no position, plate, vehicle or time.</li>
+<li><strong>What the server does with it.</strong> You are signed in, so our server sees which account sends it when it arrives. It checks your consent and that you are counted only once, then adds one to a counter of that street segment for a period of 10 minutes. The counter does not hold your account. To count you only once, the server remembers a scrambled form of your account with the segment, in memory only, and forgets it within 30 minutes.</li>
+<li><strong>What others see.</strong> Only that a spot was freed recently in a street segment, and only when at least three drivers left that segment in the last 30 minutes. They never see a number, a car, an account or the time of a departure.</li>
+<li><strong>How long.</strong> The counters are deleted after 24 hours, within the following hour. Daily totals for the whole region, without any street, are kept for 30 days. Server backups may keep both for up to 6 months.</li>
+<li><strong>Your consent.</strong> We do this only with your consent (Article 6(1)(a) of the GDPR). With your account we keep whether sharing is on, the day you switched it on and the version of this notice you agreed to.</li>
+<li><strong>Stopping.</strong> Switch it off in Account at any time; nothing more is sent. What was already counted cannot be traced back to you, so it cannot be removed separately. Not sharing changes nothing else in the app.</li>
+</ul>
 
 <h2>Signing in with Google</h2>
 <p>You need to sign in to use the app: without a signed-in Google account it shows only the sign-in screen. You sign in with your Google account. Google sends the app a one-time sign-in proof. Our server checks it and then forgets it. From your Google account we keep only a scrambled identifier (a keyed hash of your Google account ID). We don't keep your name, e-mail address or picture.</p>
@@ -66,17 +86,20 @@ a {
 <li>The scrambled account identifier.</li>
 <li>The day your account was created and the day it was last used.</li>
 <li>Your sign-in sessions, with hashed refresh tokens only.</li>
-<li>Your encrypted profile: places, vehicle and parking card (see "What follows your account"), and the day it last changed.</li>
+<li>Your places, vehicle, parking card, parked car and settings (see "What follows your account"), and the day each last changed.</li>
 </ul>
 <p>We use this to keep you signed in (performance of the contract) and to protect the service against abuse (legitimate interest).</p>
 
 <h2>Map areas and searches</h2>
-<p>To answer "can I park here?", the app asks for parking data for the map area around you:</p>
+<p>To answer "can I park here?", the app asks our server for parking data for the map area around you. The server uses the area to answer, does not store it and never logs it next to your account.</p>
+<p>The app also contacts these public services directly:</p>
 <ul>
-<li>from our server, which uses the area to answer and does not store it, and never logs it next to your account; or</li>
-<li>directly from the public sources: parking.brussels, Brussels Mobility, UrbIS and the City of Brussels, either instead of our server or when our server cannot answer in time. Address suggestions while you type an address in the search box or when you set a home, work or favourite place (from three characters) go to the Photon service of komoot; the full search you submit goes to OpenStreetMap's Nominatim service.</li>
+<li>OpenStreetMap, for the background map of the area you look at;</li>
+<li>parking.brussels, for the coloured parking zones drawn on the map of that area;</li>
+<li>the Photon service of komoot, for address suggestions while you type an address in the search box or when you set a home, work or favourite place (from three characters);</li>
+<li>OpenStreetMap's Nominatim service, for the full search you submit.</li>
 </ul>
-<p>Those public services receive the map area or search text and your phone's network address, under their own privacy policies.</p>
+<p>They receive the map area or the search text, and your phone's network address, under their own privacy policies. When you ask for directions, the navigation app you chose receives the destination.</p>
 
 <h2>Where the data is kept</h2>
 <p>Our server runs at OVHcloud in the European Union. Server logs are kept 7 to 14 days and never contain e-mail addresses, tokens or precise positions.</p>
@@ -85,13 +108,14 @@ a {
 <ul>
 <li>Until you delete your account, or after 24 months without any use.</li>
 <li>Sessions last at most 90 days.</li>
-<li>Server backups may keep a deleted account and its profile for up to 6 months. If a backup is ever restored, deleted accounts are removed again.</li>
+<li>Server backups may keep a deleted account and its data for up to 6 months. If a backup is ever restored, deleted accounts are removed again.</li>
 </ul>
 
 <h2>Your choices and rights</h2>
 <ul>
-<li>Delete your account in the app (menu → Delete account). This deletes your account and your profile on our server and wipes the app's data on your phone.</li>
-<li>Sign out saves your profile to your account and removes it from the phone. If it can't be saved first, the app asks before removing it. The parked car and timer stay on the phone.</li>
+<li>Delete your account in the app (menu → Delete account). This deletes your account and everything kept with it on our server, and signs you out on your phone.</li>
+<li>Sign out removes your data from the phone's memory and cancels the timer reminders on it. Your data, including the parked car and timer, stays with your account until you delete it.</li>
+<li>Withdraw your consent to share spot availability at any time in Account.</li>
 <li>Remove the app's access to your Google account at any time: <a href="https://myaccount.google.com/connections">https://myaccount.google.com/connections</a></li>
 <li>You have the right to access, correct, erase or object to the processing of your data. Write to <a href="mailto:contact@pivotsoftwares.com">contact@pivotsoftwares.com</a>. You can also complain to the Belgian Data Protection Authority: <a href="https://www.dataprotectionauthority.be">https://www.dataprotectionauthority.be</a></li>
 </ul>

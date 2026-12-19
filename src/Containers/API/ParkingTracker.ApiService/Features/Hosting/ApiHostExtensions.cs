@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using ParkingTracker.ApiService.Features.Authentication;
+using ParkingTracker.ApiService.Features.Availability;
 using ParkingTracker.ApiService.Features.ClientConfig;
 using ParkingTracker.ApiService.Features.Health;
 using ParkingTracker.ApiService.Features.Localization;
@@ -26,7 +27,7 @@ namespace ParkingTracker.ApiService.Features.Hosting;
 /// Date        : 11-2026
 /// Purpose     : The composition of the API host (ADR-0014, ADR-0016, ADR-0023, ADR-0028). The registrations: the service defaults, the
 ///              connection string (from configuration or the server's secret file), the database context, the readiness check on
-///              the database, the use cases of the server (with the inbox that makes a command with an idempotency key run once), the sign-in (settings, ports, JWT bearer, fallback policy), API versioning,
+///              the database, the use cases of the server (with the inbox that makes a command with an idempotency key run once), the sign-in (settings, ports, JWT bearer, fallback policy), spot availability (settings, the in-memory ledger and published state, the publisher), API versioning,
 ///              controllers and the OpenAPI document "v1". The pipeline: Pivot's exception handler first, the answer to a request the server refused while reading it (a body over its limit), the proxy-key filter and
 ///              the forwarded headers (ADR-0029), routing, authentication, the request language (ADR-0044: the header, then the language stored with the account, then English), the rate limiter (after authentication, so the
 ///              per-account limit sees the user), authorization, the two health endpoints in every environment under their rate
@@ -86,6 +87,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddParkingAuthentication(builder.Configuration);
 		_ = builder.Services.AddParkingProfiles(builder.Configuration);
 		_ = builder.Services.AddParkingClientConfig(builder.Configuration);
+		_ = builder.Services.AddParkingAvailability(builder.Configuration);
 		_ = builder.Services.AddParkingLocalization();
 		_ = builder.Services.AddPivotApiVersioning();
 		_ = builder.Services.AddControllers();

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Shared.Features.MapLayers.Components;
+using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
@@ -50,6 +51,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public MapLayersViewModel Layers { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the layer of the streets where a spot was freed recently.
+	/// </summary>
+	[Inject]
+	public AvailabilityLayerViewModel Availability { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets what the phone asked at launch, such as the "Start timer" action of the parking alert.
@@ -171,6 +178,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		await Vehicle.LoadAsync();
 		await Places.LoadAsync();
 		await Layers.LoadSwitchesAsync();
+		await Availability.LoadSwitchAsync();
 	}
 
 	/// <inheritdoc />
@@ -187,6 +195,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Spot.LocationFailed += OnLocationFailed;
 		Car.ShowRequested += OnCarShowRequested;
 		Layers.LayerUpdated += OnLayerUpdated;
+		Availability.LayerUpdated += OnLayerUpdated;
 		Card.CardSaved += OnCardSaved;
 		Permission.ForegroundGranted += OnForegroundGranted;
 		Launch.Start();
@@ -271,10 +280,14 @@ public sealed partial class Home : ComponentBase, IDisposable
 	}
 
 	/// <summary>
-	/// Passes a move of the map to the layers.
+	/// Passes a move of the map to the layers and to the layer of recently freed spots.
 	/// </summary>
 	/// <param name="change">The new area and zoom level.</param>
-	private void OnViewChanged(MapViewChange change) => Layers.HandleViewChanged(change.Bounds, change.Zoom);
+	private void OnViewChanged(MapViewChange change)
+	{
+		Layers.HandleViewChanged(change.Bounds, change.Zoom);
+		Availability.HandleViewChanged(change.Bounds, change.Zoom);
+	}
 
 	/// <summary>
 	/// Passes a popup button to the layers, which open the link.
@@ -545,6 +558,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Spot.LocationFailed -= OnLocationFailed;
 		Car.ShowRequested -= OnCarShowRequested;
 		Layers.LayerUpdated -= OnLayerUpdated;
+		Availability.LayerUpdated -= OnLayerUpdated;
 		Card.CardSaved -= OnCardSaved;
 		Permission.ForegroundGranted -= OnForegroundGranted;
 		Launch.Dispose();

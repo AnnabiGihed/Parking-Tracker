@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Availability.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
@@ -55,6 +56,60 @@ public sealed class CarViewModelTests
 		ui.Car.ParkedText.Should().Be("Parked 17/11/2026 10:00");
 		ui.Car.AddressText.Should().Be(CarViewModel.PositionText);
 		ui.Car.AppSaid.Should().Be("Paid parking");
+	}
+	#endregion
+
+	#region Availability Tests
+	/// <summary>
+	/// Verifies that a car saved at a fresh fix of the phone is offered to the availability sender with that fix, and one saved at a pin is not.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SaveHere_AtTheFix_ShouldOfferTheFixToTheAvailabilitySender()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		ui.RaiseFix(ui.FixNow(accuracy: 8));
+
+		var saved = await ui.Car.SaveHereAsync();
+
+		saved.Should().BeTrue();
+		_ = ui.Availability.Received(1).ReportSavedByHandAsync(UiFixture.Here, 8, UiFixture.Start);
+		_ = ui.Settings.Received(1).SaveCarAsync(new ParkedCar(UiFixture.Here, UiFixture.Start, string.Empty, string.Empty, 8));
+	}
+
+	/// <summary>
+	/// Verifies that a car saved at a pin is not offered, because the phone is not known to stand there.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SaveHere_AtAPin_ShouldOfferNothing()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
+
+		await ui.Car.SaveHereAsync();
+
+		_ = ui.Availability.DidNotReceiveWithAnyArgs().ReportSavedByHandAsync(default, default, default);
+		_ = ui.Settings.Received(1).SaveCarAsync(Arg.Is<ParkedCar>(car => car.AccuracyMetres == null));
+	}
+
+	/// <summary>
+	/// Verifies that a car saved at a fix that is too old keeps no accuracy, so that its departure is never shared.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SaveHere_AtAnOldFix_ShouldSaveNoAccuracy()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		ui.RaiseFix(ui.FixNow(accuracy: 8));
+		ui.Clock.Advance(AvailabilityRules.FreshFixLimit);
+
+		await ui.Car.SaveHereAsync();
+
+		_ = ui.Settings.Received(1).SaveCarAsync(Arg.Is<ParkedCar>(car => car.Point == UiFixture.Here && car.AccuracyMetres == null));
 	}
 	#endregion
 
@@ -141,7 +196,7 @@ public sealed class CarViewModelTests
 	/// <returns>A task with the car view model, after it read the saved car.</returns>
 	private static async Task<CarViewModel> BuildCarViewModelAsync(UiFixture ui)
 	{
-		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher);
+		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability);
 		await car.LoadAsync().ConfigureAwait(false);
 		return car;
 	}

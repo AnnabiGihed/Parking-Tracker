@@ -18,6 +18,7 @@ namespace ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 /// <param name="ColourCode">The <c>typreg</c> colour code, or <see langword="null"/> when missing.</param>
 /// <param name="ZoneCode">The code of the zone's parking rule (<c>ZoneId1</c>), or <see langword="null"/> when missing.</param>
 /// <param name="Shape">The shape of the surface in Web Mercator.</param>
+/// <param name="Segment">The key of the street segment of spot availability the surface belongs to (ADR-0045), or <see langword="null"/> when the server gave none.</param>
 public sealed record ZoneSurface(
 	string? Id,
 	string FrenchName,
@@ -25,7 +26,8 @@ public sealed record ZoneSurface(
 	string Municipality,
 	int? ColourCode,
 	string? ZoneCode,
-	SurfaceShape Shape)
+	SurfaceShape Shape,
+	string? Segment = null)
 {
 	#region Properties
 	/// <summary>

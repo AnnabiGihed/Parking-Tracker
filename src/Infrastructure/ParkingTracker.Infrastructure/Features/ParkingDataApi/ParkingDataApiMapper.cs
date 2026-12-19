@@ -38,7 +38,7 @@ internal static class ParkingDataApiMapper
 	/// <returns>The street surface.</returns>
 	public static ZoneSurface ToDomain(ZoneSurfaceResponse zone)
 	{
-		return new ZoneSurface(zone.Id, zone.FrenchName, zone.DutchName, zone.Municipality, zone.ColourCode, zone.ZoneCode, ToShape(zone.Polygons));
+		return new ZoneSurface(zone.Id, zone.FrenchName, zone.DutchName, zone.Municipality, zone.ColourCode, zone.ZoneCode, ToShape(zone.Polygons), zone.Segment);
 	}
 
 	/// <summary>

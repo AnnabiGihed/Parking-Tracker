@@ -21,6 +21,10 @@
             <div>
                 <RadzenText TextStyle="TextStyle.Body1" TagName="TagName.Div" class="spot-title">@BestLabel</RadzenText>
                 <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.Div" class="spot-sub">@ViewModel.BestSubtitle</RadzenText>
+                @if (!string.IsNullOrEmpty(ViewModel.AvailabilityNote))
+                {
+                    <RadzenText id="nearestAvailability" TextStyle="TextStyle.Caption" TagName="TagName.Div" class="spot-sub">@ViewModel.AvailabilityNote</RadzenText>
+                }
             </div>
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" class="nav-row">

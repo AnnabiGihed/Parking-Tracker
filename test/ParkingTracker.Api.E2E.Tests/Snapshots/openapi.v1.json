@@ -907,6 +907,106 @@
         ]
       }
     },
+    "/api/v1/admin/availability/totals": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Get the daily totals of spot availability",
+        "description": "Returns, for each of the last days (default 30, from 1 to 30, the days the totals are kept), the events the server received, the events it counted and the segments it published as available, for the whole region and the Brussels day. There is never a figure per segment, area or account. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "operationId": "getAvailabilityTotals",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityTotalsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/alerts": {
       "get": {
         "tags": [
@@ -1176,6 +1276,219 @@
                   "title": "Not Found",
                   "status": 404,
                   "detail": "The coverage area does not exist."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/availability/events": {
+      "post": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Share when a car parked or left a street segment",
+        "description": "Takes in one event of the signed-in driver, who consented in the preferences (shareAvailability): kind is Parked or Left and segment is the key of a street segment as GET /zones gives it. The answer is 202 without a body whether or not the event is counted (a repeat in 30 minutes, an account younger than 7 days or an app older than the minimum, named by the X-App-Version header, is answered and not counted). 400 for an unknown kind or segment (a segment retired in the last 30 days still resolves), 403 without consent, 503 while the feature is switched off. The server keeps no account next to the segment and takes the time from the moment it receives the event. Limited per account: 20 events per hour.",
+        "operationId": "postAvailabilityEvent",
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityEventRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityEventRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityEventRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Forbidden",
+                  "status": 403
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "parking-data-stale",
+                  "title": "Parking data is out of date",
+                  "status": 503,
+                  "detail": "Parking data is out of date: ixelles Zones Stale."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/availability": {
+      "get": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Get which street segments of a box are available",
+        "description": "Returns asOf (the bucket boundary the state was computed at, in UTC), enabledAreas (the areas of the box where availability is published) and available (the keys of the available segments of those areas). A segment of an enabled area that is not listed is not available; an area that is not enabled gives no signal, which never means full. While the feature is off or too few drivers take part, enabledAreas and available are empty and the answer is still 200. The answer holds no count. It changes at most every 10 minutes, carries a strong ETag and Cache-Control: private, max-age=60, and a matching If-None-Match gives 304. Same box limits as the zones. Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getAvailability",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "BoundingBox": [
+                      "The bounding box is too large: at most 0.08 degrees of longitude and 0.05 degrees of latitude."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
                 }
               }
             }
@@ -1549,7 +1862,7 @@
           "Client configuration"
         ],
         "summary": "Get the configuration of the phone",
-        "description": "Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getClientConfig",
         "responses": {
           "200": {
@@ -4336,7 +4649,7 @@
           "Preferences"
         ],
         "summary": "Get the own preferences",
-        "description": "Returns the preferences of the account: the language (en, fr or nl), the appearance (FollowPhone, Light or Dark), the navigation app (Waze or GoogleMaps) and the five map layer switches; each is null when the account never chose it. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Returns the preferences of the account: the language (en, fr or nl), the appearance (FollowPhone, Light or Dark), the navigation app (Waze or GoogleMaps), the five map layer switches (each is null when the account never chose it) and the consent to share spot availability: shareAvailability (false until it is given), the notice version and the day of the last consent, which stay after a withdrawal. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "getPreferences",
         "responses": {
           "200": {
@@ -4389,7 +4702,7 @@
           "Preferences"
         ],
         "summary": "Store the own preferences",
-        "description": "Stores the preferences of the account field by field: a field that is sent replaces the stored value and a field that is null stays as it is. The language is en, fr or nl (Account.Language.Unsupported otherwise), the appearance FollowPhone, Light or Dark (Account.Appearance.Unsupported), the navigation app Waze or GoogleMaps (Account.NavigationApp.Unsupported); a body without any field is 400 with Account.Language.Unsupported. The last write wins. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Stores the preferences of the account field by field: a field that is sent replaces the stored value and a field that is null stays as it is. The language is en, fr or nl (Account.Language.Unsupported otherwise), the appearance FollowPhone, Light or Dark (Account.Appearance.Unsupported), the navigation app Waze or GoogleMaps (Account.NavigationApp.Unsupported); shareAvailability true needs availabilityNoticeVersion, at most 32 characters (Account.AvailabilityNotice.Invalid), false withdraws the consent, and an older app that omits both neither gives nor withdraws it; a body without any field is 400 with Account.Language.Unsupported. The last write wins. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "putPreferences",
         "requestBody": {
           "content": {
@@ -5457,6 +5770,125 @@
           "enabled": true
         }
       },
+      "AvailabilityDailyTotalResponse": {
+        "required": [
+          "day",
+          "eventsCounted",
+          "eventsReceived",
+          "segmentsPublished"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "eventsReceived": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "eventsCounted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "segmentsPublished": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "day": "2026-12-18",
+          "eventsReceived": 42,
+          "eventsCounted": 31,
+          "segmentsPublished": 6
+        }
+      },
+      "AvailabilityEventRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "segment": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "kind": "Left",
+          "segment": "9f3a1c5e7b2d4a60"
+        }
+      },
+      "AvailabilityResponse": {
+        "required": [
+          "asOf",
+          "available",
+          "enabledAreas"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enabledAreas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "available": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "asOf": "2026-12-18T14:30:00+00:00",
+          "enabledAreas": [
+            "ixelles"
+          ],
+          "available": [
+            "9f3a1c5e7b2d4a60"
+          ]
+        }
+      },
+      "AvailabilityTotalsResponse": {
+        "required": [
+          "days",
+          "totals"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityDailyTotalResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "days": 30,
+          "totals": [
+            {
+              "day": "2026-12-18",
+              "eventsReceived": 42,
+              "eventsCounted": 31,
+              "segmentsPublished": 6
+            }
+          ]
+        }
+      },
       "CarParkResponse": {
         "required": [
           "address",
@@ -5732,6 +6164,7 @@
       "ClientConfigResponse": {
         "required": [
           "accountResources",
+          "availability",
           "dataSourceMode",
           "maximumAges",
           "minimumAppVersion"
@@ -5752,6 +6185,9 @@
             }
           },
           "accountResources": {
+            "type": "boolean"
+          },
+          "availability": {
             "type": "boolean"
           }
         },
@@ -6571,6 +7007,23 @@
           },
           "mapLayers": {
             "$ref": "#/components/schemas/MapLayersDocument"
+          },
+          "shareAvailability": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "availabilityNoticeVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "shareAvailabilitySince": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "showAvailabilityLayer": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -6584,7 +7037,11 @@
             "works": false,
             "carParks": true,
             "chargers": false
-          }
+          },
+          "shareAvailability": true,
+          "availabilityNoticeVersion": "2026-12-18",
+          "shareAvailabilitySince": "2026-12-18",
+          "showAvailabilityLayer": true
         }
       },
       "ProblemDetails": {
@@ -7747,6 +8204,10 @@
                 }
               }
             }
+          },
+          "segment": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -7831,6 +8292,9 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Availability"
     },
     {
       "name": "Card"

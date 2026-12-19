@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Domain.Features.Accounts.Errors;
@@ -79,5 +80,10 @@ public static class AccountErrors
 	/// The navigation app is not one the app offers.
 	/// </summary>
 	public static readonly Error NavigationAppUnsupported = new("Account.NavigationApp.Unsupported", "The navigation app is one of Waze and GoogleMaps.");
+
+	/// <summary>
+	/// Sharing spot availability was switched on without a version of the notice the driver agreed to, or with one that is too long.
+	/// </summary>
+	public static readonly Error AvailabilityNoticeInvalid = new("Account.AvailabilityNotice.Invalid", $"Switching on the sharing of spot availability needs the version of the notice that was shown, at most {AccountPreferences.MaximumNoticeVersionLength} characters.");
 	#endregion
 }

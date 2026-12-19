@@ -171,6 +171,27 @@ public sealed class ClientConfigProviderTests
 	}
 
 	/// <summary>
+	/// Verifies that the availability switch of the server is taken over, and that an answer from a server that does not send it (an
+	/// older server) is read as off.
+	/// </summary>
+	/// <param name="answer">The body of the answer.</param>
+	/// <param name="expected">Whether the feature is expected on.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{},"availability":true}""", true)]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{},"availability":false}""", false)]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{}}""", false)]
+	public async Task RefreshAsync_ShouldReadTheAvailabilitySwitchAndTreatAMissingOneAsOff(string answer, bool expected)
+	{
+		var rig = new Rig(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, answer));
+
+		await rig.Provider.RefreshAsync();
+
+		rig.Provider.Current.Availability.Should().Be(expected);
+		ClientConfigSnapshot.Default.Availability.Should().BeFalse();
+	}
+
+	/// <summary>
 	/// Verifies that a cancel by the caller is not swallowed.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

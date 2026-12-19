@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using ParkingTracker.AdminWeb.Features.Authentication;
 using ParkingTracker.AdminWeb.Features.Authentication.Tokens;
 using ParkingTracker.Contracts.Features.Admin;
+using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Features.AdminApi;
@@ -95,6 +96,12 @@ public sealed class AdminApiClient : IAdminApiClient
 	public Task<Result<SourceHealthReportResponse>> GetSourceHealthAsync(int days, CancellationToken cancellationToken)
 	{
 		return GetAsync<SourceHealthReportResponse>("admin/sources/health" + Query(("days", days.ToString(CultureInfo.InvariantCulture))), cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<Result<AvailabilityTotalsResponse>> GetAvailabilityTotalsAsync(int days, CancellationToken cancellationToken)
+	{
+		return GetAsync<AvailabilityTotalsResponse>("admin/availability/totals" + Query(("days", days.ToString(CultureInfo.InvariantCulture))), cancellationToken);
 	}
 
 	/// <inheritdoc />

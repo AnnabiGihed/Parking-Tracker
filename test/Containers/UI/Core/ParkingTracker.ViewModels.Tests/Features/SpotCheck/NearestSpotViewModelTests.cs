@@ -1,9 +1,12 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Availability.Models;
+using ParkingTracker.Application.Features.Availability.Queries.ReadAvailableSegments;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.ViewModels.Features.SpotCheck.Search;
+using ParkingTracker.ViewModels.Resources;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 using Pivot.Framework.Domain.Shared;
 
@@ -201,6 +204,67 @@ public sealed class NearestSpotViewModelTests
 		ui.Nearest.Others.Should().BeEmpty();
 		ui.Nearest.FailureMessage.Should().BeEmpty();
 		await ui.Launcher.DidNotReceiveWithAnyArgs().OpenAsync(default!, default);
+	}
+	#endregion
+
+	#region Availability Tests
+	/// <summary>
+	/// Verifies that a spot on an available segment is ranked first among otherwise suitable ones, with the note of the layer, and that at most
+	/// three spots are shown.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Show_AvailableSegment_ShouldRankItFirstWithTheNote()
+	{
+		using var ui = new UiFixture();
+		var far = Best with { Metres = 300, Label = "Rue Loin, Ixelles", Segment = "k9" };
+		ui.AnswerSearches(Best with { Segment = "k1" }, Best with { Metres = 100, Segment = "k2" }, Best with { Metres = 200, Segment = "k3" }, far);
+		ui.Sender.Send(Arg.Any<ReadAvailableSegmentsQuery>(), Arg.Any<CancellationToken>())
+			.Returns(Result.Success(new AvailableSegments(AvailabilityLayerState.Showing, new HashSet<string>(["k9"], StringComparer.Ordinal), TimeSpan.FromSeconds(60))));
+
+		var best = await ui.Nearest.ShowAsync(UiFixture.Here);
+
+		best.Should().Be(far);
+		ui.Nearest.Others.Should().HaveCount(2);
+		ui.Nearest.AvailabilityNote.Should().Be(AvailabilityTexts.PopupText);
+	}
+
+	/// <summary>
+	/// Verifies that the search asks for twelve candidates so that available segments can move forward, while at most three are shown.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Show_ShouldAskTwelveCandidatesAndShowThree()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerSearches([.. Enumerable.Range(1, 12).Select(index => Best with { Metres = index * 10, Label = $"Rue {index}, Ixelles" })]);
+
+		await ui.Nearest.ShowAsync(UiFixture.Here);
+
+		await ui.Sender.Received(1).Send(Arg.Is<FindFreeSpotsQuery>(query => query.Count == 12), Arg.Any<CancellationToken>());
+		ui.Nearest.Others.Should().HaveCount(2);
+	}
+
+	/// <summary>
+	/// Verifies that a failed or empty read of the availability leaves the order of the search as it was and shows no note.
+	/// </summary>
+	/// <param name="failed">Whether the read fails; otherwise it lists no segment.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task Show_AvailabilityUnavailable_ShouldKeepTheOrder(bool failed)
+	{
+		using var ui = new UiFixture();
+		ui.AnswerSearches(Best with { Segment = "k1" }, Best with { Metres = 300, Segment = "k9" });
+		ui.Sender.Send(Arg.Any<ReadAvailableSegmentsQuery>(), Arg.Any<CancellationToken>()).Returns(failed
+			? Result.Failure<AvailableSegments>(new Error("x", "y"))
+			: Result.Success(new AvailableSegments(AvailabilityLayerState.NoRecentSpot, new HashSet<string>(StringComparer.Ordinal), TimeSpan.FromSeconds(60))));
+
+		var best = await ui.Nearest.ShowAsync(UiFixture.Here);
+
+		best!.Segment.Should().Be("k1");
+		ui.Nearest.AvailabilityNote.Should().BeEmpty();
 	}
 	#endregion
 }

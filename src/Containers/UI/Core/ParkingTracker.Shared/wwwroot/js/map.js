@@ -119,6 +119,7 @@ function unchanged(key, items) {
 
 function styleFor(item) {
   if (item.style === 'area') return { color: '#1d4ed8', weight: 3, dashArray: '8 6', fill: false, interactive: false };
+  if (item.style === 'available') return { color: '#15803d', weight: 4, fillColor: '#22c55e', fillOpacity: 0.35 };
   if (item.style === 'work') return { color: '#ea580c', weight: 2, dashArray: '4 3', fillColor: '#fb923c', fillOpacity: 0.25 };
   const color = KIND_STYLE[item.style] || KIND_STYLE.unknown;
   return { color, weight: 1, fillColor: color, fillOpacity: 0.55, interactive: false };

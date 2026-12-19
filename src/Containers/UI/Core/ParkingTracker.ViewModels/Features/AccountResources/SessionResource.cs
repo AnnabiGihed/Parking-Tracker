@@ -26,6 +26,11 @@ internal sealed partial class SessionResource : IDisposable
 	/// How many times a write is repeated on a fresh revision after a <c>412</c> before it stays pending.
 	/// </summary>
 	public const int MaximumConflictRetries = 2;
+
+	/// <summary>
+	/// The largest accuracy, in metres, that the server accepts; a larger or negative one is left out, because the refusal would cost the driver the car.
+	/// </summary>
+	private const double MaximumAccuracyMetres = 10000;
 	#endregion
 
 	#region Fields
@@ -409,7 +414,7 @@ internal sealed partial class SessionResource : IDisposable
 			car.Time,
 			car.Point.Latitude,
 			car.Point.Longitude,
-			null,
+			car.AccuracyMetres is >= 0 and <= MaximumAccuracyMetres ? car.AccuracyMetres : null,
 			string.IsNullOrWhiteSpace(car.Where) ? null : car.Where,
 			null,
 			timer is null ? null : new TimerDocument(timer.End, timer.Minutes));
@@ -422,7 +427,7 @@ internal sealed partial class SessionResource : IDisposable
 	/// <returns>The car; its sentence is empty, because the server keeps codes only.</returns>
 	private static ParkedCar ToCar(ParkingSessionDocument document)
 	{
-		return new ParkedCar(new GeoPoint(document.Latitude, document.Longitude), document.ParkedAt, string.Empty, document.PlaceLabel ?? string.Empty);
+		return new ParkedCar(new GeoPoint(document.Latitude, document.Longitude), document.ParkedAt, string.Empty, document.PlaceLabel ?? string.Empty, document.AccuracyMeters);
 	}
 
 	/// <summary>

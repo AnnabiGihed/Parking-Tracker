@@ -111,13 +111,37 @@ public sealed class SessionResourceTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that the accuracy of the saved car goes to the server, and that a value the server would refuse is left out, so that it never
+	/// costs the driver the saved car.
+	/// </summary>
+	/// <param name="accuracy">The accuracy of the saved car.</param>
+	/// <param name="expected">The accuracy in the document.</param>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Theory]
+	[InlineData(8.0, 8.0)]
+	[InlineData(0.0, 0.0)]
+	[InlineData(10000.0, 10000.0)]
+	[InlineData(20000.0, null)]
+	[InlineData(-1.0, null)]
+	[InlineData(null, null)]
+	public async Task ChangeAsync_CarWithAccuracy_ShouldSendOnlyWhatTheServerAccepts(double? accuracy, double? expected)
+	{
+		var sent = new List<ParkingSessionDocument>();
+		client.PutAsync(Arg.Do<ParkingSessionDocument>(sent.Add), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+
+		await resource.ChangeAsync(Car(Start) with { AccuracyMetres = accuracy });
+
+		sent.Should().ContainSingle().Which.AccuracyMeters.Should().Be(expected);
+	}
+
+	/// <summary>
 	/// Verifies that a <c>412</c> with a newer session on the server keeps the server's session and drops the pending write.
 	/// </summary>
 	/// <returns>A task that completes when the check is done.</returns>
 	[Fact]
 	public async Task ChangeAsync_StaleAndServerNewer_ShouldKeepTheServersSession()
 	{
-		var theirs = new ParkingSessionDocument(Start.AddMinutes(30), 50.84, 4.35, null, "Rue", null, null);
+		var theirs = new ParkingSessionDocument(Start.AddMinutes(30), 50.84, 4.35, 12, "Rue", null, null);
 		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
 		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(5, theirs)));
 
@@ -125,6 +149,7 @@ public sealed class SessionResourceTests : IDisposable
 
 		resource.Pending.Should().Be(PendingWrite.None);
 		(await resource.GetAsync()).Value.Car!.Time.Should().Be(Start.AddMinutes(30));
+		(await resource.GetAsync()).Value.Car!.AccuracyMetres.Should().Be(12);
 	}
 
 	/// <summary>

@@ -176,6 +176,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the sharing switch and the layers sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\AvailabilityTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)AvailabilityTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="AvailabilityTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Internal: only LocationPermissionViewModel and the view model tests read these texts. -->
     <EmbeddedResource Update="Resources\LocationPermissionTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)LocationPermissionTexts.g.cs"

@@ -5,11 +5,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
+using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Infrastructure.Features.AccountResources;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
+using ParkingTracker.Infrastructure.Features.Availability;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Features.Sectors;
@@ -87,6 +89,12 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddHttpClient<IVehicleClient, VehicleClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IParkingSessionClient, ParkingSessionClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IPlacesClient, PlacesClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+
+		// Spot availability (ADR-0045): the HTTP client adds the sign-in and the language. The sender and the reader are one instance each:
+		// the reader keeps the last answer of a few boxes in memory for the 60 seconds the server allows.
+		services.AddHttpClient(AvailabilityEventClient.ClientName, ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddSingleton<IAvailabilityEventClient, AvailabilityEventClient>();
+		services.AddSingleton<IAvailabilityReadClient, AvailabilityReadClient>();
 
 		// One instance: the reference data comes from the API once, is held in memory and is revalidated with its entity tag (ADR-0043).
 		services.AddSingleton<IReferenceData, ApiReferenceData>();

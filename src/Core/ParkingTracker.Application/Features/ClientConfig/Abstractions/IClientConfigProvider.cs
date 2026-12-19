@@ -19,6 +19,12 @@ public interface IClientConfigProvider
 	ClientConfigSnapshot Current { get; }
 
 	/// <summary>
+	/// Gets a value indicating whether an answer of the server (or a pinned configuration) was ever taken, so that <see cref="Current"/> is not only
+	/// the built-in default. A run that no screen started, such as the detection service, reads <see langword="false"/> until someone refreshes.
+	/// </summary>
+	bool IsLoaded { get; }
+
+	/// <summary>
 	/// Gets a value indicating whether this app is older than the minimum version of <see cref="Current"/>, so that it must be updated.
 	/// </summary>
 	bool IsUpdateRequired { get; }

@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using ParkingTracker.ViewModels.Features.MapLayers;
+using ParkingTracker.ViewModels.Resources;
 using ParkingTracker.ViewModels.Tests.Features.Language;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
@@ -32,6 +33,22 @@ public sealed class MapLayerDrawingsTests
 	/// A rule that is never paid, so that every place is outside paid hours.
 	/// </summary>
 	private static readonly ParkingRule NeverPaid = new(null, null, new HashSet<DayOfWeek>(), null, null, false, null, null, null, null);
+	#endregion
+
+	#region Available Tests
+	/// <summary>
+	/// Verifies that each surface of an available segment becomes one drawing of the style "available" with the popup text of the layer and
+	/// the shape of the surface, and that no surface gives no drawing.
+	/// </summary>
+	[Fact]
+	public void Available_Surfaces_ShouldDrawEachWithThePopupText()
+	{
+		var drawn = MapLayerDrawings.Available([Surface, Surface]);
+
+		drawn.Should().HaveCount(2);
+		drawn.Should().OnlyContain(item => string.Equals(item.Style, MapLayerDrawings.AvailableStyle, StringComparison.Ordinal) && item.Popup!.Contains(AvailabilityTexts.PopupText, StringComparison.Ordinal));
+		MapLayerDrawings.Available([]).Should().BeEmpty();
+	}
 	#endregion
 
 	#region Street Tests

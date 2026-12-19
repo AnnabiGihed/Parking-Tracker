@@ -12,4 +12,5 @@ namespace ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 /// <param name="Street">The French name of the street.</param>
 /// <param name="Commune">The municipality exactly as parking.brussels writes it.</param>
 /// <param name="Label">The street, with the house number when only part of the street is covered.</param>
-public sealed record FreeSpot(GeoPoint Point, double Metres, string Street, string Commune, string Label);
+/// <param name="Segment">The key of the street segment of spot availability the spot lies on (ADR-0045), or <see langword="null"/> when the server gave none.</param>
+public sealed record FreeSpot(GeoPoint Point, double Metres, string Street, string Commune, string Label, string? Segment = null);
