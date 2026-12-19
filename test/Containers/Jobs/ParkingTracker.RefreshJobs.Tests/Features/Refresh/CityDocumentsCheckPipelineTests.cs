@@ -4,6 +4,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
+using ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 using ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
 using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
@@ -15,7 +16,7 @@ namespace ParkingTracker.RefreshJobs.Tests.Features.Refresh;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Tests for the City documents check (architecture 5.6) through the real host, the recorded upstream and a real database
-///              under the rights of <c>pt_jobs</c>: the ten documents are published as fingerprints, an unchanged rerun publishes
+///              under the rights of <c>pt_jobs</c>: the eleven documents are published as fingerprints, an unchanged rerun publishes
 ///              nothing new, a changed document replaces the dataset and raises the official-list event, and a document that cannot be
 ///              read or is not a PDF fails the source and leaves the previous dataset published.
 /// </summary>
@@ -49,11 +50,11 @@ public sealed class CityDocumentsCheckPipelineTests
 
 	#region Publication Tests
 	/// <summary>
-	/// Verifies that a run publishes the fingerprints of the ten documents with their headers, hash and size.
+	/// Verifies that a run publishes the fingerprints of the eleven documents with their headers, hash and size.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Run_WithTheRecordedDocuments_ShouldPublishTenFingerprints()
+	public async Task Run_WithTheRecordedDocuments_ShouldPublishElevenFingerprints()
 	{
 		var upstream = new RecordedUpstreamHandler().WithDocuments();
 		await using var host = await PipelineHost.StartAsync(server, upstream);
@@ -63,8 +64,8 @@ public sealed class CityDocumentsCheckPipelineTests
 		result.IsSuccess.Should().BeTrue();
 		result.Value.Status.Should().Be(RunStatus.Succeeded, $"{result.Value.FailureCode?.Value}|{string.Join(",", result.Value.StepFailures.Select(code => code.Value))}");
 		(await host.CountAsync(PublishedCount)).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(10);
-		(await host.CountAsync("SELECT count(DISTINCT \"Url\") FROM official_documents WHERE \"ETag\" LIKE '\"tag-%' AND \"LastModified\" IS NOT NULL AND length(\"Sha256\") = 64 AND \"Length\" = 17")).Should().Be(10);
+		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(11);
+		(await host.CountAsync("SELECT count(DISTINCT \"Url\") FROM official_documents WHERE \"ETag\" LIKE '\"tag-%' AND \"LastModified\" IS NOT NULL AND length(\"Sha256\") = 64 AND \"Length\" = 17")).Should().Be(11);
 		upstream.Requested.Select(address => address.AbsoluteUri).Should().Equal(TodaysCityDocuments.Urls.Select(url => new Uri(url).AbsoluteUri));
 	}
 
@@ -82,7 +83,7 @@ public sealed class CityDocumentsCheckPipelineTests
 
 		second.Value.Status.Should().Be(RunStatus.Succeeded);
 		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(10);
+		(await host.CountAsync("SELECT count(*) FROM official_documents")).Should().Be(11);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(1);
 		(await host.OutboxAsync("OfficialListChanged")).Should().Be(0);
 	}
@@ -193,12 +194,12 @@ public sealed class CityDocumentsCheckPipelineTests
 
 	#region Wiring Tests
 	/// <summary>
-	/// Verifies that the document list the check reads from the seeded City sectors is today's list: the same ten documents, once each,
-	/// in address order.
+	/// Verifies that the document list the check reads from the seeded City sectors and tolerance sectors is today's list: the eleven
+	/// documents, once each, in address order.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task ReadUrlsAsync_FromTheSeededCitySectors_ShouldBeTodaysTenDocumentsInOrder()
+	public async Task ReadUrlsAsync_FromTheSeededSectors_ShouldBeTodaysElevenDocumentsInOrder()
 	{
 		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler());
 
@@ -209,14 +210,39 @@ public sealed class CityDocumentsCheckPipelineTests
 	}
 
 	/// <summary>
-	/// Verifies that the check refuses to run, instead of checking no document, when the City sectors are not published.
+	/// Verifies that every document the phone must confirm before it answers for a sector is published by the check: the sources of the
+	/// City sectors and those of the tolerance sectors, with the fingerprint address the phone looks up.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task ReadUrlsAsync_WithoutPublishedCitySectors_ShouldThrow()
+	public async Task Run_WithTheSeededSectors_ShouldPublishEveryDocumentASectorNeeds()
+	{
+		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler().WithDocuments());
+
+		_ = await host.RunCityDocumentsAsync();
+
+		foreach (var sector in ReferenceSeedReader.ReadCitySectors().Concat(ReferenceSeedReader.ReadToleranceSectors()))
+		{
+			foreach (var url in sector.Sources.Select(source => source.Url))
+			{
+				(await host.CountAsync($"SELECT count(*) FROM official_documents WHERE \"Url\" = '{url}'")).Should().Be(1, $"the sector {sector.Id} needs {url}");
+			}
+		}
+	}
+
+	/// <summary>
+	/// Verifies that the check refuses to run, instead of checking no document or a part of them, when a source of the list is not
+	/// published.
+	/// </summary>
+	/// <param name="source">The source that is not published.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("CitySectors")]
+	[InlineData("ToleranceSectors")]
+	public async Task ReadUrlsAsync_WithoutAPublishedSectorSource_ShouldThrow(string source)
 	{
 		await using var host = await PipelineHost.StartAsync(server, new RecordedUpstreamHandler());
-		await host.Harness.ExecuteAsync("DELETE FROM published_datasets WHERE \"Source\" = 'CitySectors'");
+		await host.Harness.ExecuteAsync($"DELETE FROM published_datasets WHERE \"Source\" = '{source}'");
 
 		var read = () => host.Services.GetRequiredService<CityDocumentSources>().ReadUrlsAsync(CancellationToken.None);
 
@@ -261,7 +287,7 @@ public sealed class CityDocumentsCheckPipelineTests
 	{
 		(await host.CountAsync(PublishedCount).ConfigureAwait(false)).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" NOT IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')").ConfigureAwait(false)).Should().Be(1);
-		(await host.CountAsync("SELECT count(*) FROM official_documents").ConfigureAwait(false)).Should().Be(10);
+		(await host.CountAsync("SELECT count(*) FROM official_documents").ConfigureAwait(false)).Should().Be(11);
 		(await host.CountAsync("SELECT count(DISTINCT \"Sha256\") FROM official_documents").ConfigureAwait(false)).Should().Be(1);
 		(await host.OutboxAsync("OfficialListChanged").ConfigureAwait(false)).Should().Be(0);
 	}

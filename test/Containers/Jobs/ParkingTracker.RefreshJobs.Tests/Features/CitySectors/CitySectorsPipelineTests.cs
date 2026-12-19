@@ -62,7 +62,7 @@ public sealed class CitySectorsPipelineTests
 	#region Publication Tests
 	/// <summary>
 	/// Verifies that documents that did not change leave the sectors as they are: the run verifies the dataset unchanged, publishes no
-	/// new snapshot and reads each of the ten documents once.
+	/// new snapshot and reads each of the ten street lists once.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -76,7 +76,7 @@ public sealed class CitySectorsPipelineTests
 		result.Value.Status.Should().Be(RunStatus.Succeeded, Failures(result.Value));
 		(await host.CountAsync(SnapshotCount)).Should().Be(1);
 		(await host.CountAsync("SELECT count(*) FROM source_fetches WHERE \"Outcome\" = 'Unchanged'")).Should().Be(1);
-		upstream.Requested.Select(address => address.AbsoluteUri).Should().BeEquivalentTo(TodaysCityDocuments.Urls.Select(url => new Uri(url).AbsoluteUri));
+		upstream.Requested.Select(address => address.AbsoluteUri).Should().BeEquivalentTo(TodaysCityDocuments.StreetListUrls.Select(url => new Uri(url).AbsoluteUri));
 	}
 
 	/// <summary>

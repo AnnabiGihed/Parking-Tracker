@@ -86,7 +86,7 @@ public sealed class ServerGrantsTests
 		["official_documents"] = "INSERT",
 		["reference_municipalities"] = "INSERT",
 		["reference_city_sectors"] = "INSERT,SELECT",
-		["reference_tolerance_sectors"] = "INSERT",
+		["reference_tolerance_sectors"] = "INSERT,SELECT",
 		["reference_vehicle_makes"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",

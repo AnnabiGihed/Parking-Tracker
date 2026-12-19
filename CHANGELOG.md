@@ -520,6 +520,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The app answers again in the sector Louise of the City of Brussels, which is also the sector used when no card is
+  saved. The server never checked the border agreement between Louise and Ixelles, so the app showed "Can't check right
+  now" there since it stopped asking the City itself. `check:city-documents` now reads every document a sector needs,
+  and a migration records the check of the agreement made on 19 December 2026.
 - The app answers again in the City of Brussels while the City's website does not answer the server: the last check of
   the City's sector documents is trusted for 14 days instead of 7 hours (ADR-0047). It showed "Can't check right now"
   there since 17 December 2026. A document that changes while the site is unreachable is noticed only after the next
