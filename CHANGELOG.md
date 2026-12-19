@@ -364,6 +364,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Spot availability is switched on in production (ADR-0045, T10): `Availability:Enabled` is `true` in
+  `appsettings.Production.json`. Drivers can now choose to share; sharing stays off until a driver switches it on.
+  The map shows a street segment only once 50 accounts share and three distinct drivers left it within 30 minutes.
 - The curated vehicle makes come from the server's reference data (R13, ADR-0042, ADR-0043). `vehicle-makes.json`
   moved from the upstream project to the seed folder of the persistence project and is published once as the source
   `VehicleMakes` (migration `AddVehicleMakesReference`, grants for `pt_api` and `pt_jobs`).
