@@ -520,6 +520,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The app answers again in the City of Brussels while the City's website does not answer the server: the last check of
+  the City's sector documents is trusted for 14 days instead of 7 hours (ADR-0047). It showed "Can't check right now"
+  there since 17 December 2026. A document that changes while the site is unreachable is noticed only after the next
+  succeeded check.
 - The privacy notice (`deploy/site/privacy-notice.html`) now describes the data kept on the server since ADR-0043 (the
   parked car, the timer, the card, the places, the vehicle and the settings), the direct map services the app calls,
   and has a new section on sharing where a spot was freed (ADR-0045).

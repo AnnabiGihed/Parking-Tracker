@@ -1972,7 +1972,7 @@
           "Parking data"
         ],
         "summary": "Get the official City documents as last checked",
-        "description": "Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than seven hours is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than 14 days is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getOfficialListsStatus",
         "responses": {
           "200": {

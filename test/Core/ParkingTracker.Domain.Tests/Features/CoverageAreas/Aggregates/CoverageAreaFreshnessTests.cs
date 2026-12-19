@@ -36,7 +36,7 @@ public sealed class CoverageAreaFreshnessTests
 	[InlineData(SourceKind.Zones, 36)]
 	[InlineData(SourceKind.Rules, 36)]
 	[InlineData(SourceKind.Works, 3)]
-	[InlineData(SourceKind.CityDocuments, 7)]
+	[InlineData(SourceKind.CityDocuments, 14 * 24)]
 	[InlineData(SourceKind.CarParks, 7 * 24)]
 	[InlineData(SourceKind.Chargers, 7 * 24)]
 	[InlineData(SourceKind.AreaOutlines, 7 * 24)]

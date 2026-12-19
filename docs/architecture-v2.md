@@ -90,7 +90,7 @@ Each assumption changes the design if it is wrong.
 | Attribute | Target | Argued in |
 | --- | --- | --- |
 | Honesty (dominant) | Never FREE on stale, failed, partial or suspicious data. Every CAN'T VERIFY cause of today stays, and stale or unavailable API data is a new cause | 3.3, 3.15 |
-| Freshness | Each dataset verified against its source within its maximum age: 36 h for daily sources, 3 h for roadworks, 7 h for the City documents | 3.3, 5.3 |
+| Freshness | Each dataset verified against its source within its maximum age: 36 h for daily sources, 3 h for roadworks, 14 days for the City documents (ADR-0047) | 3.3, 5.3 |
 | Decision latency | One check within today's per-source timeout (12 s); API p95 under 300 ms server-side for a bounding-box query | 3.4, 5.5 |
 | Availability | Best effort, 99 % per month for the API. An API outage degrades to direct upstream calls or CAN'T VERIFY, never to a wrong answer | 3.15, 7.7 |
 | Recovery | RPO 24 h for accounts, schedules and run history; parking data is rebuilt from upstream; RTO about 4 h on a new VPS | 7.5 |
@@ -902,7 +902,7 @@ parity tests touch is renamed or reshaped.
 | Roadworks and traffic events | API, region | hourly | 3 h | Note omitted with "roadworks unknown", as today when the source fails |
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
-| City of Brussels sector documents (fingerprints) | API, `bruxelles` area | every 6 h | 7 h | `OfficialListStatus.Unverified`; City answers stop, as today |
+| City of Brussels sector documents (fingerprints) | API, `bruxelles` area | every 6 h | 14 days (ADR-0047) | `OfficialListStatus.Unverified`; City answers stop |
 | City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors` and `VehicleMakes`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
@@ -1222,7 +1222,7 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
   so the box endpoint reads the region dataset and `GET /mailles/options` answers the region's options, whatever valid
   municipality it is asked for. Phones read these endpoints only in the API modes (S9); in `Upstream` mode none
   does. Car parks and charging points use their 7
-  days, roadworks 3 hours, the City documents 7 hours. `GET /freshness` is the report and answers `200` whatever the
+  days, roadworks 3 hours, the City documents 14 days. `GET /freshness` is the report and answers `200` whatever the
   statuses.
 - **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
   (the box, the code, and the moment: the exact instant when `at` is given, the minute when it defaults to now);
@@ -1372,7 +1372,7 @@ first, because the host now reads the upstream services):
 As built in S6 pull request 8c (the City documents check):
 
 - **Job.** `check:city-documents` runs the `CityDocuments` schedule of `bruxelles` (every 6 hours at :20 by default, in
-  Brussels time) through the same pipeline as the other jobs: one source, `CityDocuments`, fresh for 7 hours. It is
+  Brussels time) through the same pipeline as the other jobs: one source, `CityDocuments`, fresh for 14 days. It is
   retried twice, after 5 and 15 minutes, and only on a transient failure; one run at a time.
 - **What it reads.** The ten distinct PDF addresses of the published `CitySectors` source (the table
   `reference_city_sectors`, ADR-0043), in address order. The jobs host seeds that source at its start from
@@ -1389,8 +1389,8 @@ As built in S6 pull request 8c (the City documents check):
   dataset and raises `OfficialListChangedDomainEvent`, which is what the alert of pull request 10 will listen to.
 - **Failures.** A request that fails or times out, a non-success status (408, 429 and 5xx are `City.Unavailable`, any
   other status `City.Refused`) or a body that is not a PDF (`City.BadResponse`, for example a page of the website in
-  place of the file) fails the source and stores nothing: the previous dataset stays published and goes stale after 7
-  hours. A body over the limit fails with `Refresh.ResponseTooLarge`.
+  place of the file) fails the source and stores nothing: the previous dataset stays published and goes stale after 14
+  days. A body over the limit fails with `Refresh.ResponseTooLarge`.
 - **Grants.** `deploy/sql/grants.sql` gives `pt_jobs` `INSERT` on `official_documents`, like the other row tables; the
   grants are applied after every migration, so no manual step follows.
 - **Dead-man check.** The plan carries the key `CityDocuments`, which maps to no address yet: this pull request adds no
@@ -1487,7 +1487,7 @@ welcome mark or the permission snooze. The Android backup rules exclude only the
 | API answers stale for the box | CAN'T VERIFY with the stale reason |
 | API unreachable, timeout (12 s), `429` or `5xx` | CAN'T VERIFY; the session is kept |
 | Refresh token rejected (`401` from `POST /sessions/refresh`) | Sign-in screen; nothing of the account is on the phone |
-| City documents changed or unverified | City answers stop, as today |
+| City documents changed, or not verified for 14 days | City answers stop (ADR-0047) |
 
 Since ADR-0043 follow-up A there is one data path: the API. The first releases with sign-in started at `Upstream` and the
 owner moved to `ApiWithUpstreamFallback`; both modes and the code behind them are removed. The server still reads
@@ -2443,7 +2443,7 @@ sign-in requirement ships in the APK); a fix is a new release.
 | --- | --- |
 | API reference page | Scalar mapped in Development only; no exposure in Production (an ADR would be needed to change this) |
 | Container images | Private GHCR images; the VPS pulls with a `read:packages` token |
-| Freshness threshold | 36 h for daily sources (3 h for roadworks, 7 h for City documents, 7 days for map-only layers) |
+| Freshness threshold | 36 h for daily sources (3 h for roadworks, 14 days for City documents (ADR-0047), 7 days for map-only layers) |
 | Refresh frequency | Roadworks hourly; municipality zones and the other municipality layers daily |
 | Publication guard | Reject zero rows and drops of more than 20 % against the published count, per source configurable |
 | Border boxes | A stale neighbouring municipality whose outline the box touches (grown by 50 m) gives CAN'T VERIFY |
