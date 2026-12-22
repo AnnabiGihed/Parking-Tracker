@@ -1,5 +1,7 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using NSubstitute;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Errors;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
@@ -101,7 +103,7 @@ public sealed class VehicleFormTests : UiTestContext
 	{
 		var host = await OpenAsync(Electric);
 
-		host.Find("#vehicleModel").GetAttribute("value").Should().Be("Model 3");
+		host.Find("input#vehicleModel").GetAttribute("value").Should().Be("Model 3");
 		host.Find("#vehiclePlate").GetAttribute("value").Should().Be("1ABC234");
 		host.FindAll("#vehicleConnectors").Should().HaveCount(1);
 		host.FindAll("#vehicleRemove").Should().HaveCount(1);
@@ -119,6 +121,64 @@ public sealed class VehicleFormTests : UiTestContext
 		await host.Find("#vehiclePlate").InputAsync("1abc234");
 
 		Resolve<VehicleViewModel>().Plate.Should().Be("1ABC234");
+	}
+	#endregion
+
+	#region Model Tests
+	/// <summary>
+	/// Verifies that the model is typed in an auto-complete that keeps free text: what is typed reaches the view model, and no source
+	/// credit is shown while no model is suggested.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Model_TypedWithoutSuggestions_ShouldKeepTheTextAndShowNoCredit()
+	{
+		var host = await OpenAsync();
+
+		await host.Find("input#vehicleModel").ChangeAsync(new ChangeEventArgs { Value = "Zoe Intens" });
+
+		Resolve<VehicleViewModel>().Model.Should().Be("Zoe Intens");
+		host.FindAll("#vehicleModelSource").Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the models of the chosen make are suggested and credited to the RDW register under the field, and that the
+	/// credit goes away when the make has no models.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Model_MakeWithModels_ShouldCreditTheRegister()
+	{
+		VehicleModels.GetModelsAsync("tesla", Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([new VehicleModelOption("MODEL Y", 2020, 2026)]));
+		var host = await OpenAsync();
+
+		await host.InvokeAsync(() => Resolve<VehicleViewModel>().SelectMakeAsync("tesla"));
+
+		await host.WaitForAssertionAsync(() => host.Find("#vehicleModelSource").TextContent.Should().Contain("Team Open Data RDW"));
+		Resolve<VehicleViewModel>().ModelSuggestions.Should().Equal("MODEL Y");
+
+		await host.InvokeAsync(() => Resolve<VehicleViewModel>().SelectMakeAsync("other"));
+
+		await host.WaitForAssertionAsync(() => host.FindAll("#vehicleModelSource").Should().BeEmpty());
+	}
+
+	/// <summary>
+	/// Verifies that a model typed after the models were suggested is saved as typed, the way a model that is not listed is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Submit_ModelNotInTheSuggestions_ShouldSaveTheTypedText()
+	{
+		VehicleModels.GetModelsAsync("tesla", Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([new VehicleModelOption("MODEL Y", 2020, 2026)]));
+		var host = await OpenAsync();
+		var vehicle = Resolve<VehicleViewModel>();
+		await host.InvokeAsync(() => vehicle.SelectMakeAsync("tesla"));
+		vehicle.Year = 2024;
+
+		await host.Find("input#vehicleModel").ChangeAsync(new ChangeEventArgs { Value = "Plaid Special" });
+		await host.Find("#vehicleSave").ClickAsync();
+
+		await Vehicles.Received(1).SaveAsync(Arg.Is<VehicleDetails>(details => details.Make == "tesla" && details.Model == "Plaid Special"), Arg.Any<CancellationToken>());
 	}
 	#endregion
 

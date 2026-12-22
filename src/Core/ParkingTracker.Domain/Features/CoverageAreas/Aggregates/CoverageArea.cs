@@ -46,7 +46,9 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	/// <summary>
 	/// The reference data the region publishes outside any refresh job: seeded once, then changed by a reviewed seed version
 	/// (ADR-0043). No run requires them, so a run never waits for them and the freshness reports skip them. The City sectors are not
-	/// here: <see cref="RefreshJob.CitySectors"/> rebuilds them.
+	/// here: <see cref="RefreshJob.CitySectors"/> rebuilds them, and neither are the car models, which
+	/// <see cref="RefreshJob.VehicleModels"/> rebuilds. The vehicle makes are published again on every start, so a reviewed change of
+	/// the seed file reaches the server without a refresh job (ADR-0048).
 	/// </summary>
 	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.ToleranceSectors, SourceKind.VehicleMakes];
 	#endregion
@@ -85,11 +87,11 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	public IReadOnlyDictionary<RefreshJob, RefreshSchedule> Schedules => schedules.AsReadOnly();
 
 	/// <summary>
-	/// Gets the refresh jobs of the area: daily for every area, roadworks and the City sectors for the region, the City documents for Bruxelles.
+	/// Gets the refresh jobs of the area: daily for every area, roadworks, the City sectors and the vehicle models for the region, the City documents for Bruxelles.
 	/// </summary>
 	public IReadOnlyList<RefreshJob> Jobs => Kind switch
 	{
-		AreaKind.Region => [RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors],
+		AreaKind.Region => [RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors, RefreshJob.VehicleModels],
 		_ when string.Equals(Code.Value, CityOfBrusselsCode, StringComparison.Ordinal) => [RefreshJob.Daily, RefreshJob.CityDocuments],
 		_ => [RefreshJob.Daily],
 	};
@@ -378,6 +380,7 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 			RefreshJob.Roadworks => [SourceKind.Works],
 			RefreshJob.CityDocuments => [SourceKind.CityDocuments],
 			RefreshJob.CitySectors => [SourceKind.CitySectors],
+			RefreshJob.VehicleModels => [SourceKind.VehicleModels],
 			_ => Kind == AreaKind.Region ? RegionDailySources : MunicipalityDailySources,
 		};
 	}

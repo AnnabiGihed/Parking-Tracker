@@ -20,7 +20,10 @@ namespace ParkingTracker.ViewModels.Features.Vehicles;
 ///              only for an electric vehicle or a plug-in hybrid, its plugs, battery and range. Switching to another fuel clears the plug
 ///              fields, the plate is shown in capitals while it is typed, and a save goes through the domain: the first rule the values break is
 ///              shown next to the form and nothing is written. The makes it offers are the vehicle makes of the reference data that the
-///              server publishes, with "Other" added last; the server checks the make again when the vehicle is saved. A save or a removal shows a toast and closes the dialog. The text for the side
+///              server publishes, with "Other" added last; the server checks the make again when the vehicle is saved. Once a make is
+///              chosen, the car models of that make (ADR-0048) are offered as suggestions for the model field, the ones that were on the
+///              road in the model year first; the model is still free text, so an unknown make, a failed read or a model that is not
+///              listed leaves the user typing. A save or a removal shows a toast and closes the dialog. The text for the side
 ///              menu comes from the saved profile. The dialog is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so
 ///              this class never references Radzen.
 /// </summary>
@@ -43,6 +46,11 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// Port to the reference data, which holds the vehicle makes.
 	/// </summary>
 	private readonly IReferenceData referenceData;
+
+	/// <summary>
+	/// Port to the car models of a make.
+	/// </summary>
+	private readonly IVehicleModels vehicleModels;
 
 	/// <summary>
 	/// Shows the messages of the dialog.
@@ -68,6 +76,16 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// The vehicle makes of the reference data, or <see langword="null"/> while they were not read.
 	/// </summary>
 	private IReadOnlyList<VehicleMakeEntry>? publishedMakes;
+
+	/// <summary>
+	/// The car models of the make in the form, most registered first; empty while none were read or the make has none.
+	/// </summary>
+	private IReadOnlyList<VehicleModelOption> modelsOfMake = [];
+
+	/// <summary>
+	/// The make whose models are in <see cref="modelsOfMake"/>, or empty when none were read.
+	/// </summary>
+	private string modelsMake = string.Empty;
 	#endregion
 
 	#region Constructors
@@ -76,17 +94,20 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// </summary>
 	/// <param name="store">Port to the saved vehicle.</param>
 	/// <param name="referenceData">Port to the reference data, which holds the vehicle makes.</param>
+	/// <param name="vehicleModels">Port to the car models of a make.</param>
 	/// <param name="toast">Shows the messages of the dialog.</param>
 	/// <param name="clock">The clock that tells the current year.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public VehicleViewModel(IVehicleStore store, IReferenceData referenceData, ToastViewModel toast, TimeProvider clock)
+	public VehicleViewModel(IVehicleStore store, IReferenceData referenceData, IVehicleModels vehicleModels, ToastViewModel toast, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(store);
 		ArgumentNullException.ThrowIfNull(referenceData);
+		ArgumentNullException.ThrowIfNull(vehicleModels);
 		ArgumentNullException.ThrowIfNull(toast);
 		ArgumentNullException.ThrowIfNull(clock);
 		this.store = store;
 		this.referenceData = referenceData;
+		this.vehicleModels = vehicleModels;
 		this.toast = toast;
 		this.clock = clock;
 		ClearForm();
@@ -129,6 +150,11 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// </summary>
 	public static string RemoveFailedText => VehicleTexts.RemoveFailed;
 
+	/// <summary>
+	/// Gets the credit for the source of the suggestions, which the form shows while it suggests models.
+	/// </summary>
+	public static string ModelSourceText => VehicleTexts.ModelSource;
+
 	/// <inheritdoc />
 	public bool IsOpen { get; private set; }
 
@@ -154,9 +180,17 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	public IReadOnlyList<VehicleOption<string>> Makes => VehicleOptions.MakesOf(publishedMakes ?? []);
 
 	/// <summary>
-	/// Gets or sets the model as typed.
+	/// Gets or sets the model as typed or picked.
 	/// </summary>
 	public string Model { get; set; } = string.Empty;
+
+	/// <summary>
+	/// Gets the names of the car models the form suggests for the make: the models that were registered in the model year first, then the
+	/// others, each group with the most registered first; all of them while the year is empty. Empty while no make with models is chosen.
+	/// </summary>
+	public IReadOnlyList<string> ModelSuggestions => Year is int year
+		? [.. modelsOfMake.Where(model => model.Covers(year)).Concat(modelsOfMake.Where(model => !model.Covers(year))).Select(model => model.Name)]
+		: [.. modelsOfMake.Select(model => model.Name)];
 
 	/// <summary>
 	/// Gets or sets the model year, or <see langword="null"/> while it is empty.
@@ -256,6 +290,21 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 			FormError = ErrorCodeText.Of(read.Error);
 		}
 
+		await LoadModelsAsync(cancellationToken).ConfigureAwait(false);
+		NotifyChanged();
+	}
+
+	/// <summary>
+	/// Chooses a make and reads its car models for the suggestions of the model field. A make with no models, "Other", and a failed read
+	/// leave the suggestions empty and the model field free text. The model already typed is kept.
+	/// </summary>
+	/// <param name="code">The code of the make the user picked, or <see langword="null"/> when the choice was emptied.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task that completes when the models were read and the form was redrawn.</returns>
+	public async Task SelectMakeAsync(string? code, CancellationToken cancellationToken = default)
+	{
+		Make = code ?? string.Empty;
+		await LoadModelsAsync(cancellationToken).ConfigureAwait(false);
 		NotifyChanged();
 	}
 
@@ -502,6 +551,30 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 
 		publishedMakes = data.Value.VehicleMakes;
 		return Result.Success();
+	}
+
+	/// <summary>
+	/// Reads the car models of the make in the form, unless they were read already. A make that changed while the read was running is
+	/// not overwritten by the late answer.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task that completes when the suggestions match the make.</returns>
+	private async Task LoadModelsAsync(CancellationToken cancellationToken)
+	{
+		var wanted = Make;
+		if (string.Equals(wanted, modelsMake, StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		modelsOfMake = [];
+		modelsMake = string.Empty;
+		var models = await vehicleModels.GetModelsAsync(wanted, cancellationToken).ConfigureAwait(false);
+		if (string.Equals(wanted, Make, StringComparison.Ordinal))
+		{
+			modelsOfMake = models;
+			modelsMake = wanted;
+		}
 	}
 
 	/// <summary>

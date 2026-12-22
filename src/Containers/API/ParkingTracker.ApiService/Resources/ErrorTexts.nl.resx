@@ -292,6 +292,10 @@
     <value>De waarde at moet een ISO 8601-moment zijn, bijvoorbeeld 2026-12-02T09:30:00+01:00.</value>
     <comment>The text of the error with the code Moment.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="VehicleMakeCode.Invalid" xml:space="preserve">
+    <value>De merkcode moet bestaan uit kleine letters en cijfers, gescheiden door enkele streepjes.</value>
+    <comment>The text of the error with the code VehicleMakeCode.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="ValidationError" xml:space="preserve">
     <value>Er is een validatieprobleem opgetreden.</value>
     <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>

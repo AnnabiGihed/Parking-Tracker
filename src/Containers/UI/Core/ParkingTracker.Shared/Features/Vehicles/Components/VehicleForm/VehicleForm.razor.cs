@@ -26,7 +26,14 @@ public sealed partial class VehicleForm : ViewModelComponent<VehicleViewModel>
 	/// Handles a new make in the drop-down.
 	/// </summary>
 	/// <param name="code">The code of the make.</param>
-	private void OnMakeChanged(string? code) => ViewModel.Make = code ?? string.Empty;
+	/// <returns>A task that completes when the models of the make were read.</returns>
+	private Task OnMakeChanged(string? code) => ViewModel.SelectMakeAsync(code);
+
+	/// <summary>
+	/// Handles a model that was typed or picked from the suggestions.
+	/// </summary>
+	/// <param name="model">The text in the field, or <see langword="null"/> when it was emptied.</param>
+	private void OnModelChanged(string? model) => ViewModel.Model = model ?? string.Empty;
 
 	/// <summary>
 	/// Handles a new model year.

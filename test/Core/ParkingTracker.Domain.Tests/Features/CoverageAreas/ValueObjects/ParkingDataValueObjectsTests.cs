@@ -141,6 +141,16 @@ public sealed class ParkingDataValueObjectsTests
 		FreshnessPolicy.Default.MaximumAgeOf(SourceKind.AreaOutlines).Should().Be(FreshnessPolicy.MapLayerMaximumAge);
 		Enum.GetValues<SourceKind>().Should().OnlyContain(source => FreshnessPolicy.Default.MaximumAges.ContainsKey(source));
 	}
+
+	/// <summary>
+	/// Verifies that the car models, which a monthly job refreshes, stay fresh for 62 days: two months, so a single failed month is not yet stale.
+	/// </summary>
+	[Fact]
+	public void FreshnessPolicy_Default_ShouldKeepTheVehicleModelsFreshFor62Days()
+	{
+		FreshnessPolicy.VehicleModelsMaximumAge.Should().Be(TimeSpan.FromDays(62));
+		FreshnessPolicy.Default.MaximumAgeOf(SourceKind.VehicleModels).Should().Be(FreshnessPolicy.VehicleModelsMaximumAge);
+	}
 	#endregion
 
 	#region Failure Code Tests

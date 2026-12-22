@@ -292,6 +292,10 @@
     <value>The at value must be an ISO 8601 moment, for example 2026-12-02T09:30:00+01:00.</value>
     <comment>The text of the error with the code Moment.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="VehicleMakeCode.Invalid" xml:space="preserve">
+    <value>The make code must be lower-case letters and digits, joined by single hyphens.</value>
+    <comment>The text of the error with the code VehicleMakeCode.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="ValidationError" xml:space="preserve">
     <value>A validation problem occurred.</value>
     <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>

@@ -124,7 +124,7 @@ public sealed class ReferenceDataSeedRowsTests
 		using var file = ReadSeedFile("vehicle-makes.json");
 		var expected = file.RootElement.GetProperty("makes").EnumerateArray().ToList();
 
-		read.VehicleMakes.Rows.Should().HaveCount(39).And.HaveCount(expected.Count);
+		read.VehicleMakes.Rows.Should().HaveCount(expected.Count);
 		read.VehicleMakes.Rows.Select(make => make.Code).Should().Equal(expected.Select(make => make.GetProperty("code").GetString())).And.NotContain("other");
 		read.VehicleMakes.Rows.Select(make => make.Name).Should().Equal(expected.Select(make => make.GetProperty("name").GetString()));
 		read.VehicleMakes.Rows.Select(make => string.Join('|', make.Aliases)).Should().Equal(expected.Select(make => string.Join('|', make.GetProperty("aliases").EnumerateArray().Select(alias => alias.GetString()))));

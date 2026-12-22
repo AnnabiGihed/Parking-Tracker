@@ -13,7 +13,13 @@
         </RadzenStack>
         <RadzenStack Gap="0.3rem" class="field">
             <RadzenLabel Text="@VehicleTexts.ModelLabel" Component="vehicleModel" />
-            <RadzenTextBox Name="vehicleModel" id="vehicleModel" Style="width:100%" MaxLength="@Vehicle.ModelMaximumLength" Placeholder="@VehicleTexts.ModelPlaceholder" @bind-Value="ViewModel.Model" />
+            <RadzenAutoComplete Name="vehicleModel" Style="width:100%" MaxLength="@Vehicle.ModelMaximumLength" Placeholder="@VehicleTexts.ModelPlaceholder"
+                                Data="ViewModel.ModelSuggestions" MinLength="0" OpenOnFocus="true" FilterOperator="StringFilterOperator.Contains" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                Value="@ViewModel.Model" ValueChanged="OnModelChanged" />
+            @if (ViewModel.ModelSuggestions.Count > 0)
+            {
+                <RadzenText id="vehicleModelSource" TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@VehicleViewModel.ModelSourceText</RadzenText>
+            }
         </RadzenStack>
         <div class="grid2">
             <RadzenStack Gap="0.3rem" class="field">

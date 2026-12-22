@@ -53,15 +53,58 @@ public sealed class VehicleViewModelTests
 	/// </summary>
 	/// <param name="referenceData">The reference data the view model reads the makes from.</param>
 	/// <param name="stored">The vehicle the store holds, or <see langword="null"/> for none.</param>
+	/// <param name="models">The car models port, or <see langword="null"/> for one that suggests none.</param>
 	/// <returns>The view model, the store and the toast.</returns>
-	private static (VehicleViewModel Vehicle, IVehicleStore Store, ToastViewModel Toast) Arrange(IReferenceData referenceData, VehicleDetails? stored)
+	private static (VehicleViewModel Vehicle, IVehicleStore Store, ToastViewModel Toast) Arrange(IReferenceData referenceData, VehicleDetails? stored, IVehicleModels? models = null)
 	{
 		var store = Substitute.For<IVehicleStore>();
 		store.GetAsync(Arg.Any<CancellationToken>()).Returns(stored);
 		store.SaveAsync(Arg.Any<VehicleDetails>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 10, 0, 0, TimeSpan.Zero));
 		var toast = new ToastViewModel(clock);
-		return (new VehicleViewModel(store, referenceData, toast, clock), store, toast);
+		return (new VehicleViewModel(store, referenceData, models ?? NoModels(), toast, clock), store, toast);
+	}
+
+	/// <summary>
+	/// Builds a car models port that suggests none.
+	/// </summary>
+	/// <returns>The port.</returns>
+	private static IVehicleModels NoModels()
+	{
+		var models = Substitute.For<IVehicleModels>();
+		models.GetModelsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([]));
+		return models;
+	}
+
+	/// <summary>
+	/// Builds a car models port with the models of the Tesla of the tests; any other make has none.
+	/// </summary>
+	/// <returns>The port.</returns>
+	private static IVehicleModels TeslaModels()
+	{
+		var models = NoModels();
+		models.GetModelsAsync("tesla", Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>(
+		[
+			new VehicleModelOption("MODEL Y", 2020, 2026),
+			new VehicleModelOption("MODEL 3", 2017, 2026),
+			new VehicleModelOption("MODEL S", 2013, 2026),
+			new VehicleModelOption("ROADSTER", 2009, 2014),
+			new VehicleModelOption("CYBERTRUCK", null, null),
+		]));
+		return models;
+	}
+
+	/// <summary>
+	/// Builds the view model over the reference data of the tests and the given car models port.
+	/// </summary>
+	/// <param name="models">The car models port.</param>
+	/// <param name="stored">The vehicle the store holds, or <see langword="null"/> for none.</param>
+	/// <returns>The view model.</returns>
+	private static VehicleViewModel ArrangeWithModels(IVehicleModels models, VehicleDetails? stored = null)
+	{
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(PublishedData));
+		return Arrange(referenceData, stored, models).Vehicle;
 	}
 
 	/// <summary>
@@ -334,6 +377,157 @@ public sealed class VehicleViewModelTests
 		await vehicle.LoadAsync();
 
 		vehicle.SummaryText.Should().Be("tesla Model 3 · 2022");
+	}
+	#endregion
+
+	#region Model Suggestion Tests
+	/// <summary>
+	/// Verifies that choosing a make reads its models and suggests them most registered first, and that nothing is suggested before a make is chosen.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SelectMake_WithModels_ShouldSuggestThemInTheOrderOfTheServer()
+	{
+		var vehicle = ArrangeWithModels(TeslaModels());
+		await vehicle.LoadAsync();
+		vehicle.ModelSuggestions.Should().BeEmpty();
+
+		await vehicle.SelectMakeAsync("tesla");
+
+		vehicle.Make.Should().Be("tesla");
+		vehicle.ModelSuggestions.Should().Equal("MODEL Y", "MODEL 3", "MODEL S", "ROADSTER", "CYBERTRUCK");
+	}
+
+	/// <summary>
+	/// Verifies that the models that were registered in the model year come first, in the order of the server, and a model without dates covers every year.
+	/// </summary>
+	/// <param name="year">The model year.</param>
+	/// <param name="expected">The suggestions in the order expected.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(2012, new[] { "ROADSTER", "CYBERTRUCK", "MODEL Y", "MODEL 3", "MODEL S" })]
+	[InlineData(2016, new[] { "MODEL S", "CYBERTRUCK", "MODEL Y", "MODEL 3", "ROADSTER" })]
+	[InlineData(2022, new[] { "MODEL Y", "MODEL 3", "MODEL S", "CYBERTRUCK", "ROADSTER" })]
+	public async Task ModelSuggestions_WithAYear_ShouldListTheModelsOfThatYearFirst(int year, string[] expected)
+	{
+		var vehicle = ArrangeWithModels(TeslaModels());
+		await vehicle.SelectMakeAsync("tesla");
+
+		vehicle.Year = year;
+
+		vehicle.ModelSuggestions.Should().Equal(expected);
+	}
+
+	/// <summary>
+	/// Verifies that the year is read when the suggestions are asked for, so a year typed after the make still orders them.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ModelSuggestions_YearEmptiedAgain_ShouldGoBackToTheOrderOfTheServer()
+	{
+		var vehicle = ArrangeWithModels(TeslaModels());
+		await vehicle.SelectMakeAsync("tesla");
+		vehicle.Year = 2012;
+
+		vehicle.Year = null;
+
+		vehicle.ModelSuggestions.Should().Equal("MODEL Y", "MODEL 3", "MODEL S", "ROADSTER", "CYBERTRUCK");
+	}
+
+	/// <summary>
+	/// Verifies that another make replaces the suggestions, that a make without models and "Other" suggest nothing, and that the model
+	/// already typed is kept.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SelectMake_AnotherMakeOrOther_ShouldReplaceTheSuggestionsAndKeepTheTypedModel()
+	{
+		var models = TeslaModels();
+		var vehicle = ArrangeWithModels(models);
+		await vehicle.SelectMakeAsync("tesla");
+		vehicle.Model = "Typed by hand";
+
+		await vehicle.SelectMakeAsync("renault");
+		var afterRenault = vehicle.ModelSuggestions;
+		await vehicle.SelectMakeAsync("other");
+		var afterOther = vehicle.ModelSuggestions;
+		await vehicle.SelectMakeAsync(null);
+
+		afterRenault.Should().BeEmpty();
+		afterOther.Should().BeEmpty();
+		vehicle.Make.Should().BeEmpty();
+		vehicle.ModelSuggestions.Should().BeEmpty();
+		vehicle.Model.Should().Be("Typed by hand");
+	}
+
+	/// <summary>
+	/// Verifies that choosing the same make again does not ask the port again, which keeps the memory of the port the only cache.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SelectMake_TheSameMakeTwice_ShouldAskThePortOnce()
+	{
+		var models = TeslaModels();
+		var vehicle = ArrangeWithModels(models);
+
+		await vehicle.SelectMakeAsync("tesla");
+		await vehicle.SelectMakeAsync("tesla");
+
+		_ = await models.Received(1).GetModelsAsync("tesla", Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the dialog opened on a saved vehicle suggests the models of its make once the form loads, and the credit is shown by the form.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LoadMakes_WithASavedMake_ShouldSuggestItsModels()
+	{
+		var vehicle = ArrangeWithModels(TeslaModels(), Electric);
+		await vehicle.LoadAsync();
+		vehicle.Open();
+
+		await vehicle.LoadMakesAsync();
+
+		vehicle.ModelSuggestions.Should().Contain("MODEL 3");
+		VehicleViewModel.ModelSourceText.Should().Contain("RDW");
+	}
+
+	/// <summary>
+	/// Verifies that a late answer for a make that is no longer chosen does not replace the suggestions of the make that is.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SelectMake_LateAnswerOfAnotherMake_ShouldBeIgnored()
+	{
+		var slow = new TaskCompletionSource<IReadOnlyList<VehicleModelOption>>();
+		var models = NoModels();
+		models.GetModelsAsync("tesla", Arg.Any<CancellationToken>()).Returns(slow.Task);
+		var vehicle = ArrangeWithModels(models);
+		var pending = vehicle.SelectMakeAsync("tesla");
+
+		await vehicle.SelectMakeAsync("renault");
+		slow.SetResult([new VehicleModelOption("MODEL Y", 2020, 2026)]);
+		await pending;
+
+		vehicle.Make.Should().Be("renault");
+		vehicle.ModelSuggestions.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that the form is redrawn when the models arrive.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SelectMake_ShouldRaiseChangedWhenTheModelsArrive()
+	{
+		var vehicle = ArrangeWithModels(TeslaModels());
+		var raised = 0;
+		vehicle.Changed += (_, _) => raised++;
+
+		await vehicle.SelectMakeAsync("tesla");
+
+		raised.Should().BeGreaterThan(0);
 	}
 	#endregion
 
@@ -622,16 +816,19 @@ public sealed class VehicleViewModelTests
 	{
 		var store = Substitute.For<IVehicleStore>();
 		var referenceData = Substitute.For<IReferenceData>();
+		var models = NoModels();
 		var clock = new FakeTimeProvider();
 		var toast = new ToastViewModel(clock);
 
-		var noStore = () => new VehicleViewModel(null!, referenceData, toast, clock); // null on purpose: proves the guard clause rejects it
-		var noReferenceData = () => new VehicleViewModel(store, null!, toast, clock); // null on purpose: proves the guard clause rejects it
-		var noToast = () => new VehicleViewModel(store, referenceData, null!, clock); // null on purpose: proves the guard clause rejects it
-		var noClock = () => new VehicleViewModel(store, referenceData, toast, null!); // null on purpose: proves the guard clause rejects it
+		var noStore = () => new VehicleViewModel(null!, referenceData, models, toast, clock); // null on purpose: proves the guard clause rejects it
+		var noReferenceData = () => new VehicleViewModel(store, null!, models, toast, clock); // null on purpose: proves the guard clause rejects it
+		var noModels = () => new VehicleViewModel(store, referenceData, null!, toast, clock); // null on purpose: proves the guard clause rejects it
+		var noToast = () => new VehicleViewModel(store, referenceData, models, null!, clock); // null on purpose: proves the guard clause rejects it
+		var noClock = () => new VehicleViewModel(store, referenceData, models, toast, null!); // null on purpose: proves the guard clause rejects it
 
 		noStore.Should().Throw<ArgumentNullException>();
 		noReferenceData.Should().Throw<ArgumentNullException>();
+		noModels.Should().Throw<ArgumentNullException>();
 		noToast.Should().Throw<ArgumentNullException>();
 		noClock.Should().Throw<ArgumentNullException>();
 	}

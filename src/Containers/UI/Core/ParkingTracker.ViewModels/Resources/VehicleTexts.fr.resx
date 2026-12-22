@@ -56,6 +56,10 @@
     <value>Modèle</value>
     <comment>The label of the model field of the vehicle form.</comment>
   </data>
+  <data name="ModelSource" xml:space="preserve">
+    <value>Suggestions de modèles : Team Open Data RDW, registre néerlandais des véhicules (domaine public). Vous pouvez saisir n'importe quel modèle.</value>
+    <comment>The credit under the model field of the vehicle form, shown while the models of the chosen make are suggested; it names the source and says that any model can be typed.</comment>
+  </data>
   <data name="ModelPlaceholder" xml:space="preserve">
     <value>Modèle (facultatif)</value>
     <comment>The placeholder of the model field of the vehicle form.</comment>

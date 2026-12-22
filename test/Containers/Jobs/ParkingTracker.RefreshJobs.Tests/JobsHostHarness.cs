@@ -121,6 +121,7 @@ internal sealed class JobsHostHarness : IAsyncDisposable
 			["ConnectionStrings:ParkingData"] = hostConnectionString,
 			["RefreshJobs:ServerName"] = ServerName,
 			["RefreshJobs:Outbox:PollingInterval"] = "00:00:01",
+			["RefreshJobs:Rdw:QueueFirstRun"] = "false",
 		});
 		_ = builder.Logging.ClearProviders();
 		_ = builder.AddRefreshJobs();

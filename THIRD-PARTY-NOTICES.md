@@ -1,8 +1,19 @@
 # Third-party notices
 
-Parking Tracker uses the data below. The vehicle catalogue is designed in
-[ADR-0042](docs/adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) and is not built
-yet; this page is the draft of the credit it owes.
+Parking Tracker uses the data below. The car models of the My vehicle form come from the Dutch vehicle register
+([ADR-0048](docs/adr/0048-pick-the-car-model-from-the-rdw-register.md)). The rest of the vehicle catalogue is designed
+in [ADR-0042](docs/adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) and is not built
+yet; the sections after the first are the draft of the credit it owes.
+
+## Dutch vehicle register (RDW)
+
+- Data: the open data of the Rijksdienst voor het Wegverkeer (RDW), dataset "Gekentekende voertuigen"
+  (`m9d7-ebf2`) on [opendata.rdw.nl](https://opendata.rdw.nl/). The job reads one aggregate of the passenger cars: the
+  make, the commercial name, the number of cars and the first and last date of admission.
+- Licence: Public Domain, as the RDW states for its open data. No credit is required.
+- Changes: the names are grouped by make and model, the spellings of one model are merged, and the models of the
+  curated makes are published with the first and last year; the number of cars only orders the list.
+- Credit, given as a courtesy in the My vehicle form and here: "Team Open Data RDW".
 
 ## European Environment Agency (EEA)
 

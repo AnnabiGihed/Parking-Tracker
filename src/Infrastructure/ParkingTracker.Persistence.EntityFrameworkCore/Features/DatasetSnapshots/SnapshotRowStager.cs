@@ -239,6 +239,18 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 			ReferenceRowJson.ToValues,
 			cancellationToken);
 	}
+
+	/// <inheritdoc />
+	public Task<StagedRows> StageVehicleModelsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleModelEntry> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync(
+			"reference_vehicle_models",
+			[Text("MakeCode"), Text("Name"), Whole("FirstYear"), Whole("LastYear"), Whole("Registrations")],
+			snapshotId,
+			rows,
+			ReferenceRowJson.ToValues,
+			cancellationToken);
+	}
 	#endregion
 
 	#region Private Helpers

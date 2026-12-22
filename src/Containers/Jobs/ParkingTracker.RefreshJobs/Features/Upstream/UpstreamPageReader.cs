@@ -72,10 +72,26 @@ public sealed class UpstreamPageReader
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
 	public Task<Result<UpstreamPage>> ReadAsync(SourceCall call, string address, CancellationToken cancellationToken)
 	{
+		return ReadAsync(call, address, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), cancellationToken);
+	}
+
+	/// <summary>
+	/// Reads one page with request headers of its own, for a service that takes a token in a header; the rules are those of
+	/// <see cref="ReadAsync(SourceCall, string, CancellationToken)"/>.
+	/// </summary>
+	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="address">The request address.</param>
+	/// <param name="headers">The headers to send, by name; a value is never logged.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The body and its size, or a <c>Timeout</c>, <c>Unavailable</c>, <c>Refused</c> or <c>ResponseTooLarge</c> failure.</returns>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public Task<Result<UpstreamPage>> ReadAsync(SourceCall call, string address, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
+	{
 		ArgumentNullException.ThrowIfNull(call);
 		ArgumentNullException.ThrowIfNull(address);
+		ArgumentNullException.ThrowIfNull(headers);
 		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
-		return SourceHttp.RunAsync(call, token => SendAsync(client, call, address, token), cancellationToken);
+		return SourceHttp.RunAsync(call, token => SendAsync(client, call, address, headers, token), cancellationToken);
 	}
 
 	/// <summary>
@@ -161,12 +177,19 @@ public sealed class UpstreamPageReader
 	/// <param name="client">The client.</param>
 	/// <param name="call">The service, the name of the data and the limit of time.</param>
 	/// <param name="address">The request address.</param>
+	/// <param name="headers">The headers to send.</param>
 	/// <param name="cancellationToken">Cancels the request when the limit is reached.</param>
 	/// <returns>The page, or the failure.</returns>
-	private async Task<Result<UpstreamPage>> SendAsync(HttpClient client, SourceCall call, string address, CancellationToken cancellationToken)
+	private async Task<Result<UpstreamPage>> SendAsync(HttpClient client, SourceCall call, string address, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
 	{
 		using var place = await gate.EnterAsync(new Uri(address), cancellationToken).ConfigureAwait(false);
-		using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+		using var request = new HttpRequestMessage(HttpMethod.Get, address);
+		foreach (var (name, value) in headers)
+		{
+			_ = request.Headers.TryAddWithoutValidation(name, value);
+		}
+
+		using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
 		var status = (int)response.StatusCode;
 		if (!response.IsSuccessStatusCode)
 		{

@@ -89,6 +89,8 @@ public abstract class UiTestContext : BunitContext
 		Vehicles.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
 		Vehicles.SaveAsync(Arg.Any<VehicleDetails>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
 		Services.AddSingleton(Vehicles);
+		VehicleModels.GetModelsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([]));
+		Services.AddSingleton(VehicleModels);
 		Services.AddSingleton(Launcher);
 		Services.AddSingleton(ReferenceData);
 		Services.AddSingleton(Network);
@@ -199,6 +201,11 @@ public abstract class UiTestContext : BunitContext
 	/// Gets the vehicle store substitute, which holds no vehicle and accepts every save.
 	/// </summary>
 	protected IVehicleStore Vehicles { get; } = Substitute.For<IVehicleStore>();
+
+	/// <summary>
+	/// Gets the substitute for the car models port, which suggests none until a test says otherwise.
+	/// </summary>
+	protected IVehicleModels VehicleModels { get; } = Substitute.For<IVehicleModels>();
 
 	/// <summary>
 	/// Gets the Google sign-in substitute, which is not available (as in a build without a Web client ID) unless a test says otherwise.

@@ -20,6 +20,7 @@ using ParkingTracker.Domain.Features.Shared.Services.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Mercator;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -262,6 +263,16 @@ public sealed class ParkingDataSeeder : IAsyncDisposable
 	public Task PublishCitySectorsAsync(DateTimeOffset verifiedAt)
 	{
 		return PublishAsync(AreaCode.RegionValue, SourceKind.CitySectors, verifiedAt, (stager, id) => stager.StageCitySectorsAsync(id, Stream<SectorDefinition>()));
+	}
+
+	/// <summary>
+	/// Publishes the car models of the region (none of them: only the freshness of the source matters to the callers).
+	/// </summary>
+	/// <param name="verifiedAt">When the dataset was verified.</param>
+	/// <returns>A task that completes when the dataset is published.</returns>
+	public Task PublishVehicleModelsAsync(DateTimeOffset verifiedAt)
+	{
+		return PublishAsync(AreaCode.RegionValue, SourceKind.VehicleModels, verifiedAt, (stager, id) => stager.StageVehicleModelsAsync(id, Stream<VehicleModelEntry>()));
 	}
 
 	/// <summary>

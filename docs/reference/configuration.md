@@ -53,11 +53,15 @@ The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files
 | `RefreshJobs:Upstream:MaxResponseBytes` | `16777216` | no | The largest answer read, in bytes; more fails the source with `Refresh.ResponseTooLarge` (1 MiB to 64 MiB) |
 | `RefreshJobs:Upstream:MaxConcurrentRequestsPerHost` | `2` | no | The requests in flight to one upstream host across the process (1 to 4) |
 | `RefreshJobs:Upstream:TileSpanDegrees` | `0.30` | no | The largest side of a tile in degrees (at least 0.26); at 0.30 the region is one tile |
+| `RefreshJobs:Rdw:AppToken` | empty | yes | The application token of `opendata.rdw.nl` for the car models job (ADR-0048), sent in the header `X-App-Token`; empty sends no header; at most 200 characters, no control character; never logged |
+| `RefreshJobs:Rdw:Timeout` | `00:02:00` | no | The limit of time of the one request of the car models job (10 seconds to 10 minutes); the register counts the whole fleet and answers in about 25 seconds |
+| `RefreshJobs:Rdw:QueueFirstRun` | `true` | no | Whether the start-up work queues one run of the car models job when the region has no published models; the tests of the host switch it off |
 | `DeadMan:Region` | none | yes | The https address pinged after each succeeded `refresh:region` run; when empty, the host reads the file `deadman_refresh_region_url` |
 | `DeadMan:Roadworks` | none | yes | The https address pinged after each succeeded `refresh:roadworks` run; when empty, the host reads the file `deadman_refresh_roadworks_url` |
 | `DeadMan:Bruxelles` | none | yes | The https address pinged after each succeeded `refresh:bruxelles` run; when empty, the host reads the file `deadman_refresh_bruxelles_url` |
 | `DeadMan:Municipalities` | none | yes | The https address pinged once every municipality with an enabled daily schedule has a succeeded daily run for the day (S7), by the run that completes the set; when empty, the host reads the file `deadman_refresh_municipalities_url` |
 | `DeadMan:CityDocuments` | none | yes | The https address pinged after each succeeded `check:city-documents` run; when empty, the host reads the file `deadman_check_city_documents_url` |
+| `DeadMan:VehicleModels` | none | yes | The https address pinged after each succeeded `refresh:vehicle-models` run (ADR-0048); set only through the environment (`DeadMan__VehicleModels`), the host reads no file for it; empty or not https means no ping |
 
 The files `deadman_refresh_region_url`, `deadman_refresh_roadworks_url`, `deadman_refresh_bruxelles_url` and
 `deadman_refresh_municipalities_url` of the server's secrets folder are mounted on the jobs host as `DeadMan:Region`,

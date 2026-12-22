@@ -31,8 +31,9 @@ GRANT SELECT ON TABLE
 	official_documents, area_outlines
 	TO pt_api;
 
--- API: the reference data it serves to the phone (ADR-0043).
-GRANT SELECT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes TO pt_api;
+-- API: the reference data it serves to the phone (ADR-0043), and the car models of the vehicle catalogue (ADR-0048).
+GRANT SELECT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes,
+	reference_vehicle_models TO pt_api;
 
 -- API: the street segments of spot availability, to give each zone surface the key of its segment in GET /zones (ADR-0045).
 GRANT SELECT ON TABLE availability_segments TO pt_api;
@@ -63,10 +64,12 @@ GRANT SELECT, INSERT ON TABLE source_fetches TO pt_jobs;
 GRANT INSERT ON TABLE parking_rules, works, car_parks, charging_points, area_outlines, sector_mailles,
 	zone_surfaces, reserved_spaces, address_points, official_documents TO pt_jobs;
 
--- Jobs host, reference data (ADR-0043): the seeder copies the municipalities, the two sector sets and the vehicle makes, and the City documents
--- check reads the addresses of the documents from the published City sectors and tolerance sectors.
-GRANT INSERT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes TO pt_jobs;
-GRANT SELECT ON TABLE reference_city_sectors, reference_tolerance_sectors TO pt_jobs;
+-- Jobs host, reference data (ADR-0043): the seeder copies the municipalities, the two sector sets and the vehicle makes, the monthly job copies the car models (ADR-0048), and the City documents
+-- check reads the addresses of the documents from the published City sectors and tolerance sectors, and the car models job reads the published
+-- vehicle makes to know which makes of the register it keeps.
+GRANT INSERT ON TABLE reference_municipalities, reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes,
+	reference_vehicle_models TO pt_jobs;
+GRANT SELECT ON TABLE reference_city_sectors, reference_tolerance_sectors, reference_vehicle_makes TO pt_jobs;
 
 -- Jobs host, street segments of spot availability (ADR-0045): the rebuild reads the published zone surfaces, the one row table of the
 -- parking data besides the two sector sets that the jobs role may read, and writes the segments it builds, retires and deletes.

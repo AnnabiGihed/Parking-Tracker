@@ -8,6 +8,7 @@ using ParkingTracker.Application.Features.AddressSearch.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Infrastructure.Features.AccountResources;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
@@ -16,6 +17,7 @@ using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Features.Sectors;
 using ParkingTracker.Infrastructure.Features.Shared.Http;
+using ParkingTracker.Infrastructure.Features.VehicleCatalogue;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using Pivot.Framework.Tools.DependencyInjection;
 using Pivot.Framework.Tools.DependencyInjection.Abstractions;
@@ -100,6 +102,10 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddSingleton<IReferenceData, ApiReferenceData>();
 		services.AddSingleton<IReferenceDataPrimer>(provider => (ApiReferenceData)provider.GetRequiredService<IReferenceData>());
 		services.AddHttpClient(ApiReferenceData.ClientName, ConfigureParkingApiClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+
+		// One instance: the car models of a make come from the API (ADR-0048), are held in memory for an hour, and an unreachable API only leaves the list empty.
+		services.AddSingleton<IVehicleModels, ApiVehicleModels>();
+		services.AddHttpClient(ApiVehicleModels.ClientName, ConfigureParkingApiClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 	}
 
 	/// <summary>

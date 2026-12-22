@@ -6,6 +6,11 @@
       "aliases": []
     },
     {
+      "code": "aiways",
+      "name": "Aiways",
+      "aliases": []
+    },
+    {
       "code": "alfa-romeo",
       "name": "Alfa Romeo",
       "aliases": [
@@ -13,8 +18,33 @@
       ]
     },
     {
+      "code": "alpine",
+      "name": "Alpine",
+      "aliases": [
+        "Alpine-Renault"
+      ]
+    },
+    {
+      "code": "aston-martin",
+      "name": "Aston Martin",
+      "aliases": []
+    },
+    {
       "code": "audi",
       "name": "Audi",
+      "aliases": [
+        "Auto Union",
+        "Quattro"
+      ]
+    },
+    {
+      "code": "austin",
+      "name": "Austin",
+      "aliases": []
+    },
+    {
+      "code": "bentley",
+      "name": "Bentley",
       "aliases": []
     },
     {
@@ -27,11 +57,31 @@
       ]
     },
     {
+      "code": "buick",
+      "name": "Buick",
+      "aliases": []
+    },
+    {
       "code": "byd",
       "name": "BYD",
       "aliases": [
         "BYD Auto"
       ]
+    },
+    {
+      "code": "cadillac",
+      "name": "Cadillac",
+      "aliases": []
+    },
+    {
+      "code": "chevrolet",
+      "name": "Chevrolet",
+      "aliases": []
+    },
+    {
+      "code": "chrysler",
+      "name": "Chrysler",
+      "aliases": []
     },
     {
       "code": "citroen",
@@ -51,11 +101,36 @@
       "aliases": []
     },
     {
+      "code": "daewoo",
+      "name": "Daewoo",
+      "aliases": []
+    },
+    {
+      "code": "daihatsu",
+      "name": "Daihatsu",
+      "aliases": []
+    },
+    {
+      "code": "dodge",
+      "name": "Dodge",
+      "aliases": []
+    },
+    {
+      "code": "dongfeng",
+      "name": "Dongfeng",
+      "aliases": []
+    },
+    {
       "code": "ds",
       "name": "DS",
       "aliases": [
         "DS Automobiles"
       ]
+    },
+    {
+      "code": "ferrari",
+      "name": "Ferrari",
+      "aliases": []
     },
     {
       "code": "fiat",
@@ -65,6 +140,13 @@
     {
       "code": "ford",
       "name": "Ford",
+      "aliases": [
+        "Ford-CNG-Technik"
+      ]
+    },
+    {
+      "code": "geely",
+      "name": "Geely",
       "aliases": []
     },
     {
@@ -80,9 +162,22 @@
       ]
     },
     {
+      "code": "infiniti",
+      "name": "Infiniti",
+      "aliases": []
+    },
+    {
+      "code": "jaecoo",
+      "name": "Jaecoo",
+      "aliases": []
+    },
+    {
       "code": "jaguar",
       "name": "Jaguar",
-      "aliases": []
+      "aliases": [
+        "Jaguar Cars",
+        "Jaguar Land Rover"
+      ]
     },
     {
       "code": "jeep",
@@ -97,6 +192,18 @@
       ]
     },
     {
+      "code": "lamborghini",
+      "name": "Lamborghini",
+      "aliases": [
+        "Automobili Lamborghini S."
+      ]
+    },
+    {
+      "code": "lancia",
+      "name": "Lancia",
+      "aliases": []
+    },
+    {
       "code": "land-rover",
       "name": "Land Rover",
       "aliases": [
@@ -104,8 +211,23 @@
       ]
     },
     {
+      "code": "leapmotor",
+      "name": "Leapmotor",
+      "aliases": []
+    },
+    {
       "code": "lexus",
       "name": "Lexus",
+      "aliases": []
+    },
+    {
+      "code": "lincoln",
+      "name": "Lincoln",
+      "aliases": []
+    },
+    {
+      "code": "lotus",
+      "name": "Lotus",
       "aliases": []
     },
     {
@@ -115,6 +237,11 @@
         "Lynk and Co",
         "Lynk & Co"
       ]
+    },
+    {
+      "code": "maserati",
+      "name": "Maserati",
+      "aliases": []
     },
     {
       "code": "mazda",
@@ -156,8 +283,35 @@
       ]
     },
     {
+      "code": "morris",
+      "name": "Morris",
+      "aliases": []
+    },
+    {
+      "code": "nio",
+      "name": "NIO",
+      "aliases": []
+    },
+    {
       "code": "nissan",
       "name": "Nissan",
+      "aliases": []
+    },
+    {
+      "code": "nsu",
+      "name": "NSU",
+      "aliases": [
+        "N.S.U."
+      ]
+    },
+    {
+      "code": "oldsmobile",
+      "name": "Oldsmobile",
+      "aliases": []
+    },
+    {
+      "code": "omoda",
+      "name": "Omoda",
       "aliases": []
     },
     {
@@ -180,6 +334,11 @@
       "aliases": []
     },
     {
+      "code": "pontiac",
+      "name": "Pontiac",
+      "aliases": []
+    },
+    {
       "code": "porsche",
       "name": "Porsche",
       "aliases": []
@@ -187,6 +346,21 @@
     {
       "code": "renault",
       "name": "Renault",
+      "aliases": []
+    },
+    {
+      "code": "rolls-royce",
+      "name": "Rolls-Royce",
+      "aliases": []
+    },
+    {
+      "code": "rover",
+      "name": "Rover",
+      "aliases": []
+    },
+    {
+      "code": "saab",
+      "name": "Saab",
       "aliases": []
     },
     {
@@ -204,6 +378,13 @@
     {
       "code": "smart",
       "name": "smart",
+      "aliases": [
+        "Micro Compact Car Smart"
+      ]
+    },
+    {
+      "code": "ssangyong",
+      "name": "SsangYong",
       "aliases": []
     },
     {
@@ -231,6 +412,21 @@
       ]
     },
     {
+      "code": "trabant",
+      "name": "Trabant",
+      "aliases": []
+    },
+    {
+      "code": "triumph",
+      "name": "Triumph",
+      "aliases": []
+    },
+    {
+      "code": "vinfast",
+      "name": "VinFast",
+      "aliases": []
+    },
+    {
       "code": "volkswagen",
       "name": "Volkswagen",
       "aliases": [
@@ -245,6 +441,16 @@
       "aliases": [
         "Volvo Cars"
       ]
+    },
+    {
+      "code": "xpeng",
+      "name": "Xpeng",
+      "aliases": []
+    },
+    {
+      "code": "zeekr",
+      "name": "Zeekr",
+      "aliases": []
     }
   ]
 }

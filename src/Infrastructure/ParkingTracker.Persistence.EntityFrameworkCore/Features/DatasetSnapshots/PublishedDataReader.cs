@@ -34,6 +34,7 @@ using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.R
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Snapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleModels;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItems;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ZoneSurfaces;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
@@ -197,6 +198,19 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 	}
 
 	/// <inheritdoc />
+	public Task<PublishedRows<VehicleModelEntry>> ReadVehicleModelsAsync(DataQuery query, string makeCode, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(makeCode);
+		return ReadAsync<VehicleModelRow, VehicleModelEntry>(
+			SourceKind.VehicleModels,
+			query,
+			null,
+			row => row.MakeCode == makeCode,
+			ReferenceRowJson.ToVehicleModel,
+			cancellationToken);
+	}
+
+	/// <inheritdoc />
 	public async Task<TouchedAreas> ReadTouchedAreasAsync(GeoBox box, CancellationToken cancellationToken = default)
 	{
 		var found = await (
@@ -238,10 +252,34 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 	/// <param name="toResult">Turns a stored row into its result.</param>
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>The rows (at most the limit) with <see cref="PublishedRows{TRow}.Exceeded"/> set when there were more, and the datasets.</returns>
+	private Task<PublishedRows<TResult>> ReadAsync<TRow, TResult>(
+		SourceKind source,
+		DataQuery query,
+		Func<Geometry, Expression<Func<TRow, bool>>>? spatialFilter,
+		Func<TRow, TResult> toResult,
+		CancellationToken cancellationToken)
+		where TRow : SnapshotRow
+	{
+		return ReadAsync(source, query, spatialFilter, null, toResult, cancellationToken);
+	}
+
+	/// <summary>
+	/// Reads the published rows of one source that pass a filter of their own, and the datasets they came from.
+	/// </summary>
+	/// <typeparam name="TRow">The row type of the table.</typeparam>
+	/// <typeparam name="TResult">The type the rows are turned into.</typeparam>
+	/// <param name="source">The source whose published datasets are read.</param>
+	/// <param name="query">The area, the box and the row limit to read; one row more than the limit is read to tell that it was exceeded.</param>
+	/// <param name="spatialFilter">Makes the filter of rows that intersect a rectangle, or <see langword="null"/> for a table without geometry.</param>
+	/// <param name="rowFilter">Keeps the rows that pass, or <see langword="null"/> to keep every row; it runs in the database.</param>
+	/// <param name="toResult">Turns a stored row into its result.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows (at most the limit) with <see cref="PublishedRows{TRow}.Exceeded"/> set when there were more, and the datasets.</returns>
 	private async Task<PublishedRows<TResult>> ReadAsync<TRow, TResult>(
 		SourceKind source,
 		DataQuery query,
 		Func<Geometry, Expression<Func<TRow, bool>>>? spatialFilter,
+		Expression<Func<TRow, bool>>? rowFilter,
 		Func<TRow, TResult> toResult,
 		CancellationToken cancellationToken)
 		where TRow : SnapshotRow
@@ -270,6 +308,11 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 			.ConfigureAwait(false);
 		var snapshotIds = sources.Select(found => found.SnapshotId).ToList();
 		var rows = dbContext.Set<TRow>().AsNoTracking().Where(row => snapshotIds.Contains(row.SnapshotId));
+		if (rowFilter is not null)
+		{
+			rows = rows.Where(rowFilter);
+		}
+
 		if (query.Box is { } box && spatialFilter is not null)
 		{
 			rows = rows.Where(spatialFilter(SnapshotGeometry.ToRectangle(box)));

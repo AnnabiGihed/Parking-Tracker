@@ -97,7 +97,8 @@ internal sealed class UiFixture : IDisposable
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
 		Places = new PlacesViewModel(PlacesStore, Spot, Toast);
-		Vehicle = new VehicleViewModel(VehicleStore, ReferenceData, Toast, Clock);
+		VehicleModels.GetModelsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([]));
+		Vehicle = new VehicleViewModel(VehicleStore, ReferenceData, VehicleModels, Toast, Clock);
 		Reset = new AccountDataReset(ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<AccountDataReset>.Instance);
 	}
 	#endregion
@@ -242,6 +243,11 @@ internal sealed class UiFixture : IDisposable
 	/// Gets the substitute for the vehicle store, which holds no vehicle.
 	/// </summary>
 	public IVehicleStore VehicleStore { get; } = Substitute.For<IVehicleStore>();
+
+	/// <summary>
+	/// Gets the port to the car models of a make, which suggests none until a test says otherwise.
+	/// </summary>
+	public IVehicleModels VehicleModels { get; } = Substitute.For<IVehicleModels>();
 
 	/// <summary>
 	/// Gets the real view model of the saved places, over <see cref="PlacesStore"/>.

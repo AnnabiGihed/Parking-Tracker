@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
+using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Mailles;
@@ -182,6 +183,26 @@ public sealed class SnapshotRowStagerTests
 		var read = await RoundTripAsync(SourceKind.CityDocuments, rows, (stager, id, stream) => stager.StageOfficialDocumentsAsync(id, stream), reader => reader.ReadOfficialDocumentsAsync(new DataQuery()), "official_documents");
 
 		read.Should().BeEquivalentTo(rows, options => options.WithStrictOrdering());
+	}
+
+	/// <summary>
+	/// Verifies that the car models of two makes are copied with their years and counts, kept in order, and that reading one make
+	/// gives only its models, the most registered first as they were staged.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task VehicleModels_Staged_ShouldRoundTripAndBeReadByMake()
+	{
+		VehicleModelEntry[] rows =
+		[
+			new("tesla", "MODEL 3", 2019, 2026, 900),
+			new("volkswagen", "GOLF", 1974, 2026, 5000),
+			new("volkswagen", "ID.3", null, null, 300),
+		];
+
+		var read = await RoundTripAsync(SourceKind.VehicleModels, rows, (stager, id, stream) => stager.StageVehicleModelsAsync(id, stream), reader => reader.ReadVehicleModelsAsync(new DataQuery(), "volkswagen"), "reference_vehicle_models");
+
+		read.Should().BeEquivalentTo(rows.Skip(1), options => options.WithStrictOrdering());
 	}
 
 	/// <summary>

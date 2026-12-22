@@ -292,6 +292,10 @@
     <value>La valeur at doit être un moment ISO 8601, par exemple 2026-12-02T09:30:00+01:00.</value>
     <comment>The text of the error with the code Moment.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="VehicleMakeCode.Invalid" xml:space="preserve">
+    <value>Le code de la marque doit être composé de lettres minuscules et de chiffres, séparés par des tirets simples.</value>
+    <comment>The text of the error with the code VehicleMakeCode.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="ValidationError" xml:space="preserve">
     <value>Un problème de validation s'est produit.</value>
     <comment>The text of the error with the code ValidationError, sent as the detail of a problem answer in the language of the request.</comment>

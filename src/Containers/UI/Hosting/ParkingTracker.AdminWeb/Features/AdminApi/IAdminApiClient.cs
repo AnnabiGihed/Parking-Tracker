@@ -88,7 +88,7 @@ public interface IAdminApiClient
 	/// Changes the schedule of one refresh job of an area.
 	/// </summary>
 	/// <param name="areaCode">The code of the area.</param>
-	/// <param name="job">The refresh job: Daily, Roadworks, CityDocuments or CitySectors.</param>
+	/// <param name="job">The refresh job: Daily, Roadworks, CityDocuments, CitySectors or VehicleModels.</param>
 	/// <param name="request">The new cron expression and enabled flag.</param>
 	/// <param name="cancellationToken">A token to cancel the call.</param>
 	/// <returns>Success, or the failure; <see cref="AdminApiErrors.ValidationCode"/> carries the API's sentence about the expression.</returns>
