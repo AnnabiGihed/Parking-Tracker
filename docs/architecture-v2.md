@@ -1529,10 +1529,10 @@ How the phone applies this (S9, pull request 2):
 
 ### 5.10 Vehicle catalogue and the account vehicle
 
-Proposed in [ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md);
-only pull request 2a (the domain rules and the Open EV Data parser) is built. The EEA column codes, paging and
-dataset licence are not verified yet (the EEA services were down on 2026-12-06) and are checked before the EEA code
-starts.
+Decided in [ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md).
+The account vehicle, the curated makes and the car models are built. The EEA source is not built and is replaced by
+the RDW register below. The catalogue snapshots, the builder and the catalogue routes other than the models, further
+down, describe the original design and are not built; the delivery table gives the status of each part.
 
 **Car models from the RDW register
 ([ADR-0048](adr/0048-pick-the-car-model-from-the-rdw-register.md)).** The EEA source and the variant model of this
@@ -1559,12 +1559,13 @@ and publishes the car models of the curated makes.
 - **Phone.** The model field of the Vehicle form is an auto-complete over the models of the chosen make, the models of
   the model year first. It keeps free text, saves the model as text and credits "Team Open Data RDW". The models are
   kept in memory for an hour and an unreachable API leaves the list empty.
-- **Left for later.** The fuel, battery, plugs and the variant are not filled in; the pull requests 2b to 5 of the
-  delivery table below, the sources 11 to 13 and the catalogue routes other than the models stay as proposed.
+- **Left for later.** The fuel, battery, plugs and the variant are not filled in; the sources 11 to 13 and the
+  catalogue routes other than the models are not built. That step starts when a source with the fuel and battery of a
+  model can be read, with a new ADR (ADR-0048, decision 6).
 
 **Vehicle makes (R13).** The curated makes are server reference data, not a list in the code and not a data file of the
 catalogue project. `vehicle-makes.json` (code, name, aliases; the codes of ADR-0031 are never renamed) lives in
-`Persistence.EntityFrameworkCore/Seeding/` and is published once by the `ReferenceDataSeeder` as the source
+`Persistence.EntityFrameworkCore/Seeding/` and is published by the `ReferenceDataSeeder` as the source
 `VehicleMakes` (14) on the region, in the table `reference_vehicle_makes` (migration `AddVehicleMakesReference`), like
 the municipalities. `GET /reference-data` answers the makes (code and name) with their `asOf`, inside the strong `ETag`;
 the aliases stay on the server for the catalogue resolver. `PUT /me/vehicle` reads the published makes and refuses a
@@ -1573,7 +1574,7 @@ only checks that a make is given. The phone lists the published makes, then "Oth
 the reference data is unavailable it shows the usual `ReferenceData.Unavailable` message and lists only "Other". While
 the makes were never published (before the jobs host has seeded them after a deploy) the answer is `200` with an empty
 list and a null `asOf.vehicleMakes`: the form lists only "Other" and `PUT /me/vehicle` refuses other codes. A new make
-needs a versioned seed or the catalogue job of ADR-0042, because the seeder skips a published source.
+is added to `vehicle-makes.json`: the seeder publishes the changed file at the next start of the jobs host.
 
 **Catalogue snapshots.** Three new sources on the `region` area, on the pipeline of
 [ADR-0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md): `VehicleRegistrations`
@@ -1624,16 +1625,16 @@ raised only after the release is published.
 
 **Delivery.** Every merge to `main` deploys, so each pull request leaves production consistent on its own.
 
-| # | Pull request | Content |
-| --- | --- | --- |
-| 1 | Design | ADR-0042, this section, the Vehicle screen in `ui-design.md`, `THIRD-PARTY-NOTICES.md`; the EEA checks |
-| 2a | Domain and Open EV Data | `FuelType` gains `Hydrogen` and `FlexFuel`, the text keys, `vehicle-makes.json` (since R13 seed data of the persistence project) with its resolver, `CatalogueVariantId`, `EuroNormHint`, the Open EV Data parser and its fixture |
-| 2b | EEA parser and builder | Source and job members, the EEA parser, `VehicleCatalogueBuilder`; waits for the EEA services, whose columns are not verified yet |
-| 3 | Job | Migration, grants, stagers, the job, schedule, freshness, alert, memory test |
-| 4 | Catalogue API | Routes, contracts, OpenAPI snapshot |
-| 5 | Account vehicle API | `account_vehicles`, cipher purpose, `/me/vehicle`, legacy migration, erasure |
-| 6 | Phone | API store and catalogue client, the new Vehicle flow, the one-time move, profile sync without the vehicle |
-| 7 | Cleanup | After the release and the raised `minimumAppVersion`: drop the `vehicles` table and the old make list |
+| # | Pull request | Status | Content |
+| --- | --- | --- | --- |
+| 1 | Design | Done; the EEA checks were not made (replaced by ADR-0048) | ADR-0042, this section, the Vehicle screen in `ui-design.md`, `THIRD-PARTY-NOTICES.md`; the EEA checks |
+| 2a | Domain and Open EV Data | Done; nothing calls the parser yet | `FuelType` gains `Hydrogen` and `FlexFuel`, the text keys, `vehicle-makes.json` (since R13 seed data of the persistence project) with its resolver, `CatalogueVariantId`, `EuroNormHint`, the Open EV Data parser and its fixture |
+| 2b | EEA parser and builder | Not built, replaced by ADR-0048 | Source and job members, the EEA parser, `VehicleCatalogueBuilder` |
+| 3 | Job | Done for the models (`refresh:vehicle-models`) | Migration, grants, stagers, the job, schedule, freshness, alert, memory test |
+| 4 | Catalogue API | Done for the models of a make | Routes, contracts, OpenAPI snapshot |
+| 5 | Account vehicle API | Done (T7, 5.11) | `account_vehicles`, cipher purpose, `/me/vehicle`, legacy migration, erasure |
+| 6 | Phone | Done with free text and model suggestions, no variant | API store and catalogue client, the new Vehicle flow, the one-time move, profile sync without the vehicle |
+| 7 | Cleanup | Done: the phone database and the make list in the code are gone | After the release and the raised `minimumAppVersion`: drop the `vehicles` table and the old make list |
 
 ### 5.11 Account resources: card, places, vehicle, parking session (T7, ADR-0043)
 
@@ -2349,7 +2350,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0036](adr/0036-restrict-the-egress-network-with-host-firewall-rules-on-its-own-bridge.md) (Accepted, 2026-12-04) | Host firewall rules on the `pt-egress` bridge only: HTTPS to public addresses and DNS; the host, other apps and private ranges dropped | Lateral movement from the jobs host on a shared server |
 | [0037](adr/0037-read-the-published-data-in-process-for-the-shadow-comparison-and-gate-admin-by-allow-list.md) (Accepted, 2026-12-04) | The shadow comparison reads the published data in process as the read-only `pt_shadow`; S6 admin access by allow-list role with a per-request check (its shared audience is superseded by ADR-0038: an admin session starts only from the admin client) | A shadow host that needs no account and cannot change data; an admin gate before the admin app exists |
 | [0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) (Proposed, 2026-12-06) | Answer-first screens: a verdict banner, a bottom tab bar (Here, Car, Places, Account) over the one kept map, sheets instead of dialogs, one set of design tokens; supersedes ADR-0030's side menu | The owner's request for a more professional and easier UI; the answer read at a glance from a car |
-| [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Proposed, 2026-12-06) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
+| [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Accepted, 2026-12-06; its EEA source is replaced by ADR-0048) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
 | [0046](adr/0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) (Proposed, 2026-12-12) | The vehicle is told by the trip origin against the saved car (a bus far from the car is not a departure); the mobility state is derived by a pure rule; detection diagnostics stay in memory, without positions; supersedes ADR-0033 in part | T9, R3, R8, R9, R13 |
 
 ## 9. Staged plan
@@ -2372,7 +2373,7 @@ API-served data reaches the public only in stage S10, after the licence question
 | S9 | Phone release with mandatory sign-in and the API adapter behind the data source mode (default `Upstream`); then `ApiWithUpstreamFallback` for the owner only. Progress: pull request 1 adds `GET /api/v1/client-config` with the settings `ClientConfig:*` (modes, minimum and latest app version, checked at start), the owner mode for the accounts on the admin allow-list through one shared check (ADR-0039, proposed) and the runbook section "Switch the data source mode"; pull request 2 is the phone release: mandatory sign-in, the data source mode with the fallback of 5.9, the update screen and the emulator scenarios (in review) | Emulator scenarios green; one week of owner use without a wrong answer |
 | S10 | `ApiWithUpstreamFallback` for everyone. **Blocked by Q1** | Q1 answered yes; mode switched through `client-config` |
 | S11 | Bundle endpoint, reference data served with versions, decision on retiring the upstream fallback (new ADR) | ADR accepted |
-| S12 | Vehicle catalogue and the account vehicle ([ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md), proposed), in seven pull requests: design, domain, job, catalogue API, account vehicle API, phone, cleanup (5.10). The server pull requests deploy before the phone release | Every pull request merged; the cleanup only after the release and the raised `minimumAppVersion` |
+| S12 | Vehicle catalogue and the account vehicle ([ADR-0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) and [ADR-0048](adr/0048-pick-the-car-model-from-the-rdw-register.md), accepted; live since 2026-12-22, status per part in 5.10), in seven pull requests: design, domain, job, catalogue API, account vehicle API, phone, cleanup (5.10). The server pull requests deploy before the phone release | Every pull request merged except 2b (replaced by ADR-0048); the cleanup only after the release and the raised `minimumAppVersion` |
 
 **S3 budget spike (done 2026-11-18).** The `budget-spike.yml` workflow (manual run: Actions, S3 budget spike, or
 `gh workflow run budget-spike.yml --ref <branch>`) builds the Release APK three times, with `-p:IncludeDeviceDatabase=`
