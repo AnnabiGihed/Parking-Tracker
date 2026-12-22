@@ -13,10 +13,8 @@
   <ItemGroup>
     <!-- Pivot's outbox drain and in-process publisher (ADR-0012). -->
     <PackageReference Include="Pivot.Framework.Infrastructure.Messaging.EntityFrameworkCore" />
-    <!-- Hangfire on PostgreSQL, outside Pivot's scheduling package (ADR-0013, ADR-0035). -->
-    <PackageReference Include="Hangfire.Core" />
-    <PackageReference Include="Hangfire.NetCore" />
-    <PackageReference Include="Hangfire.PostgreSql" />
+    <!-- Hangfire on PostgreSQL through Pivot's scheduling package (ADR-0049, ADR-0035); the Hangfire versions are pinned in Directory.Packages.props. -->
+    <PackageReference Include="Pivot.Framework.Infrastructure.Scheduling" />
     <!-- Reads the City sector PDFs for the city sector builder (ADR-0043 step 11). -->
     <PackageReference Include="PdfPig" />
   </ItemGroup>

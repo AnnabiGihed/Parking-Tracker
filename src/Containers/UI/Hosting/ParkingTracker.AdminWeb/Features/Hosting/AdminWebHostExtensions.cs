@@ -58,7 +58,7 @@ public static class AdminWebHostExtensions
 		_ = builder.Services.AddAdminAuthentication(builder.Configuration);
 		_ = builder.Services.AddAdminApi(builder.Configuration);
 		AddLanguages(builder);
-		_ = builder.Services.AddJobsDashboard();
+		_ = builder.Services.AddJobsDashboard(builder.Configuration);
 		_ = builder.Services.AddAdminRateLimiting();
 		_ = builder.Services.AddAntiforgery(options =>
 		{

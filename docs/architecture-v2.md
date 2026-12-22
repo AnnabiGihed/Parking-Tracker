@@ -50,7 +50,7 @@ Owner decisions of 2026-11-17 that shape the design (they override the earlier p
 | D3 | Sign-in is required in the mobile app | ADR-0015; the app has no signed-out mode |
 | D4 | The admin web app is public, protected by Google sign-in and an allow-list of Google account IDs, with hardening | ADR-0017 |
 | D5 | The owner's shared OVH VPS-1 (2 vCores, 4 GB RAM), as it is; `<domain>` is `parking.pivotsoftwares.com`; no Backblaze B2 | ADR-0028 (supersedes ADR-0022) |
-| D6 | Hangfire with `Hangfire.PostgreSql` directly, because Pivot's scheduling package supports SQL Server only | ADR-0013, a recorded deviation and an upstream Pivot improvement |
+| D6 | Hangfire with `Hangfire.PostgreSql`, first directly and since Pivot 3.0.0 through Pivot's scheduling package | ADR-0013, then ADR-0049 |
 | D7 | The remaining open questions take the proposals' recommendations, decided by default | Section 10.2 |
 
 Existing system read for this design: [architecture.md](architecture.md), ADR-0001 to ADR-0008, the solution under
@@ -211,44 +211,33 @@ cross the outbox declare the Newtonsoft JSON constructor that keeps their `Id`, 
 
 ADR: [0012](adr/0012-drain-the-outbox-in-the-jobs-host-without-a-message-broker.md).
 
-### 3.6 Refresh jobs: Hangfire on PostgreSQL, outside Pivot's scheduling package
+### 3.6 Refresh jobs: Hangfire on PostgreSQL, through Pivot's scheduling package
 
-**Decision:** Hangfire 1.8 with `Hangfire.PostgreSql` storage (schema `hangfire` in the parking database), one
-Hangfire server in the Jobs host with two workers. Recurring jobs are registered with
-`IRecurringJobManager.AddOrUpdate<TJob>` and expression-based method calls, in the `Europe/Brussels` time zone. Each
-attempt is a `RefreshRun` aggregate (5.1, 5.6).
+**Decision:** Hangfire 1.8 with `Hangfire.PostgreSql` storage (schema `hangfire` in the parking database), registered
+with `AddPivotHangfire` of `Pivot.Framework.Infrastructure.Scheduling`, and one Hangfire server in the Jobs host with
+two workers. Recurring jobs are registered with `IRecurringJobManager.AddOrUpdate<TJob>` and expression-based method
+calls, in the `Europe/Brussels` time zone. Each attempt is a `RefreshRun` aggregate (5.1, 5.6).
 
-**Options:** A Hangfire with `Hangfire.PostgreSql`, configured in the Jobs host; B Pivot's `AddHangfireWithDashboard`
-and `IRecurringJobService`; C Quartz.NET; D a `BackgroundService` with a cron parser and an own run table.
+**Options:** A Hangfire with `Hangfire.PostgreSql`; B Pivot's older `AddHangfireWithDashboard` and
+`IRecurringJobService`; C Quartz.NET; D a `BackgroundService` with a cron parser and an own run table.
 
-**Evidence against B** (Pivot.Framework source, commit `c6c6bf0`,
-`Src/Infrastructure/Pivot.Framework.Infrastructure.Scheduling/Extensions/HangfireExtensions.cs` and the recurring-job
-service next to it):
+**Why A:** B runs on SQL Server only and ignores the time zone, so it cannot meet D1 and D2. A keeps Hangfire, the house
+scheduler, with persistent queues, retries, `DisableConcurrentExecution`, a dashboard and time-zone-aware cron. C has no
+dashboard and no per-job retry policy. D re-implements a scheduler, retries and locking.
 
-- `AddHangfireWithDashboard` hard-codes `UseSqlServerStorage`; there is no storage callback, so it cannot run on
-  PostgreSQL.
-- `IRecurringJobService.CreateJob` hands Hangfire a captured `Func<>`, which Hangfire cannot reliably serialise
-  (listed among the framework's known defects).
-- `RecurrenceConfig.Daily` always means 00:00 UTC: no staggering and no Brussels time.
-- The dashboard filter expects a Keycloak token and checks authentication but no role.
-- The only cached package version is 1.1.7, and the project file still says 1.0.0.
-
-**Why A:** B cannot meet D1 and D2. A keeps Hangfire, the house scheduler, with persistent queues, retries,
-`DisableConcurrentExecution`, a dashboard and time-zone-aware cron. C has no dashboard and no per-job retry policy.
-D re-implements a scheduler, retries and locking.
-
-**Upstream improvement (Pivot):** a storage callback on `AddHangfireWithDashboard`, expression-based recurring jobs
-with a time zone, and a dashboard filter that takes an authorization policy. When Pivot ships them, a new ADR can
-retire this deviation.
+**Through Pivot since 3.0.0:** A was first configured outside Pivot's package (ADR-0013). Pivot 3.0.0 added the choice
+of the storage, so both hosts now register it through the package (ADR-0049). Still ours: the recurring job catalogue
+and its synchroniser, the server options, and the read-only dashboard behind the policy `AdminOnly`.
 
 **Accepted negatives:** a community storage package; jobs take only primitive arguments; Quartz stays in the
-dependency graph through Pivot's messaging package.
+dependency graph through Pivot's messaging package, and `Hangfire.SqlServer` through its scheduling package.
 
 The jobs host installs and upgrades the `hangfire` schema at start-up as `pt_jobs`, its owner; `roles.sql` creates the
 empty schema ([ADR-0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md)).
 
 ADR: [0013](adr/0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md),
-[0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md).
+[0035](adr/0035-let-the-jobs-host-install-the-hangfire-schema-at-start-up.md),
+[0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md).
 
 ### 3.7 Authentication: Google directly, API-issued tokens, no Keycloak
 
@@ -275,17 +264,21 @@ would also put Google's token in every request log path and give no server-side 
 supports sign-out and revocation, and keeps the token audience and lifetime under our control. D makes us a general
 token issuer with far more surface than one exchange endpoint, or adds a third-party processor of personal data.
 
-**Deviation from Pivot:** Pivot's authentication packages are Keycloak-only (`KeycloakOptions` builds every URL as
+**Deviation from Pivot:** Pivot's older authentication packages are Keycloak-only (`KeycloakOptions` builds every URL as
 `{BaseUrl}/realms/{Realm}/...`, roles come from `realm_access`). Not used: `Pivot.Framework.Authentication.AspNetCore`
 (`AddKeycloakAuthentication`, role policies, Redis token caching and revocation), `Authentication.Blazor`
 (`AddKeycloakBlazor`), `Authentication.Maui` (`AddKeycloakMaui`, `AddKeycloakHandler`), `Authentication.Hangfire`
 (`AddHangfireKeycloakBrowserAuth`), `Authentication.API` (BFF) and `IIdentityProviderAdminService`. Still used: Pivot's
 current-user contract, implemented from our own claims, so audit stamps carry the account ID and never an e-mail.
+Since Pivot 3.0.0 the phone asks for the Google ID token through `Pivot.Framework.Authentication.Google.Android`
+(ADR-0049); the server validation and the admin sign-in stay ours, because Pivot's Google packages accept one client ID
+and do not return the audience.
 
 **Accepted negatives:** we own a token signing key, its rotation and a refresh-token store; the exchange endpoint is
 security-critical code that we write and test; the deviation is permanent unless Pivot gains a generic OIDC option.
 
-ADR: [0014](adr/0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md).
+ADR: [0014](adr/0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md),
+[0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md).
 
 ### 3.8 Mandatory sign-in, and the driver's data stays on the phone
 
@@ -715,7 +708,7 @@ project: its image is built from `ParkingTracker.Persistence.EntityFrameworkCore
 
 ### 4.5 Package references
 
-All `Pivot.Framework.*` packages stay pinned together at 2.1.0 in `Directory.Packages.props`.
+All `Pivot.Framework.*` packages stay pinned together at 3.0.0 in `Directory.Packages.props`.
 
 | Project | Pivot packages | Other notable packages |
 | --- | --- | --- |
@@ -726,13 +719,12 @@ All `Pivot.Framework.*` packages stay pinned together at 2.1.0 in `Directory.Pac
 | Infrastructure | `Application` (as today) | `Microsoft.Extensions.Http` |
 | Persistence.EntityFrameworkCore | `Infrastructure.Persistence.PostgreSQL` (brings `.EntityFrameworkCore`) | `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite` |
 | ApiService | `Containers.API`, `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Scalar.AspNetCore` |
-| RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore` | `Hangfire.Core`, `Hangfire.NetCore`, `Hangfire.PostgreSql` |
-| AdminWeb | `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Hangfire.AspNetCore`, `Hangfire.PostgreSql` (dashboard only, no server) |
-| App (MAUI) | as today | `Radzen.Blazor`, the AndroidX Credentials and Google Identity bindings (to verify, A6) |
+| RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore`, `Infrastructure.Scheduling` | `Hangfire.Core`, `Hangfire.NetCore`, `Hangfire.PostgreSql` (through `Infrastructure.Scheduling`) |
+| AdminWeb | `Domain`, `Infrastructure.Scheduling` (dashboard only, no server) | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Npgsql` |
+| App (MAUI) | as today, and `Authentication.Google.Android` | `Radzen.Blazor` |
 
-Deliberately not referenced: `Pivot.Framework.Infrastructure.Scheduling` (3.6) and every
-`Pivot.Framework.Authentication.*`
-package (3.7). `Pivot.Framework.Containers.API` 2.1.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
+Deliberately not referenced: every `Pivot.Framework.Authentication.*` package except `Authentication.Google.Android`
+(3.7). `Pivot.Framework.Containers.API` 3.0.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
 (Redis), `RabbitMQ.Client` and `Microsoft.Data.SqlClient` as transitive dependencies (seen in S4); nothing calls them,
 and ADR-0014's "not used" holds. Splitting them out of Containers.API is an upstream question for Pivot.Framework.
 
@@ -1228,7 +1220,8 @@ As built in S6 (the read-only data endpoints, all `GET`, signed-in driver, no ad
 - **Cache.** `ETag` is a strong hash of the snapshot IDs, their verification moments and what else decides the rows
   (the box, the code, and the moment: the exact instant when `at` is given, the minute when it defaults to now);
   `Cache-Control: private, max-age=300`; `304` for a matching
-  `If-None-Match` (weak tags, lists and `*` accepted), decided after the freshness check so stale data is never `304`.
+  `If-None-Match` (weak tags, lists and `*` accepted; a malformed value gets the full answer), decided after the
+  freshness check so stale data is never `304`.
   `503` is `no-store`; `/freshness` is `private, no-cache`.
 - **Limit.** The `data` policy: a token bucket per account of 120 requests per minute with a burst of 30, its own
   bucket apart from `/me` and the profile.
@@ -1939,7 +1932,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | Network path | Caddy routes `/api/v1/admin/*` nowhere from the internet; the admin app calls the API on the internal network (`http://parking-api:8080`) with the proxy key and the visitor's address in `X-Forwarded-For`; Caddy sends the proxy key to the admin app too |
 | Admin sign-in nonce | The nonce sent to Google is the API's single-use challenge; the OpenID Connect handler's own nonce check is off and the API checks the nonce when it exchanges the ID token |
 | Admin secrets | `admin_subjects`, `proxy_key`, `admin_oidc_client_id`, `admin_oidc_client_secret` and `admin_hangfire_connection`; the `admin` service never receives the subject hash key, the signing keys, the profile keys or `api_connection`; its Data Protection keys sit on the volume `admin-keys` |
-| Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/preferences` and the account resources (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` |
+| Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/preferences` and the account resources (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` and `Cache-Control: no-store`; registered through Pivot's `AddPivotRateLimiting` |
 | Rate limiting (admin app) | Per IP: 20 per minute on `/signin-oidc` and anonymous requests, 300 per minute for signed-in admins |
 | Security headers | HSTS (one year), `Content-Security-Policy` (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, styles as Radzen needs, checked in a test), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with everything off |
 | Cookies | `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, 8 h absolute, 1 h idle; Data Protection keys on a volume |
@@ -2330,8 +2323,8 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0010](adr/0010-use-postgresql-with-postgis-through-pivot-persistence.md) | PostgreSQL with PostGIS through Pivot's PostgreSQL persistence package | D1; exact WFS box semantics for parity |
 | [0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md) | Versioned snapshots per area, publication guard, fail-closed freshness | No FREE on stale, failed or empty data |
 | [0012](adr/0012-drain-the-outbox-in-the-jobs-host-without-a-message-broker.md) | Outbox drained in the Jobs host only, no broker (deviation) | One service, no consumer, no double draining |
-| [0013](adr/0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md) | Hangfire on `Hangfire.PostgreSql`, outside Pivot's scheduling package (deviation) | Pivot's scheduling package is SQL Server-only |
-| [0014](adr/0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md) | Google sign-in directly, API-issued JWTs, no Keycloak (deviation from Pivot's authentication packages) | D2; background refresh without UI |
+| [0013](adr/0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md) (its deviation is ended by ADR-0049) | Hangfire on `Hangfire.PostgreSql`, outside Pivot's scheduling package (deviation) | Pivot's scheduling package is SQL Server-only |
+| [0014](adr/0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md) (the phone part is replaced by ADR-0049) | Google sign-in directly, API-issued JWTs, no Keycloak (deviation from Pivot's authentication packages) | D2; background refresh without UI |
 | [0015](adr/0015-require-sign-in-and-keep-the-drivers-data-on-the-phone.md) | Mandatory sign-in; the driver's data stays on the phone, nothing syncs | D3; data minimisation |
 | [0016](adr/0016-expose-a-rest-api-versioned-by-url-segment-with-scalar-in-development.md) | REST, `/api/v1`, Swashbuckle OpenAPI, Scalar in Development only | One generator, framework controller base |
 | [0017](adr/0017-build-a-public-admin-web-app-with-google-sign-in-and-an-allow-list.md) | Public admin app, Google sign-in, allow-list, hardening, dashboard behind the same policy | D4 |
@@ -2352,6 +2345,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0040](adr/0040-answer-first-screens-with-a-tab-bar-over-one-kept-map.md) (Proposed, 2026-12-06) | Answer-first screens: a verdict banner, a bottom tab bar (Here, Car, Places, Account) over the one kept map, sheets instead of dialogs, one set of design tokens; supersedes ADR-0030's side menu | The owner's request for a more professional and easier UI; the answer read at a glance from a car |
 | [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Accepted, 2026-12-06; its EEA source is replaced by ADR-0048) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
 | [0046](adr/0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) (Proposed, 2026-12-12) | The vehicle is told by the trip origin against the saved car (a bus far from the car is not a departure); the mobility state is derived by a pure rule; detection diagnostics stay in memory, without positions; supersedes ADR-0033 in part | T9, R3, R8, R9, R13 |
+| [0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) (Accepted, 2026-12-22) | The jobs host and the admin app register Hangfire through Pivot's scheduling package, and the phone gets its Google ID token through Pivot's Android package; supersedes in part ADR-0013 and ADR-0014 | Pivot 3.0.0 ships what those deviations waited for; the server validation and the admin sign-in stay ours |
 
 ## 9. Staged plan
 
@@ -2467,7 +2461,7 @@ sign-in requirement ships in the APK); a fix is a new release.
 | VPS outage or full disk | medium, medium | Upstream fallback, uptime monitor, disk alert, cleanup job |
 | APK size or start-up regression from the device database and Radzen | low, medium | S3 spike measured EF Core at +40.09 MB and +827 ms, so ADR-0026 uses sqlite-net-pcl (+2.84 MB, +97 ms); the real device database measured +3.08 MB and about +40 ms (S3 budget measurement), within the budget |
 | Hand-written device mapping, unit of work or schema steps lose or corrupt data | low, high | Round-trip, rollback and schema-step tests on a real SQLite file; released steps never edited; upgrade test on a developer PC before such a merge (ADR-0027) |
-| Pivot deviations drift (Hangfire, outbox drain, authentication) | medium, low | Each deviation has an ADR and an upstream issue; retire when Pivot ships the fix |
+| Pivot deviations drift (outbox drain, server and admin sign-in) | medium, low | Each deviation has an ADR and an upstream issue; retire when Pivot ships the fix |
 | `Hangfire.PostgreSql` is a community package | low, medium | Pinned version; jobs survive a storage reset because schedules come from `CoverageArea` |
 | A stale neighbouring area blocks answers near a border | medium, low | Decided by default (conservative); per-area freshness on the admin board |
 | API-mode failure texts differ from upstream texts | certain, low | Parity compares verdicts and non-failure texts |

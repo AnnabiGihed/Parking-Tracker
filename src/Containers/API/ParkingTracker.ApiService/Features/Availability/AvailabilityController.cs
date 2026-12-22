@@ -1,7 +1,7 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using ParkingTracker.ApiService.Features.ParkingData;
+using ParkingTracker.ApiService.Features.ConditionalRequests;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.Availability.Commands.RecordEvent;
 using ParkingTracker.Backend.Application.Features.Availability.Errors;
@@ -117,7 +117,7 @@ public sealed class AvailabilityController : ApiController
 		var answer = result.Value;
 		Response.Headers.ETag = answer.EntityTag;
 		Response.Headers.CacheControl = ReadCacheControl;
-		return ParkingDataController.MatchesAny(Request.Headers.IfNoneMatch.ToString(), answer.EntityTag)
+		return Request.IsNotModified(answer.EntityTag)
 			? StatusCode(StatusCodes.Status304NotModified)
 			: Ok(new AvailabilityResponse(answer.AsOf, answer.EnabledAreas, answer.Available));
 	}

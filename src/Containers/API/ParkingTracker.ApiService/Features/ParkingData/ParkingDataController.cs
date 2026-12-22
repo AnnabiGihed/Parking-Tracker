@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Net.Http.Headers;
+using ParkingTracker.ApiService.Features.ConditionalRequests;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.PublishedData.Errors;
 using ParkingTracker.Backend.Application.Features.PublishedData.Models;
@@ -30,16 +31,6 @@ public abstract class ParkingDataController : ApiController
 	/// The cache header of a data answer: the phone may reuse it for five minutes.
 	/// </summary>
 	private const string DataCacheControl = "private, max-age=300";
-
-	/// <summary>
-	/// The prefix of a weak entity tag.
-	/// </summary>
-	private const string WeakPrefix = "W/";
-
-	/// <summary>
-	/// The value of <c>If-None-Match</c> that matches any current representation.
-	/// </summary>
-	private const string AnyValue = "*";
 	#endregion
 
 	#region Properties
@@ -84,31 +75,9 @@ public abstract class ParkingDataController : ApiController
 		Response.Headers.ETag = entityTag;
 		Response.Headers.CacheControl = CacheControl;
 		Response.Headers.Append(HeaderNames.Vary, HeaderNames.AcceptLanguage);
-		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), entityTag)
+		return Request.IsNotModified(entityTag)
 			? StatusCode(StatusCodes.Status304NotModified)
 			: Ok(map(answer));
-	}
-	#endregion
-
-	#region Internal Methods
-	/// <summary>
-	/// Tells whether an If-None-Match header names the current tag, with the weak comparison that GET uses. The availability route shares it.
-	/// </summary>
-	/// <param name="header">The header value; empty for none.</param>
-	/// <param name="entityTag">The current tag, quotes included.</param>
-	/// <returns><see langword="true"/> when one of the listed tags is the current one, or the list is <c>*</c>.</returns>
-	internal static bool MatchesAny(string header, string entityTag)
-	{
-		foreach (var part in header.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-		{
-			var tag = part.StartsWith(WeakPrefix, StringComparison.Ordinal) ? part[WeakPrefix.Length..] : part;
-			if (string.Equals(tag, AnyValue, StringComparison.Ordinal) || string.Equals(tag, entityTag, StringComparison.Ordinal))
-			{
-				return true;
-			}
-		}
-
-		return false;
 	}
 	#endregion
 

@@ -35,7 +35,7 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The composition of the jobs host (ADR-0012, ADR-0013, ADR-0035), a Generic Host with no HTTP endpoint. The
+/// Purpose     : The composition of the jobs host (ADR-0012, ADR-0049, ADR-0035), a Generic Host with no HTTP endpoint. The
 ///              registrations: the service defaults, the settings with their validator, the connection string (from configuration
 ///              or the secret file of the server), the database context, the use cases, the in-process outbox drain with its
 ///              inbox, the Hangfire storage, the upstream clients and the refresh pipeline with its jobs, the start-up work and the
@@ -114,7 +114,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddInProcessMessagePublisher();
 		_ = services.AddTransient<HeartbeatJob>();
 		AddRefreshPipeline(services, builder.Configuration);
-		_ = services.AddParkingHangfire(connectionStrings.Hangfire);
+		_ = services.AddParkingHangfire(builder.Configuration, connectionStrings.Hangfire);
 
 		// First hosted service: its start finishes before the Hangfire server and the outbox drain start.
 		_ = services.AddHostedService<StartupWorkService>();

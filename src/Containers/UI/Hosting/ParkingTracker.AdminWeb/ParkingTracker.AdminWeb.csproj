@@ -24,9 +24,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <!-- Screens (ADR-0020 chose Radzen for the phone; the admin app uses the same library). -->
     <PackageReference Include="Radzen.Blazor" />
-    <!-- The read-only dashboard at /jobs, on the storage the jobs host writes (ADR-0013, ADR-0035). -->
-    <PackageReference Include="Hangfire.AspNetCore" />
-    <PackageReference Include="Hangfire.PostgreSql" />
+    <!-- The read-only dashboard at /jobs, on the storage the jobs host writes (ADR-0049, ADR-0035). -->
+    <PackageReference Include="Pivot.Framework.Infrastructure.Scheduling" />
     <PackageReference Include="Npgsql" />
   </ItemGroup>
 

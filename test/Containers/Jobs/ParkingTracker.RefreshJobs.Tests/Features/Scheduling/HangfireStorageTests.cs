@@ -8,7 +8,7 @@ namespace ParkingTracker.RefreshJobs.Tests.Features.Scheduling;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Tests for the Hangfire storage and server of the jobs host (ADR-0013, ADR-0035) on a real PostGIS database, run as
+/// Purpose     : Tests for the Hangfire storage and server of the jobs host (ADR-0049, ADR-0035) on a real PostGIS database, run as
 ///              the role <c>pt_jobs</c>: the host installs the tables inside the schema its role owns, announces a server with two
 ///              workers, registers the heartbeat job in Brussels time and runs it, and a database without the schema stops the
 ///              host instead of starting it without jobs.
@@ -82,6 +82,20 @@ public sealed class HangfireStorageTests
 
 		(await harness.ScalarAsync("SELECT value FROM hangfire.hash WHERE key = 'recurring-job:heartbeat' AND field = 'Cron'")).Should().Be("*/5 * * * *");
 		(await harness.ScalarAsync("SELECT value FROM hangfire.hash WHERE key = 'recurring-job:heartbeat' AND field = 'TimeZoneId'")).Should().Be("Europe/Brussels");
+	}
+
+	/// <summary>
+	/// Verifies that the storage of the host keeps the history of a finished job for 30 days.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_ShouldKeepTheJobHistoryFor30Days()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+
+		await harness.StartAsync();
+
+		harness.Host.Services.GetRequiredService<JobStorage>().JobExpirationTimeout.Should().Be(TimeSpan.FromDays(30));
 	}
 
 	/// <summary>

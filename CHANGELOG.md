@@ -374,6 +374,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- Several building blocks now come from Pivot.Framework 3.0.0 instead of copies in this repository: the rate limiter,
+  the `If-None-Match` decision, the sign-in marks of the OpenAPI document and the tagged database check of the API, and
+  (ADR-0049) the Hangfire storage of the jobs host and the admin app and the Google account chooser of the phone.
+  Limits, stored jobs and sign-in behave as before. Four small differences: a `429` also carries
+  `Cache-Control: no-store`, the OpenAPI document says that the three session operations need no sign-in
+  (`security: []`), and a read always gets the full answer for a malformed `If-None-Match` list or for an `If-Match`
+  that does not match.
 - Spot availability is switched on in production (ADR-0045, T10): `Availability:Enabled` is `true` in
   `appsettings.Production.json`. Drivers can now choose to share; sharing stays off until a driver switches it on.
   The map shows a street segment only once 50 accounts share and three distinct drivers left it within 30 minutes.
