@@ -3,7 +3,7 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The settings of the jobs host, bound from the section <see cref="SectionName"/> (ADR-0013, ADR-0035): the name its
+/// Purpose     : The settings of the jobs host, bound from the section <see cref="SectionName"/> (ADR-0049, ADR-0035): the name its
 ///              Hangfire server announces, the number of workers, the schedule of the heartbeat job, the size of the pool Hangfire
 ///              keeps on the database, and the outbox drain. <see cref="RefreshJobsOptionsValidator"/> checks every value at start-up.
 /// </summary>

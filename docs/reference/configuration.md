@@ -33,7 +33,7 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 
 ## Jobs host (`ParkingTracker.RefreshJobs`)
 
-The jobs host (ADR-0013, ADR-0035) reads `appsettings.json` and the secret files like the API. It has no HTTP endpoint.
+The jobs host (ADR-0049, ADR-0035) reads `appsettings.json` and the secret files like the API. It has no HTTP endpoint.
 
 | Key | Default | Secret | Meaning |
 | --- | --- | --- | --- |

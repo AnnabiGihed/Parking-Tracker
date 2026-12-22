@@ -98,10 +98,8 @@
     <PackageReference Include="Xamarin.GooglePlayServices.Location" />
     <!-- Card photo text recognition on the device (ADR-0003). -->
     <PackageReference Include="Xamarin.Google.MLKit.TextRecognition" />
-    <!-- Google sign-in through Credential Manager (ADR-0014). -->
-    <PackageReference Include="Xamarin.AndroidX.Credentials" />
-    <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" />
-    <PackageReference Include="Xamarin.GoogleAndroid.Libraries.Identity.GoogleId" />
+    <!-- Google sign-in through Credential Manager (ADR-0014); brings the Credential Manager and Google ID bindings. -->
+    <PackageReference Include="Pivot.Framework.Authentication.Google.Android" />
     <!-- Aligned with the AndroidX versions Play services Location brings, see Directory.Packages.props. -->
     <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" />
     <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" />

@@ -1,5 +1,4 @@
 using Asp.Versioning;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using ParkingTracker.ApiService.Features.Authentication;
 using ParkingTracker.ApiService.Features.Availability;
@@ -16,6 +15,7 @@ using ParkingTracker.ServiceDefaults.Features.Health;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
 using Pivot.Framework.Containers.API.Health;
 using Pivot.Framework.Containers.API.Middleware;
+using Pivot.Framework.Containers.API.OpenApi;
 using Pivot.Framework.Containers.API.Versioning;
 using Scalar.AspNetCore;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -57,6 +57,11 @@ public static class ApiHostExtensions
 	/// The route of the generated OpenAPI document.
 	/// </summary>
 	public const string OpenApiRoute = "/swagger/v1/swagger.json";
+
+	/// <summary>
+	/// The name of the bearer security scheme in the OpenAPI document.
+	/// </summary>
+	private const string BearerSchemeName = "Bearer";
 	#endregion
 
 	#region Public Methods
@@ -80,8 +85,7 @@ public static class ApiHostExtensions
 		}
 
 		_ = builder.Services.AddParkingDataPersistence(connectionString);
-		_ = builder.Services.AddHealthChecks().AddPostgreSqlHealthCheck(connectionString);
-		TagRegistrationsAsReady(builder.Services);
+		_ = builder.Services.AddHealthChecks().AddPostgreSqlHealthCheckWithOptions(connectionString, tags: [HealthEndpoints.ReadyTag]);
 		_ = builder.Services.AddBackendApplication();
 		_ = builder.Services.AddParkingDataIdempotentCommands();
 		_ = builder.Services.AddParkingAuthentication(builder.Configuration);
@@ -141,7 +145,7 @@ public static class ApiHostExtensions
 		options.SwaggerDoc(DocumentName, new OpenApiInfo { Title = "Parking Tracker API", Version = DocumentName }); // not-user-text: text of the OpenAPI document, English by design
 		options.SupportNonNullableReferenceTypes();
 		options.AddSecurityDefinition(
-			BearerSecurityOperationFilter.SchemeName,
+			BearerSchemeName,
 			new OpenApiSecurityScheme
 			{
 				Type = SecuritySchemeType.Http,
@@ -149,25 +153,9 @@ public static class ApiHostExtensions
 				BearerFormat = "JWT",
 				Description = "The access token of POST /api/v1/sessions (ES256, 15 minutes).", // not-user-text: text of the OpenAPI document, English by design
 			});
-		options.OperationFilter<BearerSecurityOperationFilter>();
+		_ = options.AddPivotOpenApiAuthentication(BearerSchemeName);
 		options.SchemaFilter<ContractSchemaFilter>();
 		options.OperationFilter<ProblemResponseExamplesOperationFilter>();
-	}
-
-	/// <summary>
-	/// Puts every registered health check in the readiness endpoint. Pivot's database check takes no tags, and the database is the
-	/// only check registered, so this is where it joins <see cref="HealthEndpoints.ReadyTag"/>.
-	/// </summary>
-	/// <param name="services">The service collection.</param>
-	private static void TagRegistrationsAsReady(IServiceCollection services)
-	{
-		_ = services.Configure<HealthCheckServiceOptions>(options =>
-		{
-			foreach (var registration in options.Registrations)
-			{
-				_ = registration.Tags.Add(HealthEndpoints.ReadyTag);
-			}
-		});
 	}
 	#endregion
 }

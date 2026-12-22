@@ -4954,7 +4954,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/sessions": {
@@ -5059,7 +5060,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/sessions/refresh": {
@@ -5164,7 +5166,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/me/vehicle": {

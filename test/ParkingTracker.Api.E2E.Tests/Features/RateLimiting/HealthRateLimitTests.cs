@@ -40,6 +40,7 @@ public sealed class HealthRateLimitTests
 
 		refused.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
 		refused.Headers.RetryAfter!.Delta!.Value.TotalSeconds.Should().BeInRange(1, 60);
+		refused.Headers.CacheControl!.NoStore.Should().BeTrue("a refusal must not be reused");
 		refused.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
 		other.StatusCode.Should().Be(HttpStatusCode.OK);
 	}

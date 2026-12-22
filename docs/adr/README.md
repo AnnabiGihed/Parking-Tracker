@@ -14,8 +14,8 @@
 | 10 | [Use PostgreSQL with PostGIS through Pivot's PostgreSQL persistence package](0010-use-postgresql-with-postgis-through-pivot-persistence.md) | Accepted |
 | 11 | [Store upstream data as versioned snapshots per area with a publication guard and fail-closed freshness](0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md) | Accepted |
 | 12 | [Drain the outbox in process in the Jobs host only, without a message broker](0012-drain-the-outbox-in-the-jobs-host-without-a-message-broker.md) | Accepted |
-| 13 | [Run refresh jobs with Hangfire on PostgreSQL storage, outside Pivot's scheduling package](0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md) | Accepted |
-| 14 | [Sign in with Google directly and issue the API's own tokens, without Keycloak](0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md) | Accepted |
+| 13 | [Run refresh jobs with Hangfire on PostgreSQL storage, outside Pivot's scheduling package](0013-run-refresh-jobs-with-hangfire-on-postgresql-outside-pivot-scheduling.md) | Accepted; the registration outside Pivot's scheduling package is superseded by [ADR-0049](0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) |
+| 14 | [Sign in with Google directly and issue the API's own tokens, without Keycloak](0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md) | Accepted; the phone's own use of Credential Manager is superseded by [ADR-0049](0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) |
 | 15 | [Require sign-in in the mobile app and keep the driver's data on the phone](0015-require-sign-in-and-keep-the-drivers-data-on-the-phone.md) | Accepted |
 | 16 | [Expose a REST API versioned by URL segment, documented with Swashbuckle, with Scalar in Development only](0016-expose-a-rest-api-versioned-by-url-segment-with-scalar-in-development.md) | Accepted |
 | 17 | [Build a public admin web app on Blazor Server and Radzen, protected by Google sign-in and an allow-list](0017-build-a-public-admin-web-app-with-google-sign-in-and-an-allow-list.md) | Accepted |
@@ -50,3 +50,4 @@
 | 46 | [Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory](0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) | Accepted |
 | 47 | [Trust the last check of the City documents for 14 days](0047-trust-the-last-check-of-the-city-documents-for-14-days.md) | Accepted |
 | 48 | [Pick the car model from the RDW register](0048-pick-the-car-model-from-the-rdw-register.md) | Accepted |
+| 49 | [Use Pivot's packages for Hangfire hosting and the phone's Google sign-in](0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) | Accepted |

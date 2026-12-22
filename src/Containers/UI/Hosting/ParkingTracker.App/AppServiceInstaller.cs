@@ -148,9 +148,9 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		// The tokens live in the Android keystore storage.
 		services.AddSingleton<ISessionTokenStore>(provider => new SecureSessionTokenStore(
 			new SecureValueStorage(provider.GetRequiredService<ILogger<SecureValueStorage>>())));
-		services.AddSingleton<IGoogleSignIn>(provider => new AndroidGoogleSignIn(
+		services.AddSingleton<IGoogleSignIn>(provider => new CredentialManagerGoogleSignIn(
 			SignInConfiguration.GoogleWebClientId,
-			provider.GetRequiredService<ILogger<AndroidGoogleSignIn>>()));
+			provider.GetRequiredService<ILogger<CredentialManagerGoogleSignIn>>()));
 
 		// What the client configuration needs from the phone: the version of the app, which the minimum version of the server is compared
 		// with. The last answer of the server is not kept on the phone (ADR-0043).

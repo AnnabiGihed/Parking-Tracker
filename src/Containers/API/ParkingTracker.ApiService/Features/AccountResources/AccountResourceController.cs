@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
+using ParkingTracker.ApiService.Features.ConditionalRequests;
 using ParkingTracker.Backend.Application.Features.AccountResources.Errors;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
@@ -43,11 +44,6 @@ public abstract class AccountResourceController : ApiController
 	/// The value of <c>If-None-Match</c> that asks to create.
 	/// </summary>
 	private const string CreateOnlyValue = "*";
-
-	/// <summary>
-	/// The prefix of a weak entity tag.
-	/// </summary>
-	private const string WeakPrefix = "W/";
 	#endregion
 
 	#region Fields
@@ -95,9 +91,10 @@ public abstract class AccountResourceController : ApiController
 			return AnswerFailure(result);
 		}
 
-		Response.Headers.ETag = FormatEntityTag(result.Value.Revision);
+		var entityTag = FormatEntityTag(result.Value.Revision);
+		Response.Headers.ETag = entityTag;
 		Response.Headers.CacheControl = "private, no-cache";
-		return MatchesAny(Request.Headers.IfNoneMatch.ToString(), result.Value.Revision)
+		return Request.IsNotModified(entityTag)
 			? StatusCode(StatusCodes.Status304NotModified)
 			: Ok(result.Value.Document);
 	}
@@ -269,27 +266,6 @@ public abstract class AccountResourceController : ApiController
 		return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out revision)
 			&& revision >= minimum
 			&& string.Equals(digits, revision.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-	}
-
-	/// <summary>
-	/// Tells whether an If-None-Match header names the current revision, with the weak comparison that GET uses.
-	/// </summary>
-	/// <param name="header">The header value; empty for none.</param>
-	/// <param name="revision">The current revision.</param>
-	/// <returns><see langword="true"/> when one of the listed tags is the current one, or the list is <c>*</c>.</returns>
-	private static bool MatchesAny(string header, long revision)
-	{
-		var current = FormatEntityTag(revision);
-		foreach (var part in header.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-		{
-			var tag = part.StartsWith(WeakPrefix, StringComparison.Ordinal) ? part[WeakPrefix.Length..] : part;
-			if (string.Equals(tag, CreateOnlyValue, StringComparison.Ordinal) || string.Equals(tag, current, StringComparison.Ordinal))
-			{
-				return true;
-			}
-		}
-
-		return false;
 	}
 	#endregion
 }
