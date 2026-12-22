@@ -39,8 +39,8 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
   status changes (after two accurate checks in a row, at most once a minute, and only while the app is on screen). The
   position stops when the app goes to the background.
 - **Pin**: tap anywhere on the map (or search an address) to check that spot. You can drag the pin.
-- **Nearest free spot** (🟢): the closest street surface covered by your card, computed from live data, with Waze /
-  Google Maps buttons.
+- **Nearest free spot** (🟢): the closest street surface covered by your card, computed from the server's parking
+  data, with Waze / Google Maps buttons.
 - **Live street colours** on the map (zoom in): green = free with your card, amber = partly (check the number),
   red = pay, dark red = red zone (card never valid), blue = parking disc, teal = free for everyone.
 - **Reserved spaces**: every on-street space from parking.brussels. Standing on a delivery bay, disabled (PMR),
@@ -50,7 +50,7 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Public car parks** (capacity, height, operator, phone) and **EV charging points** as map layers (🗂️ switches).
 - **My car** (🚗): save where you parked, see it on the map, walk back with Google Maps.
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car
-  is, checks the spot live and notifies you ("Free for you here", "Paid parking" with the price and the nearest free
+  is, checks the spot and notifies you ("Free for you here", "Paid parking" with the price and the nearest free
   spot, "Reserved space"…) even when the app isn't on screen. It runs as a foreground location service with a small
   persistent notification; allow location **all the time** for it to work reliably. Allow **Physical activity** too:
   the phone then tells the app when you start driving, and the GPS runs only during the trip. Without it the app checks
@@ -67,8 +67,9 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 3. Open **Parking Tracker** and allow location, then **Allow all the time** in Android's location settings.
 4. Add your parking card.
 
-Installing over the previous version (the earlier Capacitor app, or any older release) keeps your card, your car, the
-timer and your settings: the first launch brings them over. Every push to `main` builds, tests and publishes a new APK
+Install a new version over the old one: your card, places, car and timer are in your account on the server, so they
+stay. A version from before the accounts kept them on the phone only, and the current release doesn't bring them over:
+enter your card again. Every push to `main` that changes more than documentation builds, tests and publishes a new APK
 (`.github/workflows/android.yml`). Android 7.0 or later is needed.
 
 ## All 19 municipalities
@@ -78,13 +79,13 @@ Choose the municipality that issued your card in 🪪. How the app decides depen
 | Municipality | Card valid in | Data the app uses |
 | --- | --- | --- |
 | City of Brussels | your sector: street + house-number lists | 10 official sector PDFs → `city-sectors.json` (rebuilt by the `refresh:city-sectors` job) |
-| Anderlecht, Auderghem, Berchem-Sainte-Agathe, Evere, Forest, Ganshoren, Ixelles, Jette, Koekelberg, Molenbeek-Saint-Jean, Saint-Gilles, Schaerbeek, Watermael-Boitsfort, Woluwe-Saint-Pierre | the areas ("mailles") printed on your card — tick them in 🪪 | parking.brussels `permit_secteurs_mailles` (live) |
-| Etterbeek | green zones of the whole municipality | zone rules (live) |
+| Anderlecht, Auderghem, Berchem-Sainte-Agathe, Evere, Forest, Ganshoren, Ixelles, Jette, Koekelberg, Molenbeek-Saint-Jean, Saint-Gilles, Schaerbeek, Watermael-Boitsfort, Woluwe-Saint-Pierre | the areas ("mailles") printed on your card — tick them in 🪪 | parking.brussels `permit_secteurs_mailles` (daily) |
+| Etterbeek | green zones of the whole municipality | zone rules (daily) |
 | Woluwe-Saint-Lambert | blue zones everywhere; green/grey only in your neighbourhood | neighbourhoods not published → **CHECK YOUR CARD** in green/grey zones |
 | Uccle | green and blue zones of your sector | sectors not published → **CHECK YOUR CARD** |
 | Saint-Josse-ten-Noode | not documented | → **CHECK YOUR CARD** |
 
-Whether a zone accepts residents' cards at all comes live from the zone rules (Brussels Mobility API):
+Whether a zone accepts residents' cards at all comes from the zone rules (Brussels Mobility API, read daily):
 `DEROGATION` (green, grey, some orange) and `DISK` (blue) zones accept your card in your sector, residents-only
 spaces too; `PAYABLE` zones (red, most orange) never do. Street-list conditions written in words (e.g. "côté parc")
 give **CHECK THE SIGNS** with the City's wording.
@@ -101,26 +102,37 @@ Tick it in the card form if your card has it. Ask the City if you are not sure.
 
 ## Where the information comes from
 
-| What | Source | When |
-| --- | --- | --- |
-| Street surface under the car, its municipality and zone colour | **parking.brussels API** (`regulation_zones`) | **live, at every check** |
-| House numbers and where they are | **Brussels Region UrbIS address points** (`bm_urbis:urbadm_adpt`, data.mobility.brussels) | **live, at every check** |
-| Which streets and numbers your card covers | City of Brussels official sector list (`tolerance-sectors.json`, `city-sectors.json`) — no API publishes City of Brussels sectors | the official documents are **checked live** (ETag / size / date) at start and every 6 h; if the City changes them, the app stops answering until the list is updated |
-| Paid days and hours, price, free minutes, max stay, fine for each zone | **Brussels Mobility API** (`api.mobility.brussels` → `parking/regulations_rules`) + Belgian public holidays | **live, at every check** — outside paid hours the answer is "Free for everyone right now" |
-| Reserved spaces (delivery, PMR, taxi, EV…) | **parking.brussels API** (`on_street`) | **live, at every check** |
-| Roadworks, traffic events, car parks, EV charging | **Brussels Mobility** (`bm_osiris:chantiers_actu`, `bm_traffic:events`, `bm_parking:parkingpublic`, `bm_equipment:evse`) | live, when checking / moving the map |
-| Address search | **Nominatim** (OpenStreetMap), asked directly by the app | when you search |
-| Address suggestions | **Photon** (komoot), asked directly by the app | while you type (3 characters or more, after a short pause) |
-| Where you are | phone GPS (Google Play services fused location), high accuracy, no cached fixes | continuously; re-checked every 8 m or 30 s |
+The server reads the public sources on a schedule and checks each new version before it publishes it. At every check,
+the app asks the server (`api.parking.pivotsoftwares.com`) for the parking data of the spot.
 
-The car models of the Vehicle form come from the Dutch vehicle register (RDW open data), which the server reads once a
-month ([ADR-0048](docs/adr/0048-pick-the-car-model-from-the-rdw-register.md)); see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+| What | Source | Server refresh | Oldest data the app accepts |
+| --- | --- | --- | --- |
+| Street surface under the car, its municipality and zone colour | parking.brussels (`regulation_zones`) | every night | 36 hours |
+| House numbers and where they are | Brussels Region UrbIS address points (`bm_urbis:urbadm_adpt`) | every night | 36 hours |
+| Areas ("mailles") of the residents' cards | parking.brussels (`permit_secteurs_mailles`) | every night | 36 hours |
+| Paid days and hours, price, free minutes, max stay, fine for each zone | Brussels Mobility API (`parking/regulations_rules`) | every night | 36 hours |
+| Reserved spaces (delivery, PMR, taxi, EV…) | parking.brussels (`on_street`) | every night | 36 hours |
+| Roadworks and traffic events | Brussels Mobility (`bm_osiris:chantiers_actu`, `bm_traffic:events`) | every hour | 3 hours |
+| Car parks and EV charging points (map only) | Brussels Mobility (`bm_parking:parkingpublic`, `bm_equipment:evse`) | every night | 7 days |
+| Streets and numbers of the City of Brussels cards | the City's official sector documents (no API publishes them) | documents checked every 6 hours; sector lists rebuilt when one changes, the tolerance list updated by hand | 14 days since the last successful check |
+| Car models of the Vehicle form | Dutch vehicle register, RDW open data ([ADR-0048](docs/adr/0048-pick-the-car-model-from-the-rdw-register.md)) | every month | no limit |
 
-The app calls these services directly from the phone; there is no proxy. Nothing is stored between checks. No
-internet, no answer from one of the sources, GPS worse than ±25 m or a fix older than 15 s gives **CAN'T VERIFY**
-instead of FREE/PAY. Public holidays are computed (1 Jan, Easter Monday, 1 May, Ascension, Whit Monday, 21 Jul,
-15 Aug, 1 Nov, 11 Nov, 25 Dec); if the rules API does not answer, the app assumes paid hours apply.
+The phone gets the rest itself:
+
+- **Your position**: the phone's GPS (Google Play services), checked again every 8 m or 30 s while the app is on
+  screen. The parking alerts also use it in the background.
+- **Address search**: Nominatim (OpenStreetMap), when you search.
+- **Address suggestions**: Photon (komoot), after 3 characters and a short pause.
+- **Map images**: OpenStreetMap, and the zone colours of parking.brussels when you zoom out.
+- **List of areas in the card form**: parking.brussels.
+- **Public holidays and "is it paid now"**: computed on the phone.
+
+The app shows **CAN'T VERIFY** instead of FREE or PAY when it has no internet, when the server doesn't answer or its
+data is too old, when the GPS is worse than ±25 m, or when the position is older than 15 s. If only the paid hours are
+missing or too old, the app assumes they apply and says so; where the zone colour alone doesn't settle the rule
+(orange zones, for example), it shows **CAN'T VERIFY**. For missing roadworks it adds a note. More detail is in
+[docs/architecture-v2.md](docs/architecture-v2.md#53-data-ownership-and-freshness), section 5.3. The licence and
+credit of the vehicle data are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## How it decides
 
