@@ -2,11 +2,11 @@
 
 - Date: 2026-12-07
 - Owner: Gihed Annabi
-- Status: Planned. Work starts after the vehicle catalogue (ADR-0042, stage S12) is finished.
+- Status: Done. Every rule below is met (last update 2026-12-22).
 
-The owner set the rules below for the phone app on 2026-12-07. This document records which rules the app does not
-meet yet, answers whether the phone still needs a database, and lists the work in the order it will be done: smallest
-and easiest first.
+The owner set the rules below for the phone app on 2026-12-07. This document records the
+status of each rule, answers whether the phone still needs a database, and lists the work in the order it was planned:
+smallest and easiest first.
 
 ## Rules and their status
 
@@ -48,13 +48,17 @@ the network is back, and show "No connection" instead of an answer).
 
 ## Work plan, in order
 
-The vehicle catalogue comes first. Its model list is built from the RDW register (ADR-0048, proposed): a monthly job,
-the route `GET /api/v1/vehicle-catalogue/makes/{makeCode}/models` and the model suggestions of the Vehicle form (the
-makes are already seed data and reference data, R13). What is left of ADR-0042 stays as planned: 2b (EEA parser and
-builder, waiting for the EEA services) and the fuel, battery and plugs of a variant that it would fill in, 5 (account
-vehicle API), 6 (phone vehicle from the account, R1 for the vehicle) and 7 (clean-up).
+The vehicle catalogue (stage S12) is live since 2026-12-22, and the owner confirmed the model list on the phone:
 
-Then, smallest and easiest first. Every track is one or more pull requests, each with tests, documentation, a changelog
+- The models come from the RDW register (ADR-0048, accepted) through a monthly job, the route
+  `GET /api/v1/vehicle-catalogue/makes/{makeCode}/models` and the suggestions of the Vehicle form.
+- The makes are seed data and reference data (R13).
+- The vehicle is kept with the account only (`/me/vehicle`, T7).
+
+The EEA parser and builder (2b of ADR-0042) are not built: the RDW register replaces the EEA source. Filling in the
+fuel, battery and plugs of a model is left for later and needs a new ADR (ADR-0048, decision 6).
+
+The tracks, smallest and easiest first. Every track is one or more pull requests, each with tests, documentation, a changelog
 entry and an emulator run where the phone changes.
 
 | Order | Track | Rules | Size | Content | Done when |
