@@ -495,6 +495,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Security
 
+- `YamlDotNet` is pinned to 18.1.2 for the Aspire AppHost (development only): 18.1.0, which `Aspire.Hosting` brings,
+  has a high-severity advisory (GHSA-r5w3-c3gf-w53h, recursive node hashing can exhaust the stack) that made the
+  restore fail.
 - The detection logs "Trip confirmed" and "Parking found" no longer write the latitude and longitude of the phone; they
   write the accuracy of the fix (T9, ADR-0046).
 

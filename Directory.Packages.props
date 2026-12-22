@@ -62,6 +62,9 @@
 
   <ItemGroup Label="Service defaults and local composition (Aspire, development only)">
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+    <!-- Transitive pin (Aspire.Hosting 13.6.5 and KubernetesClient 19.0.2 bring 18.1.0): GHSA-r5w3-c3gf-w53h, recursive node
+         hashing can exhaust the stack, fixed in 18.1.2. Remove once Aspire.Hosting brings 18.1.2 or later. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
     <!-- Not below the 1.21.0 Pivot.Framework.Containers.API 3.0.0 depends on. -->
