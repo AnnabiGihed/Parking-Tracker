@@ -5,13 +5,14 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.RefreshJobs.Features.CitySectors;
 using ParkingTracker.RefreshJobs.Features.Refresh;
+using ParkingTracker.RefreshJobs.Features.VehicleModels;
 
 namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the three jobs of the region (the daily one, the roadworks and the City sectors), the daily job of each
+/// Purpose     : Maps the job of an area to the recurring job that serves it. It serves the four jobs of the region (the daily one, the roadworks, the City sectors and the car models), the daily job of each
 ///              of the 19 municipalities and the City documents check of the City of Brussels; any other pair maps to nothing.
 /// </summary>
 public static class RecurringJobCatalog
@@ -42,6 +43,14 @@ public static class RecurringJobCatalog
 		(client, delay) => client.Schedule<CitySectorsRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
 
 	/// <summary>
+	/// The monthly rebuild of the car models of the region.
+	/// </summary>
+	private static readonly RecurringJobRegistration VehicleModels = new(
+		VehicleModelsRefreshJob.RecurringJobId,
+		(manager, cron, options) => manager.AddOrUpdate<VehicleModelsRefreshJob>(VehicleModelsRefreshJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), cron, options),
+		(client, delay) => client.Schedule<VehicleModelsRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
+
+	/// <summary>
 	/// The check of the City documents of the City of Brussels.
 	/// </summary>
 	private static readonly RecurringJobRegistration CityDocuments = new(
@@ -66,6 +75,7 @@ public static class RecurringJobCatalog
 				RefreshJob.Daily => Region,
 				RefreshJob.Roadworks => Roadworks,
 				RefreshJob.CitySectors => CitySectors,
+				RefreshJob.VehicleModels => VehicleModels,
 				_ => null,
 			};
 		}

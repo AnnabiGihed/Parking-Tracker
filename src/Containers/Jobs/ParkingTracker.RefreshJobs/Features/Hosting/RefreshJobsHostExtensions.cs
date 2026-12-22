@@ -20,6 +20,7 @@ using ParkingTracker.RefreshJobs.Features.Refresh;
 using ParkingTracker.RefreshJobs.Features.Scheduling;
 using ParkingTracker.RefreshJobs.Features.Startup;
 using ParkingTracker.RefreshJobs.Features.Upstream;
+using ParkingTracker.RefreshJobs.Features.VehicleModels;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
 using Pivot.Framework.Application.Abstractions;
 using Pivot.Framework.Application.Abstractions.Messaging.Events;
@@ -153,6 +154,8 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddSingleton<ReferenceDataSeeder>();
 		_ = services.AddSingleton<CityDocumentSources>();
 		_ = services.AddSingleton<PublishedCitySectors>();
+		_ = services.AddSingleton<PublishedVehicleMakes>();
+		_ = services.AddSingleton<VehicleModelsDownloads>();
 		_ = services.AddSingleton<SourceDownloads>();
 		_ = services.AddSingleton<DeadManPinger>();
 		_ = services.AddSingleton<RefreshPipeline>();
@@ -162,6 +165,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddTransient<RoadworksRefreshJob>();
 		_ = services.AddTransient<CityDocumentsCheckJob>();
 		_ = services.AddTransient<CitySectorsRefreshJob>();
+		_ = services.AddTransient<VehicleModelsRefreshJob>();
 		_ = services.AddTransient<SnapshotCleanupJob>();
 		_ = services.AddTransient<AvailabilityCleanupJob>();
 		_ = services.AddTransient<AvailabilitySegmentsJob>();

@@ -16,7 +16,7 @@
 #                                            without a token, and POST /api/v1/sessions/challenges 200 (the nonce is written
 #                                            as the less-privileged database role, so a missing grant fails here); then the
 #                                            jobs host: running, a Hangfire server with a heartbeat, the
-#                                            25 recurring jobs registered, 23 schedules across 20 seeded areas, no open port, and the
+#                                            26 recurring jobs registered, 24 schedules across 20 seeded areas, no open port, and the
 #                                            database roles and their rights as designed; then the admin web app (S8):
 #                                            /health/ready 200, the Blazor script 200, an anonymous GET / is a 302 to
 #                                            accounts.google.com, an anonymous /jobs is not 200, the security headers are on /, and
@@ -132,8 +132,8 @@ check_jobs() {
 	container=$(compose ps -q jobs)
 	[[ -n $container && $(docker inspect --format '{{.State.Running}}' "$container") == true ]] || error "the jobs host is not running"
 	expect_query "Hangfire servers of the release" 		"SELECT count(*) FROM hangfire.server WHERE id LIKE 'jobs-${RELEASE}:%' AND lastheartbeat > now() - interval '2 minutes'" 1
-	expect_query "recurring jobs" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:check:city-documents') OR key LIKE 'recurring-job:refresh:%'" 25
-	expect_query "area schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 23
+	expect_query "recurring jobs" "SELECT count(DISTINCT key) FROM hangfire.hash WHERE key IN ('recurring-job:heartbeat', 'recurring-job:cleanup:snapshots', 'recurring-job:check:city-documents') OR key LIKE 'recurring-job:refresh:%'" 26
+	expect_query "area schedules" "SELECT count(*) FROM coverage_areas, jsonb_object_keys(\"Schedules\")" 24
 	expect_query "seeded areas" "SELECT count(*) FROM coverage_areas" 20
 	[[ -z $(docker port "$container") ]] || error "the jobs host publishes a port"
 	expect_query "pt_jobs cannot create tables in public" "SELECT has_schema_privilege('pt_jobs', 'public', 'CREATE')" f

@@ -1,6 +1,7 @@
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
@@ -11,6 +12,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.RefreshRuns.Aggregates;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
+using ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 using ParkingTracker.RefreshJobs.Features.Hosting;
 using ParkingTracker.RefreshJobs.Features.Startup;
 using ParkingTracker.Testing.PostgreSql;
@@ -99,7 +101,7 @@ public sealed class StartupWorkTests
 		var areas = read.GetRequiredService<ICoverageAreaRepository>();
 		var region = (await areas.FindByCodeAsync(AreaCode.Region))!;
 		region.Kind.Should().Be(AreaKind.Region);
-		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors]);
+		region.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.Roadworks, RefreshJob.CitySectors, RefreshJob.VehicleModels]);
 		var city = (await areas.FindByCodeAsync(AreaCode.Create("bruxelles").Value))!;
 		city.Schedules.Keys.Should().BeEquivalentTo([RefreshJob.Daily, RefreshJob.CityDocuments]);
 		foreach (var seed in SeededCoverageAreas.All)
@@ -153,7 +155,7 @@ public sealed class StartupWorkTests
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_municipalities")).Should().Be(19L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors")).Should().Be(10L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_tolerance_sectors")).Should().Be(1L);
-		(await harness.ScalarAsync("SELECT count(*) FROM reference_vehicle_makes")).Should().Be(39L);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_vehicle_makes")).Should().Be(ReferenceSeedReader.ReadVehicleMakes().Count);
 		(await harness.ScalarAsync("SELECT count(*) FROM refresh_runs")).Should().Be(0L);
 	}
 
@@ -194,6 +196,95 @@ public sealed class StartupWorkTests
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_municipalities")).Should().Be(19L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors WHERE \"Name\" = 'Edited by a newer set'")).Should().Be(10L);
 		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" = 'CitySectors'")).Should().Be(1L);
+	}
+
+	/// <summary>
+	/// Verifies that the vehicle makes, which only their seed file authors, are published again when the file differs from the published
+	/// content, and that a start with the same file adds no snapshot.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithAChangedVehicleMakesSeed_ShouldPublishTheMakesAgain()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.StopAsync();
+		await harness.StartAsync();
+		await harness.StopAsync();
+		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" = 'VehicleMakes'")).Should().Be(1L, "an equal seed file only moves the verification forward");
+		await harness.ExecuteAsync($"UPDATE published_datasets SET \"ContentHash\" = '{new string('0', 64)}' WHERE \"Source\" = 'VehicleMakes'");
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" = 'VehicleMakes'")).Should().Be(2L);
+		(await harness.ScalarAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'VehicleMakes' AND \"ContentHash\" <> '" + new string('0', 64) + "'")).Should().Be(1L);
+	}
+
+	/// <summary>
+	/// Verifies that a changed vehicle makes seed the publication guard refuses, here because the published dataset counts far more
+	/// rows, leaves the published makes in use and does not stop the start of the jobs host.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithAVehicleMakesSeedTheGuardRefuses_ShouldKeepThePublishedMakesAndStart()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server);
+		await harness.StartAsync();
+		await harness.StopAsync();
+		await harness.ExecuteAsync($"UPDATE published_datasets SET \"ContentHash\" = '{new string('0', 64)}', \"RowCount\" = 1000 WHERE \"Source\" = 'VehicleMakes'");
+
+		var start = harness.StartAsync;
+
+		await start.Should().NotThrowAsync();
+		(await harness.ScalarAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" = 'VehicleMakes' AND \"ContentHash\" = '" + new string('0', 64) + "'")).Should().Be(1L);
+	}
+	#endregion
+
+	#region Car Models Tests
+	/// <summary>
+	/// Verifies that a start of a database with no published car models queues one run of the car models job when the first run is switched on.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithNoCarModelsPublished_ShouldQueueTheFirstRun()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server, QueueFirstRunWithoutServer);
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM hangfire.job WHERE \"invocationdata\"::text LIKE '%VehicleModelsRefreshJob%' AND \"statename\" = 'Enqueued'")).Should().Be(1L);
+	}
+
+	/// <summary>
+	/// Verifies that a start of a database with published car models queues no run, so the first run is queued only until models exist.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithCarModelsPublished_ShouldQueueNoRun()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server, QueueFirstRunWithoutServer);
+		await harness.StartAsync();
+		await harness.StopAsync();
+		await harness.ExecuteAsync("DELETE FROM hangfire.job");
+		await harness.ExecuteAsync("UPDATE published_datasets SET \"Source\" = 'VehicleModels' WHERE \"Source\" = 'VehicleMakes'");
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM hangfire.job WHERE \"invocationdata\"::text LIKE '%VehicleModelsRefreshJob%'")).Should().Be(0L);
+	}
+
+	/// <summary>
+	/// Verifies that a start with the first run switched off, as the tests of the other jobs have it, queues no run of the car models job.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithTheFirstRunSwitchedOff_ShouldQueueNoRun()
+	{
+		await using var harness = await JobsHostHarness.PrepareAsync(server, HangfireServerRemoval.Remove);
+
+		await harness.StartAsync();
+
+		(await harness.ScalarAsync("SELECT count(*) FROM hangfire.job WHERE \"invocationdata\"::text LIKE '%VehicleModelsRefreshJob%'")).Should().Be(0L);
 	}
 	#endregion
 
@@ -248,6 +339,18 @@ public sealed class StartupWorkTests
 
 		_ = await act.Should().ThrowAsync<Exception>();
 		(await harness.ScalarAsync("SELECT count(*) FROM coverage_areas")).Should().Be(0L);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Switches the first run of the car models job on and takes the Hangfire server out, so the job stays in the queue and never reaches the register.
+	/// </summary>
+	/// <param name="services">The services of the jobs host.</param>
+	private static void QueueFirstRunWithoutServer(IServiceCollection services)
+	{
+		HangfireServerRemoval.Remove(services);
+		_ = services.PostConfigure<RefreshJobsOptions>(options => options.Rdw.QueueFirstRun = true);
 	}
 	#endregion
 }

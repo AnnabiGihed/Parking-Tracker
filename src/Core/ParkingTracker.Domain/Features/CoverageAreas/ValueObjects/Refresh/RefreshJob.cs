@@ -29,4 +29,9 @@ public enum RefreshJob
 	/// The rebuild of the City of Brussels sectors from the official sector documents, a region reference dataset (ADR-0043).
 	/// </summary>
 	CitySectors = 4,
+
+	/// <summary>
+	/// The monthly rebuild of the car models of the vehicle catalogue from the RDW register, a region reference dataset (ADR-0048).
+	/// </summary>
+	VehicleModels = 5,
 }

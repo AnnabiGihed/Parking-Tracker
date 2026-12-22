@@ -131,6 +131,16 @@ public interface IPublishedDataReader
 	Task<PublishedRows<VehicleMakeEntry>> ReadVehicleMakesAsync(DataQuery query, CancellationToken cancellationToken = default);
 
 	/// <summary>
+	/// Reads the published car models of one make, the most registered first.
+	/// </summary>
+	/// <param name="query">The area to read; the box is ignored.</param>
+	/// <param name="makeCode">The stable code of the make, as published in the vehicle makes.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows of the make (none for a make without models) and the datasets they came from; no source means no models are published yet.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="makeCode"/> is <see langword="null"/>.</exception>
+	Task<PublishedRows<VehicleModelEntry>> ReadVehicleModelsAsync(DataQuery query, string makeCode, CancellationToken cancellationToken = default);
+
+	/// <summary>
 	/// Finds the areas whose outline a bounding box touches. The box grows by 50 metres first, so a feature that sits just over the
 	/// border of its area, assigned to the area by attribute, still finds its area.
 	/// </summary>

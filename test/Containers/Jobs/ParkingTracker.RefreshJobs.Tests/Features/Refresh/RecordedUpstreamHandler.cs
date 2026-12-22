@@ -19,7 +19,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// <summary>
 	/// The hosts the pipeline may ask; a request to any other host fails the test.
 	/// </summary>
-	private static readonly string[] KnownHosts = ["api.mobility.brussels", "data.mobility.brussels", "ows.parking.brussels", "www.bruxelles.be"];
+	private static readonly string[] KnownHosts = ["api.mobility.brussels", "data.mobility.brussels", "opendata.rdw.nl", "ows.parking.brussels", "www.bruxelles.be"];
 
 	/// <summary>
 	/// The part of an address that names each layer.
@@ -27,7 +27,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	private static readonly (string Marker, string Layer)[] Layers =
 	[
 		("regulations_rules", "rules"), ("chantiers_actu", "roadworks"), ("bm_traffic:events", "events"), ("parkingpublic", "carparks"), ("bm_equipment:evse", "chargers"), ("urbadm_mu", "outlines"),
-		("permit_secteurs_mailles", "mailles"), ("regulation_zones", "zones"), ("on_street", "spaces"), ("urbadm_adpt", "addresses"),
+		("permit_secteurs_mailles", "mailles"), ("regulation_zones", "zones"), ("on_street", "spaces"), ("urbadm_adpt", "addresses"), ("m9d7-ebf2", "models"),
 	];
 	#endregion
 
@@ -46,6 +46,11 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	/// The addresses requested, in order.
 	/// </summary>
 	private readonly List<Uri> requested = [];
+
+	/// <summary>
+	/// The value of the <c>X-App-Token</c> header of each request, in order, or <see langword="null"/> for a request without it.
+	/// </summary>
+	private readonly List<string?> appTokens = [];
 
 	/// <summary>
 	/// The number of requests in flight now.
@@ -69,6 +74,20 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 			lock (requested)
 			{
 				return [.. requested];
+			}
+		}
+	}
+
+	/// <summary>
+	/// Gets the value of the <c>X-App-Token</c> header of each request, in order, <see langword="null"/> where a request had none.
+	/// </summary>
+	public IReadOnlyList<string?> AppTokens
+	{
+		get
+		{
+			lock (requested)
+			{
+				return [.. appTokens];
 			}
 		}
 	}
@@ -191,6 +210,13 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 	}
 
 	/// <summary>
+	/// Records the answer of the RDW register: the one page of the car models.
+	/// </summary>
+	/// <param name="body">The JSON array of rows.</param>
+	/// <returns>The same handler.</returns>
+	public RecordedUpstreamHandler WithVehicleModels(string body) => Page("models", 0, body);
+
+	/// <summary>
 	/// Records the default answers of the City documents: every document the check reads, a tiny PDF named after its file.
 	/// </summary>
 	/// <returns>The same handler.</returns>
@@ -268,6 +294,7 @@ internal sealed partial class RecordedUpstreamHandler : HttpMessageHandler
 		lock (requested)
 		{
 			requested.Add(address);
+			appTokens.Add(request.Headers.TryGetValues("X-App-Token", out var token) ? token.Single() : null);
 		}
 
 		var now = Interlocked.Increment(ref inFlight);

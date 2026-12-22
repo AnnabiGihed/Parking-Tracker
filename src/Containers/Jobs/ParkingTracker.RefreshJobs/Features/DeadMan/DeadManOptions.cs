@@ -70,6 +70,13 @@ public sealed class DeadManOptions
 	public string? CityDocuments { get; set; }
 
 	/// <summary>
+	/// Gets or sets the URL pinged after a monthly run of the car models that succeeded. It is read from the configuration only
+	/// (<c>DeadMan__VehicleModels</c>): the server mounts no secret file for it, because the job runs once a month and a check is
+	/// optional (ADR-0048).
+	/// </summary>
+	public string? VehicleModels { get; set; }
+
+	/// <summary>
 	/// Gets or sets the URL the shadow host pings after a comparison run; the jobs host never reads it.
 	/// </summary>
 	public string? Shadow { get; set; }

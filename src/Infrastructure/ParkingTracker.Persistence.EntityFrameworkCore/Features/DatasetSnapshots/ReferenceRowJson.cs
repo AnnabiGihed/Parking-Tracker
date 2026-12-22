@@ -9,6 +9,7 @@ using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Sectors;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleModels;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
 
@@ -185,6 +186,16 @@ internal static class ReferenceRowJson
 	}
 
 	/// <summary>
+	/// Turns a vehicle model into its row values.
+	/// </summary>
+	/// <param name="model">The model.</param>
+	/// <returns>The column values, in the order of the columns of <c>reference_vehicle_models</c>.</returns>
+	internal static object?[] ToValues(VehicleModelEntry model)
+	{
+		return [model.MakeCode, model.Name, model.FirstYear, model.LastYear, model.Registrations];
+	}
+
+	/// <summary>
 	/// Turns a sector into its row values.
 	/// </summary>
 	/// <param name="sector">The sector.</param>
@@ -234,6 +245,16 @@ internal static class ReferenceRowJson
 	internal static VehicleMakeEntry ToVehicleMake(VehicleMakeRow row)
 	{
 		return new VehicleMakeEntry(row.MakeCode, row.Name, ReadTexts(row.Aliases));
+	}
+
+	/// <summary>
+	/// Turns a vehicle model row back into the model.
+	/// </summary>
+	/// <param name="row">The row.</param>
+	/// <returns>The model.</returns>
+	internal static VehicleModelEntry ToVehicleModel(VehicleModelRow row)
+	{
+		return new VehicleModelEntry(row.MakeCode, row.Name, row.FirstYear, row.LastYear, row.Registrations);
 	}
 
 	/// <summary>

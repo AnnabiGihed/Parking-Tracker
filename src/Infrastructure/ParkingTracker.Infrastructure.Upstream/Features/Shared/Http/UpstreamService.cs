@@ -46,4 +46,9 @@ public enum UpstreamService
 	/// The Open EV Data file of electric vehicle specifications.
 	/// </summary>
 	OpenEvData,
+
+	/// <summary>
+	/// The open data of the RDW, the vehicle register of the Netherlands, which lists the car models.
+	/// </summary>
+	Rdw,
 }

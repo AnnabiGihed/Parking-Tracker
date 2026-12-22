@@ -1534,6 +1534,34 @@ only pull request 2a (the domain rules and the Open EV Data parser) is built. Th
 dataset licence are not verified yet (the EEA services were down on 2026-12-06) and are checked before the EEA code
 starts.
 
+**Car models from the RDW register
+([ADR-0048](adr/0048-pick-the-car-model-from-the-rdw-register.md)).** The EEA source and the variant model of this
+section are replaced in part by a smaller design that is built: a monthly job reads the Dutch vehicle register (RDW)
+and publishes the car models of the curated makes.
+
+- **Source.** `VehicleModels` (15) on the region, in the table `reference_vehicle_models` (migration
+  `AddVehicleModelsReference`; `pt_jobs` inserts and `pt_api` reads, `deploy/sql/grants.sql`; `pt_jobs` also reads the
+  published makes). A row is a make code, a model name, the first and last year, and the number of cars. The maximum
+  age is 62 days.
+- **Job.** `refresh:vehicle-models` (job `VehicleModels`, region only), monthly on the 1st at 06:15 Brussels time,
+  outside the refresh window, with the usual retry rules (two retries, 15 minutes and one hour, for a transient
+  failure only). One aggregate request to `opendata.rdw.nl` (dataset `m9d7-ebf2`, passenger cars, grouped by make and
+  commercial name, at least 50 cars, limit 50,000) is parsed against the published makes. A row of a make that is not
+  curated is dropped and the largest dropped makes are logged. An answer that reaches the limit is refused, because
+  it may be cut. The first run is queued at start-up when the region has no published models. The job never publishes
+  the makes: the seeder publishes `vehicle-makes.json` (77 makes) again at every start when it changed, and a
+  published make code is never removed or renamed.
+- **Route.** `GET /api/v1/vehicle-catalogue/makes/{makeCode}/models` answers the models of a make, the most
+  registered first, with the first and last year and the moment of the last check. It needs a sign-in, uses the `data`
+  rate limit and answers `private, max-age=3600` with a strong `ETag` (the snapshot and the make code) and `304`. A
+  well-formed code without models is `200` with an empty list, and a malformed code is `400` with the problem type
+  `VehicleMakeCode.Invalid`.
+- **Phone.** The model field of the Vehicle form is an auto-complete over the models of the chosen make, the models of
+  the model year first. It keeps free text, saves the model as text and credits "Team Open Data RDW". The models are
+  kept in memory for an hour and an unreachable API leaves the list empty.
+- **Left for later.** The fuel, battery, plugs and the variant are not filled in; the pull requests 2b to 5 of the
+  delivery table below, the sources 11 to 13 and the catalogue routes other than the models stay as proposed.
+
 **Vehicle makes (R13).** The curated makes are server reference data, not a list in the code and not a data file of the
 catalogue project. `vehicle-makes.json` (code, name, aliases; the codes of ADR-0031 are never renamed) lives in
 `Persistence.EntityFrameworkCore/Seeding/` and is published once by the `ReferenceDataSeeder` as the source

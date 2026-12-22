@@ -80,4 +80,10 @@ public enum SourceKind
 	/// vehicle catalogue sources use (reference data, ADR-0042, ADR-0043).
 	/// </summary>
 	VehicleMakes = 14,
+
+	/// <summary>
+	/// The car models of every curated make with their first and last year of registration, built monthly from the RDW register of
+	/// the Netherlands (ADR-0048).
+	/// </summary>
+	VehicleModels = 15,
 }

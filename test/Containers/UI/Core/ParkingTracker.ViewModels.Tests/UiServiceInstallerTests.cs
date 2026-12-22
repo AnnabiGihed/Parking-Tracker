@@ -83,6 +83,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<INetworkStatus>());
 		services.AddSingleton(Substitute.For<IPlacesStore>());
 		services.AddSingleton(Substitute.For<IVehicleStore>());
+		services.AddSingleton(Substitute.For<IVehicleModels>());
 		services.AddSingleton(Substitute.For<ISessionClient>());
 		services.AddSingleton(Substitute.For<IGoogleSignIn>());
 		services.AddSingleton(Substitute.For<ISessionTokenStore>());

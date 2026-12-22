@@ -14,6 +14,13 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// </summary>
 public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<RefreshJobsOptions>
 {
+	#region Constants
+	/// <summary>
+	/// The longest application token accepted; the tokens of the service are about 25 characters.
+	/// </summary>
+	private const int MaximumAppTokenLength = 200;
+	#endregion
+
 	#region Public Methods
 	/// <inheritdoc />
 	public ValidateOptionsResult Validate(string? name, RefreshJobsOptions options)
@@ -59,6 +66,8 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 		{
 			ValidateUpstream(options.Upstream, failures);
 		}
+
+		ValidateRdw(options.Rdw, failures);
 
 		return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
 	}
@@ -134,6 +143,31 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 		if (double.IsNaN(upstream.TileSpanDegrees) || upstream.TileSpanDegrees < 0.26)
 		{
 			failures.Add($"{prefix}:TileSpanDegrees must be at least 0.26."); // not-user-text: diagnostic of the jobs host, logged and never shown
+		}
+	}
+
+	/// <summary>
+	/// Checks the settings of the RDW read. The token is never put in a message.
+	/// </summary>
+	/// <param name="rdw">The settings, or <see langword="null"/> when the section was cleared.</param>
+	/// <param name="failures">Collects the messages of the values that are refused.</param>
+	private static void ValidateRdw(RefreshJobsOptions.RdwSettings? rdw, List<string> failures)
+	{
+		var prefix = $"{RefreshJobsOptions.SectionName}:Rdw";
+		if (rdw is null)
+		{
+			failures.Add($"{prefix} is not configured."); // not-user-text: diagnostic of the jobs host, logged and never shown
+			return;
+		}
+
+		if (rdw.Timeout < TimeSpan.FromSeconds(10) || rdw.Timeout > TimeSpan.FromMinutes(10))
+		{
+			failures.Add($"{prefix}:Timeout must be between 10 seconds and 10 minutes."); // not-user-text: diagnostic of the jobs host, logged and never shown
+		}
+
+		if (rdw.AppToken is null || rdw.AppToken.Length > MaximumAppTokenLength || rdw.AppToken.Any(char.IsControl))
+		{
+			failures.Add($"{prefix}:AppToken must be empty or at most {MaximumAppTokenLength} characters without control characters."); // not-user-text: diagnostic of the jobs host, logged and never shown
 		}
 	}
 

@@ -36,6 +36,16 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Car models from the Dutch vehicle register (RDW) (ADR-0048). After the make is chosen, the model field of the My
+  vehicle form suggests the models of that make, the ones on the road in the model year first, and still accepts any
+  text. A monthly job `refresh:vehicle-models` (the 1st at 06:15, region, first run queued at start-up when no models
+  are published) reads the register and publishes the models of the curated makes as the source `VehicleModels` (15,
+  62 days of freshness, table `reference_vehicle_models`). New route `GET /api/v1/vehicle-catalogue/makes/{makeCode}/models`
+  (sign-in, `data` rate limit, `ETag`, `private, max-age=3600`; a well-formed code without models is `200` with an
+  empty list, a malformed code is `400` with the problem type `VehicleMakeCode.Invalid`). The curated makes grow from
+  39 to 77 and a changed `vehicle-makes.json` is now published again at the next start of the jobs host. New settings
+  `RefreshJobs:Rdw:AppToken`, `RefreshJobs:Rdw:Timeout` and `DeadMan:VehicleModels`. The form credits "Team Open Data
+  RDW" in English, French and Dutch. Fuel, battery and plugs are not filled in.
 - Spot availability on the phone (ADR-0045, T10 batch 3), shown only while client-config says `availability` is on: the
   Account switch "Share when I park and leave, anonymously" with its first-time sheet, an anonymous sender for a
   confirmed stop, a car saved by hand at a fresh accurate fix, and a detected drive away (random 30 to 180 s wait, 10

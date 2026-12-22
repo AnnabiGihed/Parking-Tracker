@@ -8,6 +8,7 @@ using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.R
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleModels;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.DatasetSnapshots;
 
@@ -116,6 +117,19 @@ public sealed class ReferenceRowJsonTests
 
 		ReferenceRowJson.ToVehicleMake(row).Should().BeEquivalentTo(make, options => options.WithStrictOrdering());
 		row.Aliases.Should().Be("[\"Citroen\",\"Citroën C\"]");
+	}
+
+	/// <summary>
+	/// Verifies that a vehicle model comes back equal from its row values, with a year left empty.
+	/// </summary>
+	[Fact]
+	public void ToVehicleModel_FromTheValuesOfAModel_ShouldGiveTheModelBack()
+	{
+		var model = new VehicleModelEntry("volkswagen", "ID.3", null, 2026, 300);
+		var values = ReferenceRowJson.ToValues(model);
+		var row = new VehicleModelRow { MakeCode = (string)values[0]!, Name = (string)values[1]!, FirstYear = (int?)values[2], LastYear = (int?)values[3], Registrations = (int)values[4]! };
+
+		ReferenceRowJson.ToVehicleModel(row).Should().Be(model);
 	}
 
 	/// <summary>

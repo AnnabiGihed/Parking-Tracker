@@ -49,3 +49,4 @@
 | 45 | [Share spot availability as thresholded counts per street segment, opt-in and without identities](0045-share-spot-availability-as-thresholded-counts-per-street-segment.md) | Accepted |
 | 46 | [Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory](0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) | Accepted |
 | 47 | [Trust the last check of the City documents for 14 days](0047-trust-the-last-check-of-the-city-documents-for-14-days.md) | Accepted |
+| 48 | [Pick the car model from the RDW register](0048-pick-the-car-model-from-the-rdw-register.md) | Accepted |

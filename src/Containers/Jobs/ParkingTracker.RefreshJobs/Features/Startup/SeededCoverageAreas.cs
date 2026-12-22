@@ -31,6 +31,7 @@ public static class SeededCoverageAreas
 				[RefreshJob.Daily] = Schedule("30 2 * * *"),
 				[RefreshJob.Roadworks] = Schedule("10 * * * *"),
 				[RefreshJob.CitySectors] = Schedule("30 4 * * *"),
+				[RefreshJob.VehicleModels] = Schedule("15 6 1 * *"),
 			}),
 		new CoverageAreaSeed(
 			CoverageArea.CityOfBrusselsCode,

@@ -5507,6 +5507,94 @@
           }
         ]
       }
+    },
+    "/api/v1/vehicle-catalogue/makes/{makeCode}/models": {
+      "get": {
+        "tags": [
+          "Vehicle catalogue"
+        ],
+        "summary": "Get the car models of a make",
+        "description": "Returns the car models of one make that the Dutch vehicle register (RDW) lists for passenger cars, the most registered first, each with the year of its first and last registration in the Netherlands (a year is null when the register has none). The make is the code from the reference data, for example tesla or mercedes-benz. A code that is well formed but has no model, such as other, and models that were never published give 200 with an empty list, so the phone lets the person type the model. A code that is not lower-case letters and digits joined by single hyphens, or is longer than 40 characters, is 400. The models are published once a month: the strong ETag is the hash of the published snapshot and the make code; the answer is private and may be reused for an hour (max-age=3600), then send If-None-Match to revalidate (304 with no body). Limited per account: 120 requests per minute with a burst of 30.",
+        "operationId": "getVehicleModels",
+        "parameters": [
+          {
+            "name": "makeCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleModelsResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "IdToken": [
+                      "The IdToken field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -7493,7 +7581,8 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ],
         "type": "integer",
         "format": "int32"
@@ -7979,7 +8068,8 @@
           11,
           12,
           13,
-          14
+          14,
+          15
         ],
         "type": "integer",
         "format": "int32"
@@ -8041,6 +8131,48 @@
           }
         },
         "additionalProperties": {}
+      },
+      "VehicleModelResponse": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "firstYear": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "lastYear": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "VehicleModelsResponse": {
+        "required": [
+          "models"
+        ],
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleModelResponse"
+            }
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "WorkItemResponse": {
         "required": [
@@ -8322,6 +8454,9 @@
     },
     {
       "name": "Vehicle"
+    },
+    {
+      "name": "Vehicle catalogue"
     }
   ]
 }

@@ -385,11 +385,39 @@ the phone lists only "Other", and `PUT /me/vehicle` refuses every code except `o
 Check it with `docker compose logs jobs | grep "VehicleMakes"` (a line `seeded with ... rows`) and with
 `SELECT count(*) FROM reference_vehicle_makes`.
 
-Editing `vehicle-makes.json` is not enough to ship a new make: the seeder skips a source that already has a published
-snapshot, so a running server keeps the published list. The code has no command that publishes the makes again, and
-the versioned seed that would is not built yet. The planned path is the catalogue job of ADR-0042; until it exists a
-new make needs that versioned seed (a new seed version published once) in a reviewed change. Do not edit the table
-by hand.
+The seeder publishes the makes again at every start of the jobs host (ADR-0048): when `vehicle-makes.json` differs from
+the published list, a new snapshot replaces it; an equal file only moves the check date forward. The other reference
+lists are still published once. So a new make is shipped by a reviewed change of `vehicle-makes.json` and a deploy. A
+published code is never removed or renamed (the accounts store it), so only add makes and aliases. Do not edit the
+table by hand. When the publication guard refuses the new file (for example a list more than 20% shorter), the jobs host
+still starts, keeps the published makes and logs the warning "the changed seed was not published"; approve or reject
+the refused snapshot in the admin app.
+
+### The car models
+
+The car models (`reference_vehicle_models`, the source `VehicleModels`) come from the Dutch vehicle register (RDW) by
+the job `refresh:vehicle-models` (ADR-0048), once a month on the 1st at 06:15 Brussels time. It sends one aggregate
+request to `opendata.rdw.nl` (about 25 seconds, 450 KB) and publishes the models of the curated makes. The models stay
+fresh for 62 days, so one failed month changes nothing for the phone.
+
+- **First run.** When the jobs host starts and the region has no published models (the first deploy), it queues one
+  run at once. Check it with `docker compose logs jobs | grep "RDW car models read"`: the line gives the models kept,
+  the rows read, the rows skipped and the largest makes that were dropped because they are not curated. Add a make
+  you want to `vehicle-makes.json` (see "The vehicle makes"). Check the count with
+  `SELECT count(*) FROM reference_vehicle_models`.
+- **Run it by hand.** `POST /api/v1/admin/areas/region/refresh-requests` with `"job": "VehicleModels"` (see "Run now").
+- **Failures.** The codes are `Rdw.Unavailable` and `Rdw.Timeout` (retried twice, after 15 minutes and 1 hour),
+  `Rdw.Refused`, `Rdw.BadResponse` and `Rdw.LimitReached` (an answer with 50,000 rows or more may be cut; the job
+  refuses it and the published models stay). Read the run in `GET /api/v1/admin/refresh-runs?area=region`.
+  `Rdw.BadResponse` usually means that the RDW changed a field name.
+- **Application token.** The RDW answers anonymous requests with a shared rate limit. If it answers `429` (shown as
+  `Rdw.Unavailable`), create a free application token on the RDW site and set `RefreshJobs__Rdw__AppToken` in the
+  environment of the jobs host. The host sends it as the header `X-App-Token` and never logs it. Restart the jobs host
+  after changing it.
+- **Dead-man check.** Create a check with a period of 1 month and a grace of 3 days, and set `DeadMan__VehicleModels`
+  to its address (a secret; no secret file is mounted for this one). A missing value means no ping.
+- **Egress.** The host `opendata.rdw.nl` is an ordinary public HTTPS host, so the egress rules of ADR-0036 need no
+  change.
 
 ### Dead-man checks of the refresh
 
@@ -421,7 +449,8 @@ restart jobs`, or `shadow`). The address is a secret: never paste it into a tick
 An admin asks for one refresh job of an area to run at once, whatever its schedule, with
 `POST /api/v1/admin/areas/{code}/refresh-requests` and the body `{"requestId": "<new GUID>", "job": "Daily"}` (`job`
 is `Daily`, `Roadworks` or `CityDocuments`; `Roadworks` and `CityDocuments` exist for the area `region` and for
-`bruxelles` as the schedule says; a job the area does not run is `400`, an unknown area `404`). The caller chooses
+`bruxelles` as the schedule says; `VehicleModels` and `CitySectors` exist for the area `region` only; a job the area
+does not run is `400`, an unknown area `404`). The caller chooses
 `requestId`; send the same value again after a lost answer and the answer is `202` again without a second run. A new run
 needs a new GUID. The answer `202` carries `Location`, the run list of the area
 (`GET /api/v1/admin/refresh-runs?area=<code>`); the run appears there within seconds with the trigger `Manual`, because

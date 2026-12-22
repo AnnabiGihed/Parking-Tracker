@@ -165,5 +165,15 @@ public interface ISnapshotRowStager
 	/// <returns>The number of rows written and their hash.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
 	Task<StagedRows> StageVehicleMakesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleMakeEntry> rows, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Writes the car models of a snapshot, in the order the phone shows them: by make, then the most registered first.
+	/// </summary>
+	/// <param name="snapshotId">The snapshot the rows belong to.</param>
+	/// <param name="rows">The rows, in the order to keep.</param>
+	/// <param name="cancellationToken">Cancels the copy.</param>
+	/// <returns>The number of rows written and their hash.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
+	Task<StagedRows> StageVehicleModelsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleModelEntry> rows, CancellationToken cancellationToken = default);
 	#endregion
 }

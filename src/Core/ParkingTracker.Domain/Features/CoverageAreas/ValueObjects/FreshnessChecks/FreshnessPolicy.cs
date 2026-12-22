@@ -46,8 +46,14 @@ public sealed class FreshnessPolicy
 	public static readonly TimeSpan ReferenceDataMaximumAge = TimeSpan.FromDays(3650);
 
 	/// <summary>
-	/// The policy of the architecture: 36 hours for the daily layers, 3 hours for roadworks, 14 days for the City documents and 7
-	/// days for car parks, chargers and the municipality outlines.
+	/// The maximum age of the car models, rebuilt monthly from the RDW register: a month plus a month's worth of failed runs (ADR-0048).
+	/// The answer carries its <c>asOf</c>; a model list that is old only costs the user a model to type.
+	/// </summary>
+	public static readonly TimeSpan VehicleModelsMaximumAge = TimeSpan.FromDays(62);
+
+	/// <summary>
+	/// The policy of the architecture: 36 hours for the daily layers, 3 hours for roadworks, 14 days for the City documents, 7
+	/// days for car parks, chargers and the municipality outlines, and 62 days for the car models.
 	/// </summary>
 	public static readonly FreshnessPolicy Default = new(new Dictionary<SourceKind, TimeSpan>
 	{
@@ -65,6 +71,7 @@ public sealed class FreshnessPolicy
 		[SourceKind.CitySectors] = ReferenceDataMaximumAge,
 		[SourceKind.ToleranceSectors] = ReferenceDataMaximumAge,
 		[SourceKind.VehicleMakes] = ReferenceDataMaximumAge,
+		[SourceKind.VehicleModels] = VehicleModelsMaximumAge,
 	});
 	#endregion
 

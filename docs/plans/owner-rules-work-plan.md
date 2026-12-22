@@ -48,8 +48,10 @@ the network is back, and show "No connection" instead of an answer).
 
 ## Work plan, in order
 
-The vehicle catalogue comes first and goes on as planned (ADR-0042): 2b (EEA parser and builder, waiting for the EEA
-services), 3 (the job; the makes are already seed data and reference data, R13), 4 (catalogue API), 5 (account
+The vehicle catalogue comes first. Its model list is built from the RDW register (ADR-0048, proposed): a monthly job,
+the route `GET /api/v1/vehicle-catalogue/makes/{makeCode}/models` and the model suggestions of the Vehicle form (the
+makes are already seed data and reference data, R13). What is left of ADR-0042 stays as planned: 2b (EEA parser and
+builder, waiting for the EEA services) and the fuel, battery and plugs of a variant that it would fill in, 5 (account
 vehicle API), 6 (phone vehicle from the account, R1 for the vehicle) and 7 (clean-up).
 
 Then, smallest and easiest first. Every track is one or more pull requests, each with tests, documentation, a changelog

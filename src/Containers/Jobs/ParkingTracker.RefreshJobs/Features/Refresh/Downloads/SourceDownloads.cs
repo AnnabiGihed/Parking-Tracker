@@ -17,6 +17,7 @@ using ParkingTracker.RefreshJobs.Features.Hosting;
 using ParkingTracker.RefreshJobs.Features.Refresh;
 using ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
 using ParkingTracker.RefreshJobs.Features.Upstream;
+using ParkingTracker.RefreshJobs.Features.VehicleModels;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
@@ -67,6 +68,11 @@ public sealed class SourceDownloads
 	private readonly PublishedCitySectors citySectors;
 
 	/// <summary>
+	/// Makes the download of the car models.
+	/// </summary>
+	private readonly VehicleModelsDownloads vehicleModels;
+
+	/// <summary>
 	/// The settings of the upstream reads.
 	/// </summary>
 	private readonly RefreshJobsOptions.UpstreamSettings settings;
@@ -80,19 +86,22 @@ public sealed class SourceDownloads
 	/// <param name="timeouts">The limits of time of the sources.</param>
 	/// <param name="cityDocuments">Lists the City documents from the published City sectors.</param>
 	/// <param name="citySectors">Reads the published City sectors, which the City sector builder rebuilds.</param>
+	/// <param name="vehicleModels">Makes the download of the car models.</param>
 	/// <param name="options">The settings of the host.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public SourceDownloads(UpstreamPageReader reader, SourceTimeouts timeouts, CityDocumentSources cityDocuments, PublishedCitySectors citySectors, IOptions<RefreshJobsOptions> options)
+	public SourceDownloads(UpstreamPageReader reader, SourceTimeouts timeouts, CityDocumentSources cityDocuments, PublishedCitySectors citySectors, VehicleModelsDownloads vehicleModels, IOptions<RefreshJobsOptions> options)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
 		ArgumentNullException.ThrowIfNull(timeouts);
 		ArgumentNullException.ThrowIfNull(cityDocuments);
 		ArgumentNullException.ThrowIfNull(citySectors);
+		ArgumentNullException.ThrowIfNull(vehicleModels);
 		ArgumentNullException.ThrowIfNull(options);
 		this.reader = reader;
 		this.timeouts = timeouts;
 		this.cityDocuments = cityDocuments;
 		this.citySectors = citySectors;
+		this.vehicleModels = vehicleModels;
 		settings = options.Value.Upstream;
 	}
 	#endregion
@@ -107,7 +116,7 @@ public sealed class SourceDownloads
 	/// <returns>The new download.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="areaCode"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentOutOfRangeException">The source is not downloaded for the area, or the area is not the region or one of the 19 municipalities.</exception>
-	/// <exception cref="InvalidOperationException">The source is the City documents and no City sectors are published.</exception>
+	/// <exception cref="InvalidOperationException">The source is the City documents and no City sectors are published, or the car models and no vehicle makes are published.</exception>
 	public async Task<IDatasetDownload> CreateAsync(string areaCode, SourceKind source, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(areaCode);
@@ -125,6 +134,11 @@ public sealed class SourceDownloads
 		if (source == SourceKind.CitySectors)
 		{
 			return await CitySectorsAsync(area.Value, cancellationToken).ConfigureAwait(false);
+		}
+
+		if (source == SourceKind.VehicleModels)
+		{
+			return await VehicleModelsAsync(area.Value, cancellationToken).ConfigureAwait(false);
 		}
 
 		return area.Value.IsRegion ? CreateRegion(source) : CreateMunicipality(area.Value, source);
@@ -168,6 +182,21 @@ public sealed class SourceDownloads
 
 		var published = await citySectors.ReadAsync(cancellationToken).ConfigureAwait(false);
 		return new CitySectorsDownload(published, reader, timeouts.Download);
+	}
+
+	/// <summary>
+	/// Creates the download of the car models, which only the region has.
+	/// </summary>
+	/// <param name="area">The area.</param>
+	/// <param name="cancellationToken">Cancels the read of the published makes.</param>
+	/// <returns>The new download.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">The area is not the region.</exception>
+	/// <exception cref="InvalidOperationException">No vehicle makes are published.</exception>
+	private async Task<VehicleModelsDownload> VehicleModelsAsync(AreaCode area, CancellationToken cancellationToken)
+	{
+		return area.IsRegion
+			? await vehicleModels.CreateAsync(cancellationToken).ConfigureAwait(false)
+			: throw new ArgumentOutOfRangeException(nameof(area), area.Value, "The car models are only rebuilt for the region.");
 	}
 
 	/// <summary>

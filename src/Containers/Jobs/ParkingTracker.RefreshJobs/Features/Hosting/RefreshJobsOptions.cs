@@ -66,6 +66,11 @@ public sealed class RefreshJobsOptions
 	/// Gets or sets the settings of the reads of the upstream services.
 	/// </summary>
 	public UpstreamSettings Upstream { get; set; } = new();
+
+	/// <summary>
+	/// Gets or sets the settings of the read of the RDW register of vehicles (ADR-0048).
+	/// </summary>
+	public RdwSettings Rdw { get; set; } = new();
 	#endregion
 
 	#region Nested Types
@@ -102,6 +107,36 @@ public sealed class RefreshJobsOptions
 		/// Gets or sets the largest side of a tile, in degrees.
 		/// </summary>
 		public double TileSpanDegrees { get; set; } = 0.30;
+		#endregion
+	}
+
+	/// <summary>
+	/// Author      : Gihed Annabi
+	/// Date        : 12-2026
+	/// Purpose     : The settings of the read of the RDW register of vehicles (ADR-0048): the optional application token of the service,
+	///              which lifts the shared rate limit of anonymous callers and is a secret that is never logged, and how long the one
+	///              aggregate request may take, which is far longer than the other sources because the service counts a whole
+	///              register (about 25 seconds in December 2026), and whether the first start queues a run when no models exist.
+	/// </summary>
+	public sealed class RdwSettings
+	{
+		#region Properties
+		/// <summary>
+		/// Gets or sets the application token sent in the <c>X-App-Token</c> header; empty sends none, which the service accepts.
+		/// </summary>
+		public string AppToken { get; set; } = string.Empty;
+
+		/// <summary>
+		/// Gets or sets the limit of time of the request.
+		/// </summary>
+		public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(120);
+
+		/// <summary>
+		/// Gets or sets a value indicating whether the start-up work queues one run of the car models job when the region has
+		/// published no car models yet; the monthly schedule would otherwise leave the phone without models until the first of the
+		/// month. Tests switch it off so that no start reaches the register.
+		/// </summary>
+		public bool QueueFirstRun { get; set; } = true;
 		#endregion
 	}
 
