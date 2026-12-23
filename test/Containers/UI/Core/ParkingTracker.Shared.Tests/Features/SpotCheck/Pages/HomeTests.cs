@@ -1,5 +1,6 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Radzen.Blazor;
@@ -10,6 +11,7 @@ using ParkingTracker.Shared.Features.SpotCheck.Pages;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 
@@ -35,6 +37,8 @@ public sealed class HomeTests : UiTestContext
 		module.SetupVoid("observeSheet", _ => true).SetVoidResult();
 		module.SetupVoid("setPin", _ => true).SetVoidResult();
 		module.SetupVoid("setCandidate", _ => true).SetVoidResult();
+		module.SetupVoid("setCar", _ => true).SetVoidResult();
+		module.SetupVoid("setSpaceChoice", _ => true).SetVoidResult();
 		module.SetupVoid("invalidateSize").SetVoidResult();
 		module.SetupVoid("dispose").SetVoidResult();
 		return module;
@@ -166,6 +170,39 @@ public sealed class HomeTests : UiTestContext
 
 		await cut.WaitForAssertionAsync(() => cut.Find("#homeRoot").ClassList.Should().NotContain("picking"));
 		cut.Find("#searchInput").Should().NotBeNull();
+	}
+
+	/// <summary>
+	/// Verifies that while a parking space is chosen the page shows the choice bar alone, draws the spaces, sends taps to the choice, and
+	/// removes them when the choice closes.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SpaceChoice_Open_ShouldSwitchTheLayoutAndRouteMapTapsToTheChoice()
+	{
+		var module = SetUpMap();
+		var far = new GeoPoint(Here.Latitude + 0.0003, Here.Longitude);
+		Settings.GetCarAsync().Returns(new ParkedCar(Here, Start, "Free here", string.Empty));
+		AnswerSpaces(Here, far);
+		var cut = Render<Home>();
+		var map = cut.FindComponent<MapView>();
+		var choice = Resolve<SpaceChoiceViewModel>();
+
+		await cut.InvokeAsync(() => choice.StartAsync());
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#homeRoot").ClassList.Should().Contain("picking"));
+		cut.FindAll("#searchInput").Should().BeEmpty();
+		cut.FindAll("#spaceChoice").Should().ContainSingle();
+		await cut.WaitForAssertionAsync(() => module.Invocations["setSpaceChoice"].Should().NotBeEmpty());
+		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(far.Latitude, far.Longitude));
+		choice.Selected.Should().Be(far);
+		Resolve<SpotCheckViewModel>().Pin.Should().BeNull();
+
+		await cut.Find("#spaceNone").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#homeRoot").ClassList.Should().NotContain("picking"));
+		cut.Find("#searchInput").Should().NotBeNull();
+		await cut.WaitForAssertionAsync(() => module.Invocations["setSpaceChoice"][^1].Arguments[0].Should().BeNull());
 	}
 
 	/// <summary>

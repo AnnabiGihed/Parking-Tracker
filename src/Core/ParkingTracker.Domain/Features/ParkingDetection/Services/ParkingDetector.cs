@@ -16,7 +16,7 @@ namespace ParkingTracker.Domain.Features.ParkingDetection.Services;
 ///              leaving the vehicle (activity path), when the phone stayed within 25 m of one place for 3 minutes while fixes kept
 ///              coming (still path), or when the phone stood still for 20 seconds, then stayed at walking pace or slower for 3
 ///              minutes and got 40 m away (walk-away path). The still and walk-away paths wait while the phone is in a vehicle.
-///              The place reported is where the car stopped.
+///              The place reported is where the car stopped, refined by <see cref="StopPositionEstimator"/>.
 /// </summary>
 public sealed class ParkingDetector
 {
@@ -403,13 +403,13 @@ public sealed class ParkingDetector
 			return null;
 		}
 
-		var byActivity = FindByActivity();
-		if (byActivity is not null || IsInVehicle)
+		var found = FindByActivity();
+		if (found is null && !IsInVehicle)
 		{
-			return byActivity;
+			found = FindByStillness(now) ?? FindByWalkingAway(now);
 		}
 
-		return FindByStillness(now) ?? FindByWalkingAway(now);
+		return found is null ? null : StopPositionEstimator.Estimate(history, found, lastVehicleFix?.Time ?? found.Time, walkEnter);
 	}
 
 	/// <summary>

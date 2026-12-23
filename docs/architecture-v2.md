@@ -443,8 +443,8 @@ ADR: [0020](adr/0020-use-radzen-for-the-phone-screens-and-keep-leaflet-for-the-m
   the navigation app open as bottom sheets through `DialogBridge`.
 - `FirstRunScreen` (welcome, location, card) follows the sign-in once. `CardForm` and `VehicleForm` are shared by the
   first run and the Account views.
-- The status bar follows the appearance through the `IStatusBarStyle` port; the parking alert's "Start timer" action
-  opens the Car tab through `LaunchRequestRouter`.
+- The status bar follows the appearance through the `IStatusBarStyle` port; the parking alert's actions go through
+  `LaunchRequestRouter`: "Start timer" opens the Car tab, "Choose space" the choice of the space on the Here tab.
 - `AppMenu`, `CarDialog`, `CarChip`, `FavouritesDialog`, `PlaceChips`, `CardDialog`, `VehicleDialog`, `WelcomeDialog`
   and `LayersPopover` are gone.
 
@@ -1727,6 +1727,23 @@ while the owner switches it on in Account, Detection diagnostics; nothing is sto
 turns the codes into text from `DetectionDiagnosticsTexts` (English, French, Dutch). Logs of the watcher carry no
 position. The thresholds stay constants in the Domain. The field-test protocol is in
 [detection-field-tests.md](operations/detection-field-tests.md).
+
+#### Stop position and the choice of the space (T11)
+
+When and by which path a parking is reported is unchanged (ADR-0033). `StopPositionEstimator` (Domain, pure) only
+refines the place of the report: the median, weighted by accuracy, of the slow fixes (under 1 m/s) of one rest, for at
+most 60 s of it. No fix is used from the first one more than 15 m from the first slow fix. A faster fix separates two
+rests, such as waiting next to a space and standing in it. Only rests with at least three fixes count: the last one
+before walking started when the phone reported that, otherwise the first, because a later rest may be the driver at a
+door. Without such a rest, or with a result more than 15 m from the detected fix, the detected fix is kept. The
+reported accuracy is the median accuracy of the fixes used; it does not improve with their number.
+
+A phone's position is metres off and the spaces are about 5 m apart, so the app proposes a space and the driver
+confirms it. `SpaceChoiceViewModel` asks `FindNearbySpacesQuery` for the parking.brussels spaces within 60 m of the
+saved car, nearest first, and highlights the nearest. A tap selects the space nearest to it, within 15 m; confirming
+moves the saved car and keeps `ParkedCar.Time`, because a new time would make the departure rule ignore a drive that
+already began. A car that was cleared or replaced meanwhile is left alone. The request uses a fixed grid cell, never a
+box centred on the car. Closing the choice changes nothing.
 
 ### 5.13 Spot availability: street segments (T10, ADR-0045)
 

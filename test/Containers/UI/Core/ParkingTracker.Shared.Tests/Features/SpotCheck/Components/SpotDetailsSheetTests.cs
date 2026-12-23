@@ -1,11 +1,13 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 
@@ -98,6 +100,24 @@ public sealed class SpotDetailsSheetTests : UiTestContext
 		_ = Settings.Received(1).SaveCarAsync(Arg.Any<ParkingTracker.Domain.Features.Cars.ValueObjects.ParkedCar>());
 		Resolve<ShellViewModel>().Current.Should().Be(AppTab.Car);
 		await host.WaitForAssertionAsync(() => host.FindAll("#spotDetails").Should().BeEmpty());
+	}
+
+	/// <summary>
+	/// Verifies that "I parked here" shows the Here tab with the choice of the parking space when spaces are near the car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ParkedHere_SpacesNear_ShouldOfferTheSpaceOnTheHereTab()
+	{
+		var host = await OpenAsync(InZone(Verdict.Free));
+		Settings.GetCarAsync().Returns(new ParkedCar(Here, Start, "Free here", string.Empty));
+		AnswerSpaces(Here);
+		Resolve<ShellViewModel>().Select(AppTab.Car);
+
+		await host.Find("#detailsParkedHere").ClickAsync();
+
+		await host.WaitForAssertionAsync(() => Resolve<ShellViewModel>().Current.Should().Be(AppTab.Here));
+		Resolve<SpaceChoiceViewModel>().IsActive.Should().BeTrue();
 	}
 	#endregion
 }

@@ -15,8 +15,8 @@ namespace ParkingTracker.App;
 /// Purpose     : The launcher activity. Its Java name is fixed to <c>be.parkingtracker.app.MainActivity</c>, as in the first version of
 ///              the app; otherwise .NET generates a <c>crc64…</c> name, shortcuts to the old component break and the emulator test's
 ///              <c>am start</c> fails. The screen survives rotation and similar changes without restarting the activity. It reads the
-///              intent that started or reached it: the "Start timer" action of a parking alert is passed on to the screen through
-///              <see cref="LaunchRequests"/>. It holds no other logic, so it is covered by the emulator and not by unit tests.
+///              intent that started or reached it: the "Start timer" and "Choose space" actions of a parking alert are passed on to the
+///              screen through <see cref="LaunchRequests"/>. It holds no other logic, so it is covered by the emulator and not by unit tests.
 /// </summary>
 [Activity(Name = "be.parkingtracker.app.MainActivity", Theme = "@style/Maui.MainTheme.NoActionBar", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask, ConfigurationChanges = HandledChanges)]
 public class MainActivity : MauiAppCompatActivity
@@ -57,19 +57,38 @@ public class MainActivity : MauiAppCompatActivity
 
 	#region Private Helpers
 	/// <summary>
-	/// Records the request of the "Start timer" action when the intent carries it, and removes it so that a rotation or a later start does not repeat it.
+	/// Records the request of a notification action when the intent carries it, and removes it so that a rotation or a later start does not repeat it.
 	/// The caller keeps the cleaned intent as the current one, so a restore does not replay the extra.
 	/// </summary>
 	/// <param name="intent">The intent that started or reached the activity.</param>
 	private static void PassOnRequest(Intent? intent)
 	{
-		if (intent is null || !intent.GetBooleanExtra(ParkingNotifications.StartTimerExtra, false))
+		if (Take(intent, ParkingNotifications.StartTimerExtra))
 		{
-			return;
+			IPlatformApplication.Current?.Services.GetService<LaunchRequests>()?.RequestTimer();
 		}
 
-		intent.RemoveExtra(ParkingNotifications.StartTimerExtra);
-		IPlatformApplication.Current?.Services.GetService<LaunchRequests>()?.RequestTimer();
+		if (Take(intent, ParkingNotifications.ChooseSpaceExtra))
+		{
+			IPlatformApplication.Current?.Services.GetService<LaunchRequests>()?.RequestSpaceChoice();
+		}
+	}
+
+	/// <summary>
+	/// Removes a request extra from the intent.
+	/// </summary>
+	/// <param name="intent">The intent.</param>
+	/// <param name="extra">The name of the extra.</param>
+	/// <returns><see langword="true"/> when the intent carried the request.</returns>
+	private static bool Take(Intent? intent, string extra)
+	{
+		if (intent is null || !intent.GetBooleanExtra(extra, false))
+		{
+			return false;
+		}
+
+		intent.RemoveExtra(extra);
+		return true;
 	}
 	#endregion
 }

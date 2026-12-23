@@ -34,11 +34,13 @@ let pin = null;
 let candidate = null;
 let car = null;
 let target = null;
+let choice = null;
 let sheetObserver = null;
 let popupClickHandler = null;
 const groups = {};
 const drawn = {};
 let renderer = null;
+let choiceRenderer = null;
 
 const svg = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATH[name]}"/></svg>`; // not-user-text: SVG markup of an icon
 const divIcon = (cls, html, size, anchor) => L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: size, iconAnchor: anchor }); // not-user-text: markup of a marker; the content is set by the caller
@@ -239,6 +241,43 @@ export function setTarget(lat, lon) {
   target = L.marker([lat, lon], { icon: divIcon('target-marker', svg('parking'), [30, 30], [15, 15]) }).addTo(map);
 }
 
+/** The parking spaces the driver chooses from, in a pane above everything else; null removes them. spaces = [[lat, lon]], selected =
+ * [lat, lon]. Nothing here can be tapped, and the markers and shapes underneath let the tap through, so every tap reaches the map.
+ * The map centres on the selected space only when the choice opens. */
+export function setSpaceChoice(spaces, selected) {
+  const opening = !choice;
+  if (choice) choice.clearLayers();
+  map.getContainer().classList.toggle('choosing', !!spaces);
+  setShapesTappable(!spaces);
+  if (!spaces) {
+    if (choice) { map.removeLayer(choice); choice = null; }
+    return;
+  }
+  if (!map.getPane('choice')) {
+    map.createPane('choice').style.zIndex = 650; // above the markers (600), below the popups (700)
+    map.getPane('choice').style.pointerEvents = 'none';
+    choiceRenderer = L.svg({ pane: 'choice' });
+  }
+  if (!choice) choice = L.layerGroup().addTo(map);
+  const base = { pane: 'choice', renderer: choiceRenderer, interactive: false, fillOpacity: 1 };
+  for (const space of spaces) {
+    L.circleMarker(space, { ...base, radius: 7, color: '#334155', weight: 2, fillColor: '#fff' }).addTo(choice);
+  }
+  L.circleMarker(selected, { ...base, radius: 11, color: '#fff', weight: 3, fillColor: '#1d4ed8' }).addTo(choice);
+  if (opening) {
+    map.closePopup();
+    map.setView(selected, 19);
+  }
+}
+
+/** Lets the shapes with a popup take a tap or not. They are drawn on the canvas, which CSS cannot switch off per shape; Leaflet reads
+ * the option at each tap. */
+function setShapesTappable(tappable) {
+  for (const g of Object.values(groups)) {
+    g.eachLayer((shape) => { if (shape instanceof L.Path && shape.getPopup()) shape.options.interactive = tappable; });
+  }
+}
+
 /** Replaces the areas of a layer. items = [{ style, shape, popup }]; shape = polygons of rings of [lat, lon]. */
 export function drawSurfaces(layer, items) {
   if (unchanged(`s:${layer}`, items)) return;
@@ -246,7 +285,9 @@ export function drawSurfaces(layer, items) {
   g.clearLayers();
   for (const item of items) {
     const polygon = L.polygon(item.shape, { ...styleFor(item), renderer }).addTo(g);
-    if (item.popup) polygon.bindPopup(item.popup);
+    if (!item.popup) continue;
+    polygon.bindPopup(item.popup);
+    if (choice) polygon.options.interactive = false; // a layer can be redrawn while the driver chooses a space
   }
 }
 
@@ -296,7 +337,7 @@ export function dispose() {
   }
   map = null;
   callbacks = null;
-  zonesWms = me = meAccuracy = pin = candidate = car = target = null;
+  zonesWms = me = meAccuracy = pin = candidate = car = target = choice = choiceRenderer = null;
   for (const name of Object.keys(groups)) delete groups[name];
   for (const name of Object.keys(drawn)) delete drawn[name];
   renderer = null;

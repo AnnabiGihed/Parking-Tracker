@@ -26,7 +26,7 @@
   </data>
   <data name="StartTimerLabel" xml:space="preserve">
     <value>Start timer</value>
-    <comment>The label of the one action of a parking alert, which opens the app on the timer.</comment>
+    <comment>The label of the action of a parking alert that opens the app on the timer.</comment>
   </data>
   <data name="WatchChannelName" xml:space="preserve">
     <value>Parking check in the background</value>
@@ -39,5 +39,9 @@
   <data name="TimerChannelName" xml:space="preserve">
     <value>Parking timer</value>
     <comment>The name of the notification channel of the timer reminders, as the notification settings of the phone show it.</comment>
+  </data>
+  <data name="ChooseSpaceLabel" xml:space="preserve">
+    <value>Choose space</value>
+    <comment>The label of the second action of a parking alert, which opens the app on the map to choose the parking space of the car.</comment>
   </data>
 </root>

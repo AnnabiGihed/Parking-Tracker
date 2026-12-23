@@ -16,6 +16,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.FindNearbySpaces;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
@@ -32,6 +33,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Shared.Features.Appearance.Services;
 using ParkingTracker.ViewModels.Features.Account;
@@ -303,6 +305,16 @@ public abstract class UiTestContext : BunitContext
 	}
 
 	/// <summary>
+	/// Makes the search for parking spaces near the car answer with these.
+	/// </summary>
+	/// <param name="spaces">The places of the spaces, nearest first.</param>
+	protected void AnswerSpaces(params GeoPoint[] spaces)
+	{
+		Sender.Send(Arg.Any<FindNearbySpacesQuery>(), Arg.Any<CancellationToken>())
+			.Returns(Result.Success<IReadOnlyList<ReservedSpace>>([.. spaces.Select(space => new ReservedSpace(space, 0))]));
+	}
+
+	/// <summary>
 	/// Builds a decision for a spot that is in a zone.
 	/// </summary>
 	/// <param name="verdict">The verdict of the decision.</param>
@@ -366,6 +378,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(AvailabilityConsent);
 		Services.AddSingleton(Substitute.For<IAppVisibility>());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
+		AnswerSpaces();
 		Services.AddSingleton<AccountDataResetNotice>();
 	}
 

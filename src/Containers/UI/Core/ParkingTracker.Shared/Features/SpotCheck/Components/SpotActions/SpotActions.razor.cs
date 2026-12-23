@@ -26,18 +26,29 @@ public sealed partial class SpotActions : ViewModelComponent<SpotCheckViewModel>
 	/// </summary>
 	[Inject]
 	public ShellViewModel Tabs { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the choice of the exact parking space, offered once the car is saved.
+	/// </summary>
+	[Inject]
+	public SpaceChoiceViewModel SpaceChoice { get; set; } = null!;
 	#endregion
 
 	#region Event Handlers
 	/// <summary>
-	/// Handles "I parked here": saves the car and shows the Car tab.
+	/// Handles "I parked here": saves the car and shows the Car tab, then the map when the exact parking space can be chosen.
 	/// </summary>
 	/// <returns>A task that completes when the car was saved.</returns>
 	private async Task OnParkedHereAsync()
 	{
 		if (await Car.SaveHereAsync())
 		{
+			// The Car tab comes first, because the spaces may wait for the network.
 			Tabs.Select(AppTab.Car);
+			if (await SpaceChoice.OfferAsync())
+			{
+				Tabs.Select(AppTab.Here);
+			}
 		}
 	}
 	#endregion

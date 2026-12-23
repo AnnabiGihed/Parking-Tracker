@@ -91,7 +91,7 @@ public sealed class SpotCheckViewModelTests
 	}
 
 	/// <summary>
-	/// Verifies that while following is suspended a fix updates the position but does not move the map, that following stays on,
+	/// Verifies that while following is suspended neither a fix nor a new start of following moves the map, that following stays on,
 	/// and that after it is resumed the next fix moves the map again.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -111,6 +111,9 @@ public sealed class SpotCheckViewModelTests
 		ui.Spot.Me.Should().NotBeNull();
 		ui.Spot.IsTracking.Should().BeTrue();
 		ui.Spot.IsFollowSuspended.Should().BeTrue();
+
+		await ui.Spot.StartTrackingAsync();
+		requests.Should().Be(0);
 
 		ui.Spot.ResumeFollowing();
 		ui.RaiseFix(ui.FixNow());

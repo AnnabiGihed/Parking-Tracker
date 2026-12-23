@@ -6,7 +6,8 @@ namespace ParkingTracker.ViewModels.Features.Shell;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Carries out what the phone asked of the app at launch (<see cref="ILaunchRequests"/>): the "Start timer" action of the
-///              parking alert opens the Car tab with the timer sheet open. It takes a request that came before the screen was ready when it
+///              parking alert opens the Car tab with the timer sheet open, and "Choose space" opens the choice of the parking space on
+///              the map. It takes a request that came before the screen was ready when it
 ///              starts, and the ones that come while the screen is shown through the event of the port.
 /// </summary>
 public sealed class LaunchRequestRouter : IDisposable
@@ -28,6 +29,11 @@ public sealed class LaunchRequestRouter : IDisposable
 	private readonly CarViewModel car;
 
 	/// <summary>
+	/// The choice of the parking space.
+	/// </summary>
+	private readonly SpaceChoiceViewModel spaceChoice;
+
+	/// <summary>
 	/// Whether the router listens to the port.
 	/// </summary>
 	private bool started;
@@ -40,12 +46,15 @@ public sealed class LaunchRequestRouter : IDisposable
 	/// <param name="requests">The port to what the phone asked.</param>
 	/// <param name="tabs">The tab shell, which shows the Car tab.</param>
 	/// <param name="car">The parked car, whose timer sheet opens.</param>
+	/// <param name="spaceChoice">The choice of the parking space.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public LaunchRequestRouter(ILaunchRequests requests, ShellViewModel tabs, CarViewModel car)
+	public LaunchRequestRouter(ILaunchRequests requests, ShellViewModel tabs, CarViewModel car, SpaceChoiceViewModel spaceChoice)
 	{
 		ArgumentNullException.ThrowIfNull(requests);
 		ArgumentNullException.ThrowIfNull(tabs);
 		ArgumentNullException.ThrowIfNull(car);
+		ArgumentNullException.ThrowIfNull(spaceChoice);
+		this.spaceChoice = spaceChoice;
 		this.requests = requests;
 		this.tabs = tabs;
 		this.car = car;
@@ -65,7 +74,9 @@ public sealed class LaunchRequestRouter : IDisposable
 
 		started = true;
 		requests.TimerRequested += OnTimerRequested;
+		requests.SpaceChoiceRequested += OnSpaceChoiceRequested;
 		OpenTimerIfRequested();
+		_ = ChooseSpaceIfRequestedAsync();
 	}
 	#endregion
 
@@ -76,6 +87,7 @@ public sealed class LaunchRequestRouter : IDisposable
 		if (started)
 		{
 			requests.TimerRequested -= OnTimerRequested;
+			requests.SpaceChoiceRequested -= OnSpaceChoiceRequested;
 			started = false;
 		}
 	}
@@ -90,6 +102,26 @@ public sealed class LaunchRequestRouter : IDisposable
 	private void OnTimerRequested(object? sender, EventArgs e) => OpenTimerIfRequested();
 
 	/// <summary>
+	/// Carries out a request for the parking space that arrived while the screen is shown.
+	/// </summary>
+	/// <param name="sender">The port.</param>
+	/// <param name="e">Not used.</param>
+	private void OnSpaceChoiceRequested(object? sender, EventArgs e) => _ = ChooseSpaceIfRequestedAsync();
+
+	/// <summary>
+	/// Opens the choice of the parking space on the Here tab when a request is pending. The choice reads the saved car itself, so it
+	/// does not matter whether the screen read it yet.
+	/// </summary>
+	/// <returns>A task that completes when the choice opened or the user was told why not.</returns>
+	private async Task ChooseSpaceIfRequestedAsync()
+	{
+		if (requests.TakeSpaceChoiceRequest() && await spaceChoice.StartAsync().ConfigureAwait(false))
+		{
+			tabs.Select(AppTab.Here);
+		}
+	}
+
+	/// <summary>
 	/// Opens the Car tab with the timer sheet when a request is pending.
 	/// </summary>
 	private void OpenTimerIfRequested()
@@ -99,6 +131,8 @@ public sealed class LaunchRequestRouter : IDisposable
 			return;
 		}
 
+		// The bar of the choice would lie over the Car tab.
+		spaceChoice.Close();
 		tabs.Select(AppTab.Car);
 		car.OpenTimerSheet();
 	}

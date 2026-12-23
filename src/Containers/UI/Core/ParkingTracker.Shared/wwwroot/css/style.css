@@ -186,6 +186,9 @@ button, input, select { font: inherit; color: inherit; }
 .place-confirm-name { display: flex; flex-direction: column; gap: var(--space-1); }
 .place-confirm-name .rz-textbox { background: var(--surface-2); color: var(--fg); border-color: var(--line); }
 .picking .controls, .picking .cta, .picking .sheet, .picking .perm-row { display: none; }
+/* While a parking space is chosen, a tap on a marker reaches the map, so that the space under it can be picked. The shapes on the canvas are
+   switched off in map.js. */
+.choosing .leaflet-marker-icon.leaflet-interactive { pointer-events: none !important; }
 
 /* ---------- right controls ---------- */
 .controls { position: fixed; right: 12px; bottom: calc(var(--tabbar-h) + var(--sheet-h) + 14px); z-index: 900; display: flex; flex-direction: column; gap: 10px; }

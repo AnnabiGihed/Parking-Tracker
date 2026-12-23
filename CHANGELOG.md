@@ -36,6 +36,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Choose the exact parking space of your car (T11). When the app notices that you parked, or after "My car is here" or
+  "I parked here", the map shows the parking.brussels spaces within 60 m with the nearest one highlighted: tap the right
+  one and confirm, or choose "Not in a marked space". The alert has a "Choose space" action and the Car tab a "Choose the
+  exact space" button. The saved car moves to that space and keeps its parking time and timer. Nothing new is shared
+  with other users. English, French and Dutch texts.
 - While the City's website refuses the server, the phone of an account on the admin allow-list now brings the City
   documents to it (ADR-0053): `GET /api/v1/client-config` can list `cityDocumentsWanted`, the app sends each PDF with
   the new `PUT /api/v1/city-documents`, and the server rebuilds the City sectors and checks the documents. Deployments
@@ -379,6 +384,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The saved place of a detected parking is now worked out from several position readings taken while the car stood
+  still, instead of one, so it is closer to the car. When a parking is noticed is unchanged (T11).
 - Several building blocks now come from Pivot.Framework 3.0.0 instead of copies in this repository: the rate limiter,
   the `If-None-Match` decision, the sign-in marks of the OpenAPI document and the tagged database check of the API, and
   (ADR-0049) the Hangfire storage of the jobs host and the admin app and the Google account chooser of the phone.

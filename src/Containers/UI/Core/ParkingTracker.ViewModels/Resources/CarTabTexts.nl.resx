@@ -252,4 +252,40 @@
     <value>{0} u {1} min</value>
     <comment>A timer length of hours and minutes; {0} is the hours and {1} the minutes.</comment>
   </data>
+  <data name="ChooseSpace" xml:space="preserve">
+    <value>De juiste plaats kiezen</value>
+    <comment>The button of the Car tab that lets the driver choose the parking space of the car on the map.</comment>
+  </data>
+  <data name="SpaceChoiceTitle" xml:space="preserve">
+    <value>Op welke plaats staat je auto?</value>
+    <comment>The question of the bar at the bottom of the map while the driver chooses a parking space.</comment>
+  </data>
+  <data name="SpaceChoiceHint" xml:space="preserve">
+    <value>Tik op het juiste punt op de kaart</value>
+    <comment>The hint under the question; the points are the white dots of the parking spaces on the map.</comment>
+  </data>
+  <data name="SpaceNotMarked" xml:space="preserve">
+    <value>Niet op een gemarkeerde plaats</value>
+    <comment>The button that closes the choice because the car is not in a marked space; the car stays where it was.</comment>
+  </data>
+  <data name="SpaceConfirm" xml:space="preserve">
+    <value>Bevestigen</value>
+    <comment>The button that moves the car to the selected parking space.</comment>
+  </data>
+  <data name="SpaceChoiceNoSpaces" xml:space="preserve">
+    <value>Hier zijn geen parkeerplaatsen bekend.</value>
+    <comment>Said when the driver asks to choose a space and none is known near the car.</comment>
+  </data>
+  <data name="SpaceChoiceLoadFailed" xml:space="preserve">
+    <value>De parkeerplaatsen konden niet worden geladen. Controleer je verbinding.</value>
+    <comment>Said when the driver asks to choose a space and the spaces cannot be loaded, for example without network.</comment>
+  </data>
+  <data name="SpaceChoiceCarGone" xml:space="preserve">
+    <value>De auto is hier niet meer bewaard.</value>
+    <comment>Said when the car the space is chosen for is not saved any more, or was replaced.</comment>
+  </data>
+  <data name="SpaceChoiceSaveFailed" xml:space="preserve">
+    <value>Je auto kon niet worden verplaatst. Probeer opnieuw.</value>
+    <comment>Said when the chosen space could not be saved.</comment>
+  </data>
 </root>

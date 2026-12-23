@@ -1,13 +1,16 @@
 using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Shared.Features.SpotCheck.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
+using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Navigation;
+using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.SpotCheck.Search;
 using ParkingTracker.ViewModels.Features.SpotCheck.Status;
@@ -208,6 +211,26 @@ public sealed class StatusBlockTests : UiTestContext
 
 		_ = Settings.Received(1).SaveCarAsync(Arg.Any<ParkingTracker.Domain.Features.Cars.ValueObjects.ParkedCar>());
 		Resolve<ParkingTracker.ViewModels.Features.Shell.ShellViewModel>().Current.Should().Be(ParkingTracker.ViewModels.Features.Shell.AppTab.Car);
+	}
+
+	/// <summary>
+	/// Verifies that "I parked here" offers the choice of the space on the Here tab when spaces are near the car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ParkedHere_SpacesNear_ShouldOfferTheSpaceOnTheHereTab()
+	{
+		AnswerChecks(InZone(Verdict.Free));
+		var cut = Render<SpotActions>();
+		await cut.InvokeAsync(() => Resolve<SpotCheckViewModel>().HandleMapClickAsync(Here));
+		Settings.GetCarAsync().Returns(new ParkedCar(Here, Start, "Free here", string.Empty));
+		AnswerSpaces(Here);
+		Resolve<ShellViewModel>().Select(AppTab.Car);
+
+		await cut.Find("#parkedHere").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => Resolve<ShellViewModel>().Current.Should().Be(AppTab.Here));
+		Resolve<SpaceChoiceViewModel>().IsActive.Should().BeTrue();
 	}
 
 	/// <summary>

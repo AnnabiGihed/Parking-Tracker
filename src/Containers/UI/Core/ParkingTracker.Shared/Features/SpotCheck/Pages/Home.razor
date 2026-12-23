@@ -3,7 +3,7 @@
 @using ParkingTracker.ViewModels.Resources
 <MapView OnReady="OnMapReadyAsync" OnMapClick="OnMapClickAsync" OnPinMoved="OnPinMovedAsync" OnCandidateMoved="OnCandidateMovedAsync" OnViewChanged="OnViewChanged" OnPopupAction="OnPopupActionAsync" @ref="map" />
 
-<div id="homeRoot" class="home @(Picker.IsActive ? "picking" : string.Empty) @(Tabs.Current == AppTab.Here ? string.Empty : "away")">
+<div id="homeRoot" class="home @(MapIsBusy ? "picking" : string.Empty) @(Tabs.Current == AppTab.Here ? string.Empty : "away")">
     <div class="top-stack">
         <StatusBlock />
         <PermissionBanner />
@@ -12,7 +12,7 @@
             {
                 <PlacePickerHeader />
             }
-            else
+            else if (!SpaceChoice.IsActive)
             {
                 <SearchBar />
             }
@@ -35,10 +35,14 @@
     {
         <PlaceConfirmBar />
     }
+    @if (SpaceChoice.IsActive)
+    {
+        <SpaceChoiceBar />
+    }
 </div>
 
 <TabViews />
-<TabBar Hidden="Picker.IsActive" />
+<TabBar Hidden="MapIsBusy" />
 
 <LayersSheet />
 <SpotDetailsSheet />

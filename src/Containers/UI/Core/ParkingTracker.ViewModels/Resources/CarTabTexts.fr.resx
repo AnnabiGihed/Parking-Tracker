@@ -252,4 +252,40 @@
     <value>{0} h {1} min</value>
     <comment>A timer length of hours and minutes; {0} is the hours and {1} the minutes.</comment>
   </data>
+  <data name="ChooseSpace" xml:space="preserve">
+    <value>Choisir la place exacte</value>
+    <comment>The button of the Car tab that lets the driver choose the parking space of the car on the map.</comment>
+  </data>
+  <data name="SpaceChoiceTitle" xml:space="preserve">
+    <value>Sur quelle place se trouve votre voiture ?</value>
+    <comment>The question of the bar at the bottom of the map while the driver chooses a parking space.</comment>
+  </data>
+  <data name="SpaceChoiceHint" xml:space="preserve">
+    <value>Touchez le bon point sur la carte</value>
+    <comment>The hint under the question; the points are the white dots of the parking spaces on the map.</comment>
+  </data>
+  <data name="SpaceNotMarked" xml:space="preserve">
+    <value>Pas sur une place marquée</value>
+    <comment>The button that closes the choice because the car is not in a marked space; the car stays where it was.</comment>
+  </data>
+  <data name="SpaceConfirm" xml:space="preserve">
+    <value>Confirmer</value>
+    <comment>The button that moves the car to the selected parking space.</comment>
+  </data>
+  <data name="SpaceChoiceNoSpaces" xml:space="preserve">
+    <value>Aucune place de stationnement connue ici.</value>
+    <comment>Said when the driver asks to choose a space and none is known near the car.</comment>
+  </data>
+  <data name="SpaceChoiceLoadFailed" xml:space="preserve">
+    <value>Impossible de charger les places. Vérifiez votre connexion.</value>
+    <comment>Said when the driver asks to choose a space and the spaces cannot be loaded, for example without network.</comment>
+  </data>
+  <data name="SpaceChoiceCarGone" xml:space="preserve">
+    <value>La voiture n’est plus enregistrée ici.</value>
+    <comment>Said when the car the space is chosen for is not saved any more, or was replaced.</comment>
+  </data>
+  <data name="SpaceChoiceSaveFailed" xml:space="preserve">
+    <value>Impossible de déplacer votre voiture. Réessayez.</value>
+    <comment>Said when the chosen space could not be saved.</comment>
+  </data>
 </root>

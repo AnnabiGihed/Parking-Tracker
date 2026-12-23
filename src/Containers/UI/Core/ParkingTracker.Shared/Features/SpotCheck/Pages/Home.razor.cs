@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Shared.Features.Car.Components;
 using ParkingTracker.Shared.Features.MapLayers.Components;
 using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
@@ -89,6 +90,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 	public PlacePickerViewModel Picker { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the choice of the parking space of the car; while it is open, the map shows the spaces and a tap picks one.
+	/// </summary>
+	[Inject]
+	public SpaceChoiceViewModel SpaceChoice { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the saved vehicle, read at start so that the Account tab shows it.
 	/// </summary>
 	[Inject]
@@ -164,7 +171,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 	private bool drawnZoneImage;
 
 	/// <summary>
-	/// What the markup of this page shows that comes from the view models, as last rendered: picker open, following, tab other than Here.
+	/// The parking spaces and the selected one as last drawn on the map.
+	/// </summary>
+	private (IReadOnlyList<GeoPoint>? Spaces, GeoPoint? Selected) drawnChoice;
+
+	/// <summary>
+	/// What the markup of this page shows that comes from the view models, as last rendered: picker or space choice open, following, tab other than Here.
 	/// </summary>
 	private (bool Picking, bool Tracking, bool Away) renderedKey;
 	#endregion
@@ -189,6 +201,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Car.Changed += OnStateChanged;
 		Layers.Changed += OnStateChanged;
 		Picker.Changed += OnPickerChanged;
+		SpaceChoice.Changed += OnPickerChanged;
 		Tabs.Changed += OnStateChanged;
 		Spot.ViewRequested += OnViewRequested;
 		Spot.FitRequested += OnFitRequested;
@@ -204,10 +217,10 @@ public sealed partial class Home : ComponentBase, IDisposable
 	/// <inheritdoc />
 	protected override async Task OnAfterRenderAsync(bool firstRender)
 	{
-		// Switching to the picker or to another tab hides the sheet and the controls, and the Here tab coming back shows them again, so
+		// Switching to the picker, to the space choice or to another tab hides the sheet and the controls, and the Here tab coming back shows them again, so
 		// Leaflet is told that its surroundings changed.
 		await base.OnAfterRenderAsync(firstRender);
-		var current = (Picker.IsActive, Tabs.Current != AppTab.Here);
+		var current = (MapIsBusy, Tabs.Current != AppTab.Here);
 		if (mapReady && layout != current)
 		{
 			layout = current;
@@ -243,7 +256,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 	}
 
 	/// <summary>
-	/// Handles a tap on the map: while the picker is open it moves the pin of the picker; otherwise it closes the list of matches and
+	/// Handles a tap on the map: while the picker is open it moves the pin of the picker, while a parking space is chosen it picks the space; otherwise it closes the list of matches and
 	/// drops the pin.
 	/// </summary>
 	/// <param name="point">The place that was tapped.</param>
@@ -253,6 +266,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 		if (Picker.IsActive)
 		{
 			Picker.MoveCandidate(point);
+			return Task.CompletedTask;
+		}
+
+		if (SpaceChoice.IsActive)
+		{
+			SpaceChoice.Pick(point);
 			return Task.CompletedTask;
 		}
 
@@ -325,6 +344,11 @@ public sealed partial class Home : ComponentBase, IDisposable
 
 	#region Private Helpers
 	/// <summary>
+	/// Gets a value indicating whether the place picker or the space choice owns the map, which hides the search bar, the controls, the sheet and the tab bar.
+	/// </summary>
+	private bool MapIsBusy => Picker.IsActive || SpaceChoice.IsActive;
+
+	/// <summary>
 	/// Gets a value indicating whether the bottom sheet has anything to show: the "I parked here" action or the nearest-spot block. An empty sheet is hidden
 	/// (not removed) so that the element the map script observes stays in the page and the observer sees the sheet grow when it appears.
 	/// </summary>
@@ -342,7 +366,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 			await SyncMapAsync();
 
 			// The parts of the page own their own updates; only what Home itself shows renders it again, so a fix every second does not.
-			var key = (Picker.IsActive, Spot.IsTracking, Tabs.Current != AppTab.Here);
+			var key = (MapIsBusy, Spot.IsTracking, Tabs.Current != AppTab.Here);
 			if (key != renderedKey)
 			{
 				renderedKey = key;
@@ -352,13 +376,14 @@ public sealed partial class Home : ComponentBase, IDisposable
 	}
 
 	/// <summary>
-	/// Closes the list of matches of the search bar when the picker opens, which replaces the search bar, and draws what changed.
+	/// Closes the list of matches of the search bar when the picker or the space choice opens, which replaces the search bar, and
+	/// draws what changed.
 	/// </summary>
-	/// <param name="sender">The picker.</param>
+	/// <param name="sender">The picker or the space choice.</param>
 	/// <param name="e">Not used.</param>
 	private void OnPickerChanged(object? sender, EventArgs e)
 	{
-		if (Picker.IsActive)
+		if (MapIsBusy)
 		{
 			Search.CloseList();
 		}
@@ -521,6 +546,13 @@ public sealed partial class Home : ComponentBase, IDisposable
 			await script.SetCandidateAsync(drawnCandidate);
 		}
 
+		var choice = SpaceChoice.IsActive ? (Spaces: SpaceChoice.Spaces, SpaceChoice.Selected) : default((IReadOnlyList<GeoPoint>? Spaces, GeoPoint? Selected));
+		if (!ReferenceEquals(drawnChoice.Spaces, choice.Spaces) || drawnChoice.Selected != choice.Selected)
+		{
+			drawnChoice = choice;
+			await script.SetSpaceChoiceAsync(choice.Spaces, choice.Selected);
+		}
+
 		var target = Spot.Nearest.State == NearestSpotState.Found ? Spot.Nearest.Best?.Point : null;
 		if (drawnTarget != target)
 		{
@@ -552,6 +584,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Car.Changed -= OnStateChanged;
 		Layers.Changed -= OnStateChanged;
 		Picker.Changed -= OnPickerChanged;
+		SpaceChoice.Changed -= OnPickerChanged;
 		Tabs.Changed -= OnStateChanged;
 		Spot.ViewRequested -= OnViewRequested;
 		Spot.FitRequested -= OnFitRequested;
