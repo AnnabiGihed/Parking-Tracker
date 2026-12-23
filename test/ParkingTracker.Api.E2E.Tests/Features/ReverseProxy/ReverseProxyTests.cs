@@ -7,7 +7,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using ParkingTracker.ApiService.Features.ReverseProxy;
+using ParkingTracker.ServiceDefaults.Features.ReverseProxy;
+using Pivot.Framework.Containers.AspNetCore.ReverseProxy;
 
 namespace ParkingTracker.Api.E2E.Tests.Features.ReverseProxy;
 
@@ -141,6 +142,19 @@ public sealed class ReverseProxyTests
 
 		(await act.Should().ThrowAsync<OptionsValidationException>()).WithMessage("*ReverseProxy:Key*");
 	}
+
+	/// <summary>
+	/// Verifies that the host refuses to start while ASP.NET Core's own switch for forwarded headers is on, even with a key, because the
+	/// switch applies the headers before the key is checked.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Start_WithTheBuiltInForwardedHeadersSwitch_ShouldFailAndNameTheVariable()
+	{
+		var act = () => StartAsync("Production", Key, builtInSwitch: "true");
+
+		(await act.Should().ThrowAsync<OptionsValidationException>()).WithMessage("*ASPNETCORE_FORWARDEDHEADERS_ENABLED*");
+	}
 	#endregion
 
 	#region Private Helpers
@@ -149,21 +163,26 @@ public sealed class ReverseProxyTests
 	/// </summary>
 	/// <param name="environment">The hosting environment.</param>
 	/// <param name="key">The configured proxy key.</param>
+	/// <param name="builtInSwitch">The value of ASP.NET Core's own switch for forwarded headers; <see langword="null"/> when it is not set.</param>
 	/// <returns>The started host.</returns>
-	private static async Task<IHost> StartAsync(string environment, string key)
+	private static async Task<IHost> StartAsync(string environment, string key, string? builtInSwitch = null)
 	{
 		var host = new HostBuilder()
 			.UseEnvironment(environment)
 			.ConfigureWebHost(web => web
 				.UseTestServer()
 				.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
-					new Dictionary<string, string?>(StringComparer.Ordinal) { [$"{ReverseProxyOptions.SectionName}:Key"] = key }))
-				.ConfigureServices((context, services) => services.AddReverseProxyTrust(context.Configuration))
+					new Dictionary<string, string?>(StringComparer.Ordinal)
+					{
+						[$"{ReverseProxyTrustOptions.SectionName}:Key"] = key,
+						["ForwardedHeaders_Enabled"] = builtInSwitch, // how the host reads ASPNETCORE_FORWARDEDHEADERS_ENABLED
+					}))
+				.ConfigureServices((context, services) => services.AddParkingProxyTrust(context.Configuration))
 				.Configure(app =>
 				{
-					_ = app.UseReverseProxyTrust();
+					_ = app.UsePivotReverseProxyTrust();
 					app.Run(context => context.Response.WriteAsync(
-						$"{context.Connection.RemoteIpAddress}|{context.Request.Scheme}|{context.Request.Host}|{context.Request.Headers[ReverseProxyKeyMiddleware.KeyHeaderName]}"));
+						$"{context.Connection.RemoteIpAddress}|{context.Request.Scheme}|{context.Request.Host}|{context.Request.Headers[ProxyTrustExtensions.KeyHeaderName]}"));
 				}))
 			.Build();
 		await host.StartAsync().ConfigureAwait(false);
@@ -197,7 +216,7 @@ public sealed class ReverseProxyTests
 		request.Headers.Add("X-Forwarded-Host", "client.example");
 		if (keys.Length > 0)
 		{
-			request.Headers.Add(ReverseProxyKeyMiddleware.KeyHeaderName, keys);
+			request.Headers.Add(ProxyTrustExtensions.KeyHeaderName, keys);
 		}
 
 		var response = await client.SendAsync(request).ConfigureAwait(false);

@@ -1698,7 +1698,8 @@
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "example": {
-                  "title": "Request body too large",
+                  "type": "about:blank",
+                  "title": "Payload Too Large",
                   "status": 413
                 }
               }
@@ -3276,7 +3277,8 @@
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "example": {
-                  "title": "Request body too large",
+                  "type": "about:blank",
+                  "title": "Payload Too Large",
                   "status": 413
                 }
               }
@@ -5040,7 +5042,8 @@
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "example": {
-                  "title": "Request body too large",
+                  "type": "about:blank",
+                  "title": "Payload Too Large",
                   "status": 413
                 }
               }
@@ -5146,7 +5149,8 @@
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "example": {
-                  "title": "Request body too large",
+                  "type": "about:blank",
+                  "title": "Payload Too Large",
                   "status": 413
                 }
               }
@@ -5353,7 +5357,8 @@
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
                 "example": {
-                  "title": "Request body too large",
+                  "type": "about:blank",
+                  "title": "Payload Too Large",
                   "status": 413
                 }
               }

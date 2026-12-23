@@ -3,10 +3,10 @@ namespace ParkingTracker.AdminWeb.Features.Hosting;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Adds the security headers of architecture 6.x to every response, redirects, refusals and rate-limit answers included:
-///              HSTS, the content security policy, <c>X-Content-Type-Options: nosniff</c>, <c>Referrer-Policy: no-referrer</c> and a
-///              <c>Permissions-Policy</c> that turns the browser features off. It is the first middleware, and it sets the headers when
-///              the response starts, so a later step that answers early cannot leave them out.
+/// Purpose     : Adds HSTS and the content security policy of architecture 6.x to every response, redirects, refusals and rate-limit
+///              answers included. It is the first middleware, and it sets the headers when the response starts, so a later step that
+///              answers early cannot leave them out. Pivot's browser security headers follow it and add the other three:
+///              <c>X-Content-Type-Options</c>, <c>Referrer-Policy</c> and the <see cref="PermissionsPolicy"/> of this app (ADR-0050).
 ///              The policy allows scripts only from the app itself. Styles may also be inline (<c>style-src 'unsafe-inline'</c>)
 ///              because Radzen components set <c>style</c> attributes (column widths, gaps, the dialog layer); no script may be
 ///              inline. The read-only dashboard at /jobs gets the same policy plus inline scripts, because the dashboard writes its
@@ -35,14 +35,14 @@ public sealed class SecurityHeadersMiddleware
 	public const string JobsPath = "/jobs";
 
 	/// <summary>
+	/// The value of <c>Permissions-Policy</c>: no feature the admin app does not use.
+	/// </summary>
+	public const string PermissionsPolicy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
+
+	/// <summary>
 	/// The value of <c>Strict-Transport-Security</c>: one year, subdomains included.
 	/// </summary>
 	private const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
-
-	/// <summary>
-	/// The value of <c>Permissions-Policy</c>: no feature the admin app does not use.
-	/// </summary>
-	private const string PermissionsPolicy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 	#endregion
 
 	#region Fields
@@ -91,9 +91,6 @@ public sealed class SecurityHeadersMiddleware
 		var headers = state.Context.Response.Headers;
 		headers.StrictTransportSecurity = StrictTransportSecurity;
 		headers.ContentSecurityPolicy = state.Policy;
-		headers.XContentTypeOptions = "nosniff";
-		headers["Referrer-Policy"] = "no-referrer";
-		headers["Permissions-Policy"] = PermissionsPolicy;
 		return Task.CompletedTask;
 	}
 	#endregion

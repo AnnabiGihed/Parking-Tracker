@@ -14,11 +14,6 @@ public sealed class GoogleOidcOptions
 	/// The configuration section of the settings.
 	/// </summary>
 	public const string SectionName = "Authentication:Google";
-
-	/// <summary>
-	/// The address of Google as the issuer of the ID tokens and the owner of the discovery document.
-	/// </summary>
-	public const string Authority = "https://accounts.google.com";
 	#endregion
 
 	#region Properties

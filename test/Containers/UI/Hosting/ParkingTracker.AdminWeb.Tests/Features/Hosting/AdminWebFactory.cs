@@ -10,8 +10,8 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using NSubstitute;
 using ParkingTracker.AdminWeb.Features.AdminApi;
+using ParkingTracker.AdminWeb.Features.Authentication;
 using ParkingTracker.AdminWeb.Features.Authentication.AllowList;
-using ParkingTracker.AdminWeb.Features.Authentication.Oidc;
 using ParkingTracker.AdminWeb.Features.Authentication.Sessions;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Sessions;
@@ -199,7 +199,7 @@ public sealed class AdminWebFactory : WebApplicationFactory<Program>
 			services.RemoveAll<IAdminAllowList>();
 			_ = services.AddSingleton<IAdminAllowList>(AllowList);
 			_ = services.AddSingleton<IStartupFilter, TestEndpointsFilter>();
-			_ = services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectConfigurator.SchemeName, options =>
+			_ = services.PostConfigure<OpenIdConnectOptions>(AdminAuthenticationExtensions.GoogleSchemeName, options =>
 			{
 				options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(Google.CreateConfiguration());
 				options.Backchannel = new HttpClient(Google);

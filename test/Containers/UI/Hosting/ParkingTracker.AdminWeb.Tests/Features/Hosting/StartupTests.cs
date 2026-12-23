@@ -48,7 +48,7 @@ public sealed class StartupTests
 
 	#region Development Tests
 	/// <summary>
-	/// Verifies that Development starts without the storage connection, the address of the API (its appsettings file names one) and the proxy key, and answers the liveness probe. The Google client settings stay required: the sign-in handler refuses every request without them.
+	/// Verifies that Development starts without the storage connection, the address of the API (its appsettings file names one), the proxy key and the Google client settings, and answers the liveness probe.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -56,6 +56,8 @@ public sealed class StartupTests
 	{
 		var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
 		{
+			["Authentication:Google:ClientId"] = null,
+			["Authentication:Google:ClientSecret"] = null,
 			["ConnectionStrings:Hangfire"] = null,
 			["AdminApi:BaseAddress"] = null,
 			["ReverseProxy:Key"] = null,

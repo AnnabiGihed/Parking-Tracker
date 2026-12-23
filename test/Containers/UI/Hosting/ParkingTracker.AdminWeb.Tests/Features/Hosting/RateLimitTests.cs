@@ -36,7 +36,7 @@ public sealed class RateLimitTests
 
 	#region Limit Tests
 	/// <summary>
-	/// Verifies that the 21st anonymous request in a minute is refused with 429 and a Retry-After, and the first 20 are not.
+	/// Verifies that the 21st anonymous request in a minute is refused with 429, a Retry-After and a problem document that is not cached, and the first 20 are not.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -51,6 +51,8 @@ public sealed class RateLimitTests
 		statuses.Take(AdminRateLimiting.AnonymousPerMinute).Should().AllBeEquivalentTo(HttpStatusCode.Found);
 		statuses[^1].Should().Be(HttpStatusCode.TooManyRequests);
 		refused.Headers.RetryAfter.Should().NotBeNull();
+		refused.Headers.CacheControl!.NoStore.Should().BeTrue();
+		refused.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
 	}
 
 	/// <summary>

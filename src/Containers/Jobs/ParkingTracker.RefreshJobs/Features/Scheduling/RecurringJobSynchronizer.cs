@@ -10,6 +10,7 @@ using ParkingTracker.RefreshJobs.Features.Cleanup;
 using ParkingTracker.RefreshJobs.Features.Heartbeat;
 using ParkingTracker.RefreshJobs.Features.Hosting;
 using Pivot.Framework.Application.Abstractions.Messaging;
+using Pivot.Framework.Infrastructure.Scheduling.Extensions;
 
 namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 
@@ -24,13 +25,6 @@ namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 /// </summary>
 public sealed partial class RecurringJobSynchronizer
 {
-	#region Constants
-	/// <summary>
-	/// The set of the Hangfire storage that lists the identifiers of the recurring jobs.
-	/// </summary>
-	private const string RecurringJobsSet = "recurring-jobs";
-	#endregion
-
 	#region Fields
 	/// <summary>
 	/// Opens a scope for the query.
@@ -118,7 +112,7 @@ public sealed partial class RecurringJobSynchronizer
 		wanted.Add(AvailabilityCleanupJob.RecurringJobId);
 		wanted.Add(AvailabilitySegmentsJob.RecurringJobId);
 		wanted.Add(HeartbeatJob.RecurringJobId);
-		RemoveOthers(wanted);
+		_ = recurringJobs.RemoveRecurringJobsExcept(storage, wanted);
 		LogSynchronized(wanted.Count);
 		return wanted;
 	}
@@ -160,19 +154,6 @@ public sealed partial class RecurringJobSynchronizer
 			return result.IsFailure
 				? throw new InvalidOperationException($"The start-up work could not read the schedules: {result.Error.Code}")
 				: result.Value;
-		}
-	}
-
-	/// <summary>
-	/// Removes every recurring job that is not wanted.
-	/// </summary>
-	/// <param name="wanted">The identifiers to keep.</param>
-	private void RemoveOthers(IReadOnlyCollection<string> wanted)
-	{
-		using var connection = storage.GetConnection();
-		foreach (var id in connection.GetAllItemsFromSet(RecurringJobsSet).Where(id => !wanted.Contains(id, StringComparer.Ordinal)))
-		{
-			recurringJobs.RemoveIfExists(id);
 		}
 	}
 	#endregion

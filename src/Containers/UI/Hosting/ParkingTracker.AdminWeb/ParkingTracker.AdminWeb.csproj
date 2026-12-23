@@ -20,7 +20,10 @@
   <ItemGroup>
     <!-- Result and Error of every call to the admin API (Pivot.Framework only). -->
     <PackageReference Include="Pivot.Framework.Domain" />
-    <!-- Sign-in with Google (code flow with PKCE); the version follows JwtBearer, which the API already pins. -->
+    <!-- Rate limits, client address keys and browser security headers, without the back-end packages of Containers.API (ADR-0050). -->
+    <PackageReference Include="Pivot.Framework.Containers.AspNetCore" />
+    <!-- Sign-in with Google (code flow with PKCE, ADR-0050); the handler is declared because the app derives its events and protocol validator from it. -->
+    <PackageReference Include="Pivot.Framework.Authentication.Google" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <!-- Screens (ADR-0020 chose Radzen for the phone; the admin app uses the same library). -->
     <PackageReference Include="Radzen.Blazor" />

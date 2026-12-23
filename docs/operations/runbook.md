@@ -898,9 +898,8 @@ The admin web app (S8, `ParkingTracker.AdminWeb`) is the Compose service `admin`
 ### One-time setup
 
 1. **Create the Google OAuth Web client** (Google Cloud console, the production project, APIs and services, Credentials,
-   Create credentials, OAuth client ID, type Web application). Add as authorized redirect URIs
-   `https://admin.parking.pivotsoftwares.com/signin-oidc` and, as the post-logout address,
-   `https://admin.parking.pivotsoftwares.com/signout-callback-oidc`. Keep the client ID and the client secret.
+   Create credentials, OAuth client ID, type Web application). Add as authorized redirect URI
+   `https://admin.parking.pivotsoftwares.com/signin-oidc`. Keep the client ID and the client secret.
 2. **Tell the API about the client.** Put the client ID into `Authentication:Google:AdminAudiences` of the API in
    `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json` (a client ID is not secret) and merge it.
    It may not also be in `Audiences`; the API refuses to start when it is. Without this, no sign-in from the admin app

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -333,7 +334,7 @@ public sealed class SessionExchangeTests
 	}
 
 	/// <summary>
-	/// Verifies that a body above the limit of the endpoint is answered 413, whatever it holds, and creates nothing. It runs on a real
+	/// Verifies that a body above the limit of the endpoint is answered 413 with a problem document, whatever it holds, and creates nothing. It runs on a real
 	/// Kestrel server, because the in-memory server does not enforce the limit.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -346,6 +347,10 @@ public sealed class SessionExchangeTests
 		var response = await harness.Client.PostAsync(new Uri(SignInHarness.SessionRoute, UriKind.Relative), body);
 
 		response.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+		response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+		using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		problem.RootElement.GetProperty("type").GetString().Should().Be("about:blank");
+		problem.RootElement.GetProperty("title").GetString().Should().Be("Payload Too Large");
 		using var context = harness.OpenContext();
 		(await context.Set<UserAccount>().CountAsync()).Should().Be(0);
 	}

@@ -21,6 +21,8 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+    <!-- The trust in the shared reverse proxy (ADR-0029, ADR-0050), registered in one place for the API and the admin app. -->
+    <PackageReference Include="Pivot.Framework.Containers.AspNetCore" />
   </ItemGroup>
 
 </Project>
