@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using ParkingTracker.ApiService.Features.CityDocuments;
 
 namespace ParkingTracker.ApiService.Features.ClientConfig;
 
@@ -13,7 +14,7 @@ public static partial class ClientConfigExtensions
 {
 	#region Public Methods
 	/// <summary>
-	/// Registers the client configuration settings.
+	/// Registers the client configuration settings and the City documents the answer asks for.
 	/// </summary>
 	/// <param name="services">The service collection.</param>
 	/// <param name="configuration">The configuration with the ClientConfig section.</param>
@@ -28,6 +29,7 @@ public static partial class ClientConfigExtensions
 			.PostConfigure<ILoggerFactory>(WarnAboutRemovedModes)
 			.ValidateOnStart();
 		_ = services.AddSingleton<IValidateOptions<ClientConfigOptions>, ClientConfigOptionsValidator>();
+		_ = services.AddScoped<CityDocumentsWanted>();
 		return services;
 	}
 	#endregion

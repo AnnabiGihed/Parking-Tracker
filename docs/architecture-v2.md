@@ -602,7 +602,7 @@ flowchart TB
     admin -->|uses<br/>HTTPS, browser| caddy
     app -->|gets ID token<br/>Credential Manager| google
     app -->|token exchange, data queries<br/>HTTPS JSON, bearer JWT| caddy
-    app -->|maille options of the card form<br/>HTTPS| upstream
+    app -->|maille options of the card form,<br/>City documents on an admin phone<br/>HTTPS| upstream
     caddy -->|/api/v1 except /admin<br/>HTTP| api
     caddy -->|admin site<br/>HTTP, WebSocket| web
     web -->|signs admins in<br/>OIDC code flow + PKCE| google
@@ -1085,6 +1085,10 @@ empty `hangfire` schema, has `CONNECTION
 LIMIT 10`, and no `CREATE` right on the database or
 on `public`.
 
+The table `city_document_uploads` (migration `AddCityDocumentUploads`, ADR-0053) holds the delivery of the admin's
+phone: `Url` (key), `Content` (`bytea`), `ETag`, `LastModified`, `Sha256` and `ReceivedAtUtc`. A row is usable for 24
+hours. `pt_api` may `SELECT`, `INSERT` and `UPDATE`; `pt_jobs` may `SELECT` and `DELETE`.
+
 ### 5.5 API contract outline (v1)
 
 Base `https://api.<domain>/api/v1`. JSON, camelCase. Bounding boxes in EPSG:4326 as `minLon,minLat,maxLon,maxLat`,
@@ -1108,7 +1112,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
-| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`: `dataSourceMode` is always `Api` and `accountResources` always `true` (ADR-0043); the phone ignores both and old apps still read them. The minimum supported app version is dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`. The maximum age in seconds of each source comes from the freshness policy. A configuration that still sets `ClientConfig:DataSourceMode` or `ClientConfig:OwnerDataSourceMode` to a removed mode starts the API, logs a warning and answers `Api`. `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default until the next good answer |
+| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`, plus `availability` (5.15) and, only for an account on the admin allow-list while documents are wanted, `cityDocumentsWanted` (5.6, ADR-0053): `dataSourceMode` is always `Api` and `accountResources` always `true` (ADR-0043); the phone ignores both and old apps still read them. The minimum supported app version is dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`. The maximum age in seconds of each source comes from the freshness policy. A configuration that still sets `ClientConfig:DataSourceMode` or `ClientConfig:OwnerDataSourceMode` to a removed mode starts the API, logs a warning and answers `Api`. `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default until the next good answer |
 | `GET /zones?bbox=` | signed-in user | street surfaces and `freshness`; `503` `parking-data-stale` |
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
@@ -1122,6 +1126,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
 | `POST /admin/areas/{code}/refresh-requests` | admin, rate limit `admin` | body `{requestId, job}` (`Daily`, `Roadworks`, `CityDocuments` or `CitySectors`); `202` with `Location` (the run list of the area), also for a repeat of the same `requestId`; `400` for a job the area does not run, `404` for an unknown area |
+| `PUT /city-documents?url=` (ADR-0053) | signed-in account on the admin allow-list, without the admin role (policy `CityDocumentsCourier`), rate limit `account` | body: the PDF (`application/pdf`, at most 2 MiB), optional headers `X-City-ETag` and `X-City-Last-Modified`; `204`; `400` `CityDocument.Address.Unknown` or `CityDocument.Content.NotAPdf`; `401`, `403`, `413`, `415`, `429`. The server never fetches the address |
 | `GET /admin/refresh-runs?area=&status=&from=&to=&page=`, `GET /admin/refresh-runs/{id}` | admin | paged runs; one run with its steps |
 | `GET /admin/datasets?area=&source=&status=` | admin | snapshots with counts and guard results |
 | `POST /admin/datasets/{id}/approval`, `DELETE /admin/datasets/{id}` | admin | approve or discard a rejected snapshot |
@@ -1400,6 +1405,21 @@ As built in S6 pull request 8c (the City documents check):
   grants are applied after every migration, so no manual step follows.
 - **Dead-man check.** The plan carries the key `CityDocuments`, which maps to no address yet: this pull request adds no
   server secret. The dead-man check and the alert for the City documents come with pull request 10.
+
+**A delivery from the admin's phone (ADR-0053).** When the City's website cannot be read, the documents can come from the
+admin's phone instead:
+
+1. `GET /client-config` lists the missing documents to an account on the admin allow-list, when the last failure of
+   `CityDocuments` (`bruxelles`) or `CitySectors` (`region`) is later than its last verification and its code is
+   `City.Timeout`, `City.Unavailable`, `City.Refused` or `City.BadResponse`. Nothing is listed while the last failure of
+   `CitySectors` is another code, a refusal by the parser or a guard.
+2. The app fetches each document from `https://www.bruxelles.be` and sends it with `PUT /city-documents`.
+3. The document that completes the delivery asks, in the same transaction, for a manual run of `refresh:city-sectors`.
+4. The two jobs read a delivery only when all eleven documents are there and younger than 24 hours; otherwise they read
+   the City's website. They never mix the two. Expired rows are deleted then.
+5. A rebuild that succeeded from a delivery asks for a manual run of `check:city-documents`. A check that succeeded from
+   it deletes it only when the City sectors were verified since the delivery arrived; a check that runs before the rebuild
+   keeps it. After a failed run the delivery stays until it expires, and the guards report the failure as usual.
 
 As built for ADR-0043 step 11 (the City sector builder):
 
@@ -2353,6 +2373,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0050](adr/0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md) (Accepted, 2026-12-23) | The hosts use Pivot's proxy trust, rate limiter, browser headers, dashboard mapping and job pruning, and the admin app signs in through Pivot's Google package; supersedes in part ADR-0014 and ADR-0049 | Pivot 3.1.0 ships them with the hooks the admin app needs; the validation of the phone's token stays ours |
 | [0051](adr/0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) (Accepted, 2026-12-23) | The API creates the sign-in nonce and verifies the Google ID token through Pivot's Google package, over its own table, which now holds hashes; supersedes in part ADR-0014 and ADR-0050 | Pivot 3.2.0 lets the application supply the signing keys, the one thing that kept our own validator |
 | [0052](adr/0052-read-the-city-documents-once-a-month.md) (Accepted, 2026-12-23) | The server reads the City's sector documents once a month and trusts the last succeeded check for 45 days; supersedes ADR-0047, and in part ADR-0043 | About 54 downloads a day were out of proportion for documents that change a few times a year, and the City's site refuses the server |
+| [0053](adr/0053-let-the-admins-phone-deliver-the-city-documents.md) (Accepted, 2026-12-23) | The phone of an account on the admin allow-list delivers the City documents when the server cannot read the City's website | The City refuses the server, and only an account we already trust may supply what decides a sector answer |
 
 ## 9. Staged plan
 

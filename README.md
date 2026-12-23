@@ -125,6 +125,8 @@ The phone gets the rest itself:
 - **Address suggestions**: Photon (komoot), after 3 characters and a short pause.
 - **Map images**: OpenStreetMap, and the zone colours of parking.brussels when you zoom out.
 - **List of areas in the card form**: parking.brussels.
+- **City documents, on an admin's phone only**: when the City's website refuses the server, that phone fetches the
+  documents and sends them to the server ([ADR-0053](docs/adr/0053-let-the-admins-phone-deliver-the-city-documents.md)).
 - **Public holidays and "is it paid now"**: computed on the phone.
 
 The app shows **CAN'T VERIFY** instead of FREE or PAY when it has no internet, when the server doesn't answer or its

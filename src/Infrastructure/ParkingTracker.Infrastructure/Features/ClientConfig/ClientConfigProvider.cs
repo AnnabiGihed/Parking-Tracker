@@ -199,7 +199,7 @@ internal sealed partial class ClientConfigProvider : IClientConfigProvider, IDis
 	{
 		var minimum = MinimumVersionRule.TryAccept(answer.MinimumAppVersion, appVersion.Current);
 		var ages = ToAges(answer.MaximumAges);
-		return minimum is null || ages is null ? null : new ClientConfigSnapshot(minimum, ages, answer.Availability);
+		return minimum is null || ages is null ? null : new ClientConfigSnapshot(minimum, ages, answer.Availability, answer.CityDocumentsWanted);
 	}
 
 	/// <summary>

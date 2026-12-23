@@ -15,7 +15,8 @@ namespace ParkingTracker.Application.Features.ClientConfig.Abstractions;
 /// <param name="MinimumAppVersion">The oldest app version that may run; <c>0.0.0</c> for none.</param>
 /// <param name="MaximumAges">The maximum age of the data of each source, keyed by the name of the source (<see cref="SourceKind"/>).</param>
 /// <param name="Availability"><see langword="true"/> while the server runs spot availability (ADR-0045); <see langword="false"/> before any answer and for an answer that lacks the field.</param>
-public sealed record ClientConfigSnapshot(Version MinimumAppVersion, IReadOnlyDictionary<string, TimeSpan> MaximumAges, bool Availability = false)
+/// <param name="CityDocumentsWanted">The addresses of the City documents the server asks this phone to deliver (ADR-0053), or <see langword="null"/> for none; kept in memory only.</param>
+public sealed record ClientConfigSnapshot(Version MinimumAppVersion, IReadOnlyDictionary<string, TimeSpan> MaximumAges, bool Availability = false, IReadOnlyList<string>? CityDocumentsWanted = null)
 {
 	#region Static Instances
 	/// <summary>

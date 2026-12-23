@@ -404,4 +404,12 @@
     <value>Le tronçon de rue est inconnu.</value>
     <comment>The text of the error with the code Availability.Segment.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CityDocument.Address.Unknown" xml:space="preserve">
+    <value>L'adresse n'est pas celle d'un des documents attendus de la Ville.</value>
+    <comment>The text of the error with the code CityDocument.Address.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CityDocument.Content.NotAPdf" xml:space="preserve">
+    <value>Le contenu n'est pas un document PDF.</value>
+    <comment>The text of the error with the code CityDocument.Content.NotAPdf, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

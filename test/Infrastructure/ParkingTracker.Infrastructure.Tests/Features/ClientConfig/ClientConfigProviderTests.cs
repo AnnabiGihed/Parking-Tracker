@@ -95,6 +95,24 @@ public sealed class ClientConfigProviderTests
 
 	#region Refresh Tests
 	/// <summary>
+	/// Verifies that the City documents the server asks for reach the snapshot, and that an answer without them gives none.
+	/// </summary>
+	/// <param name="answer">The answer of the server.</param>
+	/// <param name="expected">The number of documents asked for, or -1 for none.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{},"cityDocumentsWanted":["https://www.bruxelles.be/a.pdf"]}""", 1)]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{}}""", -1)]
+	public async Task RefreshAsync_ShouldCopyTheWantedCityDocuments(string answer, int expected)
+	{
+		var rig = new Rig(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, answer));
+
+		await rig.Provider.RefreshAsync();
+
+		(rig.Provider.Current.CityDocumentsWanted?.Count ?? -1).Should().Be(expected);
+	}
+
+	/// <summary>
 	/// Verifies that a good answer is used, kept and announced, from the route of the contract.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

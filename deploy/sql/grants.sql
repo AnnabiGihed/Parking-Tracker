@@ -52,6 +52,11 @@ GRANT UPDATE, DELETE ON TABLE dataset_snapshots TO pt_api;
 GRANT INSERT ON TABLE "OutboxMessages" TO pt_api;
 GRANT SELECT, INSERT ON TABLE "OutboxMessageConsumers" TO pt_api;
 
+-- City documents the admin's phone delivers (ADR-0053): the API stores one per address, the jobs host reads them and deletes them
+-- after use or after 24 hours.
+GRANT SELECT, INSERT, UPDATE ON TABLE city_document_uploads TO pt_api;
+GRANT SELECT, DELETE ON TABLE city_document_uploads TO pt_jobs;
+
 -- Jobs host, start-up work and the refresh pipeline (S6 PR 6 and 7): seeds and updates the coverage areas, publishes datasets,
 -- records the runs and their steps, writes the snapshots and deletes the expired ones.
 GRANT SELECT, INSERT, UPDATE ON TABLE coverage_areas, published_datasets TO pt_jobs;

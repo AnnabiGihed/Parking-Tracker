@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
+using ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
 using ParkingTracker.RefreshJobs.Features.Upstream;
 using Pivot.Framework.Domain.Shared;
 
@@ -26,7 +27,7 @@ namespace ParkingTracker.RefreshJobs.Features.CitySectors;
 ///              fails the check sets <see cref="Failure"/> and ends the stream, so the caller discards the rows already written and the
 ///              published sectors stay.
 /// </summary>
-public sealed class CitySectorsDownload : IDatasetDownload
+public sealed class CitySectorsDownload : ICityDocumentDownload
 {
 	#region Constants
 	/// <summary>
@@ -44,7 +45,7 @@ public sealed class CitySectorsDownload : IDatasetDownload
 	/// <summary>
 	/// Reads one document.
 	/// </summary>
-	private readonly UpstreamPageReader reader;
+	private readonly ICityDocumentReader reader;
 
 	/// <summary>
 	/// The service, the name of the data and the limit of time of a document.
@@ -63,6 +64,9 @@ public sealed class CitySectorsDownload : IDatasetDownload
 	#endregion
 
 	#region Properties
+	/// <inheritdoc />
+	public DateTimeOffset? DeliveredAtUtc => reader.DeliveredAtUtc;
+
 	/// <inheritdoc />
 	public SourceKind Source => SourceKind.CitySectors;
 
@@ -84,7 +88,7 @@ public sealed class CitySectorsDownload : IDatasetDownload
 	/// <param name="reader">Reads one document.</param>
 	/// <param name="timeout">The limit of time of the download of one document.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public CitySectorsDownload(IReadOnlyList<SectorDefinition> published, UpstreamPageReader reader, TimeSpan timeout)
+	public CitySectorsDownload(IReadOnlyList<SectorDefinition> published, ICityDocumentReader reader, TimeSpan timeout)
 	{
 		ArgumentNullException.ThrowIfNull(published);
 		ArgumentNullException.ThrowIfNull(reader);

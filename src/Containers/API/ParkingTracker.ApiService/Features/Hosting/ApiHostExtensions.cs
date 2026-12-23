@@ -156,6 +156,7 @@ public static class ApiHostExtensions
 		_ = options.AddPivotOpenApiAuthentication(BearerSchemeName);
 		options.SchemaFilter<ContractSchemaFilter>();
 		options.OperationFilter<ProblemResponseExamplesOperationFilter>();
+		options.OperationFilter<CityDocumentOperationFilter>();
 	}
 	#endregion
 }

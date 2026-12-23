@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ParkingTracker.Contracts.Features.ClientConfig;
 
 /// <summary>
@@ -12,4 +14,6 @@ namespace ParkingTracker.Contracts.Features.ClientConfig;
 /// <param name="MaximumAges">The maximum age of each source, in seconds, keyed by the source name (Zones, Spaces, Mailles, AddressPoints, Rules, Works, CarParks, Chargers, CityDocuments, AreaOutlines).</param>
 /// <param name="AccountResources"><see langword="true"/> once the server holds the account resources of ADR-0043 (card, places, parking session, preferences); kept only for earlier app versions, which start their move only when they see it. The current app ignores it.</param>
 /// <param name="Availability"><see langword="true"/> while the server receives and publishes spot availability (ADR-0045); the phone sends and shows it only then. An answer without the field, from an older server or a kept copy, reads as <see langword="false"/>.</param>
-public sealed record ClientConfigResponse(string DataSourceMode, string MinimumAppVersion, IReadOnlyDictionary<string, int> MaximumAges, bool AccountResources = false, bool Availability = false);
+/// <param name="CityDocumentsWanted">The addresses of the City documents the server asks this phone to deliver (ADR-0053), only for an account on the admin allow-list; left out of the answer, and <see langword="null"/>, when nothing is wanted.</param>
+public sealed record ClientConfigResponse(string DataSourceMode, string MinimumAppVersion, IReadOnlyDictionary<string, int> MaximumAges, bool AccountResources = false, bool Availability = false,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? CityDocumentsWanted = null);

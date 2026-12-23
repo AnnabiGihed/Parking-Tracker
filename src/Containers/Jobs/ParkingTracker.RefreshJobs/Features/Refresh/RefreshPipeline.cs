@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Refresh;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.RefreshJobs.Features.DeadMan;
 using ParkingTracker.RefreshJobs.Features.Hosting;
+using ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
 using ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
@@ -56,6 +57,11 @@ public sealed class RefreshPipeline
 	private readonly SourceDownloads downloads;
 
 	/// <summary>
+	/// Takes the next step after a run that used a delivery of the City documents.
+	/// </summary>
+	private readonly CityDeliveries deliveries;
+
+	/// <summary>
 	/// Sends the dead-man ping.
 	/// </summary>
 	private readonly DeadManPinger pinger;
@@ -82,21 +88,24 @@ public sealed class RefreshPipeline
 	/// </summary>
 	/// <param name="scopeFactory">Opens one scope per command.</param>
 	/// <param name="downloads">Builds the download of a source.</param>
+	/// <param name="deliveries">Takes the next step after a run that used a delivery of the City documents.</param>
 	/// <param name="pinger">Sends the dead-man ping.</param>
 	/// <param name="clock">The clock.</param>
 	/// <param name="options">The settings of the host.</param>
 	/// <param name="logger">The log.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public RefreshPipeline(IServiceScopeFactory scopeFactory, SourceDownloads downloads, DeadManPinger pinger, TimeProvider clock, IOptions<RefreshJobsOptions> options, ILogger<RefreshPipeline> logger)
+	public RefreshPipeline(IServiceScopeFactory scopeFactory, SourceDownloads downloads, CityDeliveries deliveries, DeadManPinger pinger, TimeProvider clock, IOptions<RefreshJobsOptions> options, ILogger<RefreshPipeline> logger)
 	{
 		ArgumentNullException.ThrowIfNull(scopeFactory);
 		ArgumentNullException.ThrowIfNull(downloads);
+		ArgumentNullException.ThrowIfNull(deliveries);
 		ArgumentNullException.ThrowIfNull(pinger);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(options);
 		ArgumentNullException.ThrowIfNull(logger);
 		this.scopeFactory = scopeFactory;
 		this.downloads = downloads;
+		this.deliveries = deliveries;
 		this.pinger = pinger;
 		this.clock = clock;
 		stuckRunAfter = options.Value.StuckRunAfter;
@@ -128,12 +137,13 @@ public sealed class RefreshPipeline
 		}
 
 		var runId = start.Value.RunId;
+		DateTimeOffset? deliveredAt = null;
 		try
 		{
 			started(runId);
 			foreach (var source in start.Value.RequiredSources)
 			{
-				await PublishAsync(runId, plan, source, cancellationToken).ConfigureAwait(false);
+				deliveredAt = await PublishAsync(runId, plan, source, cancellationToken).ConfigureAwait(false) ?? deliveredAt;
 			}
 		}
 		catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -150,6 +160,11 @@ public sealed class RefreshPipeline
 		Log(plan, finish.Value, clock.GetUtcNow() - begin);
 		if (finish.Value.Status == RunStatus.Succeeded)
 		{
+			if (deliveredAt is { } moment)
+			{
+				await deliveries.ContinueAsync(plan, runId, moment, cancellationToken).ConfigureAwait(false);
+			}
+
 			await pinger.PingAsync(plan.DeadManKey, cancellationToken).ConfigureAwait(false);
 			if (IsMunicipalDaily(plan))
 			{
@@ -266,8 +281,8 @@ public sealed class RefreshPipeline
 	/// <param name="plan">The plan.</param>
 	/// <param name="source">The source.</param>
 	/// <param name="cancellationToken">Cancels the publication.</param>
-	/// <returns>A task that completes when the source was tried.</returns>
-	private async Task PublishAsync(Guid runId, RefreshPlan plan, SourceKind source, CancellationToken cancellationToken)
+	/// <returns>A task, when the source was tried, with the moment of the delivery of City documents it read, or <see langword="null"/>.</returns>
+	private async Task<DateTimeOffset?> PublishAsync(Guid runId, RefreshPlan plan, SourceKind source, CancellationToken cancellationToken)
 	{
 		try
 		{
@@ -277,10 +292,13 @@ public sealed class RefreshPipeline
 			{
 				RefreshRunLog.SourceNotPublished(logger, null, source, result.Error.Code);
 			}
+
+			return (download as ICityDocumentDownload)?.DeliveredAtUtc;
 		}
 		catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
 		{
 			RefreshRunLog.SourceNotPublished(logger, exception, source, exception.GetType().Name);
+			return null;
 		}
 	}
 

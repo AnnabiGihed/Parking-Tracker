@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using ParkingTracker.ApiService.Features.CityDocuments;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
 using ParkingTracker.Contracts.Features.ClientConfig;
@@ -41,6 +42,11 @@ public sealed class ClientConfigController : ApiController
 	/// The kill switch of spot availability, which the answer tells the phone.
 	/// </summary>
 	private readonly IAvailabilitySettings availability;
+
+	/// <summary>
+	/// The City documents to ask the caller's phone for.
+	/// </summary>
+	private readonly CityDocumentsWanted cityDocuments;
 	#endregion
 
 	#region Constructors
@@ -51,16 +57,19 @@ public sealed class ClientConfigController : ApiController
 	/// <param name="options">The client settings.</param>
 	/// <param name="clock">The clock that decides whether a dated minimum version applies.</param>
 	/// <param name="availability">The kill switch of spot availability, which the answer tells the phone.</param>
+	/// <param name="cityDocuments">The City documents to ask the caller's phone for.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, TimeProvider clock, IAvailabilitySettings availability)
+	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, TimeProvider clock, IAvailabilitySettings availability, CityDocumentsWanted cityDocuments)
 		: base(sender)
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(availability);
+		ArgumentNullException.ThrowIfNull(cityDocuments);
 		this.options = options.Value;
 		this.clock = clock;
 		this.availability = availability;
+		this.cityDocuments = cityDocuments;
 	}
 	#endregion
 
@@ -68,20 +77,22 @@ public sealed class ClientConfigController : ApiController
 	/// <summary>
 	/// Reads the configuration of the phone.
 	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>200 with the configuration, 401 without a valid access token, 429 beyond the limit.</returns>
 	[HttpGet]
 	[EndpointName("getClientConfig")]
 	[EndpointSummary("Get the configuration of the phone")]
-	[EndpointDescription("Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. cityDocumentsWanted lists the City documents the server asks this phone to deliver (ADR-0053); it is left out unless the account is on the admin allow-list, the server could not read the City's website and documents are still missing. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<ClientConfigResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
-	public IActionResult Get()
+	public async Task<IActionResult> Get(CancellationToken cancellationToken)
 	{
 		var maximumAges = FreshnessPolicy.Default.MaximumAges.ToDictionary(pair => pair.Key.ToString(), pair => (int)pair.Value.TotalSeconds, StringComparer.Ordinal);
 		Response.Headers.CacheControl = "private, no-cache";
 		Response.Headers.Vary = "Authorization";
-		return Ok(new ClientConfigResponse(ClientConfigOptions.Api, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true, Availability: availability.Enabled));
+		var wanted = await cityDocuments.FindAsync(User, cancellationToken).ConfigureAwait(false);
+		return Ok(new ClientConfigResponse(ClientConfigOptions.Api, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true, Availability: availability.Enabled, CityDocumentsWanted: wanted));
 	}
 	#endregion
 }

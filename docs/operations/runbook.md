@@ -373,12 +373,35 @@ curl -4 -sS -m 15 -o /dev/null -w '%{response_code} %{time_total}s\n' https://ww
 ```
 
 When only the server gets a timeout, the City's network probably refuses the address of the server, as it has since 17
-December 2026. Ask the City to allow it; nothing on our side can repair it. City answers continue for 45 days after the
-last succeeded check. The next scheduled run is a month away, so once the site answers the server again, start both
-jobs with "Run now", in this order: `CitySectors` of `region`, then `CityDocuments` of `bruxelles`. The other order can
-stop the City answers: the check would report a changed document before its sector is rebuilt. Do the same when only the
-rebuild failed on the 1st. Do not repeat the jobs while the site refuses the server. During that time compare the PDF
-documents by hand from another machine, because a change goes unnoticed.
+December 2026. City answers continue for 45 days after the last succeeded check. Deliver the documents with your phone,
+as described below.
+
+Once the site answers the server again, you can also start both jobs with "Run now", in this order: `CitySectors` of
+`region`, then `CityDocuments` of `bruxelles`. The other order can stop the City answers: the check would report a
+changed document before its sector is rebuilt. Do the same when only the rebuild failed on the 1st. While the site
+refuses the server, one failed run is enough to ask your phone, so do not repeat the jobs.
+
+When your phone cannot read the site either, compare the PDF documents by hand from another machine, because a change
+goes unnoticed.
+
+#### Deliver the documents with your phone
+
+While the server cannot read the City's website, your phone can bring the documents
+([ADR-0053](../adr/0053-let-the-admins-phone-deliver-the-city-documents.md)):
+
+1. After a failed run, open the app on the phone that is signed in with an account on the admin allow-list, or return
+   to it. Nothing is shown: the app fetches the documents and sends them.
+1. The server then rebuilds the City sectors and checks the documents. Look at the two runs in the admin app and at the
+   `VerifiedAtUtc` of `CityDocuments`.
+1. When nothing happens, try one PDF in the browser of the phone. After a failed attempt the app waits 24 hours, or until
+   it is stopped and started again. The phone is not asked while the last rebuild of the City sectors failed with a
+   `Refresh.CitySector` code: the server refused the list itself, so the same documents would fail again.
+1. When the phone delivered but no rebuild started within a few minutes (a run was already in progress), use "Run now" for
+   `CitySectors` of `region`. It uses the delivered documents while they are younger than 24 hours.
+
+To ask for the documents before the next scheduled run, use "Run now" for `CitySectors` of `region`: its failure marks
+them as wanted. The proxy accepts a document above 256 KB only after `provision.sh` ran once with the new
+`deploy/parking.Caddyfile` (see "Provision the server").
 
 ### The vehicle makes
 

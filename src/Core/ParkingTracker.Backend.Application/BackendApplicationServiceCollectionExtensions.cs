@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.Accounts.Queries.GetMe;
+using ParkingTracker.Backend.Application.Features.CityDocuments.Services;
 using ParkingTracker.Backend.Application.Features.PublishedData.Services;
 using Pivot.Framework.Application.Behaviors;
 using Pivot.Framework.Application.Messaging;
@@ -12,7 +13,7 @@ namespace ParkingTracker.Backend.Application;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Registers the server use cases for a host: Pivot's mediator with every command and query handler of this assembly,
-///              the validation behavior, the validators of this assembly and the composer of the data answers.
+///              the validation behavior, the validators of this assembly, the composer of the data answers and the expected City documents.
 ///              The ports that the handlers need are registered by the host and the persistence layer.
 /// </summary>
 public static class BackendApplicationServiceCollectionExtensions
@@ -32,6 +33,7 @@ public static class BackendApplicationServiceCollectionExtensions
 			.AddOpenBehavior(typeof(ValidationPipelineBehavior<,>)));
 		_ = services.AddValidatorsFromAssembly(AssemblyReference.Assembly);
 		_ = services.AddScoped<PublishedDataComposer>();
+		_ = services.AddScoped<CityDocumentAddresses>();
 		_ = services.AddScoped(typeof(ResourceStore<>));
 		return services;
 	}

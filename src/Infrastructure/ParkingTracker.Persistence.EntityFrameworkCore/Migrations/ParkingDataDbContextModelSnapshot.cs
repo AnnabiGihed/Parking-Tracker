@@ -622,6 +622,33 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("availability_segments");
             });
 
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.CityDocuments.CityDocumentUploadRow", b =>
+            {
+                b.Property<string>("Url")
+                    .HasColumnType("text");
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<string>("ETag")
+                    .HasColumnType("text");
+
+                b.Property<string>("LastModified")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ReceivedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Sha256")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Url");
+
+                b.ToTable("city_document_uploads");
+            });
+
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPoints.AddressPointRow", b =>
             {
                 b.Property<Guid>("SnapshotId")

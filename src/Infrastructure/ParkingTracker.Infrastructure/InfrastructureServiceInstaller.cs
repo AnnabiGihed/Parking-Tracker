@@ -49,6 +49,7 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		// After the convention-based registration, so that the typed clients below are the ones that resolve. The five source ports
 		// resolve to the API client; only the maille options of the parking client still go to the upstream service.
 		AddAccountClients(services);
+		AddCityDocumentsCourier(services);
 		services.AddParkingDataApiClients();
 
 		// One gate for every search: the usage policy of Nominatim is per application, not per client instance.
@@ -106,6 +107,34 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		// One instance: the car models of a make come from the API (ADR-0048), are held in memory for an hour, and an unreachable API only leaves the list empty.
 		services.AddSingleton<IVehicleModels, ApiVehicleModels>();
 		services.AddHttpClient(ApiVehicleModels.ClientName, ConfigureParkingApiClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+	}
+
+	/// <summary>
+	/// Registers the courier of the City documents (ADR-0053) with its two HTTP clients: the one that reads the City's website carries no
+	/// sign-in and follows no redirect, the one that sends to our server carries the sign-in. The courier is one instance, because it
+	/// keeps in memory that a delivery runs or failed.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	private static void AddCityDocumentsCourier(IServiceCollection services)
+	{
+		services.AddHttpClient(CityDocumentsCourier.CityClientName, ConfigureSourceClient)
+			.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+		services.AddHttpClient(CityDocumentsCourier.ServerClientName, ConfigureCityDocumentsUploadClient)
+			.AddHttpMessageHandler<LanguageHeaderHandler>()
+			.AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddSingleton<ICityDocumentsCourier, CityDocumentsCourier>();
+	}
+
+	/// <summary>
+	/// Sets up the client that uploads a City document: the account API client with the longer limit of time of a download, because it
+	/// sends a file over the mobile network.
+	/// </summary>
+	/// <param name="provider">The service provider, which holds the address.</param>
+	/// <param name="client">The HTTP client to set up.</param>
+	private static void ConfigureCityDocumentsUploadClient(IServiceProvider provider, HttpClient client)
+	{
+		ConfigureAccountClient(provider, client);
+		client.Timeout = SourceTimeouts.Default.Download;
 	}
 
 	/// <summary>
