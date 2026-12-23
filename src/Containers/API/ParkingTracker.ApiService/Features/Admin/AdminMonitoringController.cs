@@ -87,7 +87,7 @@ public sealed class AdminMonitoringController : AdminController
 	[HttpGet("alerts")]
 	[EndpointName("listAlerts")]
 	[EndpointSummary("List the open alerts")]
-	[EndpointDescription("Returns the open problems: the sources of an area that are not Fresh, the refresh runs that failed in the last 24 hours with no later success of the same job, and the rejected snapshots that wait for an approval or a discard. Admins only. Limited per account: 60 requests per minute with a burst of 20.")]
+	[EndpointDescription("Returns the open problems: the sources of an area that are not Fresh, the latest failed refresh run of each area and job in the last 45 days with no later success, and the rejected snapshots that wait for an approval or a discard. Admins only. Limited per account: 60 requests per minute with a burst of 20.")]
 	[ProducesResponseType<AdminAlertsResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]

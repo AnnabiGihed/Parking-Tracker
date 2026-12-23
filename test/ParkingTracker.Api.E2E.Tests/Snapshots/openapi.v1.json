@@ -1013,7 +1013,7 @@
           "Admin"
         ],
         "summary": "List the open alerts",
-        "description": "Returns the open problems: the sources of an area that are not Fresh, the refresh runs that failed in the last 24 hours with no later success of the same job, and the rejected snapshots that wait for an approval or a discard. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
+        "description": "Returns the open problems: the sources of an area that are not Fresh, the latest failed refresh run of each area and job in the last 45 days with no later success, and the rejected snapshots that wait for an approval or a discard. Admins only. Limited per account: 60 requests per minute with a burst of 20.",
         "operationId": "listAlerts",
         "responses": {
           "200": {
@@ -1973,7 +1973,7 @@
           "Parking data"
         ],
         "summary": "Get the official City documents as last checked",
-        "description": "Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than 14 days is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than 45 days is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getOfficialListsStatus",
         "responses": {
           "200": {

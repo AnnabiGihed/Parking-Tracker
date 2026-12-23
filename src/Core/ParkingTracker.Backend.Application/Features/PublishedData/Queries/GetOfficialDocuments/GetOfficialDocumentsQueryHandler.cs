@@ -14,7 +14,7 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetO
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Handles <see cref="GetOfficialDocumentsQuery"/>: reads the published fingerprints and lets
-///              <see cref="PublishedDataComposer"/> check that the last check is within 14 days. Whether a fingerprint equals the one
+///              <see cref="PublishedDataComposer"/> check that the last check is within 45 days. Whether a fingerprint equals the one
 ///              the phone lists were built from is for the phone to decide, because the server has no such baseline; documents that
 ///              were not checked in time are the stale error, which the phone reads as unverified.
 /// </summary>

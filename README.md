@@ -114,7 +114,7 @@ the app asks the server (`api.parking.pivotsoftwares.com`) for the parking data 
 | Reserved spaces (delivery, PMR, taxi, EV…) | parking.brussels (`on_street`) | every night | 36 hours |
 | Roadworks and traffic events | Brussels Mobility (`bm_osiris:chantiers_actu`, `bm_traffic:events`) | every hour | 3 hours |
 | Car parks and EV charging points (map only) | Brussels Mobility (`bm_parking:parkingpublic`, `bm_equipment:evse`) | every night | 7 days |
-| Streets and numbers of the City of Brussels cards | the City's official sector documents (no API publishes them) | documents checked every 6 hours; sector lists rebuilt when one changes, the tolerance list updated by hand | 14 days since the last successful check |
+| Streets and numbers of the City of Brussels cards | the City's official sector documents (no API publishes them) | documents checked once a month; sector lists rebuilt when one changes, the tolerance list updated by hand | 45 days since the last successful check |
 | Car models of the Vehicle form | Dutch vehicle register, RDW open data ([ADR-0048](docs/adr/0048-pick-the-car-model-from-the-rdw-register.md)) | every month | no limit |
 
 The phone gets the rest itself:

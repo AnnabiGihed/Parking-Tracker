@@ -12,7 +12,9 @@ namespace ParkingTracker.RefreshJobs.Features.Startup;
 /// Purpose     : The coverage areas the jobs host seeds at start-up: the region, the City of Brussels and the 18 other municipalities,
 ///              with the default schedule of each of their jobs, in Europe/Brussels time. The municipalities run one after the other,
 ///              five minutes apart in national-code order from 02:50 to 04:15, so that two never hold their data in memory together
-///              and the last ends before the deploy window closes. They are defaults: an area that exists keeps its schedules,
+///              and the last ends before the deploy window closes. The two jobs that download the City's documents run on the first
+///              of the month only, to send its website few requests, the sectors before the check (ADR-0052).
+///              They are defaults: an area that exists keeps its schedules,
 ///              because the admin owns them from S6 pull request 10 on.
 /// </summary>
 public static class SeededCoverageAreas
@@ -30,7 +32,7 @@ public static class SeededCoverageAreas
 			{
 				[RefreshJob.Daily] = Schedule("30 2 * * *"),
 				[RefreshJob.Roadworks] = Schedule("10 * * * *"),
-				[RefreshJob.CitySectors] = Schedule("30 4 * * *"),
+				[RefreshJob.CitySectors] = Schedule("30 4 1 * *"),
 				[RefreshJob.VehicleModels] = Schedule("15 6 1 * *"),
 			}),
 		new CoverageAreaSeed(
@@ -39,7 +41,7 @@ public static class SeededCoverageAreas
 			new Dictionary<RefreshJob, RefreshSchedule>
 			{
 				[RefreshJob.Daily] = Schedule("45 2 * * *"),
-				[RefreshJob.CityDocuments] = Schedule("20 */6 * * *"),
+				[RefreshJob.CityDocuments] = Schedule("20 6 1 * *"),
 			}),
 		Municipality("anderlecht", "50 2 * * *"),
 		Municipality("auderghem", "55 2 * * *"),

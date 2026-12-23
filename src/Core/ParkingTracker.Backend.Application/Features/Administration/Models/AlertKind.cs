@@ -13,7 +13,7 @@ public enum AlertKind
 	SourceNotFresh = 1,
 
 	/// <summary>
-	/// A refresh run failed in the last 24 hours and no later run of the same job succeeded.
+	/// A refresh run failed in the last 45 days and no later run of the same job succeeded.
 	/// </summary>
 	RunFailed = 2,
 

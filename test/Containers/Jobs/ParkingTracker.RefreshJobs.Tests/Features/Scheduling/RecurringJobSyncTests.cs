@@ -56,7 +56,8 @@ public sealed class RecurringJobSyncTests
 		await harness.StartAsync();
 
 		(await Registered(harness)).Should().BeEquivalentTo(WithOtherMunicipalities("refresh:region", "refresh:roadworks", "refresh:city-sectors", "refresh:vehicle-models", "refresh:bruxelles", "check:city-documents", "cleanup:snapshots", "cleanup:availability", "availability:segments", "heartbeat"));
-		(await FieldAsync(harness, "check:city-documents", "Cron")).Should().Be("20 */6 * * *");
+		(await FieldAsync(harness, "check:city-documents", "Cron")).Should().Be("20 6 1 * *", "the City's website gets few requests");
+		(await FieldAsync(harness, "refresh:city-sectors", "Cron")).Should().Be("30 4 1 * *", "before the check, so a changed document meets rebuilt sectors");
 		(await FieldAsync(harness, "refresh:bruxelles", "Cron")).Should().Be("45 2 * * *");
 		(await FieldAsync(harness, "refresh:region", "Cron")).Should().Be("30 2 * * *");
 		(await FieldAsync(harness, "refresh:roadworks", "Cron")).Should().Be("10 * * * *");

@@ -9,9 +9,9 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The recurring job "check:city-documents": the check of the official documents of the City of Brussels, every six hours
-///              by default. It retries twice, after 5 and 15 minutes, and only on a transient failure: the data is stale after seven
-///              hours, so a later retry would meet the next run; one run at a time.
+/// Purpose     : The recurring job "check:city-documents": the check of the official documents of the City of Brussels, once a month by
+///              default, to send the City's website few requests (ADR-0052). It retries twice, after 5 and 15 minutes, and only on a
+///              transient failure; one run at a time.
 /// </summary>
 [AutomaticRetry(Attempts = 2, DelaysInSeconds = [300, 900], OnlyOn = [typeof(TransientRefreshFailureException)])]
 [DisableConcurrentExecution(60)]

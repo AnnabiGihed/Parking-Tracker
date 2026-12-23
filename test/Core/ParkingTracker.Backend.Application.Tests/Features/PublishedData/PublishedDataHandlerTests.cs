@@ -410,16 +410,16 @@ public sealed class PublishedDataHandlerTests
 	}
 
 	/// <summary>
-	/// Verifies that the City documents are answered while checked within 14 days, and refused after.
+	/// Verifies that the City documents are answered while checked within 45 days, and refused after.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task GetOfficialDocuments_ShouldFollowTheFourteenDayLimit()
+	public async Task GetOfficialDocuments_ShouldFollowTheFortyFiveDayLimit()
 	{
 		var snapshot = DatasetSnapshotId.New();
 		var fingerprint = new SourceFingerprint("https://example.test/a.pdf", "\"e\"", 10, null, new string('a', 64));
-		var recent = PublishedDataTestData.Now.AddDays(-13);
-		var old = PublishedDataTestData.Now.AddDays(-15);
+		var recent = PublishedDataTestData.Now.AddDays(-44);
+		var old = PublishedDataTestData.Now.AddDays(-46);
 		GivenArea("bruxelles", SourceKind.CityDocuments, snapshot, recent);
 		_ = reader.ReadOfficialDocumentsAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<SourceFingerprint>([fingerprint], [PublishedDataTestData.ReadOf("bruxelles", snapshot, recent)]));
 		var handler = new GetOfficialDocumentsQueryHandler(reader, Composer());

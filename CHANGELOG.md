@@ -90,9 +90,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 - The APK release waits for a successful server deploy of the same commit (ADR-0043, step 13), so a new app
   never meets an old server; a deploy refused in the 02:30 to 05:00 window holds the release until it is re-run.
-- The City sectors are rebuilt by a job (ADR-0043, step 11). The recurring job `refresh:city-sectors` (daily at 04:30,
-  Europe/Brussels) downloads the ten official City documents, passes on a sector whose document did not change, and
-  reads a
+- The City sectors are rebuilt by a job (ADR-0043, step 11). The recurring job `refresh:city-sectors`
+  (monthly, on the 1st at 04:30, Europe/Brussels) downloads the ten official City documents, passes on a sector whose
+  document did not change, and reads a
   changed document as text and publishes the sector again. It replaces the Python builder `tools/build_city_sectors.py`,
   which is deleted. A document
   that cannot be read, that is not a PDF or that lists more than 20 % fewer streets than the published sector fails the
@@ -555,12 +555,19 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The server reads the City of Brussels sector documents once a month instead of about 54 downloads a day, and trusts
+  the last succeeded check for 45 days instead of 14 (ADR-0052). The City's website has refused the server since
+  17 December 2026; the answers in the City now continue until 30 January 2027 without a new check. A changed document
+  can stay unnoticed for up to a month, or 45 days when the check fails.
+- `GET /admin/alerts` lists the latest failed run of each area and job until it succeeds, for 45 days at most. A failed
+  run left the list after 24 hours, which hid the failure of a monthly job.
 - The app answers again in the sector Louise of the City of Brussels, which is also the sector used when no card is
   saved. The server never checked the border agreement between Louise and Ixelles, so the app showed "Can't check right
   now" there since it stopped asking the City itself. `check:city-documents` now reads every document a sector needs,
   and a migration records the check of the agreement made on 19 December 2026.
 - The app answers again in the City of Brussels while the City's website does not answer the server: the last check of
-  the City's sector documents is trusted for 14 days instead of 7 hours (ADR-0047). It showed "Can't check right now"
+  the City's sector documents is trusted for longer than 7 hours (first 14 days,
+  now 45: ADR-0052). It showed "Can't check right now"
   there since 17 December 2026. A document that changes while the site is unreachable is noticed only after the next
   succeeded check.
 - The privacy notice (`deploy/site/privacy-notice.html`) now describes the data kept on the server since ADR-0043 (the

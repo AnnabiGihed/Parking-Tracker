@@ -35,7 +35,7 @@ public static class RecurringJobCatalog
 		(client, delay) => client.Schedule<RoadworksRefreshJob>(job => job.RunAsync(null, CancellationToken.None), delay));
 
 	/// <summary>
-	/// The daily rebuild of the City sectors of the region.
+	/// The monthly rebuild of the City sectors of the region.
 	/// </summary>
 	private static readonly RecurringJobRegistration CitySectors = new(
 		CitySectorsRefreshJob.RecurringJobId,

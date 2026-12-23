@@ -1,6 +1,6 @@
 # ADR-0047: Trust the last check of the City documents for 14 days
 
-- Status: Accepted
+- Status: Superseded by ADR-0052
 - Date: 2026-12-19
 - Deciders: Gihed Annabi
 - Supersedes: ADR-0011 (in part: the maximum age of the City documents)

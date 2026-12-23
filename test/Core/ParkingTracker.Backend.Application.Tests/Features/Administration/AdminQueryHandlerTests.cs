@@ -186,6 +186,37 @@ public sealed class AdminQueryHandlerTests
 		result.Value.Should().Contain(alert => alert.Kind == AlertKind.SnapshotRejected && alert.Reference == rejected.Id);
 		await reader.Received(1).ListFailedRunsWithoutLaterSuccessAsync(clock.GetUtcNow().UtcDateTime - GetAlertsQueryHandler.RunWindow, Arg.Any<CancellationToken>());
 	}
+
+	/// <summary>
+	/// Verifies that a job which failed several times gives one alert, for its latest run, and that another job and another area keep
+	/// their own.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetAlerts_JobThatFailedTwice_ShouldListTheLatestRunPerAreaAndJob()
+	{
+		_ = areas.ListAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<CoverageArea>>([]));
+		var latest = NewRun(RunStatus.Failed, clock.GetUtcNow().UtcDateTime.AddDays(-1));
+		var earlier = NewRun(RunStatus.Failed, clock.GetUtcNow().UtcDateTime.AddDays(-2));
+		var otherJob = latest with { Id = Guid.NewGuid(), Job = RefreshJob.CitySectors };
+		var otherArea = latest with { Id = Guid.NewGuid(), AreaCode = "bruxelles" };
+		_ = reader.ListFailedRunsWithoutLaterSuccessAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RunSummary>>([latest, otherJob, otherArea, earlier]));
+		_ = reader.ListDatasetsAsync(Arg.Any<DatasetFilter>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<DatasetSummary>>([]));
+		var handler = new GetAlertsQueryHandler(areas, reader, clock);
+
+		var result = await handler.Handle(new GetAlertsQuery(), CancellationToken.None);
+
+		result.Value.Select(alert => alert.Reference).Should().BeEquivalentTo(new Guid?[] { latest.Id, otherJob.Id, otherArea.Id });
+	}
+
+	/// <summary>
+	/// Verifies that a failed run stays listed longer than the month between two runs of a monthly job.
+	/// </summary>
+	[Fact]
+	public void RunWindow_ShouldBeLongerThanAMonth()
+	{
+		GetAlertsQueryHandler.RunWindow.Should().BeGreaterThan(TimeSpan.FromDays(31));
+	}
 	#endregion
 
 	#region Municipal Run Tests

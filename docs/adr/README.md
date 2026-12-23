@@ -48,8 +48,9 @@
 | 44 | [Offer French, English and Dutch from resources, with the language kept with the account](0044-offer-french-english-and-dutch-from-resources-with-the-language-kept-with-the-account.md) | Accepted |
 | 45 | [Share spot availability as thresholded counts per street segment, opt-in and without identities](0045-share-spot-availability-as-thresholded-counts-per-street-segment.md) | Accepted |
 | 46 | [Tell the user's car from other vehicles by the trip origin, and keep detection diagnostics in memory](0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) | Accepted |
-| 47 | [Trust the last check of the City documents for 14 days](0047-trust-the-last-check-of-the-city-documents-for-14-days.md) | Accepted |
+| 47 | [Trust the last check of the City documents for 14 days](0047-trust-the-last-check-of-the-city-documents-for-14-days.md) | Superseded by ADR-0052 |
 | 48 | [Pick the car model from the RDW register](0048-pick-the-car-model-from-the-rdw-register.md) | Accepted |
 | 49 | [Use Pivot's packages for Hangfire hosting and the phone's Google sign-in](0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) | Accepted |
 | 50 | [Use Pivot's hosting extensions, and its Google sign-in for the admin app](0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md) | Accepted; decision 5 (our own check of the Google token and the nonces) is superseded by [ADR-0051](0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) |
 | 51 | [Use Pivot's Google exchange for the ID token and the challenge](0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) | Accepted |
+| 52 | [Read the City documents once a month](0052-read-the-city-documents-once-a-month.md) | Accepted |

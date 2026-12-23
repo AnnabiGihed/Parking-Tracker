@@ -177,10 +177,11 @@ internal sealed class AdminReader : IAdminReader
 		var succeeded = await dbContext.Set<RefreshRun>()
 			.AsNoTracking()
 			.Where(run => run.Status == RunStatus.Succeeded && run.Period.StartedAtUtc >= sinceUtc)
+			.Select(run => new { run.AreaCode, run.Job, run.Period.StartedAtUtc })
 			.ToListAsync(cancellationToken)
 			.ConfigureAwait(false);
 		return failed
-			.Where(run => !succeeded.Any(later => later.AreaCode == run.AreaCode && later.Job == run.Job && later.Period.StartedAtUtc > run.Period.StartedAtUtc))
+			.Where(run => !succeeded.Any(later => later.AreaCode == run.AreaCode && later.Job == run.Job && later.StartedAtUtc > run.Period.StartedAtUtc))
 			.Select(Summarize)
 			.ToList();
 	}
