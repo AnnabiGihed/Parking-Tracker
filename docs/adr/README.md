@@ -54,3 +54,4 @@
 | 50 | [Use Pivot's hosting extensions, and its Google sign-in for the admin app](0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md) | Accepted; decision 5 (our own check of the Google token and the nonces) is superseded by [ADR-0051](0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) |
 | 51 | [Use Pivot's Google exchange for the ID token and the challenge](0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) | Accepted |
 | 52 | [Read the City documents once a month](0052-read-the-city-documents-once-a-month.md) | Accepted |
+| 53 | [Let the admin's phone deliver the City documents](0053-let-the-admins-phone-deliver-the-city-documents.md) | Accepted |

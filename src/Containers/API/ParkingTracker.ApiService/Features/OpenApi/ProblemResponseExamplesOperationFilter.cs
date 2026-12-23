@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
+using ParkingTracker.ApiService.Features.CityDocuments;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace ParkingTracker.ApiService.Features.OpenApi;
@@ -9,7 +10,7 @@ namespace ParkingTracker.ApiService.Features.OpenApi;
 /// Date        : 11-2026
 /// Purpose     : Gives each problem response of an operation the example that belongs to its status (docs-api-contracts R10): the
 ///              refused sign-in on the 401 of <c>createSession</c>, a plain 401 on the others, the refusal of the limit on 429, the lost save on 409,
-///              the missing resource on 404, the box with too many rows on 413 of the data endpoints, the stale data on 503, the refused bounding box or other query value on 400 of the data endpoints, the failed and the missing precondition on 412 and 428, the resource that cannot be read on 500 and
+///              the missing resource on 404, the box with too many rows on 413 of the data endpoints, the body of another media type on 415, the stale data on 503, the refused bounding box or other query value on 400 of the data endpoints, the unknown City document on 400 of its delivery, the failed and the missing precondition on 412 and 428, the resource that cannot be read on 500 and
 ///              the body that is too large on 413.
 /// </summary>
 public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
@@ -49,6 +50,7 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		["409"] = new JsonObject { ["type"] = "Persistence.Concurrency", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The data changed while it was being saved." }, // not-user-text: example of the OpenAPI document, English by design
 		["412"] = new JsonObject { ["type"] = "AccountResource.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "The stored resource is not the one the write is based on." }, // not-user-text: example of the OpenAPI document, English by design
 		["413"] = new JsonObject { ["type"] = "about:blank", ["title"] = "Payload Too Large", ["status"] = 413 }, // not-user-text: example of the OpenAPI document, English by design
+		["415"] = new JsonObject { ["title"] = "Unsupported Media Type", ["status"] = 415 }, // not-user-text: example of the OpenAPI document, English by design
 		["428"] = new JsonObject { ["type"] = "AccountResource.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." }, // not-user-text: example of the OpenAPI document, English by design
 		["429"] = new JsonObject { ["title"] = "Too many requests", ["status"] = 429 }, // not-user-text: example of the OpenAPI document, English by design
 		["503"] = new JsonObject { ["type"] = "parking-data-stale", ["title"] = "Parking data is out of date", ["status"] = 503, ["detail"] = "Parking data is out of date: ixelles Zones Stale." }, // not-user-text: example of the OpenAPI document, English by design
@@ -91,6 +93,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	/// The example of a snapshot that cannot be approved or discarded on the admin endpoints.
 	/// </summary>
 	private static readonly JsonObject AdminConflict = new() { ["type"] = "DatasetSnapshot.Status.TransitionNotAllowed", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "A Published snapshot cannot become Published." }; // not-user-text: example of the OpenAPI document, English by design
+
+	/// <summary>
+	/// The example of a City document at an address that is not expected.
+	/// </summary>
+	private static readonly JsonObject UnknownCityDocument = new() { ["type"] = "CityDocument.Address.Unknown", ["title"] = "Bad Request", ["status"] = 400, ["detail"] = "The address is not one of the expected City documents." }; // not-user-text: example of the OpenAPI document, English by design
 
 	/// <summary>
 	/// The example of the refused sign-in.
@@ -147,6 +154,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		if (string.Equals(status, "401", StringComparison.Ordinal) && string.Equals(operationId, RefreshOperationId, StringComparison.Ordinal))
 		{
 			return RefreshRefused;
+		}
+
+		if (string.Equals(status, "400", StringComparison.Ordinal) && string.Equals(operationId, CityDocumentsController.OperationId, StringComparison.Ordinal))
+		{
+			return UnknownCityDocument;
 		}
 
 		if (IsAdminOperation(context))

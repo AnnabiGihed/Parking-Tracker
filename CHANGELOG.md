@@ -36,6 +36,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- While the City's website refuses the server, the phone of an account on the admin allow-list now brings the City
+  documents to it (ADR-0053): `GET /api/v1/client-config` can list `cityDocumentsWanted`, the app sends each PDF with
+  the new `PUT /api/v1/city-documents`, and the server rebuilds the City sectors and checks the documents. Deployments
+  apply the migration `AddCityDocumentUploads` and `grants.sql`; the new request limit of the proxy needs
+  `provision.sh` once.
 - Car models from the Dutch vehicle register (RDW) (ADR-0048). After the make is chosen, the model field of the My
   vehicle form suggests the models of that make, the ones on the road in the model year first, and still accepts any
   text. A monthly job `refresh:vehicle-models` (the 1st at 06:15, region, first run queued at start-up when no models

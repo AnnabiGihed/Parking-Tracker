@@ -29,7 +29,14 @@
 
 api.parking.pivotsoftwares.com {
 	import parking_tracker_common
-	request_body {
+	# Every request body is limited to 256 KB, except the one that carries a City document from the admin's phone (ADR-0053),
+	# whose limit is the 2 MiB of the API. The two matchers exclude each other, so one limit applies to a request.
+	@city_document path /api/v1/city-documents
+	request_body @city_document {
+		max_size 2MiB
+	}
+	@other_bodies not path /api/v1/city-documents
+	request_body @other_bodies {
 		max_size 256KB
 	}
 	handle /api/v1/admin/* {

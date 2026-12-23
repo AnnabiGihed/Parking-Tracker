@@ -28,7 +28,7 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh.Downloads;
 /// Purpose     : Builds the download of each source (architecture 5.6, section 6.2 of the design). Region sources: the rules from the rules API
 ///              (pages of 500), the car parks and the chargers from their layers, the outlines of the municipalities from UrbIS
 ///              (refused unless all 19 come exactly once), and the works from the roadworks layer followed by the traffic events
-///              layer, in one dataset, and the mailles in one untiled layer. The City documents of the City of Brussels are read one by one and fingerprinted. Municipality sources: the zones, the spaces and the address points, each one
+///              layer, in one dataset, and the mailles in one untiled layer. The City documents of the City of Brussels are read one by one and fingerprinted, from the delivery of the admin's phone when there is one (ADR-0053). Municipality sources: the zones, the spaces and the address points, each one
 ///              layer filtered on the server by the municipality, with no box. The envelope is cut into tiles with the shared tiler; at the default span the
 ///              region is one tile, so no feature can come twice. A download is new for every run and must not be reused.
 /// </summary>
@@ -63,6 +63,11 @@ public sealed class SourceDownloads
 	private readonly CityDocumentSources cityDocuments;
 
 	/// <summary>
+	/// Chooses between the delivery of the admin's phone and the City's website.
+	/// </summary>
+	private readonly CityDeliveries deliveries;
+
+	/// <summary>
 	/// Reads the published City sectors, which the City sector builder rebuilds.
 	/// </summary>
 	private readonly PublishedCitySectors citySectors;
@@ -86,21 +91,24 @@ public sealed class SourceDownloads
 	/// <param name="timeouts">The limits of time of the sources.</param>
 	/// <param name="cityDocuments">Lists the City documents from the published City sectors.</param>
 	/// <param name="citySectors">Reads the published City sectors, which the City sector builder rebuilds.</param>
+	/// <param name="deliveries">Chooses between the delivery of the admin's phone and the City's website.</param>
 	/// <param name="vehicleModels">Makes the download of the car models.</param>
 	/// <param name="options">The settings of the host.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public SourceDownloads(UpstreamPageReader reader, SourceTimeouts timeouts, CityDocumentSources cityDocuments, PublishedCitySectors citySectors, VehicleModelsDownloads vehicleModels, IOptions<RefreshJobsOptions> options)
+	public SourceDownloads(UpstreamPageReader reader, SourceTimeouts timeouts, CityDocumentSources cityDocuments, PublishedCitySectors citySectors, CityDeliveries deliveries, VehicleModelsDownloads vehicleModels, IOptions<RefreshJobsOptions> options)
 	{
 		ArgumentNullException.ThrowIfNull(reader);
 		ArgumentNullException.ThrowIfNull(timeouts);
 		ArgumentNullException.ThrowIfNull(cityDocuments);
 		ArgumentNullException.ThrowIfNull(citySectors);
+		ArgumentNullException.ThrowIfNull(deliveries);
 		ArgumentNullException.ThrowIfNull(vehicleModels);
 		ArgumentNullException.ThrowIfNull(options);
 		this.reader = reader;
 		this.timeouts = timeouts;
 		this.cityDocuments = cityDocuments;
 		this.citySectors = citySectors;
+		this.deliveries = deliveries;
 		this.vehicleModels = vehicleModels;
 		settings = options.Value.Upstream;
 	}
@@ -162,7 +170,8 @@ public sealed class SourceDownloads
 		}
 
 		var urls = await cityDocuments.ReadUrlsAsync(cancellationToken).ConfigureAwait(false);
-		return new CityDocumentsDownload(urls, reader, timeouts.Download);
+		var documents = await deliveries.OpenReaderAsync(cancellationToken).ConfigureAwait(false);
+		return new CityDocumentsDownload(urls, documents, timeouts.Download);
 	}
 
 	/// <summary>
@@ -181,7 +190,8 @@ public sealed class SourceDownloads
 		}
 
 		var published = await citySectors.ReadAsync(cancellationToken).ConfigureAwait(false);
-		return new CitySectorsDownload(published, reader, timeouts.Download);
+		var documents = await deliveries.OpenReaderAsync(cancellationToken).ConfigureAwait(false);
+		return new CitySectorsDownload(published, documents, timeouts.Download);
 	}
 
 	/// <summary>

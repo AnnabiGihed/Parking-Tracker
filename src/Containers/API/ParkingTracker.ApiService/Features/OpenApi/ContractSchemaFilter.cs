@@ -7,6 +7,7 @@ using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using ParkingTracker.Contracts.Features.Availability;
+using ParkingTracker.Contracts.Features.ClientConfig;
 using ParkingTracker.Contracts.Features.ParkingData.AddressPoints;
 using ParkingTracker.Contracts.Features.ParkingData.CarParks;
 using ParkingTracker.Contracts.Features.ParkingData.ChargingPoints;
@@ -40,6 +41,15 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 	/// </summary>
 	private static readonly Dictionary<Type, JsonObject> Examples = new()
 	{
+		[typeof(ClientConfigResponse)] = new JsonObject
+		{
+			["dataSourceMode"] = "Api",
+			["minimumAppVersion"] = "1.0.0",
+			["maximumAges"] = new JsonObject { ["Zones"] = 129600, ["Works"] = 10800 },
+			["accountResources"] = true,
+			["availability"] = true,
+			["cityDocumentsWanted"] = new JsonArray("https://www.bruxelles.be/sites/default/files/bxl/PENTAGONE.pdf"),
+		},
 		[typeof(SignInChallengeResponse)] = new JsonObject { ["nonce"] = "4F1C9A07D2E85B3660FA1D7C94B2E03F58A6C17D0B9E42F3856D1AC07E94B25F", ["expiresAt"] = "2026-11-20T10:05:00+00:00" },
 		[typeof(CreateSessionRequest)] = new JsonObject { ["idToken"] = "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>" }, // not-user-text: example value of the OpenAPI document, English by design
 		[typeof(RefreshSessionRequest)] = new JsonObject { ["refreshToken"] = "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE" },

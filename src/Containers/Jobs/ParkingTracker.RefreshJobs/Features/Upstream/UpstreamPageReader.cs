@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using ParkingTracker.Infrastructure.Upstream.Features.Documents;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.RefreshJobs.Features.Hosting;
+using ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.RefreshJobs.Features.Upstream;
@@ -16,7 +17,7 @@ namespace ParkingTracker.RefreshJobs.Features.Upstream;
 ///              the limit is <c>Refresh.ResponseTooLarge</c>. The failures of the network and of the limit come from
 ///              <see cref="SourceHttp"/>.
 /// </summary>
-public sealed class UpstreamPageReader
+public sealed class UpstreamPageReader : ICityDocumentReader
 {
 	#region Constants
 	/// <summary>
@@ -61,6 +62,11 @@ public sealed class UpstreamPageReader
 	}
 	#endregion
 
+	#region Properties
+	/// <inheritdoc />
+	public DateTimeOffset? DeliveredAtUtc => null;
+	#endregion
+
 	#region Public Methods
 	/// <summary>
 	/// Reads one page.
@@ -98,34 +104,34 @@ public sealed class UpstreamPageReader
 	/// Reads one document and fingerprints it, with the same client, the same places per host, the same status rules and the same size
 	/// limit as a page; the bytes are not kept after the fingerprint.
 	/// </summary>
-	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="request">The service, the name of the data and the limit of time.</param>
 	/// <param name="address">The address of the document.</param>
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>The fingerprint with the headers, or a <c>Timeout</c>, <c>Unavailable</c>, <c>Refused</c> or <c>ResponseTooLarge</c> failure.</returns>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public Task<Result<UpstreamDocument>> ReadDocumentAsync(SourceCall call, string address, CancellationToken cancellationToken)
+	public Task<Result<UpstreamDocument>> ReadDocumentAsync(SourceCall request, string address, CancellationToken cancellationToken)
 	{
-		ArgumentNullException.ThrowIfNull(call);
+		ArgumentNullException.ThrowIfNull(request);
 		ArgumentNullException.ThrowIfNull(address);
 		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
-		return SourceHttp.RunAsync(call, token => SendDocumentAsync(client, call, address, token), cancellationToken);
+		return SourceHttp.RunAsync(request, token => SendDocumentAsync(client, request, address, token), cancellationToken);
 	}
 
 	/// <summary>
 	/// Reads one document and keeps its bytes next to its fingerprint, for a caller that must read the content (the City sector
 	/// builder). It uses the same client, places per host, status rules and size limit as <see cref="ReadDocumentAsync"/>.
 	/// </summary>
-	/// <param name="call">The service, the name of the data and the limit of time.</param>
+	/// <param name="request">The service, the name of the data and the limit of time.</param>
 	/// <param name="address">The address of the document.</param>
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>The bytes with the fingerprint, or a <c>Timeout</c>, <c>Unavailable</c>, <c>Refused</c> or <c>ResponseTooLarge</c> failure.</returns>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public Task<Result<UpstreamDocumentFile>> ReadDocumentFileAsync(SourceCall call, string address, CancellationToken cancellationToken)
+	public Task<Result<UpstreamDocumentFile>> ReadDocumentFileAsync(SourceCall request, string address, CancellationToken cancellationToken)
 	{
-		ArgumentNullException.ThrowIfNull(call);
+		ArgumentNullException.ThrowIfNull(request);
 		ArgumentNullException.ThrowIfNull(address);
 		var client = clients.CreateClient(UpstreamHttpRegistration.UpstreamClientName);
-		return SourceHttp.RunAsync(call, token => SendDocumentFileAsync(client, call, address, token), cancellationToken);
+		return SourceHttp.RunAsync(request, token => SendDocumentFileAsync(client, request, address, token), cancellationToken);
 	}
 	#endregion
 

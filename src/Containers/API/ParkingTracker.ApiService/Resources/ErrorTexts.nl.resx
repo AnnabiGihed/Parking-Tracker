@@ -404,4 +404,12 @@
     <value>Het straatdeel is onbekend.</value>
     <comment>The text of the error with the code Availability.Segment.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CityDocument.Address.Unknown" xml:space="preserve">
+    <value>Het adres is geen van de verwachte documenten van de Stad.</value>
+    <comment>The text of the error with the code CityDocument.Address.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CityDocument.Content.NotAPdf" xml:space="preserve">
+    <value>De inhoud is geen PDF-document.</value>
+    <comment>The text of the error with the code CityDocument.Content.NotAPdf, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

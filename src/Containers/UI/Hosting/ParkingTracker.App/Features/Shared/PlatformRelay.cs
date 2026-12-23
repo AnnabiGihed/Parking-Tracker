@@ -5,6 +5,7 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
@@ -24,7 +25,8 @@ namespace ParkingTracker.App.Features.Shared;
 ///              vibration. It also keeps the background service of the parking alerts in line with the switch and the permissions
 ///              (when the app opens and when the user comes back), asks for the notification permission a few seconds after the
 ///              start while the alerts are on, and reads the saved car again on a return, because the service saves it while the
-///              app is away. A return also asks the server for the client configuration again while signed in. A parking found while the
+///              app is away. The start and a return also ask the server for the client configuration while signed in, and deliver the City
+///              documents the answer asks for (ADR-0053). A parking found while the
 ///              app is on screen comes here instead of as a notification: it shows a message and checks the place. So does a departure
 ///              from the saved car: it shows a message and reads the saved car, which the handler cleared, again.
 /// </summary>
@@ -135,6 +137,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	public IClientConfigProvider Config { get; set; } = null!;
 
 	/// <summary>
+	/// Gets or sets the courier of the City documents the server asks this phone for.
+	/// </summary>
+	[Inject]
+	public ICityDocumentsCourier Courier { get; set; } = null!;
+
+	/// <summary>
 	/// Gets or sets the account on the API, which says whether the phone holds a session.
 	/// </summary>
 	[Inject]
@@ -171,6 +179,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		Watcher.DroveAwayOnScreen += OnDroveAwayOnScreen;
 		Visibility.Changed += OnVisibilityChanged;
 		_ = StartAlertsAsync();
+		_ = RefreshConfigAsync();
 	}
 	#endregion
 
@@ -323,8 +332,8 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 
 	#region Private Helpers
 	/// <summary>
-	/// Asks the server for the configuration of the signed-in user after a return to the app, without holding the other reactions to
-	/// the return; the provider keeps what it has when the call fails.
+	/// Asks the server for the configuration of the signed-in user at the start and after a return to the app, without holding the
+	/// other reactions; the provider keeps what it has when the call fails. Then delivers the City documents the server asks for.
 	/// </summary>
 	/// <returns>A task that completes when the answer was applied or dropped.</returns>
 	private async Task RefreshConfigAsync()
@@ -334,6 +343,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			if (await Session.IsSignedInAsync().ConfigureAwait(false))
 			{
 				await Config.RefreshAsync().ConfigureAwait(false);
+				await Courier.DeliverAsync(Config.Current.CityDocumentsWanted ?? []).ConfigureAwait(false);
 			}
 		}
 		catch (Exception exception)
@@ -408,11 +418,11 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	private static partial void LogResumeFailed(ILogger logger, Exception exception);
 
 	/// <summary>
-	/// Logs that refreshing the client configuration after the resume failed.
+	/// Logs that refreshing the client configuration, or acting on it, failed.
 	/// </summary>
 	/// <param name="logger">The log.</param>
 	/// <param name="exception">What went wrong.</param>
-	[LoggerMessage(Level = LogLevel.Error, Message = "Refreshing the client configuration after resume failed")]
+	[LoggerMessage(Level = LogLevel.Error, Message = "Refreshing the client configuration failed")]
 	private static partial void LogConfigRefreshFailed(ILogger logger, Exception exception);
 
 	/// <summary>

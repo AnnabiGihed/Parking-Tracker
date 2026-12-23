@@ -154,6 +154,7 @@ public static class RefreshJobsHostExtensions
 		_ = services.AddSingleton<ReferenceDataSeeder>();
 		_ = services.AddSingleton<CityDocumentSources>();
 		_ = services.AddSingleton<PublishedCitySectors>();
+		_ = services.AddSingleton<CityDeliveries>();
 		_ = services.AddSingleton<PublishedVehicleMakes>();
 		_ = services.AddSingleton<VehicleModelsDownloads>();
 		_ = services.AddSingleton<SourceDownloads>();

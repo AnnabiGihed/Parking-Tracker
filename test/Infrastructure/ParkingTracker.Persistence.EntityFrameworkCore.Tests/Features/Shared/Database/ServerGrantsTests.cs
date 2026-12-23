@@ -36,7 +36,7 @@ public sealed class ServerGrantsTests
 	];
 
 	/// <summary>
-	/// The rights of the API role on the tables the admin endpoints change, by table.
+	/// The rights of the API role on the tables the admin and courier endpoints change, by table.
 	/// </summary>
 	private static readonly Dictionary<string, string> ApiAdminRights = new(StringComparer.Ordinal)
 	{
@@ -45,6 +45,7 @@ public sealed class ServerGrantsTests
 		["dataset_snapshots"] = "DELETE,SELECT,UPDATE",
 		["OutboxMessages"] = "INSERT",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
+		["city_document_uploads"] = "INSERT,SELECT,UPDATE",
 	};
 
 	/// <summary>
@@ -84,6 +85,7 @@ public sealed class ServerGrantsTests
 		["reserved_spaces"] = "INSERT",
 		["address_points"] = "INSERT",
 		["official_documents"] = "INSERT",
+		["city_document_uploads"] = "DELETE,SELECT",
 		["reference_municipalities"] = "INSERT",
 		["reference_city_sectors"] = "INSERT,SELECT",
 		["reference_tolerance_sectors"] = "INSERT,SELECT",

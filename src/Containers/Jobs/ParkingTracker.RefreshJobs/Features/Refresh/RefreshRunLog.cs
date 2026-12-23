@@ -77,5 +77,15 @@ public static partial class RefreshRunLog
 	/// <param name="reason">Why it failed, a failure code or an exception type.</param>
 	[LoggerMessage(EventId = 7006, Level = LogLevel.Warning, Message = "The check that all municipal runs succeeded did not complete: {Reason}")]
 	public static partial void MunicipalSetNotChecked(ILogger logger, Exception? exception, string reason);
+
+	/// <summary>
+	/// Logs that the step after a run that used a delivery of the City documents failed (ADR-0053).
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="exception">The exception, or <see langword="null"/>.</param>
+	/// <param name="runId">The identifier of the run.</param>
+	/// <param name="reason">Why it failed, a failure code or an exception type.</param>
+	[LoggerMessage(EventId = 7007, Level = LogLevel.Warning, Message = "The step after run {RunId} used the delivered City documents did not complete: {Reason}")]
+	public static partial void DeliveryNotContinued(ILogger logger, Exception? exception, Guid runId, string reason);
 	#endregion
 }

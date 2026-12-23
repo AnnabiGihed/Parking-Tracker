@@ -21,7 +21,8 @@ namespace ParkingTracker.ApiService.Features.Authentication;
 ///              (access token issuer, subject hasher), the Google sign-in of Pivot over the challenge table (ADR-0051), JWT bearer
 ///              authentication against the own keys, the fallback policy that requires an authenticated user on every endpoint that does not allow anonymous access, and
 ///              Pivot current-user contracts from the <c>sub</c> claim, the admin allow-list and the <c>AdminOnly</c> policy: an
-///              authenticated caller with the admin role whose account is still on the allow-list (ADR-0037).
+///              authenticated caller with the admin role whose account is still on the allow-list (ADR-0037), and the
+///              <c>CityDocumentsCourier</c> policy, which asks for the allow-list without the role (ADR-0053).
 /// </summary>
 public static class AuthenticationExtensions
 {
@@ -30,6 +31,12 @@ public static class AuthenticationExtensions
 	/// The name of the authorization policy of the admin endpoints.
 	/// </summary>
 	public const string AdminPolicyName = "AdminOnly";
+
+	/// <summary>
+	/// The name of the authorization policy of the City document delivery (ADR-0053): an account on the admin allow-list, whatever
+	/// the role of its session.
+	/// </summary>
+	public const string CityDocumentsCourierPolicyName = "CityDocumentsCourier";
 
 	/// <summary>
 	/// The client identifier Pivot gets when none is configured. Pivot refuses an empty list while the host is built, before the start-up
@@ -74,6 +81,9 @@ public static class AuthenticationExtensions
 			options.AddPolicy(AdminPolicyName, policy => policy
 				.RequireAuthenticatedUser()
 				.RequireRole(AccessTokenIssuer.AdminRole)
+				.AddRequirements(new AdminAllowListRequirement()));
+			options.AddPolicy(CityDocumentsCourierPolicyName, policy => policy
+				.RequireAuthenticatedUser()
 				.AddRequirements(new AdminAllowListRequirement()));
 		});
 		_ = services.AddScoped<AdminAllowListCheck>();

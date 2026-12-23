@@ -20,7 +20,7 @@ namespace ParkingTracker.RefreshJobs.Features.Refresh.CityDocuments;
 ///              sets <see cref="Failure"/> and ends the stream, so the caller discards the rows already written and the previous
 ///              dataset stays published.
 /// </summary>
-public sealed class CityDocumentsDownload : IDatasetDownload
+public sealed class CityDocumentsDownload : ICityDocumentDownload
 {
 	#region Constants
 	/// <summary>
@@ -38,7 +38,7 @@ public sealed class CityDocumentsDownload : IDatasetDownload
 	/// <summary>
 	/// Reads one document.
 	/// </summary>
-	private readonly UpstreamPageReader reader;
+	private readonly ICityDocumentReader reader;
 
 	/// <summary>
 	/// The service, the name of the data and the limit of time of a document.
@@ -64,7 +64,7 @@ public sealed class CityDocumentsDownload : IDatasetDownload
 	/// <param name="reader">Reads one document.</param>
 	/// <param name="timeout">The limit of time of the download of one document.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public CityDocumentsDownload(IReadOnlyList<string> urls, UpstreamPageReader reader, TimeSpan timeout)
+	public CityDocumentsDownload(IReadOnlyList<string> urls, ICityDocumentReader reader, TimeSpan timeout)
 	{
 		ArgumentNullException.ThrowIfNull(urls);
 		ArgumentNullException.ThrowIfNull(reader);
@@ -75,6 +75,9 @@ public sealed class CityDocumentsDownload : IDatasetDownload
 	#endregion
 
 	#region Properties
+	/// <inheritdoc />
+	public DateTimeOffset? DeliveredAtUtc => reader.DeliveredAtUtc;
+
 	/// <inheritdoc />
 	public SourceKind Source => SourceKind.CityDocuments;
 
