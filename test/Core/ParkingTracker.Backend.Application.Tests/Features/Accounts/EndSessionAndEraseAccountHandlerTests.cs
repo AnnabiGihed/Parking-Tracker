@@ -4,6 +4,7 @@ using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.EndSession;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.EraseAccount;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using Pivot.Framework.Domain.Repositories;
@@ -52,6 +53,11 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	private readonly IAccountResourceRepository<AccountParkingSession> sessions = Substitute.For<IAccountResourceRepository<AccountParkingSession>>();
 
 	/// <summary>
+	/// The occupied spaces.
+	/// </summary>
+	private readonly IOccupiedSpaceClaims spaces = Substitute.For<IOccupiedSpaceClaims>();
+
+	/// <summary>
 	/// The erasure log.
 	/// </summary>
 	private readonly IErasureLog erasureLog = Substitute.For<IErasureLog>();
@@ -89,11 +95,12 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 		var mine = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
 		var other = account.StartSession(RefreshTokenHash.Create(new string('2', 64)).Value, clock.GetUtcNow(), adminSession: false);
 
-		var result = await new EndSessionCommandHandler(accounts, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, mine.FamilyId), CancellationToken.None);
+		var result = await new EndSessionCommandHandler(accounts, spaces, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, mine.FamilyId), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
 		mine.Revoked.Should().BeTrue();
 		other.Revoked.Should().BeFalse();
+		await spaces.Received(1).ReleaseAsync(account.Id, Arg.Any<CancellationToken>());
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 	}
 
@@ -114,7 +121,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 			_ = accounts.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns((UserAccount?)null);
 		}
 
-		var result = await new EndSessionCommandHandler(accounts, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, Guid.NewGuid()), CancellationToken.None);
+		var result = await new EndSessionCommandHandler(accounts, spaces, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, Guid.NewGuid()), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
 		await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
@@ -131,7 +138,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 		var mine = account.StartSession(RefreshTokenHash.Create(new string('1', 64)).Value, clock.GetUtcNow(), adminSession: false);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Database", "refused"), ResultExceptionType.Conflict)));
 
-		var result = await new EndSessionCommandHandler(accounts, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, mine.FamilyId), CancellationToken.None);
+		var result = await new EndSessionCommandHandler(accounts, spaces, unitOfWork).Handle(new EndSessionCommand(account.Id.Value, mine.FamilyId), CancellationToken.None);
 
 		result.IsFailure.Should().BeTrue();
 	}
@@ -153,6 +160,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 		result.IsSuccess.Should().BeTrue();
 		await erasureLog.Received(1).RecordAsync(account.SubjectHash, new DateOnly(2026, 11, 20), Arg.Any<CancellationToken>());
 		await accounts.Received(1).DeleteAsync(account, Arg.Any<CancellationToken>());
+		await spaces.Received(1).ReleaseAsync(account.Id, Arg.Any<CancellationToken>());
 		await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 	}
 
@@ -255,7 +263,7 @@ public sealed class EndSessionAndEraseAccountHandlerTests
 	/// Creates the erase handler on the replaced ports.
 	/// </summary>
 	/// <returns>The handler.</returns>
-	private EraseAccountCommandHandler Handler() => new(accounts, preferences, cards, places, vehicles, sessions, erasureLog, unitOfWork, clock);
+	private EraseAccountCommandHandler Handler() => new(accounts, preferences, cards, places, vehicles, sessions, spaces, erasureLog, unitOfWork, clock);
 
 	/// <summary>
 	/// Makes an account and lets the repository find it by identifier.

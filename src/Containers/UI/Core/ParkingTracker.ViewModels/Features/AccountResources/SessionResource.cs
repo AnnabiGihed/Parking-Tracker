@@ -417,7 +417,8 @@ internal sealed partial class SessionResource : IDisposable
 			car.AccuracyMetres is >= 0 and <= MaximumAccuracyMetres ? car.AccuracyMetres : null,
 			string.IsNullOrWhiteSpace(car.Where) ? null : car.Where,
 			null,
-			timer is null ? null : new TimerDocument(timer.End, timer.Minutes));
+			timer is null ? null : new TimerDocument(timer.End, timer.Minutes),
+			car.SpaceConfirmed);
 	}
 
 	/// <summary>
@@ -427,7 +428,7 @@ internal sealed partial class SessionResource : IDisposable
 	/// <returns>The car; its sentence is empty, because the server keeps codes only.</returns>
 	private static ParkedCar ToCar(ParkingSessionDocument document)
 	{
-		return new ParkedCar(new GeoPoint(document.Latitude, document.Longitude), document.ParkedAt, string.Empty, document.PlaceLabel ?? string.Empty, document.AccuracyMeters);
+		return new ParkedCar(new GeoPoint(document.Latitude, document.Longitude), document.ParkedAt, string.Empty, document.PlaceLabel ?? string.Empty, document.AccuracyMeters, document.SpaceConfirmed);
 	}
 
 	/// <summary>

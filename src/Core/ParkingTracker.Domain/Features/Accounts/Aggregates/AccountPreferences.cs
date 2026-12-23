@@ -2,6 +2,7 @@ using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
+using ParkingTracker.Domain.Features.OccupiedSpaces.Services;
 using Pivot.Framework.Domain.Primitives;
 
 namespace ParkingTracker.Domain.Features.Accounts.Aggregates;
@@ -11,7 +12,7 @@ namespace ParkingTracker.Domain.Features.Accounts.Aggregates;
 /// Date        : 12-2026
 /// Purpose     : The preferences of one account, in plain columns because none of them is sensitive (ADR-0043, ADR-0044): the language
 ///              the app and the API answers use, the colour scheme, the navigation app and the map layers, and the record of the consent to
-///              share spot availability (ADR-0045): the switch, the day and the notice version. The server reads the language
+///              share spot availability (ADR-0045) and of the separate one to show the exact space of the car (ADR-0054): the switch, the day and the notice version. The server reads the language
 ///              on every request to answer in it, so the preferences are kept apart from the encrypted resources. A preference that was
 ///              never chosen is <see langword="null"/>. It shares the identifier of its account, so an account has at most one. Writes
 ///              are last-write-wins, field by field: there is no revision. The aggregate holds no clock, and dispatches no domain event.
@@ -66,6 +67,26 @@ public sealed class AccountPreferences : LightweightAggregateRoot<UserAccountId>
 	/// It is kept apart from <see cref="MapLayers"/>, whose columns can be <see langword="null"/> in rows written before the layer existed.
 	/// </summary>
 	public bool ShowAvailabilityLayer { get; private set; }
+
+	/// <summary>
+	/// Gets a value indicating whether the account consents to show the exact space of its parked car to every signed-in user (ADR-0054); <see langword="false"/> until it is switched on.
+	/// </summary>
+	public bool ShareOccupiedSpace { get; private set; }
+
+	/// <summary>
+	/// Gets the day that consent was last given, or <see langword="null"/> when it never was. Withdrawing keeps it, as the record of the consent.
+	/// </summary>
+	public DateOnly? ShareOccupiedSpaceSince { get; private set; }
+
+	/// <summary>
+	/// Gets the version of the privacy notice that consent was given under, or <see langword="null"/> when it never was. Withdrawing keeps it.
+	/// </summary>
+	public string? OccupiedSpaceNoticeVersion { get; private set; }
+
+	/// <summary>
+	/// Gets a value indicating whether the consent to show the exact space is given under a notice that describes the sharing as it is today; an older consent no longer counts.
+	/// </summary>
+	public bool HasCurrentOccupiedSpaceConsent => ShareOccupiedSpace && OccupiedSpaceRules.AcceptsNotice(OccupiedSpaceNoticeVersion);
 
 	/// <summary>
 	/// Gets the day of the last write, to the day.
@@ -209,6 +230,33 @@ public sealed class AccountPreferences : LightweightAggregateRoot<UserAccountId>
 	public void WithdrawAvailabilityConsent(DateOnly today)
 	{
 		ShareAvailability = false;
+		UpdatedOn = today;
+	}
+
+	/// <summary>
+	/// Gives the consent to show the exact space of the parked car under a version of the notice. The day is kept while the same version
+	/// stays consented to, and is today when the consent is new or the version changed.
+	/// </summary>
+	/// <param name="noticeVersion">The version of the privacy notice that was shown, already checked.</param>
+	/// <param name="today">The day of the write.</param>
+	/// <exception cref="ArgumentException"><paramref name="noticeVersion"/> is <see langword="null"/> or blank.</exception>
+	public void GiveOccupiedSpaceConsent(string noticeVersion, DateOnly today)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(noticeVersion);
+		var unchanged = ShareOccupiedSpace && string.Equals(OccupiedSpaceNoticeVersion, noticeVersion, StringComparison.Ordinal);
+		ShareOccupiedSpace = true;
+		OccupiedSpaceNoticeVersion = noticeVersion;
+		ShareOccupiedSpaceSince = unchanged ? ShareOccupiedSpaceSince : today;
+		UpdatedOn = today;
+	}
+
+	/// <summary>
+	/// Withdraws the consent to show the exact space. The day and the version stay as the record of the last consent.
+	/// </summary>
+	/// <param name="today">The day of the write.</param>
+	public void WithdrawOccupiedSpaceConsent(DateOnly today)
+	{
+		ShareOccupiedSpace = false;
 		UpdatedOn = today;
 	}
 	#endregion

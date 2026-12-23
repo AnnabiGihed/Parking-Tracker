@@ -56,7 +56,7 @@ public sealed class PreferencesController : ApiController
 	[HttpGet]
 	[EndpointName("getPreferences")]
 	[EndpointSummary("Get the own preferences")]
-	[EndpointDescription("Returns the preferences of the account: the language (en, fr or nl), the appearance (FollowPhone, Light or Dark), the navigation app (Waze or GoogleMaps), the five map layer switches (each is null when the account never chose it) and the consent to share spot availability: shareAvailability (false until it is given), the notice version and the day of the last consent, which stay after a withdrawal. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Returns the preferences of the account: the language (en, fr or nl), the appearance (FollowPhone, Light or Dark), the navigation app (Waze or GoogleMaps), the five map layer switches (each is null when the account never chose it) and the consent to share spot availability: shareAvailability (false until it is given), the notice version and the day of the last consent, which stay after a withdrawal. The separate consent to show the exact space of the parked car to every signed-in user has the same three fields: shareOccupiedSpace, occupiedSpaceNoticeVersion and shareOccupiedSpaceSince. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<PreferencesDocument>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
@@ -68,7 +68,7 @@ public sealed class PreferencesController : ApiController
 		}
 
 		var result = await Sender.Send(new GetPreferencesQuery(accountId), cancellationToken).ConfigureAwait(false);
-		return HandleResult(result.Map(preferences => new PreferencesDocument(preferences.Language, preferences.Appearance, preferences.NavigationApp, preferences.MapLayers, preferences.ShareAvailability, preferences.AvailabilityNoticeVersion, preferences.ShareAvailabilitySince, preferences.ShowAvailabilityLayer)));
+		return HandleResult(result.Map(preferences => new PreferencesDocument(preferences.Language, preferences.Appearance, preferences.NavigationApp, preferences.MapLayers, preferences.ShareAvailability, preferences.AvailabilityNoticeVersion, preferences.ShareAvailabilitySince, preferences.ShowAvailabilityLayer, preferences.ShareOccupiedSpace, preferences.OccupiedSpaceNoticeVersion, preferences.ShareOccupiedSpaceSince)));
 	}
 
 	/// <summary>
@@ -80,7 +80,7 @@ public sealed class PreferencesController : ApiController
 	[HttpPut]
 	[EndpointName("putPreferences")]
 	[EndpointSummary("Store the own preferences")]
-	[EndpointDescription("Stores the preferences of the account field by field: a field that is sent replaces the stored value and a field that is null stays as it is. The language is en, fr or nl (Account.Language.Unsupported otherwise), the appearance FollowPhone, Light or Dark (Account.Appearance.Unsupported), the navigation app Waze or GoogleMaps (Account.NavigationApp.Unsupported); shareAvailability true needs availabilityNoticeVersion, at most 32 characters (Account.AvailabilityNotice.Invalid), false withdraws the consent, and an older app that omits both neither gives nor withdraws it; a body without any field is 400 with Account.Language.Unsupported. The last write wins. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Stores the preferences of the account field by field: a field that is sent replaces the stored value and a field that is null stays as it is. The language is en, fr or nl (Account.Language.Unsupported otherwise), the appearance FollowPhone, Light or Dark (Account.Appearance.Unsupported), the navigation app Waze or GoogleMaps (Account.NavigationApp.Unsupported); shareAvailability true needs availabilityNoticeVersion, at most 32 characters (Account.AvailabilityNotice.Invalid), false withdraws the consent, and an older app that omits both neither gives nor withdraws it; shareOccupiedSpace true needs the current occupiedSpaceNoticeVersion (Account.OccupiedSpaceNotice.Invalid) and false withdraws the consent and frees the space at once; a body without any field is 400 with Account.Language.Unsupported. The last write wins. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType(StatusCodes.Status204NoContent)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
@@ -92,7 +92,7 @@ public sealed class PreferencesController : ApiController
 			return Unauthorized();
 		}
 
-		var result = await Sender.Send(new SavePreferencesCommand(accountId, document.Language, document.Appearance, document.NavigationApp, document.MapLayers, document.ShareAvailability, document.AvailabilityNoticeVersion, document.ShowAvailabilityLayer), cancellationToken).ConfigureAwait(false);
+		var result = await Sender.Send(new SavePreferencesCommand(accountId, document.Language, document.Appearance, document.NavigationApp, document.MapLayers, document.ShareAvailability, document.AvailabilityNoticeVersion, document.ShowAvailabilityLayer, document.ShareOccupiedSpace, document.OccupiedSpaceNoticeVersion), cancellationToken).ConfigureAwait(false);
 		return result.IsSuccess ? NoContent() : HandleFailure(result);
 	}
 	#endregion

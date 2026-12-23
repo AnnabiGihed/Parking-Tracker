@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Services;
+using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -139,6 +140,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// Shares a car saved by hand at the car when the driver switched sharing on.
 	/// </summary>
 	private readonly IAvailabilitySender availability;
+
+	/// <summary>
+	/// The consent to show the exact space, which ends with the alerts because without them the app does not notice that the car left.
+	/// </summary>
+	private readonly IOccupiedSpaceConsent occupiedSpaceConsent;
 	#endregion
 
 	#region Constructors
@@ -156,8 +162,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="activity">Asks for the permission to read the physical activity.</param>
 	/// <param name="flusher">Writes the pending change of the parked car when the network returns.</param>
 	/// <param name="availability">Shares a car saved by hand at the car when the driver switched sharing on.</param>
+	/// <param name="occupiedSpaceConsent">The consent to show the exact space, which is withdrawn when the alerts are switched off.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -170,6 +177,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(activity);
 		ArgumentNullException.ThrowIfNull(flusher);
 		ArgumentNullException.ThrowIfNull(availability);
+		ArgumentNullException.ThrowIfNull(occupiedSpaceConsent);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -181,6 +189,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.activity = activity;
 		this.flusher = flusher;
 		this.availability = availability;
+		this.occupiedSpaceConsent = occupiedSpaceConsent;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
@@ -516,7 +525,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			}
 
 			cancellationToken.ThrowIfCancellationRequested();
-			moved = stored with { Point = space };
+			moved = stored with { Point = space, SpaceConfirmed = true };
 			await settings.SaveCarAsync(moved).ConfigureAwait(false);
 		}
 		catch (InvalidOperationException)
@@ -585,7 +594,8 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Switches the parking alerts on or off and starts or stops the background service to match. Switching them on also asks for
 	/// the permission to show notifications and for the physical activity (without it the alerts still work but use more battery,
-	/// which the user is told) and, when the service cannot run yet, says that the location must be allowed all the time.
+	/// which the user is told) and, when the service cannot run yet, says that the location must be allowed all the time. Switching them
+	/// off also withdraws the consent to show the exact space (ADR-0054).
 	/// </summary>
 	/// <param name="enabled">Whether the alerts are on.</param>
 	/// <returns>A task that completes when the switch is saved and the service follows it.</returns>
@@ -609,6 +619,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		else if (activityRefused)
 		{
 			toast.Show(CarTabTexts.ToastAllowActivity);
+		}
+		else if (!enabled && (await occupiedSpaceConsent.WithdrawAsync().ConfigureAwait(false)).IsFailure && occupiedSpaceConsent.IsOn != false)
+		{
+			toast.Show(OccupiedSpaceTexts.ToastWithdrawFailed);
 		}
 	}
 

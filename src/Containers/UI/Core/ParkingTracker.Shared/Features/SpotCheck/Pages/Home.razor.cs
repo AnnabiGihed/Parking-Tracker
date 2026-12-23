@@ -7,6 +7,7 @@ using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.MapLayers;
+using ParkingTracker.ViewModels.Features.OccupiedSpaces;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -58,6 +59,12 @@ public sealed partial class Home : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public AvailabilityLayerViewModel Availability { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the layer of occupied parking spaces.
+	/// </summary>
+	[Inject]
+	public OccupiedSpacesLayerViewModel Occupied { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets what the phone asked at launch, such as the "Start timer" action of the parking alert.
@@ -209,6 +216,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Car.ShowRequested += OnCarShowRequested;
 		Layers.LayerUpdated += OnLayerUpdated;
 		Availability.LayerUpdated += OnLayerUpdated;
+		Occupied.LayerUpdated += OnLayerUpdated;
 		Card.CardSaved += OnCardSaved;
 		Permission.ForegroundGranted += OnForegroundGranted;
 		Launch.Start();
@@ -306,6 +314,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 	{
 		Layers.HandleViewChanged(change.Bounds, change.Zoom);
 		Availability.HandleViewChanged(change.Bounds, change.Zoom);
+		Occupied.HandleViewChanged(change.Bounds, change.Zoom);
 	}
 
 	/// <summary>
@@ -592,6 +601,7 @@ public sealed partial class Home : ComponentBase, IDisposable
 		Car.ShowRequested -= OnCarShowRequested;
 		Layers.LayerUpdated -= OnLayerUpdated;
 		Availability.LayerUpdated -= OnLayerUpdated;
+		Occupied.LayerUpdated -= OnLayerUpdated;
 		Card.CardSaved -= OnCardSaved;
 		Permission.ForegroundGranted -= OnForegroundGranted;
 		Launch.Dispose();

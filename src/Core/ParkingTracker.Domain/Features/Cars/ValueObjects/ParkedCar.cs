@@ -16,4 +16,5 @@ namespace ParkingTracker.Domain.Features.Cars.ValueObjects;
 /// The accuracy of the fix the car was saved at, in metres, or <see langword="null"/> when it was saved at a pin or at an old fix, or when the
 /// device gave none.
 /// </param>
-public sealed record ParkedCar(GeoPoint Point, DateTimeOffset Time, string Status, string Where, double? AccuracyMetres = null);
+/// <param name="SpaceConfirmed">Whether the driver confirmed that <paramref name="Point"/> is the marked space the car stands in; <see langword="false"/> for a position from the phone's location alone. Only a confirmed space can be shown to others (ADR-0054).</param>
+public sealed record ParkedCar(GeoPoint Point, DateTimeOffset Time, string Status, string Where, double? AccuracyMetres = null, bool SpaceConfirmed = false);

@@ -1,11 +1,13 @@
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
+using ParkingTracker.Domain.Features.OccupiedSpaces.Services;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Repositories;
 using Pivot.Framework.Domain.Shared;
@@ -20,6 +22,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.SavePref
 ///              stores it, creating the preferences of the account or replacing only the fields that were sent; the last write
 ///              wins. A write that sends nothing is refused with the language error, as a write without a language always was. The consent
 ///              to share spot availability (ADR-0045) is given with the version of the notice and withdrawn without one; a write that omits it leaves it as it is.
+///              The consent to show the exact space (ADR-0054) needs a current version of the notice, and its withdrawal frees the space in the same transaction.
 ///              The values are checked here and not in a FluentValidation validator because the validation pipeline names its
 ///              failures after the property, and the answer must carry the code of <c>AccountErrors.LanguageUnsupported</c>. An
 ///              unknown account is an authentication failure. Two first writes that race both create the row; the loser fails the
@@ -39,6 +42,11 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	private readonly IAccountPreferencesRepository preferences;
 
 	/// <summary>
+	/// Frees the occupied space when its consent is withdrawn.
+	/// </summary>
+	private readonly IOccupiedSpaceClaims spaces;
+
+	/// <summary>
 	/// Saves the staged preferences.
 	/// </summary>
 	private readonly IUnitOfWork unitOfWork;
@@ -55,17 +63,20 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	/// </summary>
 	/// <param name="accounts">The accounts.</param>
 	/// <param name="preferences">The preferences.</param>
+	/// <param name="spaces">Frees the occupied space when its consent is withdrawn.</param>
 	/// <param name="unitOfWork">Saves the staged preferences.</param>
 	/// <param name="clock">The clock.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public SavePreferencesCommandHandler(IUserAccountRepository accounts, IAccountPreferencesRepository preferences, IUnitOfWork unitOfWork, TimeProvider clock)
+	public SavePreferencesCommandHandler(IUserAccountRepository accounts, IAccountPreferencesRepository preferences, IOccupiedSpaceClaims spaces, IUnitOfWork unitOfWork, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(accounts);
 		ArgumentNullException.ThrowIfNull(preferences);
+		ArgumentNullException.ThrowIfNull(spaces);
 		ArgumentNullException.ThrowIfNull(unitOfWork);
 		ArgumentNullException.ThrowIfNull(clock);
 		this.accounts = accounts;
 		this.preferences = preferences;
+		this.spaces = spaces;
 		this.unitOfWork = unitOfWork;
 		this.clock = clock;
 	}
@@ -86,6 +97,8 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 			return Result.Failure(parsed.Error, ResultExceptionType.ValidationError);
 		}
 
+		// Every write waits, not only a withdrawal: a write replaces the whole row, so one that read the consent before a withdrawal would put it back.
+		using var entry = await spaces.EnterAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
 		var account = await accounts.FindByIdAsync(new UserAccountId(request.AccountId), cancellationToken).ConfigureAwait(false);
 		if (account is null)
 		{
@@ -94,6 +107,11 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 
 		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 		await StageAsync(account.Id, parsed.Value, today, cancellationToken).ConfigureAwait(false);
+		if (parsed.Value.SpaceConsent.Share is false)
+		{
+			await spaces.ReleaseAsync(account.Id, cancellationToken).ConfigureAwait(false);
+		}
+
 		return await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
@@ -130,8 +148,14 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 			return Result.Failure<ParsedPreferences>(consent.Error);
 		}
 
+		var spaceConsent = ParseSpaceConsent(request);
+		if (spaceConsent.IsFailure)
+		{
+			return Result.Failure<ParsedPreferences>(spaceConsent.Error);
+		}
+
 		var layers = request.MapLayers is { } sent ? new LayerSettings(sent.Streets, sent.Spaces, sent.Works, sent.CarParks, sent.Chargers) : null;
-		return new ParsedPreferences(language.Value.Value, appearance.Value.Value, navigationApp.Value.Value, layers, consent.Value, request.ShowAvailabilityLayer);
+		return new ParsedPreferences(language.Value.Value, appearance.Value.Value, navigationApp.Value.Value, layers, consent.Value, request.ShowAvailabilityLayer, spaceConsent.Value);
 	}
 
 	/// <summary>
@@ -141,7 +165,7 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	/// <returns>The language, or <see langword="null"/> inside the success when none was sent next to other fields; the failure of a language that is not offered.</returns>
 	private static Result<SentLanguage> ParseLanguage(SavePreferencesCommand request)
 	{
-		var nothingElse = request.Appearance is null && request.NavigationApp is null && request.MapLayers is null && request.ShareAvailability is null && request.ShowAvailabilityLayer is null;
+		var nothingElse = request.Appearance is null && request.NavigationApp is null && request.MapLayers is null && request.ShareAvailability is null && request.ShowAvailabilityLayer is null && request.ShareOccupiedSpace is null;
 		if (request.Language is null && !nothingElse)
 		{
 			return new SentLanguage(null);
@@ -167,6 +191,23 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 		return string.IsNullOrWhiteSpace(version) || version.Length > AccountPreferences.MaximumNoticeVersionLength
 			? Result.Failure<SentConsent>(AccountErrors.AvailabilityNoticeInvalid)
 			: new SentConsent(true, version);
+	}
+
+	/// <summary>
+	/// Reads the consent to show the exact space: switching it on needs a version of the notice that describes the sharing as it is today.
+	/// </summary>
+	/// <param name="request">The command.</param>
+	/// <returns>The consent that was sent (nothing when the field was not sent), or the failure of a switch-on under another notice.</returns>
+	private static Result<SentConsent> ParseSpaceConsent(SavePreferencesCommand request)
+	{
+		if (request.ShareOccupiedSpace is not true)
+		{
+			return new SentConsent(request.ShareOccupiedSpace, null);
+		}
+
+		return OccupiedSpaceRules.AcceptsNotice(request.OccupiedSpaceNoticeVersion)
+			? new SentConsent(true, request.OccupiedSpaceNoticeVersion)
+			: Result.Failure<SentConsent>(AccountErrors.OccupiedSpaceNoticeInvalid);
 	}
 
 	/// <summary>
@@ -220,6 +261,24 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	}
 
 	/// <summary>
+	/// Gives or withdraws the consent to show the exact space when the write sent it.
+	/// </summary>
+	/// <param name="row">The preferences being written.</param>
+	/// <param name="consent">The consent that was sent.</param>
+	/// <param name="today">The day of the write.</param>
+	private static void ApplySpaceConsent(AccountPreferences row, SentConsent consent, DateOnly today)
+	{
+		if (consent.Share is true && consent.NoticeVersion is { } version)
+		{
+			row.GiveOccupiedSpaceConsent(version, today);
+		}
+		else if (consent.Share is false)
+		{
+			row.WithdrawOccupiedSpaceConsent(today);
+		}
+	}
+
+	/// <summary>
 	/// Stages the preferences that were sent: a replacement of the stored fields, or the first preferences of the account.
 	/// </summary>
 	/// <param name="accountId">The account.</param>
@@ -252,6 +311,7 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 		}
 
 		ApplyConsent(row, parsed.Consent, today);
+		ApplySpaceConsent(row, parsed.SpaceConsent, today);
 		if (parsed.ShowAvailabilityLayer is { } show)
 		{
 			row.ChangeAvailabilityLayer(show, today);
@@ -279,12 +339,13 @@ public sealed class SavePreferencesCommandHandler : ICommandHandler<SavePreferen
 	/// <param name="MapLayers">The map layers.</param>
 	/// <param name="Consent">The consent to share spot availability.</param>
 	/// <param name="ShowAvailabilityLayer">Whether the layer of recently freed spots is shown, or <see langword="null"/> when it was not sent.</param>
-	private sealed record ParsedPreferences(AppLanguage? Language, AppearanceMode? Appearance, NavigationApp? NavigationApp, LayerSettings? MapLayers, SentConsent Consent, bool? ShowAvailabilityLayer);
+	/// <param name="SpaceConsent">The consent to show the exact space of the car.</param>
+	private sealed record ParsedPreferences(AppLanguage? Language, AppearanceMode? Appearance, NavigationApp? NavigationApp, LayerSettings? MapLayers, SentConsent Consent, bool? ShowAvailabilityLayer, SentConsent SpaceConsent);
 
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026
-	/// Purpose     : The consent to share spot availability of a write: <see langword="null"/> when it was not sent (a <see cref="Result"/> cannot carry <see langword="null"/>).
+	/// Purpose     : One of the two sharing consents of a write: <see langword="null"/> when it was not sent (a <see cref="Result"/> cannot carry <see langword="null"/>).
 	/// </summary>
 	/// <param name="Share">Whether to give or withdraw the consent, or <see langword="null"/> to leave it.</param>
 	/// <param name="NoticeVersion">The version of the notice shown, set when the consent is given.</param>

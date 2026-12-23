@@ -10,6 +10,7 @@ using ParkingTracker.ViewModels.Features.FirstRun;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Navigation;
+using ParkingTracker.ViewModels.Features.OccupiedSpaces;
 using ParkingTracker.ViewModels.Features.ParkingDetection;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.Shared;
@@ -66,6 +67,8 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<MapLayersViewModel>();
 		services.AddScoped<AvailabilityLayerViewModel>();
 		services.AddScoped<AvailabilitySharingViewModel>();
+		services.AddScoped<OccupiedSpacesLayerViewModel>();
+		services.AddScoped<OccupiedSpaceSharingViewModel>();
 		services.AddScoped<LayersSheetViewModel>();
 		services.AddScoped<SpotDetailsViewModel>();
 		services.AddScoped<AppearanceViewModel>();

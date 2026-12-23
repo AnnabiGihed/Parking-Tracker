@@ -388,6 +388,10 @@
     <value>Switching on the sharing of spot availability needs the version of the notice that was shown, at most 32 characters.</value>
     <comment>The text of the error with the code Account.AvailabilityNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.OccupiedSpaceNotice.Invalid" xml:space="preserve">
+    <value>Switching on the sharing of the exact parking space needs the current version of the privacy notice. Update the app and try again.</value>
+    <comment>The text of the error with the code Account.OccupiedSpaceNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Availability.Disabled" xml:space="preserve">
     <value>Spot availability is switched off.</value>
     <comment>The text of the error with the code Availability.Disabled, sent as the detail of a problem answer in the language of the request.</comment>

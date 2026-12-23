@@ -159,7 +159,7 @@ public sealed class SpaceChoiceViewModelTests
 		ui.SpaceChoice.Spaces.Should().Equal(Far);
 		await ui.SpaceChoice.ConfirmAsync();
 
-		_ = ui.Settings.Received(1).SaveCarAsync(renewed);
+		_ = ui.Settings.Received(1).SaveCarAsync(renewed with { SpaceConfirmed = true });
 	}
 
 	/// <summary>
@@ -243,7 +243,7 @@ public sealed class SpaceChoiceViewModelTests
 
 	#region Confirm Tests
 	/// <summary>
-	/// Verifies that "Confirm" saves the car at the space with everything else unchanged, closes, and shares nothing.
+	/// Verifies that "Confirm" saves the car at the space as a confirmed space (ADR-0054) with everything else unchanged, closes, and sends no spot availability.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -256,8 +256,9 @@ public sealed class SpaceChoiceViewModelTests
 
 		await ui.SpaceChoice.ConfirmAsync();
 
-		_ = ui.Settings.Received(1).SaveCarAsync(Saved with { Point = Far });
+		_ = ui.Settings.Received(1).SaveCarAsync(Saved with { Point = Far, SpaceConfirmed = true });
 		ui.Car.Car!.Point.Should().Be(Far);
+		ui.Car.Car.SpaceConfirmed.Should().BeTrue();
 		ui.Car.Car.Time.Should().Be(Saved.Time);
 		ui.SpaceChoice.IsActive.Should().BeFalse();
 		ui.SpaceChoice.Spaces.Should().BeEmpty();

@@ -58,6 +58,11 @@ public sealed class RefreshJobsOptions
 	public string AvailabilityCleanupCron { get; set; } = "25 * * * *";
 
 	/// <summary>
+	/// Gets or sets the cron expression of the hourly deletion of the occupied spaces that ended, read in Europe/Brussels time. Their ends are on the whole hour.
+	/// </summary>
+	public string OccupiedSpacesCleanupCron { get; set; } = "5 * * * *";
+
+	/// <summary>
 	/// Gets or sets the settings of the outbox drain.
 	/// </summary>
 	public OutboxDrainSettings Outbox { get; set; } = new();

@@ -11,7 +11,9 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Shared;
+using ParkingTracker.ViewModels.Resources;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ViewModels.Tests.Features.Car;
 
@@ -26,6 +28,55 @@ namespace ParkingTracker.ViewModels.Tests.Features.Car;
 public sealed class CarViewModelTimerTests
 {
 	#region Alerts Tests
+	/// <summary>
+	/// Verifies that switching the alerts off withdraws the consent to show the exact space, and that a failure is told.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SetAlerts_Off_ShouldWithdrawTheExactSpaceAndTellAFailure()
+	{
+		using var ui = new UiFixture();
+
+		await ui.Car.SetAlertsAsync(false);
+		await ui.OccupiedSpaceConsent.Received(1).WithdrawAsync(Arg.Any<CancellationToken>());
+		ui.Toast.Message.Should().BeEmpty();
+
+		ui.OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure(new Error("x", "y")));
+		await ui.Car.SetAlertsAsync(false);
+		ui.Toast.Message.Should().Be(OccupiedSpaceTexts.ToastWithdrawFailed);
+	}
+
+	/// <summary>
+	/// Verifies that a driver who does not share is not told about a withdrawal that failed.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SetAlerts_OffWhileNotSharing_ShouldNotTellAFailedWithdrawal()
+	{
+		using var ui = new UiFixture();
+		ui.OccupiedSpaceConsent.IsOn.Returns(false);
+		ui.OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure(new Error("x", "y")));
+
+		await ui.Car.SetAlertsAsync(false);
+
+		ui.Toast.Message.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that switching the alerts on leaves the consent to show the exact space alone.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SetAlerts_On_ShouldNotTouchTheExactSpace()
+	{
+		using var ui = new UiFixture();
+		ui.AlertCoordinator.ApplyAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+		await ui.Car.SetAlertsAsync(true);
+
+		ui.OccupiedSpaceConsent.ReceivedCalls().Should().BeEmpty();
+	}
+
 	/// <summary>
 	/// Verifies that switching the alerts on saves them, asks for the notification permission and applies the service.
 	/// </summary>

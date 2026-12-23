@@ -48,6 +48,13 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
     time and the timer do not change.
 13. **Leave after choosing.** Drive away after check 12.
     Expected: "You drove away" as in check 9.
+14. **Show the space to others.** With two signed-in accounts: on the first, switch on "Show my exact parking space to
+    other users" in Account, park, and confirm the space.
+    Expected: within about two minutes the point is red on the second phone, and no name or time is shown.
+15. **Leave again.** Drive away with the first phone.
+    Expected: the point is white again on the second phone within about two minutes after "You drove away".
+16. **Withdraw.** Repeat check 14, then switch the option off.
+    Expected: the point is white on the second phone within about a minute.
 
 ## If a check fails
 

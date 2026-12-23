@@ -51,6 +51,17 @@ public sealed class MapLayerDrawingsTests
 	}
 	#endregion
 
+	#region Occupied Space Tests
+	/// <summary>
+	/// Verifies that an occupied space becomes a point of its own style with nothing to read on it.
+	/// </summary>
+	[Fact]
+	public void OccupiedSpaces_ShouldGiveThePositionOnly()
+	{
+		MapLayerDrawings.OccupiedSpaces([new GeoPoint(50.82500049, 4.3606)]).Should().Equal(new MapPoint(50.825, 4.3606, "occupied", null, null));
+	}
+	#endregion
+
 	#region Street Tests
 	/// <summary>
 	/// Verifies that a paid street outside paid hours is free for everyone right now, a part-covered one is covered, and that without

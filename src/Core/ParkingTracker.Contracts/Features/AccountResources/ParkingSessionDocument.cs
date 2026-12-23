@@ -12,4 +12,5 @@ namespace ParkingTracker.Contracts.Features.AccountResources;
 /// <param name="PlaceLabel">Where the car is in words, or <see langword="null"/>.</param>
 /// <param name="Decision">What the app said then, as codes, or <see langword="null"/> when no decision was taken.</param>
 /// <param name="Timer">The running timer, or <see langword="null"/> when there is none.</param>
-public sealed record ParkingSessionDocument(DateTimeOffset ParkedAt, double Latitude, double Longitude, double? AccuracyMeters, string? PlaceLabel, DecisionCodeDocument? Decision, TimerDocument? Timer);
+/// <param name="SpaceConfirmed">Whether the driver confirmed that the position is the marked space the car stands in (ADR-0054). <see langword="false"/> for a position from the phone's location alone, and when an older app omits it; only a confirmed space can be shown to others.</param>
+public sealed record ParkingSessionDocument(DateTimeOffset ParkedAt, double Latitude, double Longitude, double? AccuracyMeters, string? PlaceLabel, DecisionCodeDocument? Decision, TimerDocument? Timer, bool SpaceConfirmed = false);

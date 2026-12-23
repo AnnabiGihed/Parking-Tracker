@@ -655,6 +655,50 @@ Received far above counted points to new accounts, repeated events or old app ve
 The privacy notice promises the deletion after 24 hours. When `cleanup:availability` fails, fix it the same day, or
 switch the feature off until it runs.
 
+## Occupied parking spaces
+
+Drivers who confirm their space and switch it on show it as a red point to every signed-in user
+([ADR-0054](../adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md), with its
+[impact assessment](occupied-spaces-dpia.md)). `OccupiedSpaces:Enabled` is `false` by default and `true` in
+`appsettings.Production.json`.
+
+### Publish the notice before the merge
+
+The pull request that brings the feature also switches it on, so publish the notice from its branch first:
+
+1. Copy the `deploy/` folder of the branch and `parking-deploy.pub` to the server and run
+   `sudo bash ~/deploy/server/provision.sh --deploy-key ~/parking-deploy.pub`.
+2. Check that the live page carries the new section and the date 23 December 2026:
+
+   ```bash
+   curl -sS https://parking.pivotsoftwares.com/privacy | grep -E 'Last updated|Showing your exact parking space'
+   ```
+
+3. Read the impact assessment, then merge. Merging accepts it.
+4. After the deployment, check on a phone that Account shows "Show my exact parking space to other users".
+
+When the section of the notice changes in substance, give the notice a new date and set the same date in
+`OccupiedSpaceRules.NoticeVersion`.
+
+### Switch occupied spaces off
+
+Set `OccupiedSpaces:Enabled` to `false`, merge and deploy. The API then takes no space and answers an empty list, and
+the phones hide the points at their next read of the client configuration. Rows that are left end within 72 hours. To
+remove them at once:
+
+```bash
+docker compose exec postgres psql -U pt_owner -d parkingdata -c "DELETE FROM occupied_spaces"
+```
+
+### Clean up ended spaces
+
+`cleanup:occupied-spaces` runs hourly at minute 5 and deletes the spaces whose end has passed. The API leaves them out
+of its answer from that moment, also when the job fails. The privacy notice promises the deletion, so repair a failing
+job the same day.
+
+A driver may report a red point where no car stands. The app probably missed a departure: the point disappears at the
+driver's next parking, or 72 hours after the last save of the car. The table cannot tell whose point it is.
+
 ## The shadow comparison
 
 The `shadow` service (`ParkingTracker.ShadowCompare`, 128 MB, networks `data` and `egress`, role `pt_shadow`, no

@@ -5,6 +5,7 @@ using ParkingTracker.ApiService.Features.Availability;
 using ParkingTracker.ApiService.Features.ClientConfig;
 using ParkingTracker.ApiService.Features.Health;
 using ParkingTracker.ApiService.Features.Localization;
+using ParkingTracker.ApiService.Features.OccupiedSpaces;
 using ParkingTracker.ApiService.Features.OpenApi;
 using ParkingTracker.ApiService.Features.Profiles;
 using ParkingTracker.ApiService.Features.RateLimiting;
@@ -93,6 +94,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddParkingProfiles(builder.Configuration);
 		_ = builder.Services.AddParkingClientConfig(builder.Configuration);
 		_ = builder.Services.AddParkingAvailability(builder.Configuration);
+		_ = builder.Services.AddParkingOccupiedSpaces(builder.Configuration);
 		_ = builder.Services.AddParkingLocalization();
 		_ = builder.Services.AddPivotApiVersioning();
 		_ = builder.Services.AddControllers();

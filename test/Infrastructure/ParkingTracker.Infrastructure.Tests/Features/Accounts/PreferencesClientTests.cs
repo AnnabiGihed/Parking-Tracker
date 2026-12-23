@@ -116,7 +116,7 @@ public sealed class PreferencesClientTests
 
 		result.IsSuccess.Should().BeTrue();
 		handler.Requests.Should().Equal("PUT https://api.example.test/api/v1/me/preferences");
-		body.Should().Be("""{"language":"fr","appearance":null,"navigationApp":null,"mapLayers":null,"shareAvailability":null,"availabilityNoticeVersion":null,"shareAvailabilitySince":null,"showAvailabilityLayer":null}""", "the fields that are null leave what the server stores as it is");
+		body.Should().Be("""{"language":"fr","appearance":null,"navigationApp":null,"mapLayers":null,"shareAvailability":null,"availabilityNoticeVersion":null,"shareAvailabilitySince":null,"showAvailabilityLayer":null,"shareOccupiedSpace":null,"occupiedSpaceNoticeVersion":null,"shareOccupiedSpaceSince":null}""", "the fields that are null leave what the server stores as it is");
 	}
 
 	/// <summary>

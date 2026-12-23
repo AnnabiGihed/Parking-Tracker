@@ -1,5 +1,6 @@
 using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Repositories;
@@ -11,7 +12,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.EraseAcc
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Handles <see cref="EraseAccountCommand"/> (ADR-0015, architecture 6.1): deletes the account with its sessions and its preferences
-///              (and its card, places, vehicle and parking session; the foreign key would cascade, but the deletion is staged explicitly so the intent does not hide in the schema) and
+///              (and its card, places, vehicle and parking session; the foreign key would cascade, but the deletion is staged explicitly so the intent does not hide in the schema), frees its occupied space (ADR-0054) and
 ///              records its subject hash in the erasure log, staged together and saved by one unit of work, so either both happen or
 ///              neither does. It is idempotent: an account that is gone is a success, also when a second request erased it first. The erasure log is not a ban; the same Google
 ///              account can sign in again and gets a new account.
@@ -50,6 +51,11 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	private readonly IAccountResourceRepository<AccountParkingSession> parkingSessions;
 
 	/// <summary>
+	/// Frees the occupied space of the account.
+	/// </summary>
+	private readonly IOccupiedSpaceClaims spaces;
+
+	/// <summary>
 	/// The erasure log.
 	/// </summary>
 	private readonly IErasureLog erasureLog;
@@ -75,11 +81,12 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	/// <param name="places">The encrypted places.</param>
 	/// <param name="vehicles">The encrypted vehicle.</param>
 	/// <param name="parkingSessions">The encrypted parking session.</param>
+	/// <param name="spaces">Frees the occupied space of the account.</param>
 	/// <param name="erasureLog">The erasure log.</param>
 	/// <param name="unitOfWork">Saves the deletion and the record in one transaction.</param>
 	/// <param name="clock">The clock.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public EraseAccountCommandHandler(IUserAccountRepository accounts, IAccountPreferencesRepository preferences, IAccountResourceRepository<AccountCard> cards, IAccountResourceRepository<AccountPlaces> places, IAccountResourceRepository<AccountVehicle> vehicles, IAccountResourceRepository<AccountParkingSession> parkingSessions, IErasureLog erasureLog, IUnitOfWork unitOfWork, TimeProvider clock)
+	public EraseAccountCommandHandler(IUserAccountRepository accounts, IAccountPreferencesRepository preferences, IAccountResourceRepository<AccountCard> cards, IAccountResourceRepository<AccountPlaces> places, IAccountResourceRepository<AccountVehicle> vehicles, IAccountResourceRepository<AccountParkingSession> parkingSessions, IOccupiedSpaceClaims spaces, IErasureLog erasureLog, IUnitOfWork unitOfWork, TimeProvider clock)
 	{
 		ArgumentNullException.ThrowIfNull(accounts);
 		ArgumentNullException.ThrowIfNull(preferences);
@@ -87,6 +94,7 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 		ArgumentNullException.ThrowIfNull(places);
 		ArgumentNullException.ThrowIfNull(vehicles);
 		ArgumentNullException.ThrowIfNull(parkingSessions);
+		ArgumentNullException.ThrowIfNull(spaces);
 		ArgumentNullException.ThrowIfNull(erasureLog);
 		ArgumentNullException.ThrowIfNull(unitOfWork);
 		ArgumentNullException.ThrowIfNull(clock);
@@ -96,6 +104,7 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 		this.places = places;
 		this.vehicles = vehicles;
 		this.parkingSessions = parkingSessions;
+		this.spaces = spaces;
 		this.erasureLog = erasureLog;
 		this.unitOfWork = unitOfWork;
 		this.clock = clock;
@@ -106,6 +115,7 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 	/// <inheritdoc />
 	public async Task<Result> Handle(EraseAccountCommand request, CancellationToken cancellationToken)
 	{
+		using var entry = await spaces.EnterAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
 		var account = await accounts.FindByIdAsync(new UserAccountId(request.AccountId), cancellationToken).ConfigureAwait(false);
 		if (account is null)
 		{
@@ -123,6 +133,9 @@ public sealed class EraseAccountCommandHandler : ICommandHandler<EraseAccountCom
 		await DeleteRowAsync(cards, account.Id, cancellationToken).ConfigureAwait(false);
 		await DeleteRowAsync(places, account.Id, cancellationToken).ConfigureAwait(false);
 		await DeleteRowAsync(vehicles, account.Id, cancellationToken).ConfigureAwait(false);
+
+		// The space is freed before the session goes, because only the session holds the identifier of the claim.
+		await spaces.ReleaseAsync(account.Id, cancellationToken).ConfigureAwait(false);
 		await DeleteRowAsync(parkingSessions, account.Id, cancellationToken).ConfigureAwait(false);
 		await accounts.DeleteAsync(account, cancellationToken).ConfigureAwait(false);
 		var save = await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

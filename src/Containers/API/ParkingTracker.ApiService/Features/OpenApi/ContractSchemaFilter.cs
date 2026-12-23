@@ -8,6 +8,7 @@ using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using ParkingTracker.Contracts.Features.Availability;
 using ParkingTracker.Contracts.Features.ClientConfig;
+using ParkingTracker.Contracts.Features.OccupiedSpaces;
 using ParkingTracker.Contracts.Features.ParkingData.AddressPoints;
 using ParkingTracker.Contracts.Features.ParkingData.CarParks;
 using ParkingTracker.Contracts.Features.ParkingData.ChargingPoints;
@@ -49,6 +50,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["accountResources"] = true,
 			["availability"] = true,
 			["cityDocumentsWanted"] = new JsonArray("https://www.bruxelles.be/sites/default/files/bxl/PENTAGONE.pdf"),
+			["occupiedSpaces"] = true,
 		},
 		[typeof(SignInChallengeResponse)] = new JsonObject { ["nonce"] = "4F1C9A07D2E85B3660FA1D7C94B2E03F58A6C17D0B9E42F3856D1AC07E94B25F", ["expiresAt"] = "2026-11-20T10:05:00+00:00" },
 		[typeof(CreateSessionRequest)] = new JsonObject { ["idToken"] = "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>" }, // not-user-text: example value of the OpenAPI document, English by design
@@ -83,9 +85,14 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["availabilityNoticeVersion"] = "2026-12-18",
 			["shareAvailabilitySince"] = "2026-12-18",
 			["showAvailabilityLayer"] = true,
+			["shareOccupiedSpace"] = true,
+			["occupiedSpaceNoticeVersion"] = "2026-12-23",
+			["shareOccupiedSpaceSince"] = "2026-12-23",
 		},
 		[typeof(AvailabilityEventRequest)] = new JsonObject { ["kind"] = "Left", ["segment"] = "9f3a1c5e7b2d4a60" },
 		[typeof(AvailabilityResponse)] = new JsonObject { ["asOf"] = "2026-12-18T14:30:00+00:00", ["enabledAreas"] = new JsonArray("ixelles"), ["available"] = new JsonArray("9f3a1c5e7b2d4a60") },
+		[typeof(OccupiedSpacesResponse)] = new JsonObject { ["spaces"] = new JsonArray(new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525 }) },
+		[typeof(OccupiedSpaceResponse)] = new JsonObject { ["latitude"] = 50.8467, ["longitude"] = 4.3525 },
 		[typeof(ResourceRevisionResponse)] = new JsonObject { ["revision"] = 3 },
 		[typeof(FavouriteCreatedResponse)] = new JsonObject { ["id"] = "5b1f0a52-8d3c-4c7e-9a20-6e4d1f7b2c33", ["revision"] = 4 },
 		[typeof(CardDocument)] = new JsonObject
@@ -120,6 +127,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["placeLabel"] = null,
 			["decision"] = new JsonObject { ["verdict"] = "Allowed", ["reasonKey"] = "PaidUntil", ["arguments"] = new JsonArray(new JsonObject { ["kind"] = "Hours", ["value"] = "2" }) },
 			["timer"] = new JsonObject { ["end"] = "2026-12-11T12:00:00+00:00", ["minutes"] = 120 },
+			["spaceConfirmed"] = true,
 		},
 		[typeof(FreshnessEntryResponse)] = FreshnessEntry("ixelles", "Zones"),
 		[typeof(FreshnessReportResponse)] = new JsonObject { ["entries"] = new JsonArray(FreshnessEntry("ixelles", "Zones"), FreshnessEntry("region", "Works")) },

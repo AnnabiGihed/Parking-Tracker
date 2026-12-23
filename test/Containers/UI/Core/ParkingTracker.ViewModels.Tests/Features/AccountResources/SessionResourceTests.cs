@@ -135,6 +135,26 @@ public sealed class SessionResourceTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that a confirmed space is told to the server, survives a change of the timer, and is read back.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ChangeAsync_ConfirmedSpace_ShouldKeepTheConfirmationThroughATimerChange()
+	{
+		var sent = new List<ParkingSessionDocument>();
+		client.PutAsync(Arg.Do<ParkingSessionDocument>(sent.Add), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+
+		await resource.ChangeAsync(Car(Start));
+		await resource.ChangeAsync(Car(Start) with { SpaceConfirmed = true });
+		await resource.ChangeAsync(ParkingTimer.StartingAt(60, Start));
+
+		sent.Select(document => document.SpaceConfirmed).Should().Equal(false, true, true);
+		resource.Forget();
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(1, sent[^1])));
+		(await resource.GetAsync()).Value.Car!.SpaceConfirmed.Should().BeTrue();
+	}
+
+	/// <summary>
 	/// Verifies that a <c>412</c> with a newer session on the server keeps the server's session and drops the pending write.
 	/// </summary>
 	/// <returns>A task that completes when the check is done.</returns>

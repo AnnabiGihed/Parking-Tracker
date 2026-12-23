@@ -4,11 +4,13 @@ using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.ViewModels.Features.Availability;
+using ParkingTracker.ViewModels.Features.OccupiedSpaces;
 using ParkingTracker.ViewModels.Features.Shared.Settings;
 
 namespace ParkingTracker.ViewModels.Features.AccountResources;
@@ -51,6 +53,9 @@ public static class AccountResourceServiceCollectionExtensions
 
 		// One instance: it remembers the consent that was read, and tells the sender to drop what waits when the consent or the account changes.
 		services.AddSingleton<IAvailabilityConsent>(provider => new AvailabilityConsentStore(
+			provider.GetRequiredService<IPreferencesClient>(),
+			provider.GetRequiredService<AccountDataResetNotice>()));
+		services.AddSingleton<IOccupiedSpaceConsent>(provider => new OccupiedSpaceConsentStore(
 			provider.GetRequiredService<IPreferencesClient>(),
 			provider.GetRequiredService<AccountDataResetNotice>()));
 		services.AddSingleton<IPlacesStore>(provider => new ApiPlacesStore(

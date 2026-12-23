@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
@@ -13,6 +14,7 @@ using ParkingTracker.Infrastructure.Features.AccountResources;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
 using ParkingTracker.Infrastructure.Features.Availability;
+using ParkingTracker.Infrastructure.Features.OccupiedSpaces;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using ParkingTracker.Infrastructure.Features.Sectors;
@@ -98,6 +100,9 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddHttpClient(AvailabilityEventClient.ClientName, ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddSingleton<IAvailabilityEventClient, AvailabilityEventClient>();
 		services.AddSingleton<IAvailabilityReadClient, AvailabilityReadClient>();
+
+		// Occupied parking spaces (ADR-0054): only signed-in users may read them.
+		services.AddHttpClient<IOccupiedSpaceClient, OccupiedSpaceClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 
 		// One instance: the reference data comes from the API once, is held in memory and is revalidated with its entity tag (ADR-0043).
 		services.AddSingleton<IReferenceData, ApiReferenceData>();

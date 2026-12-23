@@ -181,7 +181,7 @@ public sealed class SnapshotRowTablesTests
 
 	#region Index Tests
 	/// <summary>
-	/// Verifies that every geometry column of the snapshot row tables has a GiST index; the index of <c>availability_segments</c>, which is not a snapshot table, is checked by the migration tests.
+	/// Verifies that every geometry column of the snapshot row tables has a GiST index; the indexes of <c>availability_segments</c> and <c>occupied_spaces</c>, which are not snapshot tables, are checked by the migration tests.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -189,7 +189,7 @@ public sealed class SnapshotRowTablesTests
 	{
 		var (connection, _) = await CreateDatabaseWithSnapshotAsync();
 
-		var indexed = await QueryAsync(connection, "SELECT tablename FROM pg_indexes WHERE schemaname = 'public' AND tablename <> 'availability_segments' AND indexdef ILIKE '% USING gist %'");
+		var indexed = await QueryAsync(connection, "SELECT tablename FROM pg_indexes WHERE schemaname = 'public' AND tablename NOT IN ('availability_segments', 'occupied_spaces') AND indexdef ILIKE '% USING gist %'");
 
 		indexed.Should().BeEquivalentTo(GeometryTables);
 	}

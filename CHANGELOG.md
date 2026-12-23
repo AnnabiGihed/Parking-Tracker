@@ -36,6 +36,16 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- See which parking spaces are taken (T11, ADR-0054). A driver can switch on "Show my exact parking space to other users"
+  in Account: a space confirmed on the map then turns red for every signed-in user, and is white again after the app
+  notices that the car left, or after about 72 hours. It is off by default, separate from the anonymous sharing, and
+  needs the parking alerts; a sheet says what others can see. A white point means "no information", never "free", and the
+  legend says so. English, French and Dutch texts.
+- Server side of the same: `GET /api/v1/occupied-spaces?bbox=`, the field `occupiedSpaces` of `GET /api/v1/client-config`,
+  `spaceConfirmed` of `/me/parking-session`, the consent fields `shareOccupiedSpace`, `occupiedSpaceNoticeVersion` and
+  `shareOccupiedSpaceSince` of `/me/preferences`, and the hourly job `cleanup:occupied-spaces`. New settings
+  `OccupiedSpaces:Enabled` and `RefreshJobs:OccupiedSpacesCleanupCron`. Deployments apply the migration
+  `AddOccupiedSpaces` and `grants.sql`. The changed privacy notice needs `provision.sh` **before** this is deployed.
 - Choose the exact parking space of your car (T11). When the app notices that you parked, or after "My car is here" or
   "I parked here", the map shows the parking.brussels spaces within 60 m with the nearest one highlighted: tap the right
   one and confirm, or choose "Not in a marked space". The alert has a "Choose space" action and the Car tab a "Choose the

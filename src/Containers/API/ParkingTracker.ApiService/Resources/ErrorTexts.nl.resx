@@ -388,6 +388,10 @@
     <value>Het delen van de beschikbaarheid van plaatsen vraagt de versie van de getoonde kennisgeving, hoogstens 32 tekens.</value>
     <comment>The text of the error with the code Account.AvailabilityNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.OccupiedSpaceNotice.Invalid" xml:space="preserve">
+    <value>Het delen van de exacte parkeerplaats vraagt de huidige versie van de privacyverklaring. Werk de app bij en probeer opnieuw.</value>
+    <comment>The text of the error with the code Account.OccupiedSpaceNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Availability.Disabled" xml:space="preserve">
     <value>De beschikbaarheid van plaatsen is uitgeschakeld.</value>
     <comment>The text of the error with the code Availability.Disabled, sent as the detail of a problem answer in the language of the request.</comment>

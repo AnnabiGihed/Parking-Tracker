@@ -59,6 +59,11 @@ public static class MapLayerDrawings
 	public const string SpaceStyle = "space";
 
 	/// <summary>
+	/// The style of a parking space that is known to be occupied: a red point over the white one.
+	/// </summary>
+	public const string OccupiedSpaceStyle = "occupied";
+
+	/// <summary>
 	/// The style key of a marker that shows its emoji.
 	/// </summary>
 	public const string MarkerStyle = "marker";
@@ -120,6 +125,18 @@ public static class MapLayerDrawings
 	{
 		ArgumentNullException.ThrowIfNull(spaces);
 		return [.. spaces.Select(SpaceMarker)];
+	}
+
+	/// <summary>
+	/// Builds the red points of the occupied spaces.
+	/// </summary>
+	/// <param name="spaces">The positions of the occupied spaces.</param>
+	/// <returns>The points, without a popup: nothing more is known about them.</returns>
+	/// <exception cref="ArgumentNullException">Thrown when <paramref name="spaces"/> is <see langword="null"/>.</exception>
+	public static IReadOnlyList<MapPoint> OccupiedSpaces(IReadOnlyList<GeoPoint> spaces)
+	{
+		ArgumentNullException.ThrowIfNull(spaces);
+		return [.. spaces.Select(space => new MapPoint(Round(space.Latitude), Round(space.Longitude), OccupiedSpaceStyle, null, null))];
 	}
 
 	/// <summary>

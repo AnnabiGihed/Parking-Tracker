@@ -186,6 +186,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Public, because the Razor components of the exact-space switch and the layers sheet read the texts directly. -->
+    <EmbeddedResource Update="Resources\OccupiedSpaceTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)OccupiedSpaceTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.ViewModels.Resources"
+                      StronglyTypedClassName="OccupiedSpaceTexts"
+                      PublicClass="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Internal: only LocationPermissionViewModel and the view model tests read these texts. -->
     <EmbeddedResource Update="Resources\LocationPermissionTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)LocationPermissionTexts.g.cs"

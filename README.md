@@ -48,6 +48,8 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
   30/60-minute and shop & go zones give **TIME LIMITED**.
 - **Roadworks & traffic events** (Brussels Mobility / Osiris): warned at your spot and shown on the map.
 - **Public car parks** (capacity, height, operator, phone) and **EV charging points** as map layers (🗂️ switches).
+- **Taken spaces**: drivers can choose to show their exact space; it is then a red point on the map for every signed-in
+  user. A white point means "no information", not "free" ([ADR-0054](docs/adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md)).
 - **My car** (🚗): save where you parked, tap the exact parking space on the map, see it again, walk back with Google
   Maps.
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car

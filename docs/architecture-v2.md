@@ -1099,12 +1099,12 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 
 | Method and route | Who | Answer |
 | --- | --- | --- |
-| `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists. From T7 the body also holds `appearance` (`FollowPhone`, `Light`, `Dark`), `navigationApp` (`Waze`, `GoogleMaps`) and `mapLayers` (five booleans), each `null` until chosen. |
+| `GET /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": ...}` with `en`, `fr`, `nl` or `null`; `null` when the account never chose one; `401` when the token names an account that no longer exists. From T7 the body also holds `appearance` (`FollowPhone`, `Light`, `Dark`), `navigationApp` (`Waze`, `GoogleMaps`) and `mapLayers` (five booleans), each `null` until chosen. From T11 it also holds the consent to show the exact space (5.16). |
 | `PUT /me/preferences` (T8, ADR-0044) | signed-in driver, rate limit `profile` | body `{"language": "fr"}`; `204`; any other language is `400` with the problem type `Account.Language.Unsupported`; the last write wins (one field, no revision); erased with the account. From T7 the write is field by field: a field that is sent replaces the stored one and a field that is `null` stays; a body without any field is still `400` `Account.Language.Unsupported`; `Account.Appearance.Unsupported` and `Account.NavigationApp.Unsupported` are `400`. |
 | `GET /me/card` and `PUT`, `DELETE /me/card` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the decrypted card with a strong `ETag` (revision in quotes), `304` for a matching `If-None-Match`, `404` without a card. `PUT`: `If-Match` or `If-None-Match: *` (`428` without, `400` malformed, `412` stale, `413` above 40 KB). `DELETE`: `If-Match`, `204`. The first access moves an unmoved profile into its rows (5.11) |
 | `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
 | `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
-| `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session |
+| `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session. From T11 the car carries `spaceConfirmed` (5.16) |
 | `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`); a make that is neither `other` nor a published vehicle make is `400` with the problem type `Vehicle.Make.Unknown` (5.10). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
@@ -1112,7 +1112,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
-| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`, plus `availability` (5.15) and, only for an account on the admin allow-list while documents are wanted, `cityDocumentsWanted` (5.6, ADR-0053): `dataSourceMode` is always `Api` and `accountResources` always `true` (ADR-0043); the phone ignores both and old apps still read them. The minimum supported app version is dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`. The maximum age in seconds of each source comes from the freshness policy. A configuration that still sets `ClientConfig:DataSourceMode` or `ClientConfig:OwnerDataSourceMode` to a removed mode starts the API, logs a warning and answers `Api`. `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default until the next good answer |
+| `GET /client-config` (S9, ADR-0039) | signed-in user, rate limit `account` | `{dataSourceMode, minimumAppVersion, maximumAges, accountResources}`, plus `availability` (5.15), `occupiedSpaces` (5.16) and, only for an account on the admin allow-list while documents are wanted, `cityDocumentsWanted` (5.6, ADR-0053): `dataSourceMode` is always `Api` and `accountResources` always `true` (ADR-0043); the phone ignores both and old apps still read them. The minimum supported app version is dated since ADR-0043 step 7: `ClientConfig:MinimumAppVersion` takes effect on `ClientConfig:MinimumAppVersionEffectiveOn`, and until that UTC day the answer is `ClientConfig:PreviousMinimumAppVersion`. The maximum age in seconds of each source comes from the freshness policy. A configuration that still sets `ClientConfig:DataSourceMode` or `ClientConfig:OwnerDataSourceMode` to a removed mode starts the API, logs a warning and answers `Api`. `Cache-Control: private, no-cache` and `Vary: Authorization`. The phone keeps no copy of the answer: a start without a connection uses the built-in default until the next good answer |
 | `GET /zones?bbox=` | signed-in user | street surfaces and `freshness`; `503` `parking-data-stale` |
 | `GET /reserved-spaces?bbox=` | signed-in user | spaces and `freshness` |
 | `GET /mailles?bbox=`, `GET /mailles/options?municipality=` | signed-in user | mailles and `freshness`; card-form options |
@@ -1126,6 +1126,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
 | `POST /admin/areas/{code}/refresh-requests` | admin, rate limit `admin` | body `{requestId, job}` (`Daily`, `Roadworks`, `CityDocuments` or `CitySectors`); `202` with `Location` (the run list of the area), also for a repeat of the same `requestId`; `400` for a job the area does not run, `404` for an unknown area |
+| `GET /occupied-spaces?bbox=` (ADR-0054) | signed-in user, rate limit `data` | `{spaces: [{latitude, longitude}]}`: the spaces shown by drivers who consented; empty while `OccupiedSpaces:Enabled` is off; `400` for a missing or too large box; `Cache-Control: private, max-age=30` |
 | `PUT /city-documents?url=` (ADR-0053) | signed-in account on the admin allow-list, without the admin role (policy `CityDocumentsCourier`), rate limit `account` | body: the PDF (`application/pdf`, at most 2 MiB), optional headers `X-City-ETag` and `X-City-Last-Modified`; `204`; `400` `CityDocument.Address.Unknown` or `CityDocument.Content.NotAPdf`; `401`, `403`, `413`, `415`, `429`. The server never fetches the address |
 | `GET /admin/refresh-runs?area=&status=&from=&to=&page=`, `GET /admin/refresh-runs/{id}` | admin | paged runs; one run with its steps |
 | `GET /admin/datasets?area=&source=&status=` | admin | snapshots with counts and guard results |
@@ -1261,6 +1262,7 @@ Recurring jobs, all in `Europe/Brussels` time, staggered so that at most two run
 | `check:city-documents` | fingerprints of the City sector documents | monthly, on the 1st at 06:20 (ADR-0052) |
 | `refresh:city-sectors` | the City sectors, rebuilt from their documents when a document changed (5.6) | monthly, on the 1st at 04:30 (ADR-0052) |
 | `availability:segments` | the street segments of spot availability, rebuilt from the published zones (5.13) | daily, 04:40 |
+| `cleanup:occupied-spaces` | occupied parking spaces whose end has passed (5.16) | hourly, minute 5 |
 | `cleanup:availability` | spot availability counters older than 24 hours and daily totals older than 30 days (5.14) | hourly, minute 25 |
 | `cleanup:snapshots` | superseded snapshots after 7 days, rejected after 30, runs after 400 days, Hangfire history after 30 days, erasure log after 6 months | daily, 05:10 |
 
@@ -1884,6 +1886,36 @@ The build fills in details that ADR-0045 leaves open or words differently; the d
 - How often real departures reach the threshold of 3 drivers is not measured yet; the daily totals show it once the
   feature is on.
 
+### 5.16 Occupied parking spaces (T11, ADR-0054)
+
+A driver confirms the marked space of the car on the map; the saved car then carries `spaceConfirmed` in
+`/me/parking-session`. When the account gave the separate consent, that space is a red point for every signed-in user.
+
+**Taking and freeing.** `OccupiedSpaceClaims` runs inside the commands that change the parked car. Saving takes the
+published space (`reserved_spaces`) within 1 m of the confirmed position, when the server switch and the consent are on.
+The same space saved again, for example because the timer changed, keeps its number and moves its end; another space
+replaces it. Clearing the car, withdrawing
+the consent, signing out and erasing the account delete it. An account can take 10 new spaces an hour; above that the
+car is saved without a point. `OccupiedSpaceGate` runs the changes of one account one after the other, in the memory of
+the single API instance.
+
+**Storage.** `occupied_spaces` (migration `AddOccupiedSpaces`) holds a random number, the point and `expires_at`: 72
+hours after the save, rounded up to the hour. It has no account. The number is also in the encrypted parking session,
+which is the only link. `OccupiedSpacePrivacyModelTests` fails when the table gains another column. The job
+`cleanup:occupied-spaces` deletes the ended rows, and the read leaves them out before that.
+
+**Consent.** `share_occupied_space`, `share_occupied_space_since` and `occupied_space_notice_version` on
+`account_preferences` are apart from the consent of 5.14. The server accepts it only with the notice version of
+`OccupiedSpaceRules`. On the phone, `OccupiedSpaceConsentStore` holds the last value the server confirmed, in memory.
+The switch in Account opens a sheet every time it is turned on, and needs the parking alerts with the background
+location and the physical activity permission. Switching the alerts off withdraws the consent, and a failed withdrawal is
+told.
+
+**The map.** `OccupiedSpacesLayerViewModel` follows the switch of the parking spaces layer from zoom 17. It reads the
+box of the view when the map stops moving and every 60 seconds while the app is on screen. A failed read, no connection
+or an account change removes the points, because an old red point is worse than none. They are drawn on a canvas of their
+own above the white points. The layers sheet explains that a white point means no information, not a free space.
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -1989,6 +2021,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | Vehicle profile | Account resource on the server, plate and fields encrypted (ADR-0032, ADR-0043) | Suggestions for charging and low-emission zones; follows the account | Until deleted or erasure; backups 6 months |
 | Parked car position and timer | Account resource on the server, encrypted coordinates (ADR-0043) | Parked-car tab, reminders; follows the account | Until the user clears it or the account is erased; the parked car is also cleared after 30 days without a write |
 | Preferences: language, appearance, navigation app, map layers, the layer of recently freed spots, the consent to share availability with its day and notice version | Account preferences, plain columns (the language is read on every request, so it is not encrypted) | Answer in the user's language, restore the settings, and prove the consent (ADR-0045) | Until erasure; withdrawing the consent keeps the day and the version as its record |
+| Occupied parking spaces (`occupied_spaces`) | API database; a random number, the position of a published space and an end time, with no account; the number is repeated inside the encrypted parked car | Red points for every signed-in user, only with a separate consent (ADR-0054) | Until the car is cleared, the consent withdrawn, sign-out or erasure; at the latest 72 hours after the last save, rounded up to the hour, plus at most one hour for the cleanup job; backups 6 months |
 | Spot availability counters (`availability_counts`) | API database; per street segment and 10-minute bucket, with no account, no position and no time of the driver | Segments where a spot was freed recently (ADR-0045) | 24 hours plus at most one hour for the cleanup job; daily totals of events 30 days |
 | Session tokens, device settings (alerts switch, welcome seen, permission snooze, language copy), Android reminders | Phone only; the tokens in the secure store | Session, behaviour of the app without a network | Until sign-out, app data removal or uninstall |
 | Google ID token | Phone memory and the exchange request only | Sign-in; never stored on the server | Seconds |
@@ -2391,6 +2424,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0051](adr/0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) (Accepted, 2026-12-23) | The API creates the sign-in nonce and verifies the Google ID token through Pivot's Google package, over its own table, which now holds hashes; supersedes in part ADR-0014 and ADR-0050 | Pivot 3.2.0 lets the application supply the signing keys, the one thing that kept our own validator |
 | [0052](adr/0052-read-the-city-documents-once-a-month.md) (Accepted, 2026-12-23) | The server reads the City's sector documents once a month and trusts the last succeeded check for 45 days; supersedes ADR-0047, and in part ADR-0043 | About 54 downloads a day were out of proportion for documents that change a few times a year, and the City's site refuses the server |
 | [0053](adr/0053-let-the-admins-phone-deliver-the-city-documents.md) (Accepted, 2026-12-23) | The phone of an account on the admin allow-list delivers the City documents when the server cannot read the City's website | The City refuses the server, and only an account we already trust may supply what decides a sector answer |
+| [0054](adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md) (Accepted, 2026-12-23) | The confirmed space of a driver who gives a separate consent is shown to every signed-in user, without an account in the table; supersedes ADR-0045 in part | The owner wants the map to show exactly which space is taken, also when one driver shares |
 
 ## 9. Staged plan
 

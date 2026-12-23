@@ -112,6 +112,24 @@ public sealed class LayersSheetTests : UiTestContext
 	}
 	#endregion
 
+	#region Occupied Space Tests
+	/// <summary>
+	/// Verifies that the legend explains the red points, and that a white one means no information, only while the server offers them.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_OccupiedSpaces_ShouldExplainThePointsOnlyWhenOffered()
+	{
+		var host = await OpenAsync();
+		host.FindAll("#occupiedLegend").Should().BeEmpty();
+
+		Config.Current.Returns(ClientConfigSnapshot.Default with { OccupiedSpaces = true });
+		await host.InvokeAsync(() => Config.Changed += Raise.Event());
+
+		await host.WaitForAssertionAsync(() => host.Find("#occupiedLegend").TextContent.Should().Contain(OccupiedSpaceTexts.LegendOccupied).And.Contain(OccupiedSpaceTexts.LegendNoInformation));
+	}
+	#endregion
+
 	#region Layout Tests
 	/// <summary>
 	/// Verifies that the sheet draws nothing until it is opened, and then lists the five layers and the legend as tone chips.
