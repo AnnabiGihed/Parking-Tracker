@@ -241,6 +241,49 @@ public sealed class ParkingDetectorTests
 	}
 	#endregion
 
+	#region Stop Position Tests
+	/// <summary>
+	/// Verifies that the report comes at the same moment as before, at the place where the car came to rest and not at the last fix
+	/// at driving speed a few metres before it.
+	/// </summary>
+	[Fact]
+	public void Watch_CarRollingToRest_ShouldReportAtTheSameTimeAtTheRestingPlace()
+	{
+		var outing = Outing().Drive(300, 30);
+		var lastFastFix = outing.Position;
+		var lastFastTime = outing.Now;
+		outing.Move(4, 2.4);
+		var resting = outing.Position;
+		outing.Stand(400);
+
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		(reports[0].Time - lastFastTime).Should().BeGreaterThanOrEqualTo(ParkingDetector.StillFor)
+			.And.BeLessThanOrEqualTo(ParkingDetector.StillFor + TimeSpan.FromSeconds(30));
+		GeoMath.Distance(resting, lastFastFix).Should().BeGreaterThan(9);
+		GeoMath.Distance(reports[0].Fix.Point, resting).Should().BeLessThan(1);
+		reports[0].Fix.Time.Should().Be(lastFastTime);
+	}
+
+	/// <summary>
+	/// Verifies that the activity path reports the refined place too, without waiting longer.
+	/// </summary>
+	[Fact]
+	public void Watch_ExitAndWalk_ShouldReportTheRestingPlace()
+	{
+		var outing = DriveWithTransition(Outing(), 300);
+		outing.Move(4, 2.4);
+		var resting = outing.Position;
+		outing.Stand(30).Leave(MotionActivity.InVehicle).Enter(MotionActivity.Walking).Walk(60, WalkingPace);
+
+		var reports = Watch(outing);
+
+		reports.Should().ContainSingle();
+		GeoMath.Distance(reports[0].Fix.Point, resting).Should().BeLessThan(1);
+	}
+	#endregion
+
 	#region Still Path Tests
 	/// <summary>
 	/// Verifies that a car trip followed by three minutes at the same place is reported once, three minutes after it stopped and

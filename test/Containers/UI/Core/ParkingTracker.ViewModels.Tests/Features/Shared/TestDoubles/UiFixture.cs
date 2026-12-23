@@ -10,6 +10,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.FindNearbySpaces;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
@@ -26,6 +27,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
+using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.AccountResources;
@@ -100,6 +102,9 @@ internal sealed class UiFixture : IDisposable
 		VehicleModels.GetModelsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([]));
 		Vehicle = new VehicleViewModel(VehicleStore, ReferenceData, VehicleModels, Toast, Clock);
 		Reset = new AccountDataReset(ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<AccountDataReset>.Instance);
+		AnswerSpaces();
+		Picker = new PlacePickerViewModel(PlacesStore, Sender, Spot, Places, Toast, Clock);
+		SpaceChoice = new SpaceChoiceViewModel(Settings, Sender, Car, Picker, Spot, Toast, ResetNotice);
 	}
 	#endregion
 
@@ -260,6 +265,16 @@ internal sealed class UiFixture : IDisposable
 	public VehicleViewModel Vehicle { get; }
 
 	/// <summary>
+	/// Gets the real view model of the map picker of Home and Work.
+	/// </summary>
+	public PlacePickerViewModel Picker { get; }
+
+	/// <summary>
+	/// Gets the real view model of the choice of the parking space.
+	/// </summary>
+	public SpaceChoiceViewModel SpaceChoice { get; }
+
+	/// <summary>
 	/// Gets the substitute for the store of the session tokens.
 	/// </summary>
 	public ISessionTokenStore Tokens { get; } = Substitute.For<ISessionTokenStore>();
@@ -308,6 +323,16 @@ internal sealed class UiFixture : IDisposable
 	}
 
 	/// <summary>
+	/// Makes the search for parking spaces near the car answer with these.
+	/// </summary>
+	/// <param name="spaces">The places of the spaces, nearest first.</param>
+	public void AnswerSpaces(params GeoPoint[] spaces)
+	{
+		Sender.Send(Arg.Any<FindNearbySpacesQuery>(), Arg.Any<CancellationToken>())
+			.Returns(Result.Success<IReadOnlyList<ReservedSpace>>([.. spaces.Select(space => new ReservedSpace(space, 0))]));
+	}
+
+	/// <summary>
 	/// Raises a fix on the tracker substitute.
 	/// </summary>
 	/// <param name="fix">The fix to deliver.</param>
@@ -350,6 +375,8 @@ internal sealed class UiFixture : IDisposable
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		SpaceChoice.Dispose();
+		Picker.Dispose();
 		Car.Dispose();
 		Spot.Dispose();
 		Layers.Dispose();

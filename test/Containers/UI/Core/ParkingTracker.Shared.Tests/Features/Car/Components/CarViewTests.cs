@@ -183,6 +183,61 @@ public sealed class CarViewTests : UiTestContext
 	}
 	#endregion
 
+	#region Parking Space Tests
+	/// <summary>
+	/// Verifies that "My car is here" offers the choice of the space on the Here tab when spaces are near the car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SaveHere_SpacesNear_ShouldOfferTheSpaceOnTheHereTab()
+	{
+		AnswerChecks(InZone(ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions.Verdict.Free));
+		await Resolve<ParkingTracker.ViewModels.Features.SpotCheck.SpotCheckViewModel>().HandleMapClickAsync(Here);
+		var cut = Render<CarView>();
+		Settings.GetCarAsync().Returns(new ParkedCar(Here, Start, "Free here", string.Empty));
+		AnswerSpaces(Here);
+		Resolve<ShellViewModel>().Select(AppTab.Car);
+
+		await cut.Find("#carHere").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => Resolve<ShellViewModel>().Current.Should().Be(AppTab.Here));
+		Resolve<SpaceChoiceViewModel>().IsActive.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that "Choose the exact space" opens the choice and shows the Here tab.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ChooseSpace_SpacesNear_ShouldOpenTheChoiceOnTheHereTab()
+	{
+		var cut = await RenderParkedAsync("Free here", string.Empty);
+		AnswerSpaces(Here);
+		Resolve<ShellViewModel>().Select(AppTab.Car);
+
+		await cut.Find("#carSpace").ClickAsync();
+
+		await cut.WaitForAssertionAsync(() => Resolve<ShellViewModel>().Current.Should().Be(AppTab.Here));
+		Resolve<SpaceChoiceViewModel>().IsActive.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that without spaces the driver is told and stays on the Car tab.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ChooseSpace_NoSpaces_ShouldSaySoAndStay()
+	{
+		var cut = await RenderParkedAsync("Free here", string.Empty);
+		Resolve<ShellViewModel>().Select(AppTab.Car);
+
+		await cut.Find("#carSpace").ClickAsync();
+
+		Resolve<ToastViewModel>().Message.Should().Be(CarTabTexts.SpaceChoiceNoSpaces);
+		Resolve<ShellViewModel>().Current.Should().Be(AppTab.Car);
+	}
+	#endregion
+
 	#region Timer Tests
 	/// <summary>
 	/// Verifies that "Set a timer" opens the timer sheet, and so does "Change" while a timer runs.

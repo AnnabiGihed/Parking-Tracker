@@ -153,6 +153,18 @@ public sealed class MapScript : IAsyncDisposable, IDisposable
 	public ValueTask SetTargetAsync(GeoPoint? position) => Call("setTarget", position?.Latitude, position?.Longitude);
 
 	/// <summary>
+	/// Shows or removes the parking spaces the driver chooses from, above every other layer; the map centres on the selected one when
+	/// the choice opens.
+	/// </summary>
+	/// <param name="spaces">The offered spaces, or <see langword="null"/> to remove them.</param>
+	/// <param name="selected">The selected space; used only with <paramref name="spaces"/>.</param>
+	/// <returns>A task that completes when the call was made.</returns>
+	public ValueTask SetSpaceChoiceAsync(IReadOnlyList<GeoPoint>? spaces, GeoPoint? selected) => Call(
+		"setSpaceChoice",
+		spaces?.Select(space => new[] { space.Latitude, space.Longitude }).ToArray(),
+		selected is { } point ? new[] { point.Latitude, point.Longitude } : null);
+
+	/// <summary>
 	/// Replaces the areas of a layer.
 	/// </summary>
 	/// <param name="layer">The name of the layer.</param>

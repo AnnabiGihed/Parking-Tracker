@@ -257,18 +257,21 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	#region Public Methods
 	/// <summary>
 	/// Starts following the position of the user: drops the pin, checks the last known position at once and starts the tracker.
+	/// The map moves to that position unless following is suspended.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task that completes when the tracker accepted the start and the first check ended.</returns>
 	public async Task StartTrackingAsync(CancellationToken cancellationToken = default)
 	{
 		PositionFix? known;
+		bool mapFree;
 		lock (gate)
 		{
 			isTracking = true;
 			hasFixSinceFollowing = false;
 			pin = null;
 			known = me;
+			mapFree = !isFollowSuspended;
 		}
 
 		checker.ForgetHistory();
@@ -276,7 +279,11 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 		var check = Task.CompletedTask;
 		if (known is { } position)
 		{
-			ViewRequested?.Invoke(this, new ValueEventArgs<MapViewRequest>(new MapViewRequest(position.Fix.Point, FollowZoom, OnlyZoomIn: true)));
+			if (mapFree)
+			{
+				ViewRequested?.Invoke(this, new ValueEventArgs<MapViewRequest>(new MapViewRequest(position.Fix.Point, FollowZoom, OnlyZoomIn: true)));
+			}
+
 			check = checker.RunAsync(position.Fix.Point, CheckSource.Me, position.Fix.AccuracyMetres);
 		}
 		else

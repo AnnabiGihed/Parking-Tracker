@@ -490,6 +490,54 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
+	/// Moves the saved car to the parking space the driver chose. Only the point changes: the time, the accuracy, the words, the
+	/// headline and the timer stay, because a new time would make a departure that already began count for nothing. Nothing is shared.
+	/// </summary>
+	/// <param name="expected">The car the space was chosen for.</param>
+	/// <param name="space">The chosen space.</param>
+	/// <param name="cancellationToken">Cancels before the write.</param>
+	/// <returns>A task with how the move ended. When the car was not moved, the user is told why.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="expected"/> is <see langword="null"/>.</exception>
+	/// <exception cref="OperationCanceledException">The move was cancelled before the write.</exception>
+	public async Task<SpaceMoveOutcome> MoveToSpaceAsync(ParkedCar expected, GeoPoint space, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(expected);
+		ParkedCar moved;
+		try
+		{
+			// The background watcher saves cars straight into the store without telling this view model, so the store is asked again.
+			var stored = await settings.GetCarAsync().ConfigureAwait(false);
+			if (stored is null || stored.Time != expected.Time)
+			{
+				Car = stored;
+				NotifyChanged();
+				toast.Show(CarTabTexts.SpaceChoiceCarGone);
+				return SpaceMoveOutcome.CarGone;
+			}
+
+			cancellationToken.ThrowIfCancellationRequested();
+			moved = stored with { Point = space };
+			await settings.SaveCarAsync(moved).ConfigureAwait(false);
+		}
+		catch (InvalidOperationException)
+		{
+			// The store documents InvalidOperationException for a refused write and for saved data it cannot read.
+			toast.Show(CarTabTexts.SpaceChoiceSaveFailed);
+			return SpaceMoveOutcome.NotSaved;
+		}
+
+		Car = moved;
+		NotifyChanged();
+		return SpaceMoveOutcome.Moved;
+	}
+
+	/// <summary>
+	/// Checks the place of the saved car again without a notification, for a car that was moved to a parking space.
+	/// </summary>
+	/// <returns>A task that completes when the place was checked, or at once when no car is saved.</returns>
+	public Task RecheckPlaceAsync() => Car is { } current ? RedecideAsync(current, notify: false) : Task.CompletedTask;
+
+	/// <summary>
 	/// Opens Google Maps with walking directions to the car.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
@@ -680,6 +728,12 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		await spot.CheckParkedPlaceAsync(car.Point, null).ConfigureAwait(false);
 		var headline = spot.LastHeadline;
 		if (string.IsNullOrEmpty(headline) || string.Equals(headline, car.Status, StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		// The check takes a while: a car that was cleared, moved or replaced meanwhile must not come back.
+		if (Car != car)
 		{
 			return;
 		}

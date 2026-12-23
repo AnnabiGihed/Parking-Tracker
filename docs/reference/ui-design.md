@@ -245,6 +245,7 @@ button and "Later" as a text button.
     secondary buttons "+30 min" (`#carAdd`) and "Change" (`#timerChange`). "+30 min" exists only while a timer
     exists.
   - "Walk to my car" (`#carWalk`, the only primary button) with "Opens walking directions in Google Maps." under it.
+  - "Choose the exact space" (`#carSpace`, outlined): opens the choice of the space on the map (below).
   - The alerts row (`#alertsToggle`): "Save my car automatically", "Tells you if the spot is free or paid. Needs
     location “all the time”."
   - At the bottom, the destructive text button "I left, clear my car" (`#carClear`). It clears the car and stops the
@@ -260,6 +261,13 @@ Setting the timer opens a sheet titled "Parking timer" ("Change the timer" while
 hours, the line "Ends at HH:mm · reminder at HH:mm", the primary "Start timer" (`#timerStart`, "Update timer" while a
 timer runs) and, while a timer runs, the destructive text "Stop the timer" (`#timerStop`). Every target is at least
 44 px. The texts live in `CarTabTexts.resx`.
+
+**Choosing the space** (T11). After a detected parking, after the car is saved by hand, from `#carSpace` or from the
+alert, the map opens on the parking spaces within 60 m of the car as larger white dots, with the nearest one in the
+brand blue. The search bar, controls, sheet and tab bar are hidden, as in the place picker. A bar at the bottom shows
+"Which space is your car in?", "Tap the right point on the map", "Not in a marked space" and "Confirm" (primary). A tap
+selects the nearest dot and does not move the map. Back and "Not in a marked space" leave the car where it was. Without
+a space nearby, an automatic offer shows nothing and `#carSpace` says why.
 
 ### 5.4 Places
 
@@ -315,7 +323,7 @@ timer runs) and, while a timer runs, the destructive text "Stop the timer" (`#ti
 ### 5.6 System screens
 
 - **20. Notifications.** The parking alert has a verdict word first ("Pay: you parked in a pay zone"), the address and
-  tariff, and one action, "Start timer" (question 3). The timer reminder says
+  tariff, and two actions, "Start timer" (question 3) and "Choose space" (5.3). The timer reminder says
   the time left and the street. Channels keep their names.
 - **21. Can't check, offline.** Unknown banner with "Can't check right now", "No connection. The app never guesses
   free.", "Try again" (primary), and "Read the street signs to be sure".
@@ -377,5 +385,5 @@ All six parts are delivered together in one pull request; the table stays as the
 2. **Even or odd.** Decided (UI4): the "Check the number" decision carries no number ranges, only the banner text, so
    the banner text stays the answer and there are no Even and Odd buttons.
 3. **Notification actions.** Decided (UI4): "Go to free spot" needs the nearest spot computed in the background, which
-   the alert does not do, so the alert has only "Start timer". The action opens the app on the Car tab with the timer
-   sheet.
+   the alert does not do. The alert has "Start timer", which opens the app on the Car tab with the timer sheet, and
+   since T11 "Choose space", which opens the choice of the space on the map.

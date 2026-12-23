@@ -9,7 +9,8 @@ namespace ParkingTracker.Shared.Features.Car.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The Car tab (ui-design.md section 5.3). With a saved car it shows the address as one button that shows the car on the
-///              map, what the app said, the timer card (the ring with the time left, its end and reminder, "+30 min" and "Change", or an
+///              map, what the app said, a button that chooses the exact parking space, the timer card (the ring with the time left,
+///              its end and reminder, "+30 min" and "Change", or an
 ///              invitation to set a timer), "Walk to my car" as the one primary button and "I left, clear my car", which can be undone.
 ///              Without a car it invites the user to save where they park. Both states carry the parking alerts switch. The timer itself
 ///              is set in a sheet (<see cref="TimerSheet"/>).
@@ -22,6 +23,12 @@ public sealed partial class CarView : ViewModelComponent<CarViewModel>
 	/// </summary>
 	[Inject]
 	public ShellViewModel Tabs { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the choice of the exact parking space of the car.
+	/// </summary>
+	[Inject]
+	public SpaceChoiceViewModel SpaceChoice { get; set; } = null!;
 	#endregion
 
 	#region Private Helpers
@@ -43,7 +50,22 @@ public sealed partial class CarView : ViewModelComponent<CarViewModel>
 	/// <returns>A task that completes when the car was saved or the missing position was reported.</returns>
 	private async Task OnSaveHereAsync()
 	{
-		await ViewModel.SaveHereAsync();
+		if (await ViewModel.SaveHereAsync() && await SpaceChoice.OfferAsync())
+		{
+			Tabs.Select(AppTab.Here);
+		}
+	}
+
+	/// <summary>
+	/// Handles "Choose the exact space": shows the Here tab when the choice opened.
+	/// </summary>
+	/// <returns>A task that completes when the choice opened or the driver was told why not.</returns>
+	private async Task OnChooseSpaceAsync()
+	{
+		if (await SpaceChoice.StartAsync())
+		{
+			Tabs.Select(AppTab.Here);
+		}
 	}
 
 	/// <summary>

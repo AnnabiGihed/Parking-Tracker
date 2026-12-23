@@ -48,7 +48,8 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
   30/60-minute and shop & go zones give **TIME LIMITED**.
 - **Roadworks & traffic events** (Brussels Mobility / Osiris): warned at your spot and shown on the map.
 - **Public car parks** (capacity, height, operator, phone) and **EV charging points** as map layers (🗂️ switches).
-- **My car** (🚗): save where you parked, see it on the map, walk back with Google Maps.
+- **My car** (🚗): save where you parked, tap the exact parking space on the map, see it again, walk back with Google
+  Maps.
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car
   is, checks the spot and notifies you ("Free for you here", "Paid parking" with the price and the nearest free
   spot, "Reserved space"…) even when the app isn't on screen. It runs as a foreground location service with a small

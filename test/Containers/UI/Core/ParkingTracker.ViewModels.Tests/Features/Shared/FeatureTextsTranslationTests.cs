@@ -43,6 +43,19 @@ public sealed class FeatureTextsTranslationTests
 	}
 
 	/// <summary>
+	/// Verifies that the question of the choice of the parking space is written in French and Dutch.
+	/// </summary>
+	/// <param name="language">The language code.</param>
+	/// <param name="question">The expected question.</param>
+	[Theory]
+	[InlineData("fr", "Sur quelle place se trouve votre voiture ?")]
+	[InlineData("nl", "Op welke plaats staat je auto?")]
+	public void CarTabTexts_SpaceChoiceTitle_ShouldBeWrittenInTheLanguage(string language, string question)
+	{
+		Render(CarTabTexts.ResourceManager, nameof(CarTabTexts.SpaceChoiceTitle), language).Should().Be(question);
+	}
+
+	/// <summary>
 	/// Verifies that the title of the Places tab and a text of its picker are written in French and Dutch.
 	/// </summary>
 	/// <param name="language">The language code.</param>

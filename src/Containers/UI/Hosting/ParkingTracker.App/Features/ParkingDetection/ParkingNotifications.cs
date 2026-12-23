@@ -52,9 +52,19 @@ internal static class ParkingNotifications
 	public const string StartTimerExtra = "startTimer";
 
 	/// <summary>
+	/// The name of the extra of the launch intent that asks the app to choose the parking space of the car on the map; the tap on "Choose space" sets it.
+	/// </summary>
+	public const string ChooseSpaceExtra = "chooseSpace";
+
+	/// <summary>
 	/// The request code of the pending intent of the "Start timer" action; the tap on the notification itself uses 0.
 	/// </summary>
 	private const int StartTimerRequestCode = 1;
+
+	/// <summary>
+	/// The request code of the pending intent of the "Choose space" action, apart from the others so that their extras stay apart.
+	/// </summary>
+	private const int ChooseSpaceRequestCode = 2;
 
 	/// <summary>
 	/// The colour of the notifications, the blue of the app.
@@ -125,18 +135,19 @@ internal static class ParkingNotifications
 	}
 
 	/// <summary>
-	/// Shows a notification like <see cref="Show"/>, with the action "Start timer", which opens the app on the Car tab with the
-	/// timer sheet open.
+	/// Shows a notification like <see cref="Show"/>, with the actions "Start timer", which opens the app on the Car tab with the
+	/// timer sheet open, and "Choose space", which opens the map to choose the parking space of the car.
 	/// </summary>
 	/// <param name="context">Any context of the app.</param>
 	/// <param name="id">The id; showing the same id again replaces the notification.</param>
 	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/> or <see cref="TimerChannelId"/>.</param>
 	/// <param name="title">The title.</param>
 	/// <param name="body">The text under the title, shown in full.</param>
-	public static void ShowWithStartTimer(Context context, int id, string channelId, string title, string body)
+	public static void ShowWithParkingActions(Context context, int id, string channelId, string title, string body)
 	{
 		var builder = ComposeDismissible(context, channelId, title, body)
-			.AddAction(Resource.Drawable.ic_stat_parking, NotificationTexts.StartTimerLabel, StartTimerIntent(context))!;
+			.AddAction(Resource.Drawable.ic_stat_parking, NotificationTexts.StartTimerLabel, ActionIntent(context, StartTimerExtra, StartTimerRequestCode))!
+			.AddAction(Resource.Drawable.ic_stat_parking, NotificationTexts.ChooseSpaceLabel, ActionIntent(context, ChooseSpaceExtra, ChooseSpaceRequestCode))!;
 		Post(context, id, builder);
 	}
 	#endregion
@@ -204,15 +215,17 @@ internal static class ParkingNotifications
 	}
 
 	/// <summary>
-	/// Builds the action that brings the app to the front with the request to open the timer, which the activity reads from the intent.
+	/// Builds the action that brings the app to the front with a request, which the activity reads from the intent.
 	/// </summary>
 	/// <param name="context">Any context of the app.</param>
-	/// <returns>The pending intent of the launch activity, with its own request code so that it is not the one of the tap on the notification.</returns>
-	private static PendingIntent? StartTimerIntent(Context context)
+	/// <param name="extra">The name of the extra that carries the request.</param>
+	/// <param name="requestCode">A request code of its own, so that the pending intent is not the one of the tap on the notification or of another action.</param>
+	/// <returns>The pending intent of the launch activity.</returns>
+	private static PendingIntent? ActionIntent(Context context, string extra, int requestCode)
 	{
 		var launch = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName ?? string.Empty);
-		launch?.PutExtra(StartTimerExtra, true);
-		return PendingIntent.GetActivity(context, StartTimerRequestCode, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
+		launch?.PutExtra(extra, true);
+		return PendingIntent.GetActivity(context, requestCode, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 	}
 
 	/// <summary>

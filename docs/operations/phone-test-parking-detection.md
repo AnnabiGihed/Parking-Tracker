@@ -42,6 +42,12 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
     a few stops, then get off.
     Expected: no "You drove away" and no new parking; the car stays saved (ADR-0046). A bus boarded within 150 m of
     the car, or a car of someone else taken from the car's place, is still read as the car (known limit).
+12. **Choose the space.** Park in a street with marked spaces and open the app from "Choose space" on the notification.
+    Expected: the map opens near the car with the spaces as white dots and one highlighted. Note whether it is the right
+    one, and otherwise how many dots away it was. Tap the right dot and confirm: the car moves to it, and the parking
+    time and the timer do not change.
+13. **Leave after choosing.** Drive away after check 12.
+    Expected: "You drove away" as in check 9.
 
 ## If a check fails
 

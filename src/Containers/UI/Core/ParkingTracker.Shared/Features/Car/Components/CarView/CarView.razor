@@ -75,6 +75,7 @@
             <RadzenButton id="carWalk" ButtonStyle="ButtonStyle.Primary" class="btn-block" Style="width:100%" Click="OnWalkAsync"><Icon Name="walk" />@CarTabTexts.WalkToCar</RadzenButton>
             <p class="muted small">@CarTabTexts.WalkHint</p>
         </div>
+        <RadzenButton id="carSpace" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Click="OnChooseSpaceAsync">@CarTabTexts.ChooseSpace</RadzenButton>
         @alertsRow
         <RadzenButton id="carClear" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnForgetAsync">@CarTabTexts.ClearCar</RadzenButton>
     }
