@@ -1,4 +1,5 @@
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Shared;
@@ -11,7 +12,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// Purpose     : Handles <see cref="SaveParkingSessionCommand"/> (ADR-0043): stores the parked car with its timer under the revision the row
 ///              will have. The write must be based on what is stored: a create over an existing session and a replacement at another
 ///              revision are precondition failures, and so is a save that loses a race; the phone then reads again and writes only when
-///              its parking moment is newer.
+///              its parking moment is newer. The space of the car is taken, kept or freed in the same transaction (ADR-0054).
 /// </summary>
 public sealed class SaveParkingSessionCommandHandler : ICommandHandler<SaveParkingSessionCommand, ResourceRevision>
 {
@@ -20,6 +21,11 @@ public sealed class SaveParkingSessionCommandHandler : ICommandHandler<SaveParki
 	/// The parking session rows.
 	/// </summary>
 	private readonly ResourceStore<AccountParkingSession> sessions;
+
+	/// <summary>
+	/// Takes, keeps and frees the occupied space of the car.
+	/// </summary>
+	private readonly IOccupiedSpaceClaims spaces;
 	#endregion
 
 	#region Constructors
@@ -27,11 +33,14 @@ public sealed class SaveParkingSessionCommandHandler : ICommandHandler<SaveParki
 	/// Initializes a new instance of the <see cref="SaveParkingSessionCommandHandler"/> class.
 	/// </summary>
 	/// <param name="sessions">The parking session rows.</param>
-	/// <exception cref="ArgumentNullException"><paramref name="sessions"/> is <see langword="null"/>.</exception>
-	public SaveParkingSessionCommandHandler(ResourceStore<AccountParkingSession> sessions)
+	/// <param name="spaces">Takes, keeps and frees the occupied space of the car.</param>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public SaveParkingSessionCommandHandler(ResourceStore<AccountParkingSession> sessions, IOccupiedSpaceClaims spaces)
 	{
 		ArgumentNullException.ThrowIfNull(sessions);
+		ArgumentNullException.ThrowIfNull(spaces);
 		this.sessions = sessions;
+		this.spaces = spaces;
 	}
 	#endregion
 
@@ -39,6 +48,7 @@ public sealed class SaveParkingSessionCommandHandler : ICommandHandler<SaveParki
 	/// <inheritdoc />
 	public async Task<Result<ResourceRevision>> Handle(SaveParkingSessionCommand request, CancellationToken cancellationToken)
 	{
+		using var entry = await spaces.EnterAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
 		var account = await sessions.FindAccountAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
 		if (account.IsFailure)
 		{
@@ -46,7 +56,8 @@ public sealed class SaveParkingSessionCommandHandler : ICommandHandler<SaveParki
 		}
 
 		var existing = await sessions.FindAsync(account.Value, cancellationToken).ConfigureAwait(false);
-		var staged = await sessions.StageWriteAsync(account.Value, existing, request.Condition, EncryptedAccountResource.DocumentSchemaVersion, request.Session, cancellationToken).ConfigureAwait(false);
+		var claimId = await spaces.HoldAsync(account.Value, request.Session, existing, cancellationToken).ConfigureAwait(false);
+		var staged = await sessions.StageWriteAsync(account.Value, existing, request.Condition, EncryptedAccountResource.DocumentSchemaVersion, StoredParkingSession.Create(request.Session, claimId), cancellationToken).ConfigureAwait(false);
 		if (staged.IsFailure)
 		{
 			return Result.Failure<ResourceRevision>(staged.Error, staged.ResultExceptionType);

@@ -18,7 +18,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222075437_AddVehicleModelsReference";
+    public override string LastMigrationId => "20261223210000_AddOccupiedSpaces";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -139,6 +139,11 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(16)
                     .HasColumnType("text");
 
+                b.Property<string>("OccupiedSpaceNoticeVersion")
+                    .HasMaxLength(32)
+                    .HasColumnType("text")
+                    .HasColumnName("occupied_space_notice_version");
+
                 b.Property<bool>("ShareAvailability")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("boolean")
@@ -148,6 +153,16 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("ShareAvailabilitySince")
                     .HasColumnType("date")
                     .HasColumnName("share_availability_since");
+
+                b.Property<bool>("ShareOccupiedSpace")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("share_occupied_space");
+
+                b.Property<DateOnly?>("ShareOccupiedSpaceSince")
+                    .HasColumnType("date")
+                    .HasColumnName("share_occupied_space_since");
 
                 b.Property<bool>("ShowAvailabilityLayer")
                     .ValueGeneratedOnAdd()
@@ -1233,6 +1248,32 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "gist");
 
                 b.ToTable("zone_surfaces");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.OccupiedSpaces.OccupiedSpaceRow", b =>
+            {
+                b.Property<Guid>("ClaimId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("claim_id");
+
+                b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Point>("Position")
+                    .IsRequired()
+                    .HasColumnType("geometry(Point,3857)")
+                    .HasColumnName("position");
+
+                b.HasKey("ClaimId");
+
+                b.HasIndex("ExpiresAtUtc");
+
+                var index = b.HasIndex("Position");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gist");
+
+                b.ToTable("occupied_spaces");
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.Shadow.ShadowComparison", b =>

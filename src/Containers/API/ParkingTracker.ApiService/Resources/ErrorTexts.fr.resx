@@ -388,6 +388,10 @@
     <value>Le partage de la disponibilité des places demande la version de l'avis qui a été affiché, 32 caractères au plus.</value>
     <comment>The text of the error with the code Account.AvailabilityNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Account.OccupiedSpaceNotice.Invalid" xml:space="preserve">
+    <value>Le partage de l'emplacement exact demande la version actuelle de l'avis de confidentialité. Mettez l'application à jour et réessayez.</value>
+    <comment>The text of the error with the code Account.OccupiedSpaceNotice.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Availability.Disabled" xml:space="preserve">
     <value>La disponibilité des places est désactivée.</value>
     <comment>The text of the error with the code Availability.Disabled, sent as the detail of a problem answer in the language of the request.</comment>

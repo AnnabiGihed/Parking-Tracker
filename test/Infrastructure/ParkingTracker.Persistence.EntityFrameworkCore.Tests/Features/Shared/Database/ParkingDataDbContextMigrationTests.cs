@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(21);
+		applied.Should().HaveCount(22);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddCityDocumentUploads");
+		applied.Last().Should().EndWith("_AddOccupiedSpaces");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddCityDocumentUploads");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddOccupiedSpaces");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -336,6 +336,37 @@ public sealed class ParkingDataDbContextMigrationTests
 	}
 
 	/// <summary>
+	/// Verifies that AddOccupiedSpaces is additive: it adds only <c>occupied_spaces</c>, with a GiST index on the position and no column that
+	/// names an account, and the three consent columns, which default to no consent for the accounts that exist.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddOccupiedSpaces_FromTheCityDocumentUploadsMigration_ShouldAddTheSpacesTableAndTheConsentColumns()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddCityDocumentUploads", StringComparison.Ordinal)));
+		var accountId = Guid.NewGuid();
+		var hash = new string('d', 64);
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({accountId}, {hash}, '2026-12-23', '2026-12-23', 1)");
+		await context.Database.ExecuteSqlAsync($"INSERT INTO account_preferences (\"Id\", \"Language\", \"UpdatedOn\") VALUES ({accountId}, 'nl', '2026-12-23')");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddOccupiedSpaces", StringComparison.Ordinal)));
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("occupied_spaces");
+		var columns = await context.Database.SqlQueryRaw<string>("SELECT column_name || ':' || data_type AS \"Value\" FROM information_schema.columns WHERE table_name = 'occupied_spaces'").ToListAsync();
+		columns.Should().BeEquivalentTo("claim_id:uuid", "position:USER-DEFINED", "expires_at:timestamp with time zone");
+		var gist = await context.Database.SqlQueryRaw<string>("SELECT indexname AS \"Value\" FROM pg_indexes WHERE tablename = 'occupied_spaces' AND indexdef LIKE '%USING gist%'").ToListAsync();
+		gist.Should().Equal("IX_occupied_spaces_position");
+		var consent = await context.Database.SqlQueryRaw<string>("SELECT \"Language\" || '|' || share_occupied_space::text || '|' || coalesce(share_occupied_space_since::text, 'null') || '|' || coalesce(occupied_space_notice_version, 'null') AS \"Value\" FROM account_preferences").ToListAsync();
+		consent.Should().Equal("nl|false|null|null");
+	}
+
+	/// <summary>
 	/// Verifies that AddAccountResources is additive: it adds only the three account resource tables, keeps the accounts and the
 	/// stored language, and lets a preferences row hold no language.
 	/// </summary>
@@ -470,7 +501,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(21);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(22);
 	}
 
 	/// <summary>
@@ -487,7 +518,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(21L);
+		(await read.ExecuteScalarAsync()).Should().Be(22L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);

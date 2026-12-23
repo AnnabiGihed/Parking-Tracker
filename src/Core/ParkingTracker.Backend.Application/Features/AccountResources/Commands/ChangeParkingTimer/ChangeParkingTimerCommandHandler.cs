@@ -12,7 +12,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// Date        : 12-2026
 /// Purpose     : Handles <see cref="ChangeParkingTimerCommand"/> (ADR-0043): sets or removes the timer on the stored parking session. An
 ///              account without a session is a not-found; a stale revision and a save that loses a race are precondition failures; a timer
-///              that ends at or before the parking moment is a validation failure. The rest of the session stays as it is.
+///              that ends at or before the parking moment is a validation failure. The rest of the session stays as it is, the claim on its occupied space included.
 /// </summary>
 public sealed class ChangeParkingTimerCommandHandler : ICommandHandler<ChangeParkingTimerCommand, ResourceRevision>
 {
@@ -57,7 +57,7 @@ public sealed class ChangeParkingTimerCommandHandler : ICommandHandler<ChangePar
 			return Result.Failure<ResourceRevision>(AccountResourceErrors.PreconditionFailed, ResultExceptionType.Conflict);
 		}
 
-		var opened = sessions.Open<ParkingSessionDocument>(account.Value, row);
+		var opened = sessions.Open<StoredParkingSession>(account.Value, row);
 		if (opened.IsFailure)
 		{
 			return Result.Failure<ResourceRevision>(opened.Error);

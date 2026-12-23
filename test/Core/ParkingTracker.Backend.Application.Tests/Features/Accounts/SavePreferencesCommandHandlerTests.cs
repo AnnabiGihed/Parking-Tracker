@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.SavePreferences;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using Pivot.Framework.Domain.Repositories;
@@ -32,7 +33,7 @@ public sealed class SavePreferencesCommandHandlerTests
 		_ = accounts.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(account);
 		var unitOfWork = Substitute.For<IUnitOfWork>();
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Database", "refused"), ResultExceptionType.Conflict)));
-		var handler = new SavePreferencesCommandHandler(accounts, Substitute.For<IAccountPreferencesRepository>(), unitOfWork, clock);
+		var handler = new SavePreferencesCommandHandler(accounts, Substitute.For<IAccountPreferencesRepository>(), Substitute.For<IOccupiedSpaceClaims>(), unitOfWork, clock);
 
 		var result = await handler.Handle(new SavePreferencesCommand(account.Id.Value, "fr"), CancellationToken.None);
 
@@ -48,7 +49,7 @@ public sealed class SavePreferencesCommandHandlerTests
 	public async Task Handle_ForAnUnknownAccount_ShouldAnswerAnAuthenticationFailure()
 	{
 		var unitOfWork = Substitute.For<IUnitOfWork>();
-		var handler = new SavePreferencesCommandHandler(Substitute.For<IUserAccountRepository>(), Substitute.For<IAccountPreferencesRepository>(), unitOfWork, TimeProvider.System);
+		var handler = new SavePreferencesCommandHandler(Substitute.For<IUserAccountRepository>(), Substitute.For<IAccountPreferencesRepository>(), Substitute.For<IOccupiedSpaceClaims>(), unitOfWork, TimeProvider.System);
 
 		var result = await handler.Handle(new SavePreferencesCommand(Guid.NewGuid(), "fr"), CancellationToken.None);
 
@@ -74,7 +75,7 @@ public sealed class SavePreferencesCommandHandlerTests
 	{
 		var accounts = Substitute.For<IUserAccountRepository>();
 		var unitOfWork = Substitute.For<IUnitOfWork>();
-		var handler = new SavePreferencesCommandHandler(accounts, Substitute.For<IAccountPreferencesRepository>(), unitOfWork, TimeProvider.System);
+		var handler = new SavePreferencesCommandHandler(accounts, Substitute.For<IAccountPreferencesRepository>(), Substitute.For<IOccupiedSpaceClaims>(), unitOfWork, TimeProvider.System);
 
 		var result = await handler.Handle(new SavePreferencesCommand(Guid.NewGuid(), null, appearance, navigationApp), CancellationToken.None);
 
@@ -93,7 +94,7 @@ public sealed class SavePreferencesCommandHandlerTests
 	[Fact]
 	public async Task Handle_WithAnEmptyWrite_ShouldRefuseTheMissingLanguage()
 	{
-		var handler = new SavePreferencesCommandHandler(Substitute.For<IUserAccountRepository>(), Substitute.For<IAccountPreferencesRepository>(), Substitute.For<IUnitOfWork>(), TimeProvider.System);
+		var handler = new SavePreferencesCommandHandler(Substitute.For<IUserAccountRepository>(), Substitute.For<IAccountPreferencesRepository>(), Substitute.For<IOccupiedSpaceClaims>(), Substitute.For<IUnitOfWork>(), TimeProvider.System);
 
 		var empty = await handler.Handle(new SavePreferencesCommand(Guid.NewGuid(), null), CancellationToken.None);
 		var onlyAppearance = await handler.Handle(new SavePreferencesCommand(Guid.NewGuid(), null, "Dark"), CancellationToken.None);

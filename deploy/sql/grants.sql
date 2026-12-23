@@ -43,6 +43,12 @@ GRANT SELECT ON TABLE availability_segments TO pt_api;
 -- holds an account, so the right to read them tells nothing about a person.
 GRANT SELECT, INSERT, UPDATE ON TABLE availability_counts, availability_daily_totals TO pt_api;
 
+-- Occupied parking spaces (ADR-0054): the API takes, renews and frees a space together with the parked car, and reads the spaces of a box;
+-- the hourly job of the jobs host deletes the ones that ended, and needs SELECT because the DELETE filters on a column. The table holds
+-- no account, and nothing in it leads to one.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE occupied_spaces TO pt_api;
+GRANT SELECT, DELETE ON TABLE occupied_spaces TO pt_jobs;
+
 -- API: the admin endpoints (S6 PR 9): change a schedule, approve a rejected snapshot (the area publishes it) or discard one, and
 -- raise the events that the jobs host drains. Never a DELETE on the published rows or the runs, never a change to the outbox
 -- messages. The delete of a snapshot cascades to its rows as the owner of the row tables, so the API needs no right on them.

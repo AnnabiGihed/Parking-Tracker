@@ -87,6 +87,7 @@ public sealed partial class RefreshJobsOptionsValidator : IValidateOptions<Refre
 			(nameof(RefreshJobsOptions.CleanupCron), options.CleanupCron),
 			(nameof(RefreshJobsOptions.AvailabilitySegmentsCron), options.AvailabilitySegmentsCron),
 			(nameof(RefreshJobsOptions.AvailabilityCleanupCron), options.AvailabilityCleanupCron),
+			(nameof(RefreshJobsOptions.OccupiedSpacesCleanupCron), options.OccupiedSpacesCleanupCron),
 		};
 		failures.AddRange(schedules
 			.Where(schedule => RefreshSchedule.Create(schedule.Cron, enabled: true).IsFailure)

@@ -68,6 +68,7 @@ public sealed class RefreshJobsOptionsValidatorTests
 		{ "CleanupCron", options => options.CleanupCron = "daily at five" },
 		{ "AvailabilitySegmentsCron", options => options.AvailabilitySegmentsCron = "after the refresh" },
 		{ "AvailabilityCleanupCron", options => options.AvailabilityCleanupCron = "every hour" },
+		{ "OccupiedSpacesCleanupCron", options => options.OccupiedSpacesCleanupCron = "every hour" },
 		{ "StuckRunAfter", options => options.StuckRunAfter = TimeSpan.FromMinutes(9) },
 		{ "StuckRunAfter", options => options.StuckRunAfter = TimeSpan.FromHours(25) },
 		{ "Upstream:PageSize", options => options.Upstream.PageSize = 0 },

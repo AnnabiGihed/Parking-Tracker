@@ -19,7 +19,7 @@ namespace ParkingTracker.RefreshJobs.Features.Scheduling;
 /// Date        : 12-2026
 /// Purpose     : Makes the recurring jobs of Hangfire match the schedules of the coverage areas (architecture 5.6) at start-up: it
 ///              registers every enabled schedule that <see cref="RecurringJobCatalog"/> serves, in Europe/Brussels time, plus the
-///              cleanup, the hourly clean-up of the availability counters, the rebuild of the availability segments and the heartbeat, and removes every other recurring job, including the one of a schedule that is switched off.
+///              cleanup, the hourly clean-ups of the availability counters and of the occupied spaces, the rebuild of the availability segments and the heartbeat, and removes every other recurring job, including the one of a schedule that is switched off.
 ///              A schedule the catalog does not serve yet, such as a municipality, is skipped. Changing a schedule at run time belongs
 ///              to the admin pull request.
 /// </summary>
@@ -108,7 +108,9 @@ public sealed partial class RecurringJobSynchronizer
 		recurringJobs.AddOrUpdate<HeartbeatJob>(HeartbeatJob.RecurringJobId, job => job.RunAsync(CancellationToken.None), options.Value.HeartbeatCron, timeZone);
 		recurringJobs.AddOrUpdate<AvailabilitySegmentsJob>(AvailabilitySegmentsJob.RecurringJobId, job => job.RunAsync(null, CancellationToken.None), options.Value.AvailabilitySegmentsCron, timeZone);
 		recurringJobs.AddOrUpdate<AvailabilityCleanupJob>(AvailabilityCleanupJob.RecurringJobId, job => job.RunAsync(CancellationToken.None), options.Value.AvailabilityCleanupCron, timeZone);
+		recurringJobs.AddOrUpdate<OccupiedSpacesCleanupJob>(OccupiedSpacesCleanupJob.RecurringJobId, job => job.RunAsync(CancellationToken.None), options.Value.OccupiedSpacesCleanupCron, timeZone);
 		wanted.Add(SnapshotCleanupJob.RecurringJobId);
+		wanted.Add(OccupiedSpacesCleanupJob.RecurringJobId);
 		wanted.Add(AvailabilityCleanupJob.RecurringJobId);
 		wanted.Add(AvailabilitySegmentsJob.RecurringJobId);
 		wanted.Add(HeartbeatJob.RecurringJobId);

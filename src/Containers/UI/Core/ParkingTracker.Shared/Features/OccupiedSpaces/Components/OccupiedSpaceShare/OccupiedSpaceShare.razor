@@ -1,0 +1,39 @@
+@namespace ParkingTracker.Shared.Features.OccupiedSpaces.Components
+@inherits ViewModelComponent<OccupiedSpaceSharingViewModel>
+@using ParkingTracker.Shared.Features.Shared.Dialogs
+@using ParkingTracker.ViewModels.Resources
+@if (ViewModel.IsVisible)
+{
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem" class="switch-row">
+        <RadzenSwitch @key="ViewModel.SwitchGeneration" id="occupiedSpaceShareToggle" aria-label="@OccupiedSpaceTexts.ShareLabel" Value="ViewModel.IsOn" Disabled="@(!ViewModel.CanSwitch)" ValueChanged="OnChangedAsync" />
+        <RadzenStack Gap="0">
+            <RadzenText TextStyle="TextStyle.Body1" TagName="TagName.Span"><b>@OccupiedSpaceTexts.ShareLabel</b></RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Span" class="muted small">@OccupiedSpaceTexts.ShareHint</RadzenText>
+        </RadzenStack>
+    </RadzenStack>
+    @if (!string.IsNullOrEmpty(ViewModel.ErrorText) && !ViewModel.IsOpen)
+    {
+        <RadzenAlert id="occupiedSpaceShareError" class="account-error" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.ErrorText</RadzenAlert>
+    }
+    @if (ViewModel.IsUnknown && !ViewModel.IsOpen)
+    {
+        <RadzenAlert id="occupiedSpaceShareUnknown" class="account-error" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@OccupiedSpaceTexts.StatusUnknown</RadzenAlert>
+        <RadzenButton id="occupiedSpaceCheckAgain" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@OccupiedSpaceTexts.CheckAgain" Click="OnCheckAgainAsync" />
+    }
+}
+<DialogBridge ViewModel="ViewModel" Title="@OccupiedSpaceTexts.SheetTitle">
+    <RadzenStack id="occupiedSpaceSheet" Gap="0.75rem" class="account-sheet">
+        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@OccupiedSpaceTexts.SheetSeen</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@OccupiedSpaceTexts.SheetRisk</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@OccupiedSpaceTexts.SheetKept</RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@OccupiedSpaceTexts.SheetStop</RadzenText>
+        @if (!string.IsNullOrEmpty(ViewModel.ErrorText))
+        {
+            <RadzenAlert id="occupiedSpaceSheetError" class="account-error" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.ErrorText</RadzenAlert>
+        }
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">
+            <RadzenButton id="occupiedSpaceCancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@OccupiedSpaceTexts.SheetCancel" Click="OnCancel" />
+            <RadzenButton id="occupiedSpaceConfirm" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Text="@OccupiedSpaceTexts.SheetConfirm" Disabled="ViewModel.IsBusy" Click="OnConfirmAsync" class="btn-block" />
+        </RadzenStack>
+    </RadzenStack>
+</DialogBridge>

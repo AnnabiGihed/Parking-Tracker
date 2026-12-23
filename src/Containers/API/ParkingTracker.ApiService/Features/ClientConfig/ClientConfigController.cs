@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ParkingTracker.ApiService.Features.CityDocuments;
 using ParkingTracker.ApiService.Features.RateLimiting;
 using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Contracts.Features.ClientConfig;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
@@ -44,6 +45,11 @@ public sealed class ClientConfigController : ApiController
 	private readonly IAvailabilitySettings availability;
 
 	/// <summary>
+	/// The switch of the occupied spaces, which the answer tells the phone.
+	/// </summary>
+	private readonly IOccupiedSpaceSettings occupiedSpaces;
+
+	/// <summary>
 	/// The City documents to ask the caller's phone for.
 	/// </summary>
 	private readonly CityDocumentsWanted cityDocuments;
@@ -57,18 +63,21 @@ public sealed class ClientConfigController : ApiController
 	/// <param name="options">The client settings.</param>
 	/// <param name="clock">The clock that decides whether a dated minimum version applies.</param>
 	/// <param name="availability">The kill switch of spot availability, which the answer tells the phone.</param>
+	/// <param name="occupiedSpaces">The switch of the occupied spaces, which the answer tells the phone.</param>
 	/// <param name="cityDocuments">The City documents to ask the caller's phone for.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, TimeProvider clock, IAvailabilitySettings availability, CityDocumentsWanted cityDocuments)
+	public ClientConfigController(ISender sender, IOptions<ClientConfigOptions> options, TimeProvider clock, IAvailabilitySettings availability, IOccupiedSpaceSettings occupiedSpaces, CityDocumentsWanted cityDocuments)
 		: base(sender)
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(availability);
+		ArgumentNullException.ThrowIfNull(occupiedSpaces);
 		ArgumentNullException.ThrowIfNull(cityDocuments);
 		this.options = options.Value;
 		this.clock = clock;
 		this.availability = availability;
+		this.occupiedSpaces = occupiedSpaces;
 		this.cityDocuments = cityDocuments;
 	}
 	#endregion
@@ -82,7 +91,7 @@ public sealed class ClientConfigController : ApiController
 	[HttpGet]
 	[EndpointName("getClientConfig")]
 	[EndpointSummary("Get the configuration of the phone")]
-	[EndpointDescription("Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. cityDocumentsWanted lists the City documents the server asks this phone to deliver (ADR-0053); it is left out unless the account is on the admin allow-list, the server could not read the City's website and documents are still missing. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. occupiedSpaces is true while drivers can show the exact space of their car to every signed-in user (ADR-0054): the phone offers it and draws the occupied spaces only then. cityDocumentsWanted lists the City documents the server asks this phone to deliver (ADR-0053); it is left out unless the account is on the admin allow-list, the server could not read the City's website and documents are still missing. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<ClientConfigResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
@@ -92,7 +101,7 @@ public sealed class ClientConfigController : ApiController
 		Response.Headers.CacheControl = "private, no-cache";
 		Response.Headers.Vary = "Authorization";
 		var wanted = await cityDocuments.FindAsync(User, cancellationToken).ConfigureAwait(false);
-		return Ok(new ClientConfigResponse(ClientConfigOptions.Api, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true, Availability: availability.Enabled, CityDocumentsWanted: wanted));
+		return Ok(new ClientConfigResponse(ClientConfigOptions.Api, options.MinimumAppVersionAt(clock.GetUtcNow()), maximumAges, AccountResources: true, Availability: availability.Enabled, CityDocumentsWanted: wanted, OccupiedSpaces: occupiedSpaces.Enabled));
 	}
 	#endregion
 }

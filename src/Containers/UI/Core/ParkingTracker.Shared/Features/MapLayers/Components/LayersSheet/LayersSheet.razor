@@ -42,6 +42,17 @@
                 <span class="chip tone-@entry.Tone">@entry.Text</span>
             }
         </div>
+        @if (Occupied.IsOffered)
+        {
+            <div id="occupiedLegend">
+                <p class="point-legend"><span class="point-legend-dot occupied" aria-hidden="true"></span>@OccupiedSpaceTexts.LegendOccupied</p>
+                <p class="point-legend"><span class="point-legend-dot" aria-hidden="true"></span>@OccupiedSpaceTexts.LegendNoInformation</p>
+            </div>
+            @if (!string.IsNullOrEmpty(Occupied.StatusText))
+            {
+                <p id="occupiedState" class="muted small">@Occupied.StatusText</p>
+            }
+        }
         <p id="layerState" class="muted small">@ViewModel.StatusText</p>
     </RadzenStack>
 </DialogBridge>

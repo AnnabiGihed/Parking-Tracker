@@ -41,6 +41,7 @@ const groups = {};
 const drawn = {};
 let renderer = null;
 let choiceRenderer = null;
+let occupiedRenderer = null;
 
 const svg = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATH[name]}"/></svg>`; // not-user-text: SVG markup of an icon
 const divIcon = (cls, html, size, anchor) => L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: size, iconAnchor: anchor }); // not-user-text: markup of a marker; the content is set by the caller
@@ -291,6 +292,16 @@ export function drawSurfaces(layer, items) {
   }
 }
 
+/** The renderer of the occupied spaces: a canvas of its own above the white points, because a redraw of those would cover them. */
+function occupied() {
+  if (!occupiedRenderer) {
+    map.createPane('occupied').style.zIndex = 450; // above the shapes (400), below the markers (600)
+    map.getPane('occupied').style.pointerEvents = 'none';
+    occupiedRenderer = L.canvas({ pane: 'occupied' });
+  }
+  return { pane: 'occupied', renderer: occupiedRenderer };
+}
+
 /** Replaces the markers of a layer. items = [{ lat, lon, style, label, popup }]. */
 export function drawPoints(layer, items) {
   if (unchanged(`p:${layer}`, items)) return;
@@ -299,6 +310,10 @@ export function drawPoints(layer, items) {
   for (const item of items) {
     if (item.style === 'space') {
       L.circleMarker([item.lat, item.lon], { radius: 2.5, color: '#334155', weight: 1, fillColor: '#fff', fillOpacity: 1, interactive: false, renderer }).addTo(g);
+      continue;
+    }
+    if (item.style === 'occupied') {
+      L.circleMarker([item.lat, item.lon], { ...occupied(), radius: 5, color: '#fff', weight: 1, fillColor: '#dc2626', fillOpacity: 1, interactive: false }).addTo(g);
       continue;
     }
     const marker = L.marker([item.lat, item.lon], { icon: poiIcon(item.label || '') }).addTo(g);
@@ -337,7 +352,7 @@ export function dispose() {
   }
   map = null;
   callbacks = null;
-  zonesWms = me = meAccuracy = pin = candidate = car = target = choice = choiceRenderer = null;
+  zonesWms = me = meAccuracy = pin = candidate = car = target = choice = choiceRenderer = occupiedRenderer = null;
   for (const name of Object.keys(groups)) delete groups[name];
   for (const name of Object.keys(drawn)) delete drawn[name];
   renderer = null;

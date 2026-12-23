@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ShareLabel" xml:space="preserve">
+    <value>Mijn exacte parkeerplaats tonen aan andere gebruikers</value>
+    <comment>The label of the switch in the Account tab that shows the exact space of the parked car (ADR-0054).</comment>
+  </data>
+  <data name="ShareHint" xml:space="preserve">
+    <value>Standaard uit. Niet anoniem: iedereen die is aangemeld ziet dat deze plaats bezet is.</value>
+    <comment>The hint under the switch.</comment>
+  </data>
+  <data name="SheetTitle" xml:space="preserve">
+    <value>Mijn exacte parkeerplaats tonen</value>
+    <comment>The title of the sheet that explains the switch.</comment>
+  </data>
+  <data name="SheetSeen" xml:space="preserve">
+    <value>Wat anderen zien: als u uw plaats bevestigt, wordt het punt rood voor elke aangemelde gebruiker, precies waar uw auto staat. Ze zien uw naam, nummerplaat en aankomsttijd niet.</value>
+    <comment>The sheet: what others can see.</comment>
+  </data>
+  <data name="SheetRisk" xml:space="preserve">
+    <value>Het risico: iemand die weet waar u parkeert, zoals een buur, kan afleiden dat het uw auto is en merken wanneer die vertrekt.</value>
+    <comment>The sheet: the risk for the driver.</comment>
+  </data>
+  <data name="SheetKept" xml:space="preserve">
+    <value>Hoelang: het punt verdwijnt als de app merkt dat u wegrijdt, en uiterlijk na ongeveer 72 uur. Mist de app uw vertrek, dan blijft het tot dan rood.</value>
+    <comment>The sheet: how long the space is shown. 72 is OccupiedSpaceRules.MaximumAgeHours, rounded up to the hour.</comment>
+  </data>
+  <data name="SheetStop" xml:space="preserve">
+    <value>Stoppen kan hier op elk moment: het punt verdwijnt meteen. Afmelden of de parkeermeldingen uitschakelen stopt het ook. Daarvoor is een verbinding nodig; zonder verbinding kan het punt ongeveer 72 uur blijven staan. Een auto die al geparkeerd staat, wordt niet meteen getoond: hij verschijnt als u de plaats opnieuw bevestigt of de timer wijzigt.</value>
+    <comment>The sheet: how to stop, and that a car parked before the consent is not shown.</comment>
+  </data>
+  <data name="SheetConfirm" xml:space="preserve">
+    <value>Mijn plaats tonen</value>
+    <comment>The button of the sheet that gives the consent.</comment>
+  </data>
+  <data name="SheetCancel" xml:space="preserve">
+    <value>Niet nu</value>
+    <comment>The button of the sheet that closes it without consent.</comment>
+  </data>
+  <data name="StatusUnknown" xml:space="preserve">
+    <value>De app kon niet nagaan of dit aanstaat. Anderen zien uw plaats misschien nog.</value>
+    <comment>Alert under the switch when the app could not read whether the exact space is shared.</comment>
+  </data>
+  <data name="CheckAgain" xml:space="preserve">
+    <value>Opnieuw controleren</value>
+    <comment>Button that reads the consent again after StatusUnknown.</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Uw keuze kon niet worden opgeslagen. Probeer het opnieuw.</value>
+    <comment>The message when the choice could not be saved.</comment>
+  </data>
+  <data name="NeedsAlerts" xml:space="preserve">
+    <value>Schakel eerst de parkeermeldingen in op het tabblad Auto, en sta de locatie altijd toe en “Lichamelijke activiteit”. Zonder merkt de app niet dat u wegrijdt.</value>
+    <comment>The message when the switch is turned on while the app could not notice a departure.</comment>
+  </data>
+  <data name="ToastWithdrawFailed" xml:space="preserve">
+    <value>Uw exacte plaats tonen kon niet worden gestopt. Controleer de schakelaar op het tabblad Account.</value>
+    <comment>The message after the parking alerts were switched off but the consent could not be withdrawn.</comment>
+  </data>
+  <data name="LegendOccupied" xml:space="preserve">
+    <value>Rood punt: bezette plaats</value>
+    <comment>The legend of the red points on the map.</comment>
+  </data>
+  <data name="LegendNoInformation" xml:space="preserve">
+    <value>Wit punt: geen informatie. De plaats kan ook bezet zijn, want de app kent alleen de auto’s van bestuurders die delen.</value>
+    <comment>The note under the legend: a white point never means free.</comment>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>De bezette plaatsen konden niet worden geladen: {0}</value>
+    <comment>The status when the occupied spaces could not be read; {0} is the reason.</comment>
+  </data>
+</root>

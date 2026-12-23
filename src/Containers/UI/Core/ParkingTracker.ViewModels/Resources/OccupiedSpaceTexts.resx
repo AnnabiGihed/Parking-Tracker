@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ShareLabel" xml:space="preserve">
+    <value>Show my exact parking space to other users</value>
+    <comment>The label of the switch in the Account tab that shows the exact space of the parked car (ADR-0054).</comment>
+  </data>
+  <data name="ShareHint" xml:space="preserve">
+    <value>Off by default. Not anonymous: anyone signed in sees that this space is taken.</value>
+    <comment>The hint under the switch.</comment>
+  </data>
+  <data name="SheetTitle" xml:space="preserve">
+    <value>Show my exact parking space</value>
+    <comment>The title of the sheet that explains the switch.</comment>
+  </data>
+  <data name="SheetSeen" xml:space="preserve">
+    <value>What others see: when you confirm your space, its point turns red for every signed-in user of the app, exactly where your car stands. They do not see your name, plate or arrival time.</value>
+    <comment>The sheet: what others can see.</comment>
+  </data>
+  <data name="SheetRisk" xml:space="preserve">
+    <value>The risk: someone who knows where you park, such as a neighbour, can work out that the car is yours and notice when it leaves.</value>
+    <comment>The sheet: the risk for the driver.</comment>
+  </data>
+  <data name="SheetKept" xml:space="preserve">
+    <value>How long: the point disappears when the app notices that you drove away, and at the latest after about 72 hours. If the app misses your departure, it stays red until then.</value>
+    <comment>The sheet: how long the space is shown. 72 is OccupiedSpaceRules.MaximumAgeHours, rounded up to the hour.</comment>
+  </data>
+  <data name="SheetStop" xml:space="preserve">
+    <value>To stop, switch it off here at any time: the point disappears at once. Signing out or switching off the parking alerts also stops it. Each of these needs a connection; without one the point can stay for about 72 hours. A car you already parked is not shown at once: it appears when you confirm its space again or change its timer.</value>
+    <comment>The sheet: how to stop, and that a car parked before the consent is not shown.</comment>
+  </data>
+  <data name="SheetConfirm" xml:space="preserve">
+    <value>Show my space</value>
+    <comment>The button of the sheet that gives the consent.</comment>
+  </data>
+  <data name="SheetCancel" xml:space="preserve">
+    <value>Not now</value>
+    <comment>The button of the sheet that closes it without consent.</comment>
+  </data>
+  <data name="StatusUnknown" xml:space="preserve">
+    <value>The app could not check whether this is on. Others may still see your space.</value>
+    <comment>Alert under the switch when the app could not read whether the exact space is shared.</comment>
+  </data>
+  <data name="CheckAgain" xml:space="preserve">
+    <value>Check again</value>
+    <comment>Button that reads the consent again after StatusUnknown.</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Your choice could not be saved. Try again.</value>
+    <comment>The message when the choice could not be saved.</comment>
+  </data>
+  <data name="NeedsAlerts" xml:space="preserve">
+    <value>First switch on the parking alerts in the Car tab, and allow the location all the time and “Physical activity”. Without them the app does not notice that you drove away.</value>
+    <comment>The message when the switch is turned on while the app could not notice a departure.</comment>
+  </data>
+  <data name="ToastWithdrawFailed" xml:space="preserve">
+    <value>Could not stop showing your exact space. Check the switch in the Account tab.</value>
+    <comment>The message after the parking alerts were switched off but the consent could not be withdrawn.</comment>
+  </data>
+  <data name="LegendOccupied" xml:space="preserve">
+    <value>Red point: occupied space</value>
+    <comment>The legend of the red points on the map.</comment>
+  </data>
+  <data name="LegendNoInformation" xml:space="preserve">
+    <value>White point: no information. It can also be occupied, because the app only knows the cars of drivers who share.</value>
+    <comment>The note under the legend: a white point never means free.</comment>
+  </data>
+  <data name="StatusFailed" xml:space="preserve">
+    <value>Occupied spaces could not be loaded: {0}</value>
+    <comment>The status when the occupied spaces could not be read; {0} is the reason.</comment>
+  </data>
+</root>

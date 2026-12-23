@@ -16,4 +16,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Queries.GetPrefer
 /// <param name="AvailabilityNoticeVersion">The notice version of the last consent, kept after a withdrawal, or <see langword="null"/>.</param>
 /// <param name="ShareAvailabilitySince">The day of the last consent, kept after a withdrawal, or <see langword="null"/>.</param>
 /// <param name="ShowAvailabilityLayer">Whether the account shows the layer of recently freed spots; <see langword="false"/> until it does.</param>
-public sealed record GetPreferencesResponse(string? Language, string? Appearance = null, string? NavigationApp = null, MapLayersDocument? MapLayers = null, bool ShareAvailability = false, string? AvailabilityNoticeVersion = null, DateOnly? ShareAvailabilitySince = null, bool ShowAvailabilityLayer = false);
+/// <param name="ShareOccupiedSpace">Whether the account consents to show the exact space of its car; <see langword="false"/> until it does.</param>
+/// <param name="OccupiedSpaceNoticeVersion">The notice version of the last such consent, kept after a withdrawal, or <see langword="null"/>.</param>
+/// <param name="ShareOccupiedSpaceSince">The day of the last such consent, kept after a withdrawal, or <see langword="null"/>.</param>
+public sealed record GetPreferencesResponse(string? Language, string? Appearance = null, string? NavigationApp = null, MapLayersDocument? MapLayers = null, bool ShareAvailability = false, string? AvailabilityNoticeVersion = null, DateOnly? ShareAvailabilitySince = null, bool ShowAvailabilityLayer = false, bool ShareOccupiedSpace = false, string? OccupiedSpaceNoticeVersion = null, DateOnly? ShareOccupiedSpaceSince = null);

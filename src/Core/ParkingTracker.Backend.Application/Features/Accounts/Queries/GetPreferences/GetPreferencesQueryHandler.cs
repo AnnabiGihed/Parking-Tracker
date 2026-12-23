@@ -11,7 +11,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Queries.GetPrefer
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Handles <see cref="GetPreferencesQuery"/> (ADR-0044): reads the stored preferences of the account (the language,
-///              the colour scheme, the navigation app, the map layers and the consent to share spot availability). An account without preferences answers a response with
+///              the colour scheme, the navigation app, the map layers and the consents to share spot availability and the exact space). An account without preferences answers a response with
 ///              no language, not a not-found, because that is the normal state of an account that never chose. An account that no
 ///              longer exists is an authentication failure, like in <c>GetMe</c>, so the old access token of an erased account
 ///              stops working.
@@ -69,7 +69,7 @@ public sealed class GetPreferencesQueryHandler : IQueryHandler<GetPreferencesQue
 
 		var layers = stored.MapLayers;
 		var layersDocument = layers is null ? null : new MapLayersDocument(layers.Streets, layers.Spaces, layers.Works, layers.CarParks, layers.Chargers);
-		return new GetPreferencesResponse(stored.Language?.Code, stored.Appearance?.ToString(), stored.NavigationApp?.ToString(), layersDocument, stored.ShareAvailability, stored.AvailabilityNoticeVersion, stored.ShareAvailabilitySince, stored.ShowAvailabilityLayer);
+		return new GetPreferencesResponse(stored.Language?.Code, stored.Appearance?.ToString(), stored.NavigationApp?.ToString(), layersDocument, stored.ShareAvailability, stored.AvailabilityNoticeVersion, stored.ShareAvailabilitySince, stored.ShowAvailabilityLayer, stored.ShareOccupiedSpace, stored.OccupiedSpaceNoticeVersion, stored.ShareOccupiedSpaceSince);
 	}
 	#endregion
 }

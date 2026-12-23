@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.MapLayers;
+using ParkingTracker.ViewModels.Features.OccupiedSpaces;
 using ParkingTracker.ViewModels.Features.SpotCheck.Status;
 using ParkingTracker.ViewModels.Resources;
 
@@ -29,6 +30,12 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	/// </summary>
 	[Inject]
 	public AvailabilityLayerViewModel Availability { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the layer of occupied spaces, which the legend explains while the server offers it.
+	/// </summary>
+	[Inject]
+	public OccupiedSpacesLayerViewModel Occupied { get; set; } = null!;
 	#endregion
 
 	#region Properties
@@ -53,7 +60,8 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	protected override void OnInitialized()
 	{
 		base.OnInitialized();
-		Availability.Changed += OnAvailabilityChanged;
+		Availability.Changed += OnOtherLayerChanged;
+		Occupied.Changed += OnOtherLayerChanged;
 	}
 	#endregion
 
@@ -63,7 +71,8 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	{
 		if (disposing)
 		{
-			Availability.Changed -= OnAvailabilityChanged;
+			Availability.Changed -= OnOtherLayerChanged;
+			Occupied.Changed -= OnOtherLayerChanged;
 		}
 
 		base.Dispose(disposing);
@@ -91,7 +100,7 @@ public sealed partial class LayersSheet : ViewModelComponent<MapLayersViewModel>
 	/// </summary>
 	/// <param name="sender">The layer view model.</param>
 	/// <param name="e">Not used.</param>
-	private void OnAvailabilityChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+	private void OnOtherLayerChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
 	#endregion
 
 	#region Nested Types

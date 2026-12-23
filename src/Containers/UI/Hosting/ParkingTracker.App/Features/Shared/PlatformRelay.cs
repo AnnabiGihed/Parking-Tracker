@@ -9,6 +9,7 @@ using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
+using ParkingTracker.ViewModels.Features.OccupiedSpaces;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.SpotCheck.Tracking;
@@ -57,6 +58,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public AvailabilityLayerViewModel AvailabilityLayer { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the layer of occupied parking spaces, which stops reading while the app is off screen.
+	/// </summary>
+	[Inject]
+	public OccupiedSpacesLayerViewModel OccupiedSpacesLayer { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the connection status, which reports a change between online and offline.
@@ -260,10 +267,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 				if (Visibility.IsVisible)
 				{
 					await AvailabilityLayer.ResumeFromBackgroundAsync().ConfigureAwait(false);
+					await OccupiedSpacesLayer.ResumeFromBackgroundAsync().ConfigureAwait(false);
 				}
 				else
 				{
 					AvailabilityLayer.PauseForBackground();
+					OccupiedSpacesLayer.PauseForBackground();
 				}
 			}
 			finally

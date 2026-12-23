@@ -60,6 +60,9 @@ The controller accepts or rejects the proposed outcome by merging this page. Bef
 [privacy notice](../../deploy/site/privacy-notice.html) with the section on sharing must be live; the
 [runbook](runbook.md#spot-availability) gives the steps.
 
+The points of occupied spaces have an assessment of their own:
+[Occupied parking spaces](occupied-spaces-dpia.md).
+
 ## When to screen again
 
 Screen again before any of these changes:

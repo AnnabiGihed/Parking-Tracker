@@ -85,5 +85,10 @@ public static class AccountErrors
 	/// Sharing spot availability was switched on without a version of the notice the driver agreed to, or with one that is too long.
 	/// </summary>
 	public static readonly Error AvailabilityNoticeInvalid = new("Account.AvailabilityNotice.Invalid", $"Switching on the sharing of spot availability needs the version of the notice that was shown, at most {AccountPreferences.MaximumNoticeVersionLength} characters.");
+
+	/// <summary>
+	/// Showing the exact space was switched on without a notice, or under one that does not describe the sharing as it is today.
+	/// </summary>
+	public static readonly Error OccupiedSpaceNoticeInvalid = new("Account.OccupiedSpaceNotice.Invalid", "Switching on the sharing of the exact parking space needs the current version of the privacy notice. Update the app and try again.");
 	#endregion
 }

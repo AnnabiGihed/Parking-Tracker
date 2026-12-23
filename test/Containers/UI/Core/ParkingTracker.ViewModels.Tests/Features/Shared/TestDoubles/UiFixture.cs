@@ -3,6 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
@@ -93,8 +94,9 @@ internal sealed class UiFixture : IDisposable
 		Notifier.AreAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
+		OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
-		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability);
+		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
@@ -118,6 +120,11 @@ internal sealed class UiFixture : IDisposable
 	/// Gets the substitute for the sender of spot availability events, whose calls a test can read.
 	/// </summary>
 	public IAvailabilitySender Availability { get; } = Substitute.For<IAvailabilitySender>();
+
+	/// <summary>
+	/// Gets the substitute for the consent to show the exact space, whose withdrawal succeeds.
+	/// </summary>
+	public IOccupiedSpaceConsent OccupiedSpaceConsent { get; } = Substitute.For<IOccupiedSpaceConsent>();
 
 	/// <summary>
 	/// Gets the substitute for the mediator that carries every query; a test sets the answer of a query on it.

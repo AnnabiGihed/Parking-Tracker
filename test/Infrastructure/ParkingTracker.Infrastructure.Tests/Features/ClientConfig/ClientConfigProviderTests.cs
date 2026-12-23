@@ -210,6 +210,24 @@ public sealed class ClientConfigProviderTests
 	}
 
 	/// <summary>
+	/// Verifies that the switch of the occupied parking spaces is taken over, and that a missing one is off.
+	/// </summary>
+	/// <param name="answer">The body of the answer.</param>
+	/// <param name="expected">Whether the feature is expected on.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{},"occupiedSpaces":true}""", true)]
+	[InlineData("""{"dataSourceMode":"Api","minimumAppVersion":"1.0.0","maximumAges":{}}""", false)]
+	public async Task RefreshAsync_ShouldReadTheOccupiedSpacesSwitchAndTreatAMissingOneAsOff(string answer, bool expected)
+	{
+		var rig = new Rig(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, answer));
+
+		await rig.Provider.RefreshAsync();
+
+		rig.Provider.Current.OccupiedSpaces.Should().Be(expected);
+	}
+
+	/// <summary>
 	/// Verifies that a cancel by the caller is not swallowed.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

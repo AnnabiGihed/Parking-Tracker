@@ -52,6 +52,7 @@ else
         @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)
         {
             <AvailabilityShare />
+            <OccupiedSpaceShare />
             <ul id="accountActions" class="rows">
                 <ListRow Id="signOut" IconName="logout" Title="@AccountTexts.SignOut" IsDestructive="true" Disabled="ViewModel.IsBusy" OnClick="OnSignOutAsync" />
                 <ListRow Id="deleteAccount" IconName="delete" Title="@AccountTexts.DeleteAccount" IsDestructive="true" Disabled="ViewModel.IsBusy" OnClick="OnDeleteAsync" />

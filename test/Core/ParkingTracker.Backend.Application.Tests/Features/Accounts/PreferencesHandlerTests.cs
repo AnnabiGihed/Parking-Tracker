@@ -4,9 +4,11 @@ using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.SavePreferences;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Backend.Application.Features.Accounts.Queries.GetPreferences;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
+using ParkingTracker.Domain.Features.OccupiedSpaces.Services;
 using Pivot.Framework.Domain.Repositories;
 using Pivot.Framework.Domain.Shared;
 
@@ -37,6 +39,11 @@ public sealed class PreferencesHandlerTests
 	/// The preferences.
 	/// </summary>
 	private readonly IAccountPreferencesRepository preferences = Substitute.For<IAccountPreferencesRepository>();
+
+	/// <summary>
+	/// The occupied spaces.
+	/// </summary>
+	private readonly IOccupiedSpaceClaims spaces = Substitute.For<IOccupiedSpaceClaims>();
 
 	/// <summary>
 	/// The unit of work.
@@ -305,6 +312,65 @@ public sealed class PreferencesHandlerTests
 	}
 	#endregion
 
+	#region Exact Space Tests
+	/// <summary>
+	/// Verifies that the consent to show the exact space is stored with its day and answered, and frees nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Save_ExactSpaceConsent_ShouldStoreTheDayAndTheVersion()
+	{
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.English, new DateOnly(2026, 12, 1));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(stored);
+
+		var result = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, null, ShareOccupiedSpace: true, OccupiedSpaceNoticeVersion: OccupiedSpaceRules.NoticeVersion), CancellationToken.None);
+		var read = await new GetPreferencesQueryHandler(accounts, preferences).Handle(new GetPreferencesQuery(account.Id.Value), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		read.Value.ShareOccupiedSpace.Should().BeTrue();
+		read.Value.OccupiedSpaceNoticeVersion.Should().Be(OccupiedSpaceRules.NoticeVersion);
+		read.Value.ShareOccupiedSpaceSince.Should().Be(new DateOnly(2026, 12, 10));
+		await spaces.DidNotReceiveWithAnyArgs().ReleaseAsync(default!, default);
+	}
+
+	/// <summary>
+	/// Verifies that a consent to a notice that was never published is a validation failure and stores nothing.
+	/// </summary>
+	/// <param name="version">The version that was sent.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(null)]
+	[InlineData("v1")]
+	public async Task Save_ExactSpaceConsentWithAnotherNotice_ShouldFailValidation(string? version)
+	{
+		var result = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, null, ShareOccupiedSpace: true, OccupiedSpaceNoticeVersion: version), CancellationToken.None);
+
+		result.Error.Should().Be(AccountErrors.OccupiedSpaceNoticeInvalid);
+		result.ResultExceptionType.Should().Be(ResultExceptionType.ValidationError);
+		await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that withdrawing the consent frees the space in the same save, and that another preference frees nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Save_ExactSpaceWithdrawal_ShouldFreeTheSpace()
+	{
+		var stored = AccountPreferences.Create(account.Id, AppLanguage.English, new DateOnly(2026, 12, 1));
+		stored.GiveOccupiedSpaceConsent(OccupiedSpaceRules.NoticeVersion, new DateOnly(2026, 12, 2));
+		_ = preferences.FindByIdAsync(account.Id, Arg.Any<CancellationToken>()).Returns(stored);
+
+		_ = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, "nl"), CancellationToken.None);
+		stored.ShareOccupiedSpace.Should().BeTrue();
+		await spaces.DidNotReceiveWithAnyArgs().ReleaseAsync(default!, default);
+		_ = await Handler().Handle(new SavePreferencesCommand(account.Id.Value, null, ShareOccupiedSpace: false), CancellationToken.None);
+
+		stored.ShareOccupiedSpace.Should().BeFalse();
+		await spaces.Received(1).ReleaseAsync(account.Id, Arg.Any<CancellationToken>());
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Builds the save handler over the replaced ports.
@@ -312,7 +378,7 @@ public sealed class PreferencesHandlerTests
 	/// <returns>The handler.</returns>
 	private SavePreferencesCommandHandler Handler()
 	{
-		return new SavePreferencesCommandHandler(accounts, preferences, unitOfWork, clock);
+		return new SavePreferencesCommandHandler(accounts, preferences, spaces, unitOfWork, clock);
 	}
 	#endregion
 }

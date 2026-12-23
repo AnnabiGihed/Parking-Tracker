@@ -9,6 +9,7 @@ using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
 using ParkingTracker.Backend.Application.Features.CityDocuments.Abstractions;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
+using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Backend.Application.Features.RefreshRuns.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
@@ -22,6 +23,7 @@ using ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CityDocuments;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.OccupiedSpaces;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.RefreshRuns;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 using Pivot.Framework.Application.Abstractions;
@@ -88,6 +90,7 @@ public static class PersistenceServiceCollectionExtensions
 		_ = services.AddScoped<IAvailabilitySegmentStore>(provider => new AvailabilitySegmentStore(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAvailabilityCountStore>(provider => new AvailabilityCountStore(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAvailabilityAccountReader>(provider => new AvailabilityAccountReader(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<IOccupiedSpaceStore>(provider => new OccupiedSpaceStore(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAdminReader>(provider => new AdminReader(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IOutboxRepository<ParkingDataDbContext>>(provider => new OutboxRepository<ParkingDataDbContext>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IDomainEventPublisher<ParkingDataDbContext>>(provider => new DomainEventPublisher<ParkingDataDbContext>(

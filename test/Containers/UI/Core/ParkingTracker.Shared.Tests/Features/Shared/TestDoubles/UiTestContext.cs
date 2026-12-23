@@ -9,6 +9,7 @@ using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Models;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
+using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
@@ -158,6 +159,11 @@ public abstract class UiTestContext : BunitContext
 	/// Gets the substitute for the consent to share spot availability; it holds no consent until a test says otherwise.
 	/// </summary>
 	protected IAvailabilityConsent AvailabilityConsent { get; } = Substitute.For<IAvailabilityConsent>();
+
+	/// <summary>
+	/// Gets the substitute for the consent to show the exact space, which is unknown and accepts every choice.
+	/// </summary>
+	protected IOccupiedSpaceConsent OccupiedSpaceConsent { get; } = Substitute.For<IOccupiedSpaceConsent>();
 
 	/// <summary>
 	/// Gets the fake clock.
@@ -376,6 +382,11 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
 		Services.AddSingleton(AvailabilitySender);
 		Services.AddSingleton(AvailabilityConsent);
+		OccupiedSpaceConsent.IsOn.Returns(false);
+		OccupiedSpaceConsent.RefreshAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		OccupiedSpaceConsent.GiveAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
+		Services.AddSingleton(OccupiedSpaceConsent);
 		Services.AddSingleton(Substitute.For<IAppVisibility>());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		AnswerSpaces();
