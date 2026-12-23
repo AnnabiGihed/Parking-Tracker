@@ -35,6 +35,8 @@
 
   <ItemGroup>
     <PackageReference Include="Pivot.Framework.Containers.API" />
+    <!-- The one-time challenges and the check of the Google ID token (ADR-0051). -->
+    <PackageReference Include="Pivot.Framework.Authentication.Google" />
     <!-- Sign-in and API tokens (ADR-0014): JWT bearer for the API own tokens, the token handlers and the OpenID metadata reader for Google. -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />

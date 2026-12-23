@@ -13,7 +13,6 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | `ConnectionStrings:ParkingData` | none | yes | The PostgreSQL connection string of the API role; the host refuses to start without it |
 | `ReverseProxy:Key` | none | yes | The key the shared Caddy adds to every request; Production refuses to start without it (ADR-0029). The API and the admin app also refuse to start while `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is `true`, because it would apply forwarded headers before the key is checked (ADR-0050) |
 | `Authentication:Google:MetadataAddress` | Google's OpenID Connect metadata address | no | Where the signing keys of Google are read; outside Development it must be Google's |
-| `Authentication:Google:ValidIssuers` | `accounts.google.com`, `https://accounts.google.com` | no | The issuers of a Google ID token; outside Development they must be Google's |
 | `Authentication:Google:Audiences` | none in `appsettings.json`; the production and the development Web clients in `appsettings.Production.json` | no | The Google client identifiers an ID token may be meant for; outside Development at least one is required |
 | `Authentication:Google:AdminAudiences` | empty in `appsettings.json`; `appsettings.Production.json` lists the admin Web client | no | The Google client identifiers of the admin web app. A token issued to one is accepted like one for `Audiences`, and only such a token can start an admin session (the `role` claim `admin`, with the allow-list). An identifier may not be in both lists; the start-up check refuses it outside Development. Empty means nobody can start an admin session (ADR-0038) |
 | `Tokens:Issuer` | `https://localhost`; `https://api.parking.pivotsoftwares.com` in Production | no | The issuer of the API access tokens; outside Development an https address |
@@ -132,9 +131,13 @@ unusable value, and name the key in the message without ever printing the value.
   anonymous catch-all endpoint keeps a path that does not exist, or a method that an endpoint does not serve, a plain 404
   (not 401 and not 405). This is intended.
 - **A rotated Google key.** Google rotates its signing keys. A token signed with a key that is newer than the metadata the
-  API holds is refused (reason `token.signature`) until the metadata refresh interval passes; the refusal asks for a
-  refresh, and the app asks for a new nonce and signs in again. The nonce of a refused token is kept, because the
-  signature is checked before the nonce is consumed.
+  API holds is refused (reason `Google.TokenRefused.Signature`) until the metadata refresh interval passes; the refusal
+  asks for a refresh, and the app asks for a new nonce and signs in again. The nonce of a refused token is kept, because
+  the signature is checked before the nonce is consumed.
+- **The reason of a refused Google token is in the line before.** The API logs `Sign-in refused: token.refused` as a
+  warning. The line just before it, `Google sign-in was refused: Google.TokenRefused.<check>` of the category
+  `Pivot.Framework.Authentication.Google.Mobile.GoogleMobileSignIn`, names the check that failed. It has the level
+  Information, so keep that level for the category. `Challenge` means an unknown, used or expired nonce.
 - **Body size.** `POST /api/v1/sessions` accepts a body of 16 KB at most and `POST /api/v1/sessions/refresh` one of 1 KB,
   and both answer 413 above it, with a problem document (`type` `about:blank`, `title` `Payload Too Large`).
 - **Sign-out and erasure do not recall access tokens.** `DELETE /api/v1/sessions/current` revokes the device's refresh

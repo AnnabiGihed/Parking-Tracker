@@ -9,7 +9,7 @@ issues of this repository).
 
 ## Build, test and docs
 
-Parking Tracker targets .NET 11 and uses Pivot.Framework 3.1.0. Install .NET SDK `11.0.101` or a newer patch from
+Parking Tracker targets .NET 11 and uses Pivot.Framework 3.2.0. Install .NET SDK `11.0.101` or a newer patch from
 the same feature band. The Android app requires Android 7.0 (API 24) or later.
 
 ```bash

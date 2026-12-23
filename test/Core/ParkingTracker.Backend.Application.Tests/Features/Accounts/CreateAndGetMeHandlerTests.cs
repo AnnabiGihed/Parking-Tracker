@@ -14,7 +14,7 @@ namespace ParkingTracker.Backend.Application.Tests.Features.Accounts;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="CreateSignInChallengeCommandHandler"/> and <see cref="GetMeQueryHandler"/> with the ports
-///              replaced: the nonce and its five minutes, the purge limit, and the account read with its active session count, an
+///              replaced: the issued challenge or its failure, and the account read with its active session count, an
 ///              unknown or empty identifier being an authentication failure.
 /// </summary>
 public sealed class CreateAndGetMeHandlerTests
@@ -28,36 +28,38 @@ public sealed class CreateAndGetMeHandlerTests
 
 	#region Challenge Tests
 	/// <summary>
-	/// Verifies that the challenge stores a random nonce for five minutes, purges at the current moment and returns what it stored.
+	/// Verifies that the handler returns the challenge the verifier issued.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task CreateChallenge_ShouldStoreARandomNonceForFiveMinutesAndReturnIt()
+	public async Task CreateChallenge_Issued_ShouldReturnItsNonceAndExpiry()
 	{
-		var store = Substitute.For<ISignInChallengeStore>();
-		var handler = new CreateSignInChallengeCommandHandler(store, clock);
+		var issued = new IssuedSignInChallenge("the-nonce", clock.GetUtcNow().AddMinutes(5));
+		var google = Substitute.For<IGoogleSignInVerifier>();
+		_ = google.CreateChallengeAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(issued));
 
-		var result = await handler.Handle(new CreateSignInChallengeCommand(), CancellationToken.None);
+		var result = await new CreateSignInChallengeCommandHandler(google).Handle(new CreateSignInChallengeCommand(), CancellationToken.None);
 
 		result.IsSuccess.Should().BeTrue();
-		result.Value.Nonce.Should().MatchRegex("^[A-Za-z0-9_-]{43}$");
-		result.Value.ExpiresAt.Should().Be(clock.GetUtcNow().AddMinutes(5));
-		await store.Received(1).CreateAsync(result.Value.Nonce, result.Value.ExpiresAt, clock.GetUtcNow(), Arg.Any<CancellationToken>());
+		result.Value.Should().Be(new CreateSignInChallengeResponse(issued.Nonce, issued.ExpiresAt));
 	}
 
 	/// <summary>
-	/// Verifies that two challenges get different nonces.
+	/// Verifies that a challenge that could not be reserved is a failure with the error and the type of the verifier.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task CreateChallenge_Twice_ShouldGiveDifferentNonces()
+	public async Task CreateChallenge_NotReserved_ShouldPassTheFailureOn()
 	{
-		var handler = new CreateSignInChallengeCommandHandler(Substitute.For<ISignInChallengeStore>(), clock);
+		var error = new Error("Google.ChallengeUnavailable", "refused");
+		var google = Substitute.For<IGoogleSignInVerifier>();
+		_ = google.CreateChallengeAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<IssuedSignInChallenge>(error, ResultExceptionType.Conflict));
 
-		var first = await handler.Handle(new CreateSignInChallengeCommand(), CancellationToken.None);
-		var second = await handler.Handle(new CreateSignInChallengeCommand(), CancellationToken.None);
+		var result = await new CreateSignInChallengeCommandHandler(google).Handle(new CreateSignInChallengeCommand(), CancellationToken.None);
 
-		first.Value.Nonce.Should().NotBe(second.Value.Nonce);
+		result.IsFailure.Should().BeTrue();
+		result.Error.Should().Be(error);
+		result.ResultExceptionType.Should().Be(ResultExceptionType.Conflict);
 	}
 	#endregion
 

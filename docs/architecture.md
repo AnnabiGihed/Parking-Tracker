@@ -4,7 +4,7 @@ Status: implemented on branch `chore/maui-migration` (2026-11-16 to 2026-11-17),
 request. The decisions are in [the ADRs](adr/README.md); this page describes the resulting design and how it was
 built.
 
-The app now targets .NET 11 with Pivot.Framework 3.1.0. The .NET 10 references below describe the original MAUI
+The app now targets .NET 11 with Pivot.Framework 3.2.0. The .NET 10 references below describe the original MAUI
 migration. See the [current build requirements](../README.md#build-test-and-docs).
 
 A proposed next version (a parking data service, Google sign-in, an admin web app and a local database) is described

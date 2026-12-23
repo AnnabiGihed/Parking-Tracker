@@ -381,13 +381,19 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   `Cache-Control: no-store`, the OpenAPI document says that the three session operations need no sign-in
   (`security: []`), and a read always gets the full answer for a malformed `If-None-Match` list or for an `If-Match`
   that does not match.
-- More building blocks come from Pivot.Framework, now 3.1.0 (ADR-0050): the trust in the reverse proxy, the answer to a
+- More building blocks come from Pivot.Framework (ADR-0050): the trust in the reverse proxy, the answer to a
   refused request body, the removal of obsolete recurring jobs and, in the admin app, the Google sign-in, the rate
   limiter, three security headers and the read-only job dashboard. Settings, limits and who may sign in do not change.
   Small differences: a `413` or `400` for a refused body has the type `about:blank`, the standard title (such as
   `Payload Too Large`) and a `traceId`; a `429` of the admin app has a problem document and `Cache-Control: no-store`,
   except on the sign-in callback `/signin-oidc`; the API and the admin app refuse to start with
   `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`; and in Development the admin app starts without the Google client settings.
+- The API creates the sign-in nonce and verifies the Google ID token through Pivot.Framework, now 3.2.0 (ADR-0051), for
+  the phone and the admin app. Who may sign in does not change. Small differences: the nonce of
+  `POST /api/v1/sessions/challenges` has 64 hexadecimal characters instead of 43 in base64url; the database holds only
+  its hash; an ID token that names several clients is refused; and the log names the failed check as
+  `Google.TokenRefused.<check>`, next to `Sign-in refused: token.refused`. A sign-in that is under way during the
+  deployment has to be started again.
 - Spot availability is switched on in production (ADR-0045, T10): `Availability:Enabled` is `true` in
   `appsettings.Production.json`. Drivers can now choose to share; sharing stays off until a driver switches it on.
   The map shows a street segment only once 50 accounts share and three distinct drivers left it within 30 minutes.
@@ -482,6 +488,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Removed
 
+- The setting `Authentication:Google:ValidIssuers` of the API: only the two issuer names of Google are accepted, and a
+  configured value is ignored (ADR-0051).
 - The `account_profiles` table and the copy of a profile on first access are removed (ADR-0043, follow-up B, release 2).
   The migration `DropAccountProfiles` drops the table without a check, so a profile that was not yet copied into the
   card, places and vehicle tables is dropped with it. The splitter, its daily pass, the profile cipher port and the

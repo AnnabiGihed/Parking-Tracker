@@ -143,18 +143,6 @@ public sealed class AuthenticationStartupTests
 	}
 
 	/// <summary>
-	/// Verifies that Production refuses to accept the issuer of a test as one of the valid issuers.
-	/// </summary>
-	[Fact]
-	public void Start_ProductionWithAnExtraIssuer_ShouldFail()
-	{
-		var settings = new Dictionary<string, string?>(StringComparer.Ordinal) { ["Authentication:Google:ValidIssuers:0"] = "https://test-issuer.example" };
-		var act = () => FailedStart.Start(() => new ApiFactory("Production", UnreachableConnection, settings: settings));
-
-		act.Should().Throw<OptionsValidationException>().WithMessage("*Authentication:Google:ValidIssuers*");
-	}
-
-	/// <summary>
 	/// Verifies that Production refuses to start without a client identifier to accept.
 	/// </summary>
 	[Fact]

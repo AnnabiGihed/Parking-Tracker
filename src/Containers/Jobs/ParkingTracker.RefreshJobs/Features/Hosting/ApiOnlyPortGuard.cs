@@ -10,7 +10,7 @@ namespace ParkingTracker.RefreshJobs.Features.Hosting;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Stands in for the ports of the account handlers that only the API host implements (the token issuer, the admin session policy, the account
-///              resource cipher, the subject hasher and the Google validator). The use-case assembly registers those handlers for every host, so the container
+///              resource cipher, the subject hasher and the Google sign-in verifier). The use-case assembly registers those handlers for every host, so the container
 ///              check at build time needs a registration for each port; the jobs host never calls them, and a call fails loudly.
 /// </summary>
 internal static class ApiOnlyPortGuard
@@ -33,7 +33,7 @@ internal static class ApiOnlyPortGuard
 		_ = services.AddSingleton<IAccessTokenIssuer, UnavailableAccessTokenIssuer>();
 		_ = services.AddSingleton<IAdminSessionPolicy, UnavailableAdminSessionPolicy>();
 		_ = services.AddSingleton<IAccountResourceCipher, UnavailableAccountResourceCipher>();
-		_ = services.AddSingleton<IGoogleIdTokenValidator, UnavailableGoogleIdTokenValidator>();
+		_ = services.AddSingleton<IGoogleSignInVerifier, UnavailableGoogleSignInVerifier>();
 		_ = services.AddSingleton<ISubjectHasher, UnavailableSubjectHasher>();
 		return services;
 	}
@@ -113,13 +113,19 @@ internal static class ApiOnlyPortGuard
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026
-	/// Purpose     : Stand-in for <see cref="IGoogleIdTokenValidator"/>.
+	/// Purpose     : Stand-in for <see cref="IGoogleSignInVerifier"/>.
 	/// </summary>
-	private sealed class UnavailableGoogleIdTokenValidator : IGoogleIdTokenValidator
+	private sealed class UnavailableGoogleSignInVerifier : IGoogleSignInVerifier
 	{
-		#region IGoogleIdTokenValidator Implementation
+		#region IGoogleSignInVerifier Implementation
 		/// <inheritdoc />
-		public Task<Result<GoogleIdentity>> ValidateAsync(string idToken, CancellationToken cancellationToken = default)
+		public Task<Result<IssuedSignInChallenge>> CreateChallengeAsync(CancellationToken cancellationToken = default)
+		{
+			throw new InvalidOperationException(Message);
+		}
+
+		/// <inheritdoc />
+		public Task<Result<GoogleIdentity>> VerifyAsync(string idToken, CancellationToken cancellationToken = default)
 		{
 			throw new InvalidOperationException(Message);
 		}
