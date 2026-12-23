@@ -5,9 +5,11 @@ using ParkingTracker.AdminWeb.Features.AdminApi;
 using ParkingTracker.AdminWeb.Features.Authentication;
 using ParkingTracker.AdminWeb.Features.Jobs;
 using ParkingTracker.AdminWeb.Features.Localization;
-using ParkingTracker.AdminWeb.Features.ReverseProxy;
 using ParkingTracker.AdminWeb.Features.Shell;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
+using ParkingTracker.ServiceDefaults.Features.ReverseProxy;
+using Pivot.Framework.Containers.API.Middleware;
+using Pivot.Framework.Containers.AspNetCore.ReverseProxy;
 using Radzen;
 
 namespace ParkingTracker.AdminWeb.Features.Hosting;
@@ -54,7 +56,7 @@ public static class AdminWebHostExtensions
 		_ = builder.Configuration.AddKeyPerFile(SecretsDirectory, optional: true);
 		_ = builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 		_ = builder.AddServiceDefaults();
-		_ = builder.Services.AddReverseProxyTrust(builder.Configuration);
+		_ = builder.Services.AddParkingProxyTrust(builder.Configuration);
 		_ = builder.Services.AddAdminAuthentication(builder.Configuration);
 		_ = builder.Services.AddAdminApi(builder.Configuration);
 		AddLanguages(builder);
@@ -82,6 +84,7 @@ public static class AdminWebHostExtensions
 	{
 		ArgumentNullException.ThrowIfNull(app);
 		_ = app.UseMiddleware<SecurityHeadersMiddleware>();
+		_ = app.UsePivotBrowserSecurityHeaders(SecurityHeadersMiddleware.PermissionsPolicy);
 		if (!app.Environment.IsDevelopment())
 		{
 			_ = app.UseExceptionHandler(errors => errors.Run(context =>
@@ -92,7 +95,7 @@ public static class AdminWebHostExtensions
 		}
 
 		_ = app.UseRequestLocalization();
-		_ = app.UseReverseProxyTrust();
+		_ = app.UsePivotReverseProxyTrust();
 		_ = app.UseMiddleware<SignInRateLimitMiddleware>();
 		_ = app.UseRouting();
 		_ = app.UseAuthentication();

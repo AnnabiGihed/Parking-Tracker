@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
-using ParkingTracker.AdminWeb.Features.ReverseProxy;
+using ParkingTracker.ServiceDefaults.Features.ReverseProxy;
+using Pivot.Framework.Containers.AspNetCore.ReverseProxy;
 
 namespace ParkingTracker.AdminWeb.Features.AdminApi;
 
@@ -68,10 +69,10 @@ public static class AdminApiRegistration
 		}
 
 		client.Timeout = RequestTimeout;
-		var key = provider.GetRequiredService<IOptions<ReverseProxyOptions>>().Value.Key;
+		var key = provider.GetRequiredService<IOptions<ReverseProxyTrustOptions>>().Value.Key;
 		if (!string.IsNullOrEmpty(key))
 		{
-			client.DefaultRequestHeaders.TryAddWithoutValidation(ReverseProxyKeyMiddleware.KeyHeaderName, key);
+			client.DefaultRequestHeaders.TryAddWithoutValidation(ProxyTrustExtensions.KeyHeaderName, key);
 		}
 	}
 

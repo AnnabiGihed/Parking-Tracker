@@ -8,15 +8,16 @@ using ParkingTracker.ApiService.Features.Localization;
 using ParkingTracker.ApiService.Features.OpenApi;
 using ParkingTracker.ApiService.Features.Profiles;
 using ParkingTracker.ApiService.Features.RateLimiting;
-using ParkingTracker.ApiService.Features.ReverseProxy;
 using ParkingTracker.Backend.Application;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.ServiceDefaults.Features.Health;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
+using ParkingTracker.ServiceDefaults.Features.ReverseProxy;
 using Pivot.Framework.Containers.API.Health;
 using Pivot.Framework.Containers.API.Middleware;
 using Pivot.Framework.Containers.API.OpenApi;
 using Pivot.Framework.Containers.API.Versioning;
+using Pivot.Framework.Containers.AspNetCore.ReverseProxy;
 using Scalar.AspNetCore;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -28,7 +29,7 @@ namespace ParkingTracker.ApiService.Features.Hosting;
 /// Purpose     : The composition of the API host (ADR-0014, ADR-0016, ADR-0023, ADR-0028). The registrations: the service defaults, the
 ///              connection string (from configuration or the server's secret file), the database context, the readiness check on
 ///              the database, the use cases of the server (with the inbox that makes a command with an idempotency key run once), the sign-in (settings, ports, JWT bearer, fallback policy), spot availability (settings, the in-memory ledger and published state, the publisher), API versioning,
-///              controllers and the OpenAPI document "v1". The pipeline: Pivot's exception handler first, the answer to a request the server refused while reading it (a body over its limit), the proxy-key filter and
+///              controllers and the OpenAPI document "v1". The pipeline: Pivot's exception handler first, which also answers a request the server refused while reading it (a body over its limit), the proxy-key filter and
 ///              the forwarded headers (ADR-0029), routing, authentication, the request language (ADR-0044: the header, then the language stored with the account, then English), the rate limiter (after authentication, so the
 ///              per-account limit sees the user), authorization, the two health endpoints in every environment under their rate
 ///              limit and anonymous, the controllers, an anonymous fallback that keeps an unknown path a 404, and the interactive
@@ -96,7 +97,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddPivotApiVersioning();
 		_ = builder.Services.AddControllers();
 		_ = builder.Services.AddSwaggerGen(ConfigureOpenApi);
-		_ = builder.Services.AddReverseProxyTrust(builder.Configuration);
+		_ = builder.Services.AddParkingProxyTrust(builder.Configuration);
 		_ = builder.Services.AddParkingRateLimiting();
 		return builder;
 	}
@@ -111,8 +112,7 @@ public static class ApiHostExtensions
 	{
 		ArgumentNullException.ThrowIfNull(app);
 		_ = app.UseMiddleware<ExceptionHandlerMiddleware>();
-		_ = app.UseMiddleware<RejectedRequestMiddleware>();
-		_ = app.UseReverseProxyTrust();
+		_ = app.UsePivotReverseProxyTrust();
 		_ = app.UseRouting();
 		_ = app.UseAuthentication();
 		_ = app.UseParkingLocalization();

@@ -51,3 +51,4 @@
 | 47 | [Trust the last check of the City documents for 14 days](0047-trust-the-last-check-of-the-city-documents-for-14-days.md) | Accepted |
 | 48 | [Pick the car model from the RDW register](0048-pick-the-car-model-from-the-rdw-register.md) | Accepted |
 | 49 | [Use Pivot's packages for Hangfire hosting and the phone's Google sign-in](0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) | Accepted |
+| 50 | [Use Pivot's hosting extensions, and its Google sign-in for the admin app](0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md) | Accepted |

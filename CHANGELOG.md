@@ -381,6 +381,13 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   `Cache-Control: no-store`, the OpenAPI document says that the three session operations need no sign-in
   (`security: []`), and a read always gets the full answer for a malformed `If-None-Match` list or for an `If-Match`
   that does not match.
+- More building blocks come from Pivot.Framework, now 3.1.0 (ADR-0050): the trust in the reverse proxy, the answer to a
+  refused request body, the removal of obsolete recurring jobs and, in the admin app, the Google sign-in, the rate
+  limiter, three security headers and the read-only job dashboard. Settings, limits and who may sign in do not change.
+  Small differences: a `413` or `400` for a refused body has the type `about:blank`, the standard title (such as
+  `Payload Too Large`) and a `traceId`; a `429` of the admin app has a problem document and `Cache-Control: no-store`,
+  except on the sign-in callback `/signin-oidc`; the API and the admin app refuse to start with
+  `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`; and in Development the admin app starts without the Google client settings.
 - Spot availability is switched on in production (ADR-0045, T10): `Availability:Enabled` is `true` in
   `appsettings.Production.json`. Drivers can now choose to share; sharing stays off until a driver switches it on.
   The map shows a street segment only once 50 accounts share and three distinct drivers left it within 30 minutes.

@@ -11,10 +11,10 @@ using NSubstitute;
 using ParkingTracker.AdminWeb.Features.AdminApi;
 using ParkingTracker.AdminWeb.Features.Authentication;
 using ParkingTracker.AdminWeb.Features.Authentication.Tokens;
-using ParkingTracker.AdminWeb.Features.ReverseProxy;
 using ParkingTracker.Contracts.Features.Admin;
 using ParkingTracker.Contracts.Features.Admin.AvailabilityTotals;
 using ParkingTracker.Contracts.Features.Sessions;
+using Pivot.Framework.Containers.AspNetCore.ReverseProxy;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.AdminWeb.Tests.Features.AdminApi;
@@ -296,7 +296,7 @@ public sealed class AdminApiClientTests
 		environment.EnvironmentName.Returns(Environments.Production);
 		_ = services.AddLogging().AddSingleton(environment);
 		_ = services.ConfigureHttpClientDefaults(builder => builder.AddStandardResilienceHandler());
-		_ = services.Configure<ReverseProxyOptions>(options => options.Key = "proxy-key");
+		_ = services.Configure<ReverseProxyTrustOptions>(options => options.Key = "proxy-key");
 		_ = services.AddSingleton(broker).AddSingleton(visitor).AddSingleton(authentication);
 		_ = services.AddAdminApi(configuration);
 		_ = services.AddHttpClient<ISessionApi, SessionApiClient>().ConfigurePrimaryHttpMessageHandler(() => handler);

@@ -13,7 +13,7 @@ history. The card, places, parking session, preferences and vehicle live on the 
 API: the upstream fallback and the `dataSourceMode` switch are gone from the app and the server.
 
 The framework selected for this design was Pivot.Framework 2.1.0. The current solution targets .NET 11 and uses
-Pivot.Framework 3.0.0. See the [current build requirements](../README.md#build-test-and-docs).
+Pivot.Framework 3.1.0. See the [current build requirements](../README.md#build-test-and-docs).
 
 ## 1. Scope and inputs
 
@@ -227,7 +227,8 @@ dashboard and no per-job retry policy. D re-implements a scheduler, retries and 
 
 **Through Pivot since 3.0.0:** A was first configured outside Pivot's package (ADR-0013). Pivot 3.0.0 added the choice
 of the storage, so both hosts now register it through the package (ADR-0049). Still ours: the recurring job catalogue
-and its synchroniser, the server options, and the read-only dashboard behind the policy `AdminOnly`.
+and its synchroniser, and the server options. Since Pivot 3.1.0 the package also maps the read-only dashboard behind the
+policy `AdminOnly` and removes the obsolete recurring jobs (ADR-0050).
 
 **Accepted negatives:** a community storage package; jobs take only primitive arguments; Quartz stays in the
 dependency graph through Pivot's messaging package, and `Hangfire.SqlServer` through its scheduling package.
@@ -271,14 +272,16 @@ token issuer with far more surface than one exchange endpoint, or adds a third-p
 (`AddHangfireKeycloakBrowserAuth`), `Authentication.API` (BFF) and `IIdentityProviderAdminService`. Still used: Pivot's
 current-user contract, implemented from our own claims, so audit stamps carry the account ID and never an e-mail.
 Since Pivot 3.0.0 the phone asks for the Google ID token through `Pivot.Framework.Authentication.Google.Android`
-(ADR-0049); the server validation and the admin sign-in stay ours, because Pivot's Google packages accept one client ID
-and do not return the audience.
+(ADR-0049). Since Pivot 3.1.0 the admin app signs in through `Pivot.Framework.Authentication.Google`, with our own events
+and nonce rule (ADR-0050). The server validation of the Google token stays ours: Pivot's validator reads the signing keys
+from Google's address only, and our tests and `Authentication:Google:MetadataAddress` need another one.
 
 **Accepted negatives:** we own a token signing key, its rotation and a refresh-token store; the exchange endpoint is
 security-critical code that we write and test; the deviation is permanent unless Pivot gains a generic OIDC option.
 
 ADR: [0014](adr/0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md),
-[0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md).
+[0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md),
+[0050](adr/0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md).
 
 ### 3.8 Mandatory sign-in, and the driver's data stays on the phone
 
@@ -344,8 +347,8 @@ editable from the app. The allow-list is checked again on every request, so remo
 data and admin actions go through the API's admin endpoints on the internal network; Caddy does not route
 `/api/v1/admin/*` from the internet. The Hangfire dashboard is mounted in the admin app at `/jobs`, against the same
 storage, with no Hangfire server, behind the same policy, and read-only: the dashboard has no action buttons
-(`IsReadOnlyFunc`), and its database role `pt_admin_hangfire` can only read the `hangfire` schema. Hardening: rate
-limiting, security headers, short cookies (6.2).
+(`MapPivotHangfireDashboard`), and its database role `pt_admin_hangfire` can only read the `hangfire` schema. Hardening:
+rate limiting, security headers, short cookies (6.2).
 
 The sign-in follows the code flow of 6.1 with two choices of the app. The nonce Google puts in the ID token comes from
 the API's challenge (`POST /api/v1/sessions/challenges`, called only when a sign-in really starts), so the API checks
@@ -708,7 +711,7 @@ project: its image is built from `ParkingTracker.Persistence.EntityFrameworkCore
 
 ### 4.5 Package references
 
-All `Pivot.Framework.*` packages stay pinned together at 3.0.0 in `Directory.Packages.props`.
+All `Pivot.Framework.*` packages stay pinned together at 3.1.0 in `Directory.Packages.props`.
 
 | Project | Pivot packages | Other notable packages |
 | --- | --- | --- |
@@ -720,11 +723,12 @@ All `Pivot.Framework.*` packages stay pinned together at 3.0.0 in `Directory.Pac
 | Persistence.EntityFrameworkCore | `Infrastructure.Persistence.PostgreSQL` (brings `.EntityFrameworkCore`) | `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite` |
 | ApiService | `Containers.API`, `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Scalar.AspNetCore` |
 | RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore`, `Infrastructure.Scheduling` | `Hangfire.Core`, `Hangfire.NetCore`, `Hangfire.PostgreSql` (through `Infrastructure.Scheduling`) |
-| AdminWeb | `Domain`, `Infrastructure.Scheduling` (dashboard only, no server) | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Npgsql` |
+| ServiceDefaults | `Containers.AspNetCore` (the proxy trust of the API and the admin app) | OpenTelemetry, `Microsoft.Extensions.Http.Resilience` |
+| AdminWeb | `Domain`, `Containers.AspNetCore`, `Authentication.Google`, `Infrastructure.Scheduling` (dashboard only, no server) | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Npgsql` |
 | App (MAUI) | as today, and `Authentication.Google.Android` | `Radzen.Blazor` |
 
-Deliberately not referenced: every `Pivot.Framework.Authentication.*` package except `Authentication.Google.Android`
-(3.7). `Pivot.Framework.Containers.API` 3.0.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
+Deliberately not referenced: every `Pivot.Framework.Authentication.*` package except `Authentication.Google.Android` and
+`Authentication.Google` (3.7). `Pivot.Framework.Containers.API` 3.1.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
 (Redis), `RabbitMQ.Client` and `Microsoft.Data.SqlClient` as transitive dependencies (seen in S4); nothing calls them,
 and ADR-0014's "not used" holds. Splitting them out of Containers.API is an upstream question for Pivot.Framework.
 
@@ -1926,15 +1930,15 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | --- | --- |
 | API default | A fallback authorization policy requires an authenticated user on every endpoint; only the session, challenge and health endpoints allow anonymous access |
 | Admin policy | `AdminOnly`: an access token with the admin role, issued only to an allow-listed `sub` in a session that the admin Web client started (the session flag and `Authentication:Google:AdminAudiences` of ADR-0038, which supersedes the shared audience of ADR-0037), and the same allow-list checked again on every `/admin` endpoint. A phone sign-in carries no admin role |
-| Admin app pages | Fallback policy `AdminOnly` on every page, the Blazor hub and `/jobs`; only `/signin-oidc`, `/signout-callback-oidc` and the framework's static assets are anonymous |
+| Admin app pages | Fallback policy `AdminOnly` on every page, the Blazor hub and `/jobs`; only `/signin-oidc`, the health endpoints, the signed-out and forbidden pages and the framework's static assets are anonymous |
 | Allow-list | Google `sub` values, one per line, in the secret `admin_subjects` (`Admin:Subjects`), hashed with the subject hash key and read once at start by the API, and compared raw by the admin app, which never receives the hash key (a change needs a restart of `api` and of `admin`, runbook); e-mail kept only as a label; re-checked on every request (the `AdminOnly` handler for the API, `OnValidatePrincipal` for the admin app), so a removal blocks the next request |
-| Hangfire dashboard | Mounted in the admin app at `/jobs` with `MapHangfireDashboardWithAuthorizationPolicy("AdminOnly")`, read-only (`IsReadOnlyFunc` is always true) and on its own database role `pt_admin_hangfire`: `SELECT` on the `hangfire` schema, no right on the application tables of `public` and none on the `shadow` schema, 3 connections; antiforgery on |
+| Hangfire dashboard | Mounted in the admin app at `/jobs` with Pivot's `MapPivotHangfireDashboard` and the policy `AdminOnly`, read-only (the default of that method) and on its own database role `pt_admin_hangfire`: `SELECT` on the `hangfire` schema, no right on the application tables of `public` and none on the `shadow` schema, 3 connections; antiforgery on |
 | Network path | Caddy routes `/api/v1/admin/*` nowhere from the internet; the admin app calls the API on the internal network (`http://parking-api:8080`) with the proxy key and the visitor's address in `X-Forwarded-For`; Caddy sends the proxy key to the admin app too |
 | Admin sign-in nonce | The nonce sent to Google is the API's single-use challenge; the OpenID Connect handler's own nonce check is off and the API checks the nonce when it exchanges the ID token |
 | Admin secrets | `admin_subjects`, `proxy_key`, `admin_oidc_client_id`, `admin_oidc_client_secret` and `admin_hangfire_connection`; the `admin` service never receives the subject hash key, the signing keys, the profile keys or `api_connection`; its Data Protection keys sit on the volume `admin-keys` |
 | Rate limiting (API) | Per account: token bucket 120 requests per minute, burst 30, on data endpoints, and token bucket 30 requests per minute, burst 10, on `/me/preferences` and the account resources (policy `profile`); per account on every `/admin` endpoint: token bucket 60 requests per minute, burst 20 (policy `admin`); per IP: 10 per minute on `POST /sessions/challenges` and `POST /sessions`, 30 per minute on `POST /sessions/refresh` (many phones share a carrier address), 60 per minute on health, IPv6 partitioned by /64; global concurrency limit 64; `429` with `Retry-After` and `Cache-Control: no-store`; registered through Pivot's `AddPivotRateLimiting` |
-| Rate limiting (admin app) | Per IP: 20 per minute on `/signin-oidc` and anonymous requests, 300 per minute for signed-in admins |
-| Security headers | HSTS (one year), `Content-Security-Policy` (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, styles as Radzen needs, checked in a test), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with everything off |
+| Rate limiting (admin app) | Per IP: 20 per minute on `/signin-oidc` and anonymous requests, 300 per minute for signed-in admins, 120 per minute on health, IPv6 partitioned by /64; registered through Pivot's `AddPivotRateLimiting`, so a `429` has `Retry-After`, `Cache-Control: no-store` and a problem document. `/signin-oidc` is limited by our own middleware before authentication: its `429` has `Retry-After` only |
+| Security headers | HSTS (one year), `Content-Security-Policy` (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, styles as Radzen needs, checked in a test), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with everything off. The last three come from Pivot's `UsePivotBrowserSecurityHeaders`; HSTS and the two content security policies (the site, and `/jobs`) are ours |
 | Cookies | `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, 8 h absolute, 1 h idle; Data Protection keys on a volume |
 | Forwarded headers | Applied only when the request carries the proxy key the shared Caddy adds ([ADR-0029](adr/0029-trust-forwarded-headers-only-with-a-proxy-key-from-the-shared-caddy.md)); otherwise removed |
 | Input limits | Caddy `request_body` 256 KB, Kestrel header limits, validated bounding-box size and position |
@@ -2346,6 +2350,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0042](adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md) (Accepted, 2026-12-06; its EEA source is replaced by ADR-0048) | The vehicle moves to its own encrypted `/me/vehicle` resource and is picked from a server catalogue built monthly from EEA and Open EV Data; supersedes ADR-0031 and the vehicle section of ADR-0032 | The owner's request for every make and model with its battery and plugs, and no vehicle on the phone |
 | [0046](adr/0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) (Proposed, 2026-12-12) | The vehicle is told by the trip origin against the saved car (a bus far from the car is not a departure); the mobility state is derived by a pure rule; detection diagnostics stay in memory, without positions; supersedes ADR-0033 in part | T9, R3, R8, R9, R13 |
 | [0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) (Accepted, 2026-12-22) | The jobs host and the admin app register Hangfire through Pivot's scheduling package, and the phone gets its Google ID token through Pivot's Android package; supersedes in part ADR-0013 and ADR-0014 | Pivot 3.0.0 ships what those deviations waited for; the server validation and the admin sign-in stay ours |
+| [0050](adr/0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md) (Accepted, 2026-12-23) | The hosts use Pivot's proxy trust, rate limiter, browser headers, dashboard mapping and job pruning, and the admin app signs in through Pivot's Google package; supersedes in part ADR-0014 and ADR-0049 | Pivot 3.1.0 ships them with the hooks the admin app needs; the validation of the phone's token stays ours |
 
 ## 9. Staged plan
 

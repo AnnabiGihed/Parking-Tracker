@@ -11,7 +11,7 @@ file per key under `/run/secrets`, named like the key with `__` for `:` (see
 | Key | Default | Secret | Meaning |
 | --- | --- | --- | --- |
 | `ConnectionStrings:ParkingData` | none | yes | The PostgreSQL connection string of the API role; the host refuses to start without it |
-| `ReverseProxy:Key` | none | yes | The key the shared Caddy adds to every request; Production refuses to start without it (ADR-0029) |
+| `ReverseProxy:Key` | none | yes | The key the shared Caddy adds to every request; Production refuses to start without it (ADR-0029). The API and the admin app also refuse to start while `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is `true`, because it would apply forwarded headers before the key is checked (ADR-0050) |
 | `Authentication:Google:MetadataAddress` | Google's OpenID Connect metadata address | no | Where the signing keys of Google are read; outside Development it must be Google's |
 | `Authentication:Google:ValidIssuers` | `accounts.google.com`, `https://accounts.google.com` | no | The issuers of a Google ID token; outside Development they must be Google's |
 | `Authentication:Google:Audiences` | none in `appsettings.json`; the production and the development Web clients in `appsettings.Production.json` | no | The Google client identifiers an ID token may be meant for; outside Development at least one is required |
@@ -100,7 +100,8 @@ runs the comparison of the phone's engine on the live upstream and on the publis
 ## Admin host (`ParkingTracker.AdminWeb`)
 
 The admin web app (S8, ADR-0017, ADR-0038) reads `appsettings.json` and the secret files like the API. Outside
-Development it refuses to start while the Google client or the Hangfire connection is missing, and names the key. It
+Development it refuses to start while the Google client or the Hangfire connection is missing, and names the key; in
+Development it starts without a Google client, and nobody can sign in. It
 calls the API's admin endpoints; the API's own settings are in "Sections" above.
 
 | Key | Default | Secret | Meaning |
@@ -135,7 +136,7 @@ unusable value, and name the key in the message without ever printing the value.
   refresh, and the app asks for a new nonce and signs in again. The nonce of a refused token is kept, because the
   signature is checked before the nonce is consumed.
 - **Body size.** `POST /api/v1/sessions` accepts a body of 16 KB at most and `POST /api/v1/sessions/refresh` one of 1 KB,
-  and both answer 413 above it.
+  and both answer 413 above it, with a problem document (`type` `about:blank`, `title` `Payload Too Large`).
 - **Sign-out and erasure do not recall access tokens.** `DELETE /api/v1/sessions/current` revokes the device's refresh
   tokens at once, but an access token already issued stays valid until it expires (15 minutes at most). After
   `DELETE /api/v1/me` an old access token names an account that no longer exists, so `GET /api/v1/me` answers 401;

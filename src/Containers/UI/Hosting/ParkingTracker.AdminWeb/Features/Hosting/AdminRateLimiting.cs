@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Threading.RateLimiting;
+using Pivot.Framework.Containers.API.RateLimiting;
 
 namespace ParkingTracker.AdminWeb.Features.Hosting;
 
@@ -10,7 +10,7 @@ namespace ParkingTracker.AdminWeb.Features.Hosting;
 ///              and for the sign-in callback, 300 a minute for a signed-in one, and a separate allowance for the health endpoints so a
 ///              probe never takes a visitor's share. The callback <c>/signin-oidc</c> is answered by the authentication middleware
 ///              before the rate limiter, so <see cref="SignInRateLimitMiddleware"/> applies <see cref="AnonymousPerMinute"/> to it
-///              earlier. A refusal answers 429 with <c>Retry-After</c>.
+///              earlier. Pivot writes the refusal: 429 with <c>Retry-After</c> and a problem document (ADR-0050).
 /// </summary>
 public static class AdminRateLimiting
 {
@@ -36,6 +36,11 @@ public static class AdminRateLimiting
 	/// The length of every window.
 	/// </summary>
 	private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+	/// <summary>
+	/// Selects the address of a visitor as Pivot groups it: the address for IPv4, the /64 network for IPv6.
+	/// </summary>
+	private static readonly Func<HttpContext, string> AddressOf = ClientIpPartitionKey.Create();
 	#endregion
 
 	#region Public Methods
@@ -48,12 +53,9 @@ public static class AdminRateLimiting
 	public static IServiceCollection AddAdminRateLimiting(this IServiceCollection services)
 	{
 		ArgumentNullException.ThrowIfNull(services);
-		return services.AddRateLimiter(options =>
-		{
-			options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-			options.OnRejected = WriteRejectionAsync;
-			options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(Partition);
-		});
+		return services.AddPivotRateLimiting(
+			static options => options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(Partition),
+			fallbackRetryAfterSeconds: (int)Window.TotalSeconds);
 	}
 
 	/// <summary>
@@ -64,7 +66,7 @@ public static class AdminRateLimiting
 	public static RateLimitPartition<string> SignInPartition(HttpContext context)
 	{
 		ArgumentNullException.ThrowIfNull(context);
-		return Fixed($"signin:{ClientAddressKey.From(context.Connection.RemoteIpAddress)}", AnonymousPerMinute);
+		return Fixed($"signin:{AddressOf(context)}", AnonymousPerMinute);
 	}
 	#endregion
 
@@ -76,7 +78,7 @@ public static class AdminRateLimiting
 	/// <returns>The partition of the request.</returns>
 	private static RateLimitPartition<string> Partition(HttpContext context)
 	{
-		var address = ClientAddressKey.From(context.Connection.RemoteIpAddress);
+		var address = AddressOf(context);
 		if (context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase))
 		{
 			return Fixed($"health:{address}", HealthPerMinute);
@@ -96,20 +98,6 @@ public static class AdminRateLimiting
 	private static RateLimitPartition<string> Fixed(string key, int permits)
 	{
 		return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = Window, QueueLimit = 0 });
-	}
-
-	/// <summary>
-	/// Answers a refused request with 429 and the time to wait.
-	/// </summary>
-	/// <param name="context">The rejection context.</param>
-	/// <param name="cancellationToken">The cancellation token.</param>
-	/// <returns>A task that completes when the answer is written.</returns>
-	private static ValueTask WriteRejectionAsync(Microsoft.AspNetCore.RateLimiting.OnRejectedContext context, CancellationToken cancellationToken)
-	{
-		var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)) : (int)Window.TotalSeconds;
-		context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-		context.HttpContext.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
-		return ValueTask.CompletedTask;
 	}
 	#endregion
 }
