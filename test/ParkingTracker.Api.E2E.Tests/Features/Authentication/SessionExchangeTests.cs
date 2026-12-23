@@ -140,6 +140,23 @@ public sealed class SessionExchangeTests
 	}
 	#endregion
 
+	#region Clock Skew Tests
+	/// <summary>
+	/// Verifies that a token that expired half a minute ago still signs in: one minute of difference between the clocks is allowed.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Exchange_TokenExpiredWithinTheSkew_ShouldSignIn()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		var nonce = await harness.NewNonceAsync();
+
+		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce, expires: DateTimeOffset.UtcNow.AddSeconds(-30)));
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+	#endregion
+
 	#region Refusal Tests
 	/// <summary>
 	/// Verifies that a token for another audience is refused.
@@ -153,7 +170,24 @@ public sealed class SessionExchangeTests
 
 		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce, audience: "another-client.apps.googleusercontent.com"));
 
-		await AssertRefusedAsync(harness, response, "token.audience", nonce);
+		await AssertRefusedAsync(harness, response, "Audience", nonce);
+	}
+
+	/// <summary>
+	/// Verifies that a token that names several clients is refused, even when each of them is known and <c>azp</c> names one: it does
+	/// not say for which client it was issued.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Exchange_SeveralAudiences_ShouldBeRefused()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		var nonce = await harness.NewNonceAsync();
+		string[] clients = [TestGoogleIssuer.Audience, TestGoogleIssuer.AdminAudience];
+
+		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce, audience: TestGoogleIssuer.AdminAudience, audienceList: clients));
+
+		await AssertRefusedAsync(harness, response, "Audience", nonce, expectNonceConsumed: false);
 	}
 
 	/// <summary>
@@ -168,7 +202,7 @@ public sealed class SessionExchangeTests
 
 		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce, issuer: "https://evil.example"));
 
-		await AssertRefusedAsync(harness, response, "token.issuer", nonce);
+		await AssertRefusedAsync(harness, response, "Issuer", nonce);
 	}
 
 	/// <summary>
@@ -183,7 +217,7 @@ public sealed class SessionExchangeTests
 
 		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce, expires: DateTimeOffset.UtcNow.AddMinutes(-5)));
 
-		await AssertRefusedAsync(harness, response, "token.lifetime", nonce);
+		await AssertRefusedAsync(harness, response, "Lifetime", nonce);
 	}
 
 	/// <summary>
@@ -198,7 +232,7 @@ public sealed class SessionExchangeTests
 
 		var response = await harness.ExchangeAsync(TestGoogleIssuer.CreateUnsignedIdToken(Subject, nonce));
 
-		await AssertRefusedAsync(harness, response, "token.", nonce);
+		await AssertRefusedAsync(harness, response, "Signature", nonce);
 	}
 
 	/// <summary>
@@ -213,7 +247,7 @@ public sealed class SessionExchangeTests
 		var nonce = await harness.NewNonceAsync();
 
 		var forged = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce, signedByStranger: true));
-		await AssertRefusedAsync(harness, forged, "token.signature", nonce, expectNonceConsumed: false);
+		await AssertRefusedAsync(harness, forged, "Signature", nonce, expectNonceConsumed: false);
 		var genuine = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce));
 
 		genuine.StatusCode.Should().Be(HttpStatusCode.OK, "a forged attempt must not burn the nonce of the real user");
@@ -231,7 +265,7 @@ public sealed class SessionExchangeTests
 
 		var response = await harness.ExchangeAsync(harness.Issuer.CreateSymmetricIdToken(Subject, nonce));
 
-		await AssertRefusedAsync(harness, response, "token.", nonce);
+		await AssertRefusedAsync(harness, response, "Signature", nonce);
 	}
 
 	/// <summary>
@@ -245,7 +279,7 @@ public sealed class SessionExchangeTests
 
 		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, nonce: null));
 
-		await AssertRefusedAsync(harness, response, "token.claims", nonce: null);
+		await AssertRefusedAsync(harness, response, "Claims", nonce: null);
 	}
 
 	/// <summary>
@@ -256,11 +290,11 @@ public sealed class SessionExchangeTests
 	public async Task Exchange_UnknownNonce_ShouldBeRefused()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
-		const string Unknown = "a-nonce-the-api-never-issued";
+		var unknown = new string('0', 64);
 
-		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, Unknown));
+		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, unknown));
 
-		await AssertRefusedAsync(harness, response, "nonce.rejected", Unknown);
+		await AssertRefusedAsync(harness, response, "Challenge", unknown);
 	}
 
 	/// <summary>
@@ -277,7 +311,7 @@ public sealed class SessionExchangeTests
 
 		var replay = await harness.ExchangeAsync(token);
 
-		await AssertRefusedAsync(harness, replay, "nonce.rejected", nonce, expectedAccounts: 1);
+		await AssertRefusedAsync(harness, replay, "Challenge", nonce, expectedAccounts: 1);
 		await using var context = harness.OpenContext();
 		(await context.Set<UserAccount>().Include(account => account.Sessions).SingleAsync()).Sessions.Should().ContainSingle("the replay started no session");
 	}
@@ -290,33 +324,34 @@ public sealed class SessionExchangeTests
 	public async Task Exchange_ExpiredNonce_ShouldBeRefused()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
-		const string Expired = "an-expired-nonce";
+		var expired = new string('1', 64);
 		await using (var context = harness.OpenContext())
 		{
-			_ = context.Set<SignInChallenge>().Add(new SignInChallenge { Nonce = Expired, ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(-1) });
+			_ = context.Set<SignInChallenge>().Add(new SignInChallenge { Nonce = SignInHarness.HashNonce(expired), ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(-1) });
 			_ = await context.SaveChangesAsync();
 		}
 
-		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, Expired));
+		var response = await harness.ExchangeAsync(harness.Issuer.CreateIdToken(Subject, expired));
 
-		await AssertRefusedAsync(harness, response, "nonce.rejected", Expired);
+		await AssertRefusedAsync(harness, response, "Challenge", expired);
 	}
 
 	/// <summary>
-	/// Verifies that an empty token and a token far too long are refused unread.
+	/// Verifies that a blank token is refused unread and that a text that is not a token is refused.
 	/// </summary>
 	/// <param name="token">The token text.</param>
+	/// <param name="reason">The reason code the log must carry.</param>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Theory]
-	[InlineData(" ")]
-	[InlineData("not-a-jwt")]
-	public async Task Exchange_BlankOrMalformedToken_ShouldBeRefused(string token)
+	[InlineData(" ", "token.missing")]
+	[InlineData("not-a-jwt", "Malformed")]
+	public async Task Exchange_BlankOrMalformedToken_ShouldBeRefused(string token, string reason)
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 
 		var response = await harness.ExchangeAsync(token);
 
-		await AssertRefusedAsync(harness, response, "token.", nonce: null);
+		await AssertRefusedAsync(harness, response, reason, nonce: null);
 	}
 
 	/// <summary>
@@ -437,19 +472,27 @@ public sealed class SessionExchangeTests
 	/// </summary>
 	/// <param name="harness">The harness the call was made on.</param>
 	/// <param name="response">The answer.</param>
-	/// <param name="reasonPrefix">The start of the reason code the log must carry.</param>
+	/// <param name="reason">The reason the log must carry: a code of the handler (it has a dot), or the name of the check of Pivot that failed.</param>
 	/// <param name="nonce">The nonce of the attempt; must not appear in the answer or the log.</param>
 	/// <param name="expectNonceConsumed">Whether the nonce must be gone from the database; checked only when a nonce is given.</param>
 	/// <param name="expectedAccounts">The accounts that exist after the attempt: none, unless an earlier sign-in of the test made one.</param>
 	/// <returns>A task that completes when the assertions have run.</returns>
-	private static async Task AssertRefusedAsync(SignInHarness harness, HttpResponseMessage response, string reasonPrefix, string? nonce, bool expectNonceConsumed = true, int expectedAccounts = 0)
+	private static async Task AssertRefusedAsync(SignInHarness harness, HttpResponseMessage response, string reason, string? nonce, bool expectNonceConsumed = true, int expectedAccounts = 0)
 	{
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 		response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
 		var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 		JsonNode.Parse(body)!["type"]!.GetValue<string>().Should().Be(RefusalCode);
 		var log = string.Join('\n', harness.Factory.Log.Lines);
-		log.Should().Contain($"Sign-in refused: {reasonPrefix}");
+		if (reason.Contains('.', StringComparison.Ordinal))
+		{
+			log.Should().Contain($"Sign-in refused: {reason}");
+		}
+		else
+		{
+			log.Should().Contain($"Google sign-in was refused: Google.TokenRefused.{reason}").And.Contain("Sign-in refused: token.refused");
+		}
+
 		if (nonce is not null)
 		{
 			body.Should().NotContain(nonce);
@@ -462,7 +505,8 @@ public sealed class SessionExchangeTests
 		(await context.Set<UserAccount>().CountAsync().ConfigureAwait(false)).Should().Be(expectedAccounts, "a refusal creates no account");
 		if (nonce is not null && !expectNonceConsumed)
 		{
-			(await context.Set<SignInChallenge>().CountAsync(challenge => challenge.Nonce == nonce).ConfigureAwait(false)).Should().Be(1);
+			var nonceHash = SignInHarness.HashNonce(nonce);
+			(await context.Set<SignInChallenge>().CountAsync(challenge => challenge.Nonce == nonceHash).ConfigureAwait(false)).Should().Be(1);
 		}
 	}
 

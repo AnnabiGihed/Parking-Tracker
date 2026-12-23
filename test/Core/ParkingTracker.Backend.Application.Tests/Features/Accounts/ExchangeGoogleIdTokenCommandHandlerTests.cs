@@ -15,9 +15,9 @@ namespace ParkingTracker.Backend.Application.Tests.Features.Accounts;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="ExchangeGoogleIdTokenCommandHandler"/> with the ports replaced: the order of the steps (the
-///              nonce is consumed after the token is validated and before anything is saved), what is stored (hashes only), the
+///              token is verified, which consumes its nonce, before an account is read or saved), what is stored (hashes only), the
 ///              reuse of an account, and that every refusal is the same authentication failure that logs a reason code and never the
-///              token, the subject or the nonce.
+///              token or the subject.
 /// </summary>
 public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 {
@@ -33,11 +33,6 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	private const string Subject = "google-subject-42";
 
 	/// <summary>
-	/// The nonce of the token.
-	/// </summary>
-	private const string Nonce = "the-nonce-of-the-token";
-
-	/// <summary>
 	/// The client the ID token was issued to.
 	/// </summary>
 	private const string Audience = "phone-client";
@@ -50,14 +45,9 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 
 	#region Fields
 	/// <summary>
-	/// The validator.
+	/// The verifier of the token and its nonce.
 	/// </summary>
-	private readonly IGoogleIdTokenValidator validator = Substitute.For<IGoogleIdTokenValidator>();
-
-	/// <summary>
-	/// The store of the nonces.
-	/// </summary>
-	private readonly ISignInChallengeStore challenges = Substitute.For<ISignInChallengeStore>();
+	private readonly IGoogleSignInVerifier google = Substitute.For<IGoogleSignInVerifier>();
 
 	/// <summary>
 	/// The subject hasher.
@@ -101,8 +91,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	/// </summary>
 	public ExchangeGoogleIdTokenCommandHandlerTests()
 	{
-		_ = validator.ValidateAsync(IdToken, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success(new GoogleIdentity(Subject, Nonce, Audience))));
-		_ = challenges.ConsumeAsync(Nonce, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(true);
+		_ = google.VerifyAsync(IdToken, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success(new GoogleIdentity(Subject, Audience))));
 		_ = hasher.Hash(Subject).Returns(SubjectHashText);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success()));
 		_ = issuer.Issue(Arg.Any<UserAccountId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<DateTimeOffset>()).Returns(call => new IssuedAccessToken("the-access-token", call.Arg<DateTimeOffset>().AddMinutes(15)));
@@ -214,18 +203,17 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	}
 
 	/// <summary>
-	/// Verifies that the nonce is consumed after the validation and before the account is read or saved.
+	/// Verifies that the token is verified, which consumes its nonce, before the account is read or saved.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Handle_ShouldConsumeTheNonceAfterValidationAndBeforeTheSave()
+	public async Task Handle_ShouldVerifyTheTokenBeforeTheAccountIsReadOrSaved()
 	{
 		_ = await Handler().Handle(new ExchangeGoogleIdTokenCommand(IdToken), CancellationToken.None);
 
 		Received.InOrder(() =>
 		{
-			_ = validator.ValidateAsync(IdToken, Arg.Any<CancellationToken>());
-			_ = challenges.ConsumeAsync(Nonce, clock.GetUtcNow(), Arg.Any<CancellationToken>());
+			_ = google.VerifyAsync(IdToken, Arg.Any<CancellationToken>());
 			_ = accounts.FindBySubjectHashAsync(Arg.Any<SubjectHash>(), Arg.Any<CancellationToken>());
 			_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
 		});
@@ -234,46 +222,28 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 
 	#region Refusal Tests
 	/// <summary>
-	/// Verifies that a token the validator refuses gives the generic failure, consumes no nonce, touches no account and logs the
-	/// reason code of the validator.
+	/// Verifies that a token the verifier refuses gives the generic failure, touches no account and issues nothing.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Handle_ValidatorRefuses_ShouldFailGenericallyWithoutConsumingTheNonce()
+	public async Task Handle_VerifierRefuses_ShouldFailGenericallyAndSaveNothing()
 	{
-		_ = validator.ValidateAsync(IdToken, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure<GoogleIdentity>(new Error("token.audience", "refused"), ResultExceptionType.AuthenticationRequired)));
+		_ = google.VerifyAsync(IdToken, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure<GoogleIdentity>(new Error("Google.SignInRefused", "refused"), ResultExceptionType.AuthenticationRequired)));
 
 		var result = await Handler().Handle(new ExchangeGoogleIdTokenCommand(IdToken), CancellationToken.None);
 
-		AssertGenericFailure(result, "token.audience");
-		await challenges.DidNotReceiveWithAnyArgs().ConsumeAsync(default!, default, default);
-		await accounts.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
-		await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
-	}
-
-	/// <summary>
-	/// Verifies that a nonce that is unknown, used or expired gives the generic failure and saves nothing.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task Handle_NonceRejected_ShouldFailGenericallyAndSaveNothing()
-	{
-		_ = challenges.ConsumeAsync(Nonce, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(false);
-
-		var result = await Handler().Handle(new ExchangeGoogleIdTokenCommand(IdToken), CancellationToken.None);
-
-		AssertGenericFailure(result, SignInFailureReason.NonceRejected);
+		AssertGenericFailure(result, SignInFailureReason.TokenRefused);
 		await accounts.DidNotReceiveWithAnyArgs().FindBySubjectHashAsync(default!, default);
-		await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
 		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
+		await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
 	}
 
 	/// <summary>
-	/// Verifies that a failed save gives the generic failure, issues no token, and happens after the nonce was consumed.
+	/// Verifies that a failed save gives the generic failure, discards the staged account and issues no token.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Handle_SaveFails_ShouldFailGenericallyAfterTheNonceWasConsumed()
+	public async Task Handle_SaveFails_ShouldFailGenericallyAndIssueNothing()
 	{
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Database", "refused"), ResultExceptionType.Conflict)));
 
@@ -281,7 +251,6 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 
 		AssertGenericFailure(result, SignInFailureReason.SaveFailed);
 		await accounts.Received(1).DeleteAsync(Arg.Any<UserAccount>(), Arg.Any<CancellationToken>());
-		await challenges.Received(1).ConsumeAsync(Nonce, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
 		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
 	}
 
@@ -301,7 +270,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	}
 
 	/// <summary>
-	/// Verifies that a blank token and a token longer than any ID token are refused without calling the validator.
+	/// Verifies that a blank token and a token longer than any ID token are refused without calling the verifier.
 	/// </summary>
 	/// <param name="token">The token text.</param>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -309,12 +278,12 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	[InlineData("")]
 	[InlineData("   ")]
 	[InlineData(null)]
-	public async Task Handle_BlankToken_ShouldFailGenericallyWithoutValidating(string? token)
+	public async Task Handle_BlankToken_ShouldFailGenericallyWithoutVerifying(string? token)
 	{
 		var result = await Handler().Handle(new ExchangeGoogleIdTokenCommand(token!), CancellationToken.None);
 
 		AssertGenericFailure(result, SignInFailureReason.TokenMissing);
-		await validator.DidNotReceiveWithAnyArgs().ValidateAsync(default!, default);
+		await google.DidNotReceiveWithAnyArgs().VerifyAsync(default!, default);
 	}
 
 	/// <summary>
@@ -322,12 +291,12 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Handle_OversizedToken_ShouldFailGenericallyWithoutValidating()
+	public async Task Handle_OversizedToken_ShouldFailGenericallyWithoutVerifying()
 	{
 		var result = await Handler().Handle(new ExchangeGoogleIdTokenCommand(new string('a', ExchangeGoogleIdTokenCommandHandler.MaximumTokenLength + 1)), CancellationToken.None);
 
 		AssertGenericFailure(result, SignInFailureReason.TokenMissing);
-		await validator.DidNotReceiveWithAnyArgs().ValidateAsync(default!, default);
+		await google.DidNotReceiveWithAnyArgs().VerifyAsync(default!, default);
 	}
 	#endregion
 
@@ -338,7 +307,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	[Fact]
 	public void Constructor_NullDependency_ShouldThrow()
 	{
-		var act = () => new ExchangeGoogleIdTokenCommandHandler(validator, challenges, hasher, accounts, unitOfWork, issuer, adminPolicy, clock, null!); // null on purpose: proves the guard clause rejects it
+		var act = () => new ExchangeGoogleIdTokenCommandHandler(google, hasher, accounts, unitOfWork, issuer, adminPolicy, clock, null!); // null on purpose: proves the guard clause rejects it
 
 		act.Should().Throw<ArgumentNullException>();
 	}
@@ -351,7 +320,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 	/// <returns>The handler.</returns>
 	private ExchangeGoogleIdTokenCommandHandler Handler()
 	{
-		return new ExchangeGoogleIdTokenCommandHandler(validator, challenges, hasher, accounts, unitOfWork, issuer, adminPolicy, clock, logger);
+		return new ExchangeGoogleIdTokenCommandHandler(google, hasher, accounts, unitOfWork, issuer, adminPolicy, clock, logger);
 	}
 
 	/// <summary>
@@ -365,7 +334,7 @@ public sealed class ExchangeGoogleIdTokenCommandHandlerTests
 		result.Error.Should().Be(SessionErrors.SignInFailed);
 		result.ResultExceptionType.Should().Be(ResultExceptionType.AuthenticationRequired);
 		logger.Lines.Should().ContainSingle().Which.Should().Be($"Warning: Sign-in refused: {reason}");
-		logger.Lines.Should().NotContain(line => line.Contains(IdToken, StringComparison.Ordinal) || line.Contains(Subject, StringComparison.Ordinal) || line.Contains(Nonce, StringComparison.Ordinal));
+		logger.Lines.Should().NotContain(line => line.Contains(IdToken, StringComparison.Ordinal) || line.Contains(Subject, StringComparison.Ordinal));
 	}
 	#endregion
 }

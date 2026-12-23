@@ -5,8 +5,8 @@ namespace ParkingTracker.ApiService.Features.Authentication.GoogleSignIn;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Refuses to start outside Development when the Google settings point anywhere but Google: the metadata address and
-///              the issuers must be Google, at least one audience must be configured, the admin audiences
+/// Purpose     : Refuses to start outside Development when the Google settings point anywhere but Google: the metadata address
+///              must be the one of Google, at least one audience must be configured, the admin audiences
 ///              must be real identifiers and no identifier may be both a phone and an admin audience (ADR-0038). A test issuer is therefore possible only
 ///              in Development and in tests, never in a deployed environment (ADR-0025).
 /// </summary>
@@ -44,12 +44,6 @@ public sealed class GoogleAuthenticationOptionsValidator : IValidateOptions<Goog
 		if (!string.Equals(options.MetadataAddress, GoogleAuthenticationOptions.GoogleMetadataAddress, StringComparison.Ordinal))
 		{
 			failures.Add($"{GoogleAuthenticationOptions.SectionName}:MetadataAddress must be the metadata address of Google outside Development."); // not-user-text: start-up configuration error for the operator, never shown to a user
-		}
-
-		var expectedIssuers = new[] { GoogleAuthenticationOptions.GoogleIssuer, GoogleAuthenticationOptions.GoogleIssuerWithScheme };
-		if (!options.ValidIssuers.Order(StringComparer.Ordinal).SequenceEqual(expectedIssuers.Order(StringComparer.Ordinal), StringComparer.Ordinal))
-		{
-			failures.Add($"{GoogleAuthenticationOptions.SectionName}:ValidIssuers must be the issuers of Google outside Development."); // not-user-text: start-up configuration error for the operator, never shown to a user
 		}
 
 		if (!options.Audiences.Any(audience => !string.IsNullOrWhiteSpace(audience)))

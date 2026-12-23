@@ -40,7 +40,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 	/// </summary>
 	private static readonly Dictionary<Type, JsonObject> Examples = new()
 	{
-		[typeof(SignInChallengeResponse)] = new JsonObject { ["nonce"] = "q7Zx0mR2oVwq3k8c4yT1bN5hJd9sLpEa6uFgXzCvWiM", ["expiresAt"] = "2026-11-20T10:05:00+00:00" },
+		[typeof(SignInChallengeResponse)] = new JsonObject { ["nonce"] = "4F1C9A07D2E85B3660FA1D7C94B2E03F58A6C17D0B9E42F3856D1AC07E94B25F", ["expiresAt"] = "2026-11-20T10:05:00+00:00" },
 		[typeof(CreateSessionRequest)] = new JsonObject { ["idToken"] = "eyJhbGciOiJSUzI1NiIsImtpZCI6Ij....<Google ID token>" }, // not-user-text: example value of the OpenAPI document, English by design
 		[typeof(RefreshSessionRequest)] = new JsonObject { ["refreshToken"] = "mB3xT9vQ1zKd7sWc5nYhLr2PuJe8GfAo4iXqVtZ0kNE" },
 		[typeof(SessionResponse)] = new JsonObject

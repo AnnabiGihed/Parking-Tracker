@@ -9,6 +9,7 @@ using ParkingTracker.ApiService.Features.Authentication.GoogleSignIn;
 using ParkingTracker.ApiService.Features.Authentication.Tokens;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using Pivot.Framework.Application.Abstractions;
+using Pivot.Framework.Authentication.Google.Mobile;
 using Pivot.Framework.Authentication.Models;
 
 namespace ParkingTracker.ApiService.Features.Authentication;
@@ -17,8 +18,8 @@ namespace ParkingTracker.ApiService.Features.Authentication;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Registers the sign-in of the API (ADR-0014): the settings with their start-up checks, the ports of the sign-in
-///              (Google ID token validator, access token issuer, subject hasher), JWT bearer authentication against the own keys,
-///              the fallback policy that requires an authenticated user on every endpoint that does not allow anonymous access, and
+///              (access token issuer, subject hasher), the Google sign-in of Pivot over the challenge table (ADR-0051), JWT bearer
+///              authentication against the own keys, the fallback policy that requires an authenticated user on every endpoint that does not allow anonymous access, and
 ///              Pivot current-user contracts from the <c>sub</c> claim, the admin allow-list and the <c>AdminOnly</c> policy: an
 ///              authenticated caller with the admin role whose account is still on the allow-list (ADR-0037).
 /// </summary>
@@ -29,6 +30,19 @@ public static class AuthenticationExtensions
 	/// The name of the authorization policy of the admin endpoints.
 	/// </summary>
 	public const string AdminPolicyName = "AdminOnly";
+
+	/// <summary>
+	/// The client identifier Pivot gets when none is configured. Pivot refuses an empty list while the host is built, before the start-up
+	/// checks can name the missing setting, and Development runs without one. Google issues no token for it.
+	/// </summary>
+	private const string UnconfiguredClient = "google-client-not-configured";
+	#endregion
+
+	#region Static Instances
+	/// <summary>
+	/// The time a sign-in may take between its challenge and its ID token; the API contract promises five minutes.
+	/// </summary>
+	private static readonly TimeSpan ChallengeLifetime = TimeSpan.FromMinutes(5);
 	#endregion
 
 	#region Public Methods
@@ -51,8 +65,7 @@ public static class AuthenticationExtensions
 		_ = services.AddSingleton<AdminAllowList>();
 		_ = services.AddSingleton<IAdminSessionPolicy, AdminSessionPolicy>();
 		_ = services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
-		_ = services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(CreateGoogleConfigurationManager);
-		_ = services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
+		AddGoogleSignIn(services, configuration);
 		_ = services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ApiJwtBearerConfigurator>();
 		_ = services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 		_ = services.AddAuthorization(options =>
@@ -88,6 +101,27 @@ public static class AuthenticationExtensions
 		_ = services.AddSingleton<IValidateOptions<GoogleAuthenticationOptions>, GoogleAuthenticationOptionsValidator>();
 		_ = services.AddSingleton<IValidateOptions<TokenOptions>, TokenOptionsValidator>();
 		_ = services.AddSingleton<IValidateOptions<AccountOptions>, AccountOptionsValidator>();
+	}
+
+	/// <summary>
+	/// Registers Pivot's challenge and ID token exchange for the clients of the phone and of the admin web app. The signing keys come from
+	/// the container, so a test can put its own there while every other check stays real (ADR-0025).
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	/// <param name="configuration">The configuration with the client identifiers.</param>
+	private static void AddGoogleSignIn(IServiceCollection services, IConfiguration configuration)
+	{
+		var google = configuration.GetSection(GoogleAuthenticationOptions.SectionName).Get<GoogleAuthenticationOptions>() ?? new GoogleAuthenticationOptions();
+		string[] clients = [.. google.Audiences.Concat(google.AdminAudiences).Where(client => !string.IsNullOrWhiteSpace(client))];
+		_ = services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(CreateGoogleConfigurationManager);
+		_ = services.AddPivotGoogleMobileSignIn(options =>
+		{
+			options.ServerClientIds = clients.Length == 0 ? [UnconfiguredClient] : clients;
+			options.ChallengeLifetime = ChallengeLifetime;
+			options.SigningKeySource = provider => provider.GetRequiredService<IConfigurationManager<OpenIdConnectConfiguration>>();
+		});
+		_ = services.AddScoped<IGoogleSignInChallengeStore, GoogleSignInChallengeStore>();
+		_ = services.AddScoped<IGoogleSignInVerifier, PivotGoogleSignInVerifier>();
 	}
 
 	/// <summary>

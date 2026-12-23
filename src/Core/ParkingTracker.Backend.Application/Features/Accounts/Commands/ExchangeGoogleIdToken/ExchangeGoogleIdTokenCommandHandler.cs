@@ -13,8 +13,8 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.Exchange
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Handles <see cref="ExchangeGoogleIdTokenCommand"/> (ADR-0014): validates the Google ID token, consumes the nonce in
-///              it with one atomic statement, hashes the subject, finds or creates the account, starts a session with a new refresh
+/// Purpose     : Handles <see cref="ExchangeGoogleIdTokenCommand"/> (ADR-0014): has the Google ID token verified and the nonce in
+///              it consumed (ADR-0051), hashes the subject, finds or creates the account, starts a session with a new refresh
 ///              token (kept as its SHA-256 hash only), saves, and issues the access token. The session is an admin session when
 ///              <see cref="IAdminSessionPolicy"/> says so (allow-listed subject, admin client); the flag is stored with the session. The nonce is consumed before anything
 ///              else is written and outside the unit of work, so it stays consumed when a later step fails. Every failure is
@@ -32,14 +32,9 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 
 	#region Fields
 	/// <summary>
-	/// Validates the ID token.
+	/// Verifies the ID token and consumes its nonce.
 	/// </summary>
-	private readonly IGoogleIdTokenValidator validator;
-
-	/// <summary>
-	/// The store of the nonces.
-	/// </summary>
-	private readonly ISignInChallengeStore challenges;
+	private readonly IGoogleSignInVerifier google;
 
 	/// <summary>
 	/// Hashes the Google subject.
@@ -81,8 +76,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// <summary>
 	/// Initializes a new instance of the <see cref="ExchangeGoogleIdTokenCommandHandler"/> class.
 	/// </summary>
-	/// <param name="validator">Validates the ID token.</param>
-	/// <param name="challenges">The store of the nonces.</param>
+	/// <param name="google">Verifies the ID token and consumes its nonce.</param>
 	/// <param name="subjectHasher">Hashes the Google subject.</param>
 	/// <param name="accounts">The accounts.</param>
 	/// <param name="unitOfWork">Saves the account and its session.</param>
@@ -92,8 +86,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// <param name="logger">The log.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
 	public ExchangeGoogleIdTokenCommandHandler(
-		IGoogleIdTokenValidator validator,
-		ISignInChallengeStore challenges,
+		IGoogleSignInVerifier google,
 		ISubjectHasher subjectHasher,
 		IUserAccountRepository accounts,
 		IUnitOfWork unitOfWork,
@@ -102,8 +95,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 		TimeProvider clock,
 		ILogger<ExchangeGoogleIdTokenCommandHandler> logger)
 	{
-		ArgumentNullException.ThrowIfNull(validator);
-		ArgumentNullException.ThrowIfNull(challenges);
+		ArgumentNullException.ThrowIfNull(google);
 		ArgumentNullException.ThrowIfNull(subjectHasher);
 		ArgumentNullException.ThrowIfNull(accounts);
 		ArgumentNullException.ThrowIfNull(unitOfWork);
@@ -111,8 +103,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 		ArgumentNullException.ThrowIfNull(adminPolicy);
 		ArgumentNullException.ThrowIfNull(clock);
 		ArgumentNullException.ThrowIfNull(logger);
-		this.validator = validator;
-		this.challenges = challenges;
+		this.google = google;
 		this.subjectHasher = subjectHasher;
 		this.accounts = accounts;
 		this.unitOfWork = unitOfWork;
@@ -132,19 +123,10 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 			return Refuse(SignInFailureReason.TokenMissing);
 		}
 
-		var identity = await validator.ValidateAsync(request.IdToken, cancellationToken).ConfigureAwait(false);
-		if (identity.IsFailure)
-		{
-			return Refuse(identity.Error.Code);
-		}
-
-		var now = clock.GetUtcNow();
-		if (!await challenges.ConsumeAsync(identity.Value.Nonce, now, cancellationToken).ConfigureAwait(false))
-		{
-			return Refuse(SignInFailureReason.NonceRejected);
-		}
-
-		return await SignInAsync(identity.Value, now, cancellationToken).ConfigureAwait(false);
+		var identity = await google.VerifyAsync(request.IdToken, cancellationToken).ConfigureAwait(false);
+		return identity.IsFailure
+			? Refuse(SignInFailureReason.TokenRefused)
+			: await SignInAsync(identity.Value, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 	}
 	#endregion
 
@@ -152,7 +134,7 @@ public sealed partial class ExchangeGoogleIdTokenCommandHandler : ICommandHandle
 	/// <summary>
 	/// Finds or creates the account of the subject, starts the session, saves and issues the tokens.
 	/// </summary>
-	/// <param name="identity">What the validated ID token says: the Google subject and the client it was issued to.</param>
+	/// <param name="identity">What the verified ID token says: the Google subject and the client it was issued to.</param>
 	/// <param name="now">The current moment.</param>
 	/// <param name="cancellationToken">Cancels the work.</param>
 	/// <returns>The tokens, or the generic failure.</returns>

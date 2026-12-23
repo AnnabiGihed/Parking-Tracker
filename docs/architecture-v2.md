@@ -13,7 +13,7 @@ history. The card, places, parking session, preferences and vehicle live on the 
 API: the upstream fallback and the `dataSourceMode` switch are gone from the app and the server.
 
 The framework selected for this design was Pivot.Framework 2.1.0. The current solution targets .NET 11 and uses
-Pivot.Framework 3.1.0. See the [current build requirements](../README.md#build-test-and-docs).
+Pivot.Framework 3.2.0. See the [current build requirements](../README.md#build-test-and-docs).
 
 ## 1. Scope and inputs
 
@@ -273,15 +273,16 @@ token issuer with far more surface than one exchange endpoint, or adds a third-p
 current-user contract, implemented from our own claims, so audit stamps carry the account ID and never an e-mail.
 Since Pivot 3.0.0 the phone asks for the Google ID token through `Pivot.Framework.Authentication.Google.Android`
 (ADR-0049). Since Pivot 3.1.0 the admin app signs in through `Pivot.Framework.Authentication.Google`, with our own events
-and nonce rule (ADR-0050). The server validation of the Google token stays ours: Pivot's validator reads the signing keys
-from Google's address only, and our tests and `Authentication:Google:MetadataAddress` need another one.
+and nonce rule (ADR-0050). Since Pivot 3.2.0 the API creates the nonce and verifies the Google token through the same
+package, over our table `sign_in_challenges` (ADR-0051). The accounts, the admin rule and the API tokens stay ours.
 
 **Accepted negatives:** we own a token signing key, its rotation and a refresh-token store; the exchange endpoint is
-security-critical code that we write and test; the deviation is permanent unless Pivot gains a generic OIDC option.
+security-critical code that we test; the deviation is permanent unless Pivot gains a generic OIDC option.
 
 ADR: [0014](adr/0014-sign-in-with-google-directly-and-issue-api-tokens-without-keycloak.md),
 [0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md),
-[0050](adr/0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md).
+[0050](adr/0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md),
+[0051](adr/0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md).
 
 ### 3.8 Mandatory sign-in, and the driver's data stays on the phone
 
@@ -711,7 +712,7 @@ project: its image is built from `ParkingTracker.Persistence.EntityFrameworkCore
 
 ### 4.5 Package references
 
-All `Pivot.Framework.*` packages stay pinned together at 3.1.0 in `Directory.Packages.props`.
+All `Pivot.Framework.*` packages stay pinned together at 3.2.0 in `Directory.Packages.props`.
 
 | Project | Pivot packages | Other notable packages |
 | --- | --- | --- |
@@ -721,14 +722,14 @@ All `Pivot.Framework.*` packages stay pinned together at 3.1.0 in `Directory.Pac
 | Contracts | none | none |
 | Infrastructure | `Application` (as today) | `Microsoft.Extensions.Http` |
 | Persistence.EntityFrameworkCore | `Infrastructure.Persistence.PostgreSQL` (brings `.EntityFrameworkCore`) | `Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite` |
-| ApiService | `Containers.API`, `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Scalar.AspNetCore` |
+| ApiService | `Containers.API`, `Authentication.Google`, `Infrastructure.Messaging.EntityFrameworkCore`, `Tools.DependencyInjection` | `Microsoft.AspNetCore.Authentication.JwtBearer`, `Scalar.AspNetCore` |
 | RefreshJobs | `Infrastructure.Messaging.EntityFrameworkCore`, `Infrastructure.Scheduling` | `Hangfire.Core`, `Hangfire.NetCore`, `Hangfire.PostgreSql` (through `Infrastructure.Scheduling`) |
 | ServiceDefaults | `Containers.AspNetCore` (the proxy trust of the API and the admin app) | OpenTelemetry, `Microsoft.Extensions.Http.Resilience` |
 | AdminWeb | `Domain`, `Containers.AspNetCore`, `Authentication.Google`, `Infrastructure.Scheduling` (dashboard only, no server) | `Microsoft.AspNetCore.Authentication.OpenIdConnect`, `Radzen.Blazor`, `Npgsql` |
 | App (MAUI) | as today, and `Authentication.Google.Android` | `Radzen.Blazor` |
 
 Deliberately not referenced: every `Pivot.Framework.Authentication.*` package except `Authentication.Google.Android` and
-`Authentication.Google` (3.7). `Pivot.Framework.Containers.API` 3.1.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
+`Authentication.Google` (3.7). `Pivot.Framework.Containers.API` 3.2.0 still brings `Authentication.AspNetCore`, `Authentication.Caching`
 (Redis), `RabbitMQ.Client` and `Microsoft.Data.SqlClient` as transitive dependencies (seen in S4); nothing calls them,
 and ADR-0014's "not used" holds. Splitting them out of Containers.API is an upstream question for Pivot.Framework.
 
@@ -1008,7 +1009,7 @@ erDiagram
         bool Revoked "reuse or sign-out"
     }
     SIGN_IN_CHALLENGES {
-        text Nonce PK "random, single use"
+        text Nonce PK "SHA-256 of the nonce, single use"
         timestamptz ExpiresAtUtc "short lifetime"
     }
     ERASURE_LOG {
@@ -1025,10 +1026,10 @@ erDiagram
 ```
 
 `DEVICE_SESSIONS` holds one row per issued refresh token. A token whose row has `RotatedOn` set has been used, so
-presenting it again is a reuse and revokes the family. `SIGN_IN_CHALLENGES` holds the nonces of 6.1: a nonce is
-consumed atomically with `DELETE ... RETURNING` after the Google signature check, and expired rows are purged when a
-challenge is created. The nonces are in the database, not in memory, so a deployment during a sign-in does not lose
-them.
+presenting it again is a reuse and revokes the family. `SIGN_IN_CHALLENGES` holds the nonces of 6.1 as
+hashes (ADR-0051): a nonce is consumed atomically with one `DELETE` after the Google token is verified, and expired rows
+are purged when a challenge is created. The hashes are in the database, not in memory, so a restart during a sign-in
+does not lose them.
 
 As built in S6 (migration `AddParkingData`, additive): `PUBLISHED_DATASETS` keeps the child entity's own `Id` as its
 primary key and enforces "one dataset per source" with a unique index on `(CoverageAreaId, SourceKind)`; its
@@ -2351,6 +2352,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0046](adr/0046-tell-the-users-car-from-other-vehicles-by-the-trip-origin-and-keep-detection-diagnostics-in-memory.md) (Proposed, 2026-12-12) | The vehicle is told by the trip origin against the saved car (a bus far from the car is not a departure); the mobility state is derived by a pure rule; detection diagnostics stay in memory, without positions; supersedes ADR-0033 in part | T9, R3, R8, R9, R13 |
 | [0049](adr/0049-use-pivots-packages-for-hangfire-hosting-and-the-phones-google-sign-in.md) (Accepted, 2026-12-22) | The jobs host and the admin app register Hangfire through Pivot's scheduling package, and the phone gets its Google ID token through Pivot's Android package; supersedes in part ADR-0013 and ADR-0014 | Pivot 3.0.0 ships what those deviations waited for; the server validation and the admin sign-in stay ours |
 | [0050](adr/0050-use-pivots-hosting-extensions-and-google-sign-in-for-the-admin-app.md) (Accepted, 2026-12-23) | The hosts use Pivot's proxy trust, rate limiter, browser headers, dashboard mapping and job pruning, and the admin app signs in through Pivot's Google package; supersedes in part ADR-0014 and ADR-0049 | Pivot 3.1.0 ships them with the hooks the admin app needs; the validation of the phone's token stays ours |
+| [0051](adr/0051-use-pivots-google-exchange-for-the-id-token-and-the-challenge.md) (Accepted, 2026-12-23) | The API creates the sign-in nonce and verifies the Google ID token through Pivot's Google package, over its own table, which now holds hashes; supersedes in part ADR-0014 and ADR-0050 | Pivot 3.2.0 lets the application supply the signing keys, the one thing that kept our own validator |
 
 ## 9. Staged plan
 

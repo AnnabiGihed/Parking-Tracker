@@ -2,13 +2,10 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using ParkingTracker.ApiService.Features.Authentication;
 using ParkingTracker.ApiService.Features.Authentication.Admin;
 using ParkingTracker.ApiService.Features.Authentication.GoogleSignIn;
 using ParkingTracker.ApiService.Features.Authentication.Tokens;
-using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 
@@ -18,9 +15,8 @@ namespace ParkingTracker.Api.E2E.Tests.Features.Authentication;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests of the adapters of the sign-in without a host or a database: the subject hasher against an independent
-///              HMAC, the access token issuer and the signing key ring against the rules of the token (algorithm, thumbprint as key
-///              id, claims, lifetime), and the Google ID token validator against the test issuer, including the reason codes of
-///              its failures and the refresh of the keys when a key id is unknown.
+///              HMAC, and the access token issuer and the signing key ring against the rules of the token (algorithm, thumbprint as key
+///              id, claims, lifetime).
 /// </summary>
 public sealed class AuthenticationAdapterUnitTests
 {
@@ -290,216 +286,6 @@ public sealed class AuthenticationAdapterUnitTests
 		signedByBoth.Kid.Should().Be(AccessTokenForger.Thumbprint(currentKey)).And.NotBe(AccessTokenForger.Thumbprint(previousKey));
 		signedByOnlyPrevious.Kid.Should().NotBe(AccessTokenForger.Thumbprint(previousKey), "the previous key only validates");
 		validation.IsValid.Should().BeTrue("a token signed with the previous key is still accepted during a rotation");
-	}
-	#endregion
-
-	#region Google ID Token Validator Tests
-	/// <summary>
-	/// Verifies that a good ID token gives its subject and nonce, with the skew of one minute allowed on the expiry.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task GoogleValidator_GoodTokenWithinSkew_ShouldGiveSubjectAndNonce()
-	{
-		using var issuer = new TestGoogleIssuer();
-		var validator = NewValidator(issuer.CreateConfigurationManager());
-
-		var fresh = await validator.ValidateAsync(issuer.CreateIdToken("sub-1", "nonce-1"));
-		var justExpired = await validator.ValidateAsync(issuer.CreateIdToken("sub-1", "nonce-1", expires: DateTimeOffset.UtcNow.AddSeconds(-30)));
-		var longExpired = await validator.ValidateAsync(issuer.CreateIdToken("sub-1", "nonce-1", expires: DateTimeOffset.UtcNow.AddMinutes(-3)));
-
-		fresh.IsSuccess.Should().BeTrue();
-		fresh.Value.Subject.Should().Be("sub-1");
-		fresh.Value.Nonce.Should().Be("nonce-1");
-		fresh.Value.Audience.Should().Be(TestGoogleIssuer.Audience);
-		justExpired.IsSuccess.Should().BeTrue("one minute of skew is allowed");
-		longExpired.Error.Code.Should().Be(SignInFailureReason.TokenLifetime);
-	}
-
-	/// <summary>
-	/// Verifies that a token issued to an admin audience is accepted and reports it, that a list in <c>aud</c> reports the
-	/// <c>azp</c> client, and that an admin audience that is not configured is refused.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task GoogleValidator_AdminAudienceAndAudienceList_ShouldReportTheClientOfTheToken()
-	{
-		using var issuer = new TestGoogleIssuer();
-		var withAdmin = NewValidator(issuer.CreateConfigurationManager(), TestGoogleIssuer.AdminAudience);
-		var withoutAdmin = NewValidator(issuer.CreateConfigurationManager());
-		var asList = new[] { TestGoogleIssuer.AdminAudience, "another-client" };
-
-		var admin = await withAdmin.ValidateAsync(issuer.CreateIdToken("s", "n", audience: TestGoogleIssuer.AdminAudience));
-		var phone = await withAdmin.ValidateAsync(issuer.CreateIdToken("s", "n"));
-		var list = await withAdmin.ValidateAsync(issuer.CreateIdToken("s", "n", audience: TestGoogleIssuer.AdminAudience, audienceList: asList));
-		var refused = await withoutAdmin.ValidateAsync(issuer.CreateIdToken("s", "n", audience: TestGoogleIssuer.AdminAudience));
-
-		admin.Value.Audience.Should().Be(TestGoogleIssuer.AdminAudience);
-		phone.Value.Audience.Should().Be(TestGoogleIssuer.Audience);
-		list.Value.Audience.Should().Be(TestGoogleIssuer.AdminAudience, "a list does not say which client asked, so azp does");
-		refused.Error.Code.Should().Be(SignInFailureReason.TokenAudience);
-	}
-
-	/// <summary>
-	/// Verifies the reason code of each failure, and that no reason or message carries the token.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task GoogleValidator_BadTokenOfEachKind_ShouldGiveTheReasonCodeOnly()
-	{
-		using var issuer = new TestGoogleIssuer();
-		var validator = NewValidator(issuer.CreateConfigurationManager());
-		var cases = new Dictionary<string, string>(StringComparer.Ordinal)
-		{
-			[issuer.CreateIdToken("s", "n", audience: "other")] = SignInFailureReason.TokenAudience,
-			[issuer.CreateIdToken("s", "n", issuer: "https://evil.example")] = SignInFailureReason.TokenIssuer,
-			[issuer.CreateIdToken("s", "n", signedByStranger: true)] = SignInFailureReason.TokenSignature,
-			[issuer.CreateIdToken("s", nonce: null)] = SignInFailureReason.TokenClaims,
-			["not-a-token"] = SignInFailureReason.TokenMalformed,
-		};
-
-		foreach (var (token, reason) in cases)
-		{
-			var result = await validator.ValidateAsync(token);
-
-			result.IsFailure.Should().BeTrue();
-			result.Error.Code.Should().Be(reason);
-			result.Error.Message.Should().NotContain(token);
-		}
-	}
-
-	/// <summary>
-	/// Verifies that a token made with another algorithm and a token without signature are refused as signature failures.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task GoogleValidator_WrongAlgorithmOrNoSignature_ShouldFailOnTheSignature()
-	{
-		using var issuer = new TestGoogleIssuer();
-		var validator = NewValidator(issuer.CreateConfigurationManager());
-
-		var symmetric = await validator.ValidateAsync(issuer.CreateSymmetricIdToken("s", "n"));
-		var unsigned = await validator.ValidateAsync(TestGoogleIssuer.CreateUnsignedIdToken("s", "n"));
-
-		symmetric.IsFailure.Should().BeTrue();
-		unsigned.Error.Code.Should().Be(SignInFailureReason.TokenSignature);
-	}
-
-	/// <summary>
-	/// Verifies that when the keys of Google cannot be read the answer is a reason code and not an exception.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task GoogleValidator_GoogleUnreachable_ShouldFailWithTheReasonCode()
-	{
-		using var issuer = new TestGoogleIssuer();
-		var validator = NewValidator(new BrokenConfigurationManager());
-
-		var result = await validator.ValidateAsync(issuer.CreateIdToken("s", "n"));
-
-		result.Error.Code.Should().Be(SignInFailureReason.KeysUnavailable);
-	}
-
-	/// <summary>
-	/// Verifies that a token under a key id that is not in the document asks the manager to read the document again, so that the
-	/// next attempt sees the rotated keys of Google.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task GoogleValidator_UnknownKeyId_ShouldRequestARefresh()
-	{
-		using var issuer = new TestGoogleIssuer();
-		using var other = new TestGoogleIssuer();
-		var manager = new CountingConfigurationManager(other.CreateConfiguration());
-		var validator = NewValidator(manager);
-
-		var result = await validator.ValidateAsync(issuer.CreateIdToken("s", "n"));
-
-		result.Error.Code.Should().Be(SignInFailureReason.TokenSignature);
-		manager.Refreshes.Should().BeGreaterThan(0);
-	}
-	#endregion
-
-	#region Private Helpers
-	/// <summary>
-	/// Builds a validator over a configuration manager, with the audience of the tests and the issuers of Google.
-	/// </summary>
-	/// <param name="manager">The source of the keys.</param>
-	/// <param name="adminAudiences">The admin audiences to accept.</param>
-	/// <returns>The validator.</returns>
-	private static GoogleIdTokenValidator NewValidator(IConfigurationManager<OpenIdConnectConfiguration> manager, params string[] adminAudiences)
-	{
-		return new GoogleIdTokenValidator(manager, Options.Create(new GoogleAuthenticationOptions { Audiences = [TestGoogleIssuer.Audience], AdminAudiences = adminAudiences }));
-	}
-	#endregion
-
-	#region Nested Types
-	/// <summary>
-	/// Author      : Gihed Annabi
-	/// Date        : 11-2026
-	/// Purpose     : A configuration manager that cannot read the document, as when Google is unreachable.
-	/// </summary>
-	private sealed class BrokenConfigurationManager : IConfigurationManager<OpenIdConnectConfiguration>
-	{
-		#region IConfigurationManager Implementation
-		/// <inheritdoc />
-		public Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
-		{
-			throw new InvalidOperationException("Google cannot be reached.");
-		}
-
-		/// <inheritdoc />
-		public void RequestRefresh()
-		{
-		}
-		#endregion
-	}
-
-	/// <summary>
-	/// Author      : Gihed Annabi
-	/// Date        : 11-2026
-	/// Purpose     : A configuration manager with a fixed document that counts the requests to read it again.
-	/// </summary>
-	private sealed class CountingConfigurationManager : IConfigurationManager<OpenIdConnectConfiguration>
-	{
-		#region Fields
-		/// <summary>
-		/// The document.
-		/// </summary>
-		private readonly OpenIdConnectConfiguration configuration;
-		#endregion
-
-		#region Constructors
-		/// <summary>
-		/// Initializes a new instance of the <see cref="CountingConfigurationManager"/> class.
-		/// </summary>
-		/// <param name="configuration">The document.</param>
-		public CountingConfigurationManager(OpenIdConnectConfiguration configuration)
-		{
-			this.configuration = configuration;
-		}
-		#endregion
-
-		#region Properties
-		/// <summary>
-		/// Gets the number of requests to read the document again.
-		/// </summary>
-		public int Refreshes { get; private set; }
-		#endregion
-
-		#region IConfigurationManager Implementation
-		/// <inheritdoc />
-		public Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
-		{
-			return Task.FromResult(configuration);
-		}
-
-		/// <inheritdoc />
-		public void RequestRefresh()
-		{
-			Refreshes++;
-		}
-		#endregion
 	}
 	#endregion
 }

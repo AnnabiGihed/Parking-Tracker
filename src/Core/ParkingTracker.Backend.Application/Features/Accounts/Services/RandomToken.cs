@@ -6,14 +6,14 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Services;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Makes the random secrets of the sign-in: the 32-byte nonce and refresh token in base64url, and the SHA-256 hash of
-///              a refresh token in lowercase hexadecimal, the only form the server stores.
+/// Purpose     : Makes the random secrets of the sign-in: the 32-byte refresh token in base64url, and its SHA-256 hash
+///              in lowercase hexadecimal, the only form the server stores.
 /// </summary>
 internal static class RandomToken
 {
 	#region Constants
 	/// <summary>
-	/// The number of random bytes of a nonce and of a refresh token: 256 bits.
+	/// The number of random bytes of a refresh token: 256 bits.
 	/// </summary>
 	private const int ByteCount = 32;
 	#endregion

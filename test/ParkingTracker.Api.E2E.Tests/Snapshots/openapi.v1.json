@@ -7922,7 +7922,7 @@
         },
         "additionalProperties": false,
         "example": {
-          "nonce": "q7Zx0mR2oVwq3k8c4yT1bN5hJd9sLpEa6uFgXzCvWiM",
+          "nonce": "4F1C9A07D2E85B3660FA1D7C94B2E03F58A6C17D0B9E42F3856D1AC07E94B25F",
           "expiresAt": "2026-11-20T10:05:00+00:00"
         }
       },

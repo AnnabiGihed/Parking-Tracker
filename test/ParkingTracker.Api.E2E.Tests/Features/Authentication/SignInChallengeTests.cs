@@ -11,7 +11,7 @@ namespace ParkingTracker.Api.E2E.Tests.Features.Authentication;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : End-to-end tests of the sign-in challenge (ADR-0014) and of the per-address limit of the session endpoints: the nonce
-///              is random, single, kept in the database for five minutes, expired ones are purged on every call, the endpoint is
+///              is random, single, kept as a hash in the database for five minutes, expired ones are purged on every call, the endpoint is
 ///              anonymous, and the eleventh session request of one address within a minute is answered 429 with Retry-After.
 /// </summary>
 [Collection(PostgisServerGroup.Name)]
@@ -37,12 +37,12 @@ public sealed class SignInChallengeTests
 
 	#region Challenge Tests
 	/// <summary>
-	/// Verifies that a challenge without any credential answers 200 with a nonce of 32 random bytes in base64url that expires in
-	/// five minutes and is stored.
+	/// Verifies that a challenge without any credential answers 200 with a nonce of 32 random bytes in hexadecimal that expires in
+	/// five minutes, and that the database holds its hash only.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Challenge_Anonymous_ShouldAnswer200WithAStoredNonce()
+	public async Task Challenge_Anonymous_ShouldAnswer200AndStoreTheHashOfTheNonce()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 
@@ -50,11 +50,11 @@ public sealed class SignInChallengeTests
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		var challenge = await response.Content.ReadFromJsonAsync<SignInChallengeResponse>();
-		challenge!.Nonce.Should().MatchRegex("^[A-Za-z0-9_-]{43}$");
+		challenge!.Nonce.Should().MatchRegex("^[0-9A-F]{64}$");
 		challenge.ExpiresAt.Should().BeCloseTo(DateTimeOffset.UtcNow.AddMinutes(5), TimeSpan.FromSeconds(30));
 		await using var context = harness.OpenContext();
 		var stored = await context.Set<SignInChallenge>().SingleAsync();
-		stored.Nonce.Should().Be(challenge.Nonce);
+		stored.Nonce.Should().Be(SignInHarness.HashNonce(challenge.Nonce)).And.NotBe(challenge.Nonce);
 		stored.ExpiresAtUtc.Should().BeCloseTo(challenge.ExpiresAt, TimeSpan.FromMilliseconds(1));
 	}
 
@@ -91,7 +91,7 @@ public sealed class SignInChallengeTests
 		var fresh = await harness.NewNonceAsync();
 
 		await using var read = harness.OpenContext();
-		(await read.Set<SignInChallenge>().Select(challenge => challenge.Nonce).ToListAsync()).Should().BeEquivalentTo("live-nonce", fresh);
+		(await read.Set<SignInChallenge>().Select(challenge => challenge.Nonce).ToListAsync()).Should().BeEquivalentTo("live-nonce", SignInHarness.HashNonce(fresh));
 	}
 	#endregion
 

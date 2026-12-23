@@ -3,14 +3,15 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignI
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : A nonce the API issued for one sign-in, kept in the database so that a deployment during a sign-in loses none. It
+/// Purpose     : A nonce the API issued for one sign-in, kept as a hash in the database so that a restart during a sign-in loses none. It
 ///              is a row of the persistence layer, not a domain concept: a nonce is consumed once with a single statement.
 /// </summary>
 public sealed class SignInChallenge
 {
 	#region Properties
 	/// <summary>
-	/// Gets the random, single-use nonce.
+	/// Gets the SHA-256 hash of the random, single-use nonce, 64 uppercase hexadecimal characters. The column keeps the name it had
+	/// when it held the nonce itself.
 	/// </summary>
 	public required string Nonce { get; init; }
 

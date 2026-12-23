@@ -6,7 +6,7 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignI
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Maps <see cref="SignInChallenge"/> to the table <c>sign_in_challenges</c>: the nonce is the key, the expiry a
+/// Purpose     : Maps <see cref="SignInChallenge"/> to the table <c>sign_in_challenges</c>: the hash of the nonce is the key, the expiry a
 ///              <c>timestamptz</c> that the purge of expired rows filters on.
 /// </summary>
 internal sealed class SignInChallengeConfiguration : IEntityTypeConfiguration<SignInChallenge>

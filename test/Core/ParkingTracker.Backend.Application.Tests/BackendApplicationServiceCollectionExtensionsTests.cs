@@ -3,6 +3,7 @@ using NSubstitute;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.CreateSignInChallenge;
 using Pivot.Framework.Application.Abstractions.Messaging;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Backend.Application.Tests;
 
@@ -22,16 +23,17 @@ public sealed class BackendApplicationServiceCollectionExtensionsTests
 	[Fact]
 	public async Task AddBackendApplication_ShouldRouteACommandToItsHandler()
 	{
+		var google = Substitute.For<IGoogleSignInVerifier>();
+		_ = google.CreateChallengeAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new IssuedSignInChallenge("the-nonce", DateTimeOffset.UnixEpoch)));
 		var services = new ServiceCollection();
-		_ = services.AddSingleton(Substitute.For<ISignInChallengeStore>());
-		_ = services.AddSingleton(TimeProvider.System);
+		_ = services.AddSingleton(google);
 		_ = services.AddBackendApplication();
 		await using var provider = services.BuildServiceProvider();
 
 		var result = await provider.GetRequiredService<ISender>().Send(new CreateSignInChallengeCommand());
 
 		result.IsSuccess.Should().BeTrue();
-		result.Value.Nonce.Should().NotBeNullOrWhiteSpace();
+		result.Value.Nonce.Should().Be("the-nonce");
 	}
 
 	/// <summary>

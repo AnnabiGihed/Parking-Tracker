@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Contracts.Features.Sessions;
@@ -113,6 +115,16 @@ public sealed class SignInHarness : IAsyncDisposable
 	#endregion
 
 	#region Public Methods
+	/// <summary>
+	/// Computes the form in which the database holds a nonce: its SHA-256 hash in uppercase hexadecimal (ADR-0051).
+	/// </summary>
+	/// <param name="nonce">The nonce.</param>
+	/// <returns>The hash.</returns>
+	public static string HashNonce(string nonce)
+	{
+		return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(nonce)));
+	}
+
 	/// <summary>
 	/// Opens a context on the database as the owner role, to read and prepare what the tests check.
 	/// </summary>
