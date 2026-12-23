@@ -273,7 +273,8 @@ left `Running` as `Abandoned`, seeds the areas `region`, `bruxelles` and the 18 
 schedules when they are missing (it never overwrites an area or schedule the admin changed) and registers the
 recurring jobs: `heartbeat`,
 `cleanup:snapshots` (daily 05:10), `refresh:region` (daily 02:30), `refresh:bruxelles` (daily 02:45),
-`check:city-documents` (every 6 hours at :20), `refresh:roadworks` (hourly at :10) and one `refresh:<area>` per other
+`refresh:city-sectors` (on the 1st at 04:30), `check:city-documents` (on the 1st at 06:20),
+`refresh:roadworks` (hourly at :10) and one `refresh:<area>` per other
 municipality (S7, below), each in Brussels time and with the schedule of its area; it removes every other recurring
 job.
 
@@ -333,13 +334,14 @@ next run.
 
 ### The City documents check
 
-`check:city-documents` (every 6 hours at :20, Brussels time) downloads the eleven official PDF documents of the City of
-Brussels that the sectors need: the ten street lists of the published City sectors (the table `reference_city_sectors`)
+`check:city-documents` (on the 1st of the month at 06:20, Brussels time) downloads the eleven official PDF documents of
+the City of Brussels that the sectors need: the ten street lists of the published City sectors (the table `reference_city_sectors`)
 and the border agreement between Louise and Ixelles of the published tolerance sectors (the table
 `reference_tolerance_sectors`). The jobs host seeds both tables at its start. The check publishes their fingerprints
 (address, `ETag`, size, `Last-Modified` and SHA-256) as the `CityDocuments` source of `bruxelles`;
-`GET /official-lists/status` reads them. The data is stale after 14 days
-([ADR-0047](../adr/0047-trust-the-last-check-of-the-city-documents-for-14-days.md)).
+`GET /official-lists/status` reads them. The data is stale after 45 days
+([ADR-0052](../adr/0052-read-the-city-documents-once-a-month.md)). `refresh:city-sectors` runs two hours
+earlier, so that a changed document meets rebuilt sectors.
 A run that finds the same documents verifies the dataset and stores nothing; a changed document publishes a new
 dataset and raises the official-list event. The first run after the release is the next one on the schedule. Check it
 with the `published_datasets` query above (`CityDocuments`, 11 rows) and with:
@@ -349,7 +351,7 @@ docker compose exec -T postgres psql -U postgres -d parkingdata -c "SELECT \"Url
 ```
 
 The migration `RecordBorderAgreementCheck` added the agreement to the dataset once, from a download on another network
-on 19 December 2026, because the City's site refused the server. It did not move `VerifiedAtUtc`: the 14 days still
+on 19 December 2026, because the City's site refused the server. It did not move `VerifiedAtUtc`: the 45 days still
 count from the last succeeded check of the ten street lists.
 
 To read a failure, look at the run line (`docker compose logs jobs | grep "CityDocuments"`) and the `LastFailureCode`
@@ -371,9 +373,12 @@ curl -4 -sS -m 15 -o /dev/null -w '%{response_code} %{time_total}s\n' https://ww
 ```
 
 When only the server gets a timeout, the City's network probably refuses the address of the server, as it has since 17
-December 2026. Ask the City to allow it; nothing on our side can repair it. City answers continue for 14 days after the
-last succeeded check. During that time compare the PDF documents by hand from another machine, because a change goes
-unnoticed.
+December 2026. Ask the City to allow it; nothing on our side can repair it. City answers continue for 45 days after the
+last succeeded check. The next scheduled run is a month away, so once the site answers the server again, start both
+jobs with "Run now", in this order: `CitySectors` of `region`, then `CityDocuments` of `bruxelles`. The other order can
+stop the City answers: the check would report a changed document before its sector is rebuilt. Do the same when only the
+rebuild failed on the 1st. Do not repeat the jobs while the site refuses the server. During that time compare the PDF
+documents by hand from another machine, because a change goes unnoticed.
 
 ### The vehicle makes
 
@@ -439,7 +444,8 @@ did not succeed, so read the failed runs in `GET /api/v1/admin/alerts`. Bruxelle
 
 The sixth file, `deadman_shadow_url`, belongs to the shadow host (see "The shadow comparison"). `provision.sh` creates
 all of them empty, with mode 0400 and owner 1654, and never overwrites one that has content. To switch a check on:
-create the check in the dead-man service with a period slightly above the schedule (6 hours for the City documents,
+create the check in the dead-man service with a period slightly above the schedule (a month and a day for the
+City documents; a check created before ADR-0052 still has 6 hours, so change it,
 1 hour with the night off for the shadow comparison), write its address into the file with `printf '%s' 'https://...' >
 file` (an in-place write keeps the file the container mounted), and restart the host that reads it (`docker compose
 restart jobs`, or `shadow`). The address is a secret: never paste it into a ticket or a log.

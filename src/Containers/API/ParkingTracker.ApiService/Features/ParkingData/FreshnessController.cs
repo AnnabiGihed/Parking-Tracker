@@ -12,7 +12,7 @@ namespace ParkingTracker.ApiService.Features.ParkingData;
 /// Date        : 12-2026
 /// Purpose     : The freshness report of every area and the fingerprints of the official City documents (architecture 5.5). The report
 ///              answers whatever the status, because it is what the status is; it is never cached. The documents are a data answer
-///              like the others, so they are refused with 503 when the last check is older than 14 days.
+///              like the others, so they are refused with 503 when the last check is older than 45 days.
 /// </summary>
 [Tags("Parking data")]
 public sealed class FreshnessController : ParkingDataController
@@ -57,11 +57,11 @@ public sealed class FreshnessController : ParkingDataController
 	/// Reads the fingerprints of the official City documents.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>200 with the fingerprints, 304 for a matching If-None-Match, 401, 429, or 503 when the last check is older than 14 days.</returns>
+	/// <returns>200 with the fingerprints, 304 for a matching If-None-Match, 401, 429, or 503 when the last check is older than 45 days.</returns>
 	[HttpGet("official-lists/status")]
 	[EndpointName("getOfficialListsStatus")]
 	[EndpointSummary("Get the official City documents as last checked")]
-	[EndpointDescription("Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than 14 days is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.")]
+	[EndpointDescription("Returns the fingerprint (address, entity tag, size, last-modified date and SHA-256) of each official City sector document as the server last checked it, with checkedAt and the freshness. The app compares the fingerprints with those its street lists were built from to decide Ok or Changed; a check older than 45 days is 503 with the problem type parking-data-stale, which the app reads as Unverified. Limited per account: 120 requests per minute with a burst of 30.")]
 	[ProducesResponseType<OfficialListsStatusResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType(StatusCodes.Status304NotModified)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]

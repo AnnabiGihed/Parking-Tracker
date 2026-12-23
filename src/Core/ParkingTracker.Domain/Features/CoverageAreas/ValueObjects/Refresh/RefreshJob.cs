@@ -21,7 +21,7 @@ public enum RefreshJob
 	Roadworks = 2,
 
 	/// <summary>
-	/// The check of the City of Brussels sector documents, every six hours.
+	/// The monthly check of the City of Brussels sector documents (ADR-0052).
 	/// </summary>
 	CityDocuments = 3,
 

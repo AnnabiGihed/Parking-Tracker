@@ -19,7 +19,8 @@ namespace ParkingTracker.Backend.Application.Features.Administration.Queries.Get
 /// Date        : 12-2026
 /// Purpose     : Handles <see cref="GetAlertsQuery"/>: collects the three kinds of open problem. A source is a problem when its
 ///              freshness is not Fresh now; a run is one when it failed within <see cref="RunWindow"/> and no later run of the same
-///              area and job succeeded; a snapshot is one while it stays rejected, because approving it publishes it and discarding
+///              area and job succeeded, listed once per area and job with its latest failure; a snapshot is one while it stays rejected,
+///              because approving it publishes it and discarding
 ///              it deletes it. The alerts come ordered by kind, then area, so the list reads the same between calls.
 /// </summary>
 public sealed class GetAlertsQueryHandler : IQueryHandler<GetAlertsQuery, IReadOnlyList<AdminAlert>>
@@ -33,9 +34,10 @@ public sealed class GetAlertsQueryHandler : IQueryHandler<GetAlertsQuery, IReadO
 
 	#region Static Instances
 	/// <summary>
-	/// How far back a failed run still counts as an open problem.
+	/// How far back a failed run still counts as an open problem: longer than the month between two runs of the monthly jobs, so that
+	/// their failure stays listed until the next run (ADR-0052).
 	/// </summary>
-	public static readonly TimeSpan RunWindow = TimeSpan.FromHours(24);
+	public static readonly TimeSpan RunWindow = TimeSpan.FromDays(45);
 	#endregion
 
 	#region Fields
@@ -95,7 +97,7 @@ public sealed class GetAlertsQueryHandler : IQueryHandler<GetAlertsQuery, IReadO
 		}
 
 		var failedRuns = await reader.ListFailedRunsWithoutLaterSuccessAsync(now.UtcDateTime - RunWindow, cancellationToken).ConfigureAwait(false);
-		alerts.AddRange(failedRuns.Select(run => new AdminAlert(
+		alerts.AddRange(failedRuns.DistinctBy(run => (run.AreaCode, run.Job)).Select(run => new AdminAlert(
 			AlertKind.RunFailed,
 			run.AreaCode,
 			null,

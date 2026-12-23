@@ -9,8 +9,9 @@ namespace ParkingTracker.RefreshJobs.Features.CitySectors;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The recurring job "refresh:city-sectors" (ADR-0043 step 11): the daily rebuild of the City of Brussels sectors from their
-///              official documents, which replaces the manual run of the former Python builder (<c>build_city_sectors.py</c>, deleted). It costs ten downloads on a day
+/// Purpose     : The recurring job "refresh:city-sectors" (ADR-0043 step 11): the monthly rebuild of the City of Brussels sectors from their
+///              official documents, which replaces the manual run of the former Python builder (<c>build_city_sectors.py</c>,
+///              deleted). It costs ten downloads a month
 ///              when nothing changed, because a sector whose document is unchanged is published as it was. It retries twice, after 15 and
 ///              60 minutes, and only on a transient failure; a document the parser cannot read or that lists far fewer streets is not
 ///              transient, it fails the run until a person looks at it. One run at a time.

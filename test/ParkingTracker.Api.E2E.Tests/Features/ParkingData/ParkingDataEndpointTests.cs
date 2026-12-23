@@ -528,18 +528,18 @@ public sealed class ParkingDataEndpointTests
 	}
 
 	/// <summary>
-	/// Verifies that the fingerprints of the City documents are answered while fresh and refused after 14 days.
+	/// Verifies that the fingerprints of the City documents are answered while fresh and refused after 45 days.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Get_OfficialListsStatus_ShouldFollowTheFourteenDayLimit()
+	public async Task Get_OfficialListsStatus_ShouldFollowTheFortyFiveDayLimit()
 	{
 		await using var harness = await SignInHarness.StartAsync(server);
 		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		var device = await harness.SignInAsync(Subject);
-		await seeder.PublishDocumentsAsync(DateTimeOffset.UtcNow.AddDays(-13));
+		await seeder.PublishDocumentsAsync(DateTimeOffset.UtcNow.AddDays(-44));
 		var fresh = await GetAsync(harness, "/api/v1/official-lists/status", device.AccessToken);
-		await AgeDatasetsAsync(harness, TimeSpan.FromDays(15));
+		await AgeDatasetsAsync(harness, TimeSpan.FromDays(46));
 		var stale = await GetAsync(harness, "/api/v1/official-lists/status", device.AccessToken);
 
 		fresh.StatusCode.Should().Be(HttpStatusCode.OK);

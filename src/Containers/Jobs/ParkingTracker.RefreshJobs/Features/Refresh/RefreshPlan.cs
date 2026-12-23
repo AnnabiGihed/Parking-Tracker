@@ -36,7 +36,7 @@ public sealed record RefreshPlan(string AreaCode, RefreshJob Job, IReadOnlyList<
 	public static readonly RefreshPlan Roadworks = new(RegionArea.RegionValue, RefreshJob.Roadworks, [SourceKind.Works], "Roadworks");
 
 	/// <summary>
-	/// The daily rebuild of the City of Brussels sectors from their documents (ADR-0043); it has no dead-man check of its own.
+	/// The monthly rebuild of the City of Brussels sectors from their documents (ADR-0043); it has no dead-man check of its own.
 	/// </summary>
 	public static readonly RefreshPlan CitySectors = new(RegionArea.RegionValue, RefreshJob.CitySectors, [SourceKind.CitySectors], nameof(RefreshJob.CitySectors));
 
