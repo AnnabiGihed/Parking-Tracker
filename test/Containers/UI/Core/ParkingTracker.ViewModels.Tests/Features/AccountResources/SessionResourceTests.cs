@@ -282,6 +282,39 @@ public sealed class SessionResourceTests : IDisposable
 	}
 	#endregion
 
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that a car park is told to the server without a confirmed space and is read back.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ChangeAsync_CarPark_ShouldKeepItAndNeverConfirmASpace()
+	{
+		ParkingSessionDocument? sent = null;
+		client.PutAsync(Arg.Do<ParkingSessionDocument>(document => sent = document), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+
+		await resource.ChangeAsync(Car(Start) with { SpaceConfirmed = true, PlaceKind = ParkingPlaceKind.CarParkConfirmed });
+
+		sent!.PlaceKind.Should().Be("CarParkConfirmed");
+		sent.SpaceConfirmed.Should().BeFalse();
+		resource.Forget();
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(1, sent)));
+		(await resource.GetAsync()).Value.Car!.PlaceKind.Should().Be(ParkingPlaceKind.CarParkConfirmed);
+	}
+
+	/// <summary>
+	/// Verifies that a code of a later version reads as the street, where the rules are shown.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetAsync_UnknownPlaceKind_ShouldReadAsStreet()
+	{
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(1, new ParkingSessionDocument(Start, 50.85, 4.35, null, null, null, null, PlaceKind: "Boat"))));
+
+		(await resource.GetAsync()).Value.Car!.PlaceKind.Should().Be(ParkingPlaceKind.Street);
+	}
+	#endregion
+
 	#region IDisposable Implementation
 	/// <inheritdoc />
 	public void Dispose()

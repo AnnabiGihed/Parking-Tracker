@@ -160,7 +160,7 @@ public sealed class OccupiedSpaceClaims : IOccupiedSpaceClaims
 	/// <returns>The space, or <see langword="null"/> when the feature is off, the space was not confirmed, the driver does not consent or the position is no published space.</returns>
 	private async Task<MercatorPoint?> FindSpaceToShowAsync(UserAccountId accountId, ParkingSessionDocument session, CancellationToken cancellationToken)
 	{
-		if (!settings.Enabled || !session.SpaceConfirmed)
+		if (!settings.Enabled || !session.SpaceConfirmed || session.PlaceKind is not null)
 		{
 			return null;
 		}

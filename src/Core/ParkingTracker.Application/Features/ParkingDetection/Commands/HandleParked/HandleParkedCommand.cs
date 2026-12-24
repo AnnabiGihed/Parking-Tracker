@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 
 namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
@@ -11,4 +12,5 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 /// <param name="Latitude">The latitude in degrees, -90 to 90.</param>
 /// <param name="Longitude">The longitude in degrees, -180 to 180.</param>
 /// <param name="AccuracyMeters">The GPS accuracy in metres, or <see langword="null"/> when the device reported none.</param>
-public sealed record HandleParkedCommand(double Latitude, double Longitude, double? AccuracyMeters) : ICommand<ParkedOutcome>;
+/// <param name="LastFixBeforeLoss">The last good fix before the signal was lost while driving, or <see langword="null"/> when it was not lost; near a car park it says that the car went in (ADR-0055).</param>
+public sealed record HandleParkedCommand(double Latitude, double Longitude, double? AccuracyMeters, GpsFix? LastFixBeforeLoss = null) : ICommand<ParkedOutcome>;

@@ -1,4 +1,6 @@
+using ParkingTracker.Application.Features.CarParks.Texts;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Resources;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
@@ -11,7 +13,8 @@ namespace ParkingTracker.ViewModels.Features.Car;
 /// Purpose     : What the screen does when the background watcher finds a parking while the app is on screen: it shows the message
 ///              "Parked: headline" instead of a notification, reads the saved car again (the watcher saved it) and checks the
 ///              place, as the first version did. Then it offers the choice of the exact parking space, and shows the Here tab when
-///              that choice opened. The host relay only passes the event here, so the behaviour is testable without a phone.
+///              that choice opened. A car that is probably in a car park (ADR-0055) gets a message that says so and no choice.
+///              The host relay only passes the event here, so the behaviour is testable without a phone.
 /// </summary>
 public sealed class ParkedOnScreenResponder
 {
@@ -78,7 +81,7 @@ public sealed class ParkedOnScreenResponder
 	public async Task RespondAsync(ParkedOnScreenEventArgs parked)
 	{
 		ArgumentNullException.ThrowIfNull(parked);
-		toast.Show($"🚗 Parked: {parked.Headline}");
+		toast.Show(parked.CarPark is { } carPark ? CarParkTextFormatter.ProbablyParked(carPark.Name) : ResourceText.Format(CarTexts.ParkedOnScreen, parked.Headline));
 		await car.LoadAsync().ConfigureAwait(false);
 		await spot.CheckParkedPlaceAsync(parked.Point, parked.AccuracyMetres).ConfigureAwait(false);
 		if (await spaceChoice.OfferAsync().ConfigureAwait(false))

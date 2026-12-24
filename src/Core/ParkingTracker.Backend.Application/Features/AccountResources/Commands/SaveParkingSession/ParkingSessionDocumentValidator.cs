@@ -3,6 +3,7 @@ using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.Accounts.Commands.SaveProfile;
 using ParkingTracker.Backend.Application.Resources;
 using ParkingTracker.Contracts.Features.AccountResources;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 
 namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.SaveParkingSession;
@@ -14,7 +15,8 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 ///              place label within its length, a parking moment not more than a day ahead of the server, a timer within the limits of
 ///              the domain that ends after the car was parked, and a decision that holds only codes: the name of a verdict, a reason key
 ///              of plain characters and at most 8 typed arguments. A sentence cannot be stored there, so the phone writes it in the
-///              language of the account. The messages never repeat a value of the session.
+///              language of the account. A car park code is one of the known ones and excludes a confirmed space
+///              (ADR-0055). The messages never repeat a value of the session.
 /// </summary>
 public sealed class ParkingSessionDocumentValidator : AbstractValidator<ParkingSessionDocument>
 {
@@ -74,6 +76,13 @@ public sealed class ParkingSessionDocumentValidator : AbstractValidator<ParkingS
 		_ = RuleFor(session => session.Timer)
 			.Must((session, timer) => timer is null || timer.End > session.ParkedAt)
 			.WithMessage(_ => ValidationTexts.TimerEndNotAfterParked);
+		_ = RuleFor(session => session.PlaceKind)
+			.Must(kind => kind is null or nameof(ParkingPlaceKind.CarParkGuessed) or nameof(ParkingPlaceKind.CarParkConfirmed))
+			.WithMessage(_ => ValidationTexts.PlaceKindInvalid);
+		_ = RuleFor(session => session.PlaceKind)
+			.Null()
+			.When(session => session.SpaceConfirmed)
+			.WithMessage(_ => ValidationTexts.CarParkWithConfirmedSpace);
 	}
 	#endregion
 

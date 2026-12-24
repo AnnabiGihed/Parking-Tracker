@@ -215,4 +215,22 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}
 	#endregion
+
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that leaving a car park ends the parking but offers nothing: no space on the street became free.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_LeftACarPark_ShouldClearTheCarAndOfferNothing()
+	{
+		var setup = Build(hasCar: true);
+		setup.Settings.GetCarAsync().Returns(new ParkedCar(Spot, Saved, "Paid parking", string.Empty, 8, PlaceKind: ParkingPlaceKind.CarParkConfirmed));
+
+		await setup.Handler.Handle(Drove(), CancellationToken.None);
+
+		await setup.Settings.Received(1).ClearCarAsync();
+		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportLeftAsync(default, default);
+	}
+	#endregion
 }

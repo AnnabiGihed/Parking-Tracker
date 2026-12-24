@@ -1,3 +1,4 @@
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -17,11 +18,13 @@ public sealed class ParkedOnScreenEventArgs : EventArgs
 	/// <param name="headline">The friendly headline of the answer saved with the car.</param>
 	/// <param name="point">Where the car stands.</param>
 	/// <param name="accuracyMetres">The accuracy of the position in metres, or <see langword="null"/> when the device reported none.</param>
-	public ParkedOnScreenEventArgs(string headline, GeoPoint point, double? accuracyMetres)
+	/// <param name="carPark">The car park that the car is thought to be in, or <see langword="null"/> for a parking on the street.</param>
+	public ParkedOnScreenEventArgs(string headline, GeoPoint point, double? accuracyMetres, CarParkGuess? carPark = null)
 	{
 		Headline = headline;
 		Point = point;
 		AccuracyMetres = accuracyMetres;
+		CarPark = carPark;
 	}
 	#endregion
 
@@ -40,5 +43,10 @@ public sealed class ParkedOnScreenEventArgs : EventArgs
 	/// Gets the accuracy of the position in metres, or <see langword="null"/> when the device reported none.
 	/// </summary>
 	public double? AccuracyMetres { get; }
+
+	/// <summary>
+	/// Gets the car park that the car is thought to be in, or <see langword="null"/> for a parking on the street.
+	/// </summary>
+	public CarParkGuess? CarPark { get; }
 	#endregion
 }

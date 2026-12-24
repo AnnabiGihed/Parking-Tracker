@@ -418,7 +418,8 @@ internal sealed partial class SessionResource : IDisposable
 			string.IsNullOrWhiteSpace(car.Where) ? null : car.Where,
 			null,
 			timer is null ? null : new TimerDocument(timer.End, timer.Minutes),
-			car.SpaceConfirmed);
+			car.SpaceConfirmed && !car.IsInCarPark,
+			car.IsInCarPark ? car.PlaceKind.ToString() : null);
 	}
 
 	/// <summary>
@@ -428,8 +429,20 @@ internal sealed partial class SessionResource : IDisposable
 	/// <returns>The car; its sentence is empty, because the server keeps codes only.</returns>
 	private static ParkedCar ToCar(ParkingSessionDocument document)
 	{
-		return new ParkedCar(new GeoPoint(document.Latitude, document.Longitude), document.ParkedAt, string.Empty, document.PlaceLabel ?? string.Empty, document.AccuracyMeters, document.SpaceConfirmed);
+		return new ParkedCar(new GeoPoint(document.Latitude, document.Longitude), document.ParkedAt, string.Empty, document.PlaceLabel ?? string.Empty, document.AccuracyMeters, document.SpaceConfirmed, ToPlaceKind(document.PlaceKind));
 	}
+
+	/// <summary>
+	/// Reads the kind of place of a document.
+	/// </summary>
+	/// <param name="code">The code, or <see langword="null"/> on the street.</param>
+	/// <returns>The kind; a code that this version does not know reads as the street, where the rules are shown.</returns>
+	private static ParkingPlaceKind ToPlaceKind(string? code) => code switch
+	{
+		nameof(ParkingPlaceKind.CarParkGuessed) => ParkingPlaceKind.CarParkGuessed,
+		nameof(ParkingPlaceKind.CarParkConfirmed) => ParkingPlaceKind.CarParkConfirmed,
+		_ => ParkingPlaceKind.Street,
+	};
 
 	/// <summary>
 	/// Reads the timer of a document.

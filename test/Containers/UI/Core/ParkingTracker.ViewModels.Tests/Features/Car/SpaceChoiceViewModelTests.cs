@@ -424,6 +424,40 @@ public sealed class SpaceChoiceViewModelTests
 	}
 	#endregion
 
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that no space on the street is offered for a car in a car park, and that the driver who asks hears why.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Open_CarInACarPark_ShouldNotOpenAndSayWhyWhenAsked()
+	{
+		using var ui = new UiFixture(settings => settings.GetCarAsync().Returns(Saved with { PlaceKind = ParkingPlaceKind.CarParkGuessed }));
+		ui.AnswerSpaces(Near);
+
+		(await ui.SpaceChoice.OfferAsync()).Should().BeFalse();
+		ui.Toast.IsVisible.Should().BeFalse();
+		(await ui.SpaceChoice.StartAsync()).Should().BeFalse();
+		ui.Toast.Message.Should().Be(CarTabTexts.SpaceChoiceInCarPark);
+	}
+
+	/// <summary>
+	/// Verifies that an open choice closes when the driver says that the car is in a car park.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SayInCarPark_ChoiceOpen_ShouldCloseIt()
+	{
+		using var ui = Parked();
+		await ui.Car.LoadAsync();
+		await ui.SpaceChoice.OfferAsync();
+
+		await ui.Car.SayInCarParkAsync();
+
+		ui.SpaceChoice.IsActive.Should().BeFalse();
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Builds the fixture with the saved car and two spaces near it.

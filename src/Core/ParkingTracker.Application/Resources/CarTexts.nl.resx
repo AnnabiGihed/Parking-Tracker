@@ -24,4 +24,20 @@
     <value>🚗 Je bent weggereden</value>
     <comment>The message on the screen when the app is open and the user drove away from the parked car.</comment>
   </data>
+  <data name="CarParkParked" xml:space="preserve">
+    <value>Geparkeerd, waarschijnlijk in een parking</value>
+    <comment>The title of the notification when the phone lost its position while driving near a car park.</comment>
+  </data>
+  <data name="CarParkParkedNamed" xml:space="preserve">
+    <value>Geparkeerd, waarschijnlijk in parking {0}</value>
+    <comment>The same title when it is known which car park. {0} is the name of the car park.</comment>
+  </data>
+  <data name="CarParkOnlyOnStreet" xml:space="preserve">
+    <value>Als je op straat staat: {0}</value>
+    <comment>Before the rules of the street, when the car is probably in a car park. {0} is what the app says about parking on the street there.</comment>
+  </data>
+  <data name="ParkedOnScreen" xml:space="preserve">
+    <value>🚗 Geparkeerd: {0}</value>
+    <comment>The message on screen when the app noticed a parking. {0} is the headline of the answer, already in the language of the user.</comment>
+  </data>
 </root>

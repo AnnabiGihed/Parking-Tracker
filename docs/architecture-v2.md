@@ -1104,7 +1104,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /me/card` and `PUT`, `DELETE /me/card` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the decrypted card with a strong `ETag` (revision in quotes), `304` for a matching `If-None-Match`, `404` without a card. `PUT`: `If-Match` or `If-None-Match: *` (`428` without, `400` malformed, `412` stale, `413` above 40 KB). `DELETE`: `If-Match`, `204`. The first access moves an unmoved profile into its rows (5.11) |
 | `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
 | `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
-| `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session. From T11 the car carries `spaceConfirmed` (5.16) |
+| `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session. From T11 the car carries `spaceConfirmed` (5.16), from T12 `placeKind` (5.12) |
 | `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`); a make that is neither `other` nor a published vehicle make is `400` with the problem type `Vehicle.Make.Unknown` (5.10). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
@@ -1719,8 +1719,9 @@ The state of the detection is derived, not stored. `MobilityStateRule.Decide(Mob
 `ParkingWatcher` evaluates it after each fix, activity transition and 15 s look and raises `StateChanged`.
 
 `VehicleKindRule.Classify(car, origin, enteredAt)` tells the user's car from another vehicle: a trip that began within
-`CarOriginRadius` (150 m, less the accuracy of the origin) of the saved car is `Car`; beyond it, `Other`; without a
-saved car, an origin before the in-vehicle transition, or with a car saved after it, `Unknown`, which counts as the car.
+`CarOriginRadius` (150 m, less the accuracy of the origin) of the saved car, or within
+`CarParkOriginRadius` (300 m) of a car in a car park (ADR-0055), is `Car`; beyond it, `Other`; without a saved car, an
+origin before the in-vehicle transition, or with a car saved after it, `Unknown`, which counts as the car.
 The watcher reads the saved car at each look and latches the kind once per in-vehicle transition. For `Other` the
 departure question is not asked, and a stop at the end of the ride is acknowledged and saves nothing.
 
@@ -1746,6 +1747,19 @@ saved car, nearest first, and highlights the nearest. A tap selects the space ne
 moves the saved car and keeps `ParkedCar.Time`, because a new time would make the departure rule ignore a drive that
 already began. A car that was cleared or replaced meanwhile is left alone. The request uses a fixed grid cell, never a
 box centred on the car. Closing the choice changes nothing.
+
+#### Car park or street (T12, ADR-0055)
+
+`ParkingDetector.FindSignalLoss` gives the last fix before the signal was lost while driving, unless the car drove on
+or the user left it before or right after. `ParkingWatcher` reads it when a parking is reported and passes it to
+`HandleParkedCommand`. `CarParkRule` (Domain, pure) turns it into a guess when a published car park is within 150 m. The
+car is then saved at the place of the loss with `ParkedCar.PlaceKind` `CarParkGuessed`; the driver confirms or corrects
+it on the Car tab. A guess keeps the rules of the street in view. A car in a car park sends no stop or departure, offers
+no space choice and takes no occupied space, and `VehicleKindRule` recognises it within 300 m.
+
+`CarParkDirectory` (Application singleton) keeps the car parks of the region in memory. It reads 16 tiles once a
+day while the background session runs, and again after 15 minutes when a tile failed, so the requests do not follow the
+trips. Without a complete list the parking is handled as on the street.
 
 ### 5.13 Spot availability: street segments (T10, ADR-0045)
 
@@ -2425,6 +2439,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0052](adr/0052-read-the-city-documents-once-a-month.md) (Accepted, 2026-12-23) | The server reads the City's sector documents once a month and trusts the last succeeded check for 45 days; supersedes ADR-0047, and in part ADR-0043 | About 54 downloads a day were out of proportion for documents that change a few times a year, and the City's site refuses the server |
 | [0053](adr/0053-let-the-admins-phone-deliver-the-city-documents.md) (Accepted, 2026-12-23) | The phone of an account on the admin allow-list delivers the City documents when the server cannot read the City's website | The City refuses the server, and only an account we already trust may supply what decides a sector answer |
 | [0054](adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md) (Accepted, 2026-12-23) | The confirmed space of a driver who gives a separate consent is shown to every signed-in user, without an account in the table; supersedes ADR-0045 in part | The owner wants the map to show exactly which space is taken, also when one driver shares |
+| [0055](adr/0055-guess-a-car-park-from-a-signal-lost-while-driving-near-one.md) (Proposed, 2026-12-23) | A signal lost while driving near a published car park means that the car is probably inside; the driver can correct it; supersedes ADR-0033 and ADR-0046 in part | The owner wants the app to tell a car park from the street, and a wrong guess must not hide the rules |
 
 ## 9. Staged plan
 

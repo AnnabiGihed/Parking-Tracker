@@ -1,3 +1,5 @@
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
+
 namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 
 /// <summary>
@@ -7,4 +9,5 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 /// </summary>
 /// <param name="Headline">The friendly headline of the answer, for example <c>Paid parking</c>.</param>
 /// <param name="Delivery">How the user was told.</param>
-public sealed record ParkedOutcome(string Headline, ParkedDelivery Delivery);
+/// <param name="CarPark">The car park that the car is thought to be in, whose place was saved instead of the reported one, or <see langword="null"/> for a parking on the street.</param>
+public sealed record ParkedOutcome(string Headline, ParkedDelivery Delivery, CarParkGuess? CarPark = null);

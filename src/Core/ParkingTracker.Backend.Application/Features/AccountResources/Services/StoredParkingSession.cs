@@ -18,7 +18,8 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Services;
 /// <param name="Timer">The running timer, or <see langword="null"/> when there is none.</param>
 /// <param name="SpaceConfirmed">Whether the driver confirmed that the position is the marked space of the car.</param>
 /// <param name="ClaimId">The claim on the occupied space, or <see langword="null"/> when the space is not shown.</param>
-public sealed record StoredParkingSession(DateTimeOffset ParkedAt, double Latitude, double Longitude, double? AccuracyMeters, string? PlaceLabel, DecisionCodeDocument? Decision, TimerDocument? Timer, bool SpaceConfirmed = false, Guid? ClaimId = null)
+/// <param name="PlaceKind">The car park code (ADR-0055), or <see langword="null"/> on the street.</param>
+public sealed record StoredParkingSession(DateTimeOffset ParkedAt, double Latitude, double Longitude, double? AccuracyMeters, string? PlaceLabel, DecisionCodeDocument? Decision, TimerDocument? Timer, bool SpaceConfirmed = false, Guid? ClaimId = null, string? PlaceKind = null)
 {
 	#region Factory Methods
 	/// <summary>
@@ -31,7 +32,7 @@ public sealed record StoredParkingSession(DateTimeOffset ParkedAt, double Latitu
 	public static StoredParkingSession Create(ParkingSessionDocument session, Guid? claimId)
 	{
 		ArgumentNullException.ThrowIfNull(session);
-		return new StoredParkingSession(session.ParkedAt, session.Latitude, session.Longitude, session.AccuracyMeters, session.PlaceLabel, session.Decision, session.Timer, session.SpaceConfirmed, claimId);
+		return new StoredParkingSession(session.ParkedAt, session.Latitude, session.Longitude, session.AccuracyMeters, session.PlaceLabel, session.Decision, session.Timer, session.SpaceConfirmed, claimId, session.PlaceKind);
 	}
 	#endregion
 }

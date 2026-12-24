@@ -56,3 +56,4 @@
 | 52 | [Read the City documents once a month](0052-read-the-city-documents-once-a-month.md) | Accepted |
 | 53 | [Let the admin's phone deliver the City documents](0053-let-the-admins-phone-deliver-the-city-documents.md) | Accepted |
 | 54 | [Show the exact space of a consenting driver's car to signed-in users](0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md) | Accepted |
+| 55 | [Guess a car park from a signal lost while driving near one](0055-guess-a-car-park-from-a-signal-lost-while-driving-near-one.md) | Proposed |

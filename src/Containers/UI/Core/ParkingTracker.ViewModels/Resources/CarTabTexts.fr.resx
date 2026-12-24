@@ -288,4 +288,36 @@
     <value>Impossible de déplacer votre voiture. Réessayez.</value>
     <comment>Said when the chosen space could not be saved.</comment>
   </data>
+  <data name="SayInCarPark" xml:space="preserve">
+    <value>La voiture est dans un parking</value>
+    <comment>The button of the Car tab for a car that stands in a car park and not on the street.</comment>
+  </data>
+  <data name="SayOnStreet" xml:space="preserve">
+    <value>La voiture est dans la rue</value>
+    <comment>The button of the Car tab for a car that the app thinks is in a car park, but that stands on the street.</comment>
+  </data>
+  <data name="CarParkGuessed" xml:space="preserve">
+    <value>Probablement dans un parking</value>
+    <comment>The place of the car on the Car tab when the app thinks that it is in a car park.</comment>
+  </data>
+  <data name="CarParkGuessedNamed" xml:space="preserve">
+    <value>Probablement dans le parking {0}</value>
+    <comment>The same when it is known which car park. {0} is the name of the car park.</comment>
+  </data>
+  <data name="CarParkConfirmed" xml:space="preserve">
+    <value>Dans un parking</value>
+    <comment>The place of the car on the Car tab when the driver said that it is in a car park.</comment>
+  </data>
+  <data name="CarParkConfirmedNamed" xml:space="preserve">
+    <value>Dans le parking {0}</value>
+    <comment>The same when it is known which car park. {0} is the name of the car park.</comment>
+  </data>
+  <data name="SpaceChoiceInCarPark" xml:space="preserve">
+    <value>Votre voiture est dans un parking. Si elle est dans la rue, indiquez-le d'abord dans l'onglet Voiture.</value>
+    <comment>Said when the driver wants to choose a parking space on the street for a car that is in a car park.</comment>
+  </data>
+  <data name="PlaceKindSaveFailed" xml:space="preserve">
+    <value>Impossible de l'enregistrer. Réessayez.</value>
+    <comment>Said when the place of the car, car park or street, could not be saved.</comment>
+  </data>
 </root>
