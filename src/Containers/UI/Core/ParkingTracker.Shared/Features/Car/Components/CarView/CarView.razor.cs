@@ -9,9 +9,9 @@ namespace ParkingTracker.Shared.Features.Car.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The Car tab (ui-design.md section 5.3). With a saved car it shows the address as one button that shows the car on the
-///              map, what the app said, a button that chooses the exact parking space, the timer card (the ring with the time left,
-///              its end and reminder, "+30 min" and "Change", or an
-///              invitation to set a timer), "Walk to my car" as the one primary button and "I left, clear my car", which can be undone.
+///              map, what the app said, a button that chooses the exact parking space, buttons that say whether
+///              the car is in a car park or on the street, the timer card (the ring with the time left, its end and reminder, "+30 min"
+///              and "Change", or an invitation to set a timer), "Walk to my car" as the one primary button and "I left, clear my car", which can be undone.
 ///              Without a car it invites the user to save where they park. Both states carry the parking alerts switch. The timer itself
 ///              is set in a sheet (<see cref="TimerSheet"/>).
 /// </summary>
@@ -67,6 +67,18 @@ public sealed partial class CarView : ViewModelComponent<CarViewModel>
 			Tabs.Select(AppTab.Here);
 		}
 	}
+
+	/// <summary>
+	/// Handles "The car is in a car park".
+	/// </summary>
+	/// <returns>A task that completes when the car was saved or the driver was told why not.</returns>
+	private Task OnSayInCarParkAsync() => ViewModel.SayInCarParkAsync();
+
+	/// <summary>
+	/// Handles "The car is on the street".
+	/// </summary>
+	/// <returns>A task that completes when the car was saved and its place checked, or the driver was told why not.</returns>
+	private Task OnSayOnStreetAsync() => ViewModel.SayOnStreetAsync();
 
 	/// <summary>
 	/// Handles the address button: shows the Here tab and asks the map to show the car.

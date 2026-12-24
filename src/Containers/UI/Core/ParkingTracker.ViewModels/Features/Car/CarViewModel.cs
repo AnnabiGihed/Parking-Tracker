@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Services;
+using ParkingTracker.Application.Features.CarParks.Texts;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -394,7 +395,12 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 				return string.Empty;
 			}
 
-			return string.IsNullOrEmpty(Car.Where) ? PositionText : Car.Where;
+			return Car.PlaceKind switch
+			{
+				ParkingPlaceKind.CarParkGuessed => NameCarPark(CarTabTexts.CarParkGuessed, CarTabTexts.CarParkGuessedNamed, Car.Where),
+				ParkingPlaceKind.CarParkConfirmed => NameCarPark(CarTabTexts.CarParkConfirmed, CarTabTexts.CarParkConfirmedNamed, Car.Where),
+				_ => string.IsNullOrEmpty(Car.Where) ? PositionText : Car.Where,
+			};
 		}
 	}
 
@@ -406,7 +412,23 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <summary>
 	/// Gets what the app said when the car was parked; empty when unknown.
 	/// </summary>
-	public string AppSaid => Car?.Status ?? string.Empty;
+	public string AppSaid => Car switch
+	{
+		null or { PlaceKind: ParkingPlaceKind.CarParkConfirmed } or { Status.Length: 0 } => string.Empty,
+		{ PlaceKind: ParkingPlaceKind.CarParkGuessed } guessed => CarParkTextFormatter.OnlyOnStreet(guessed.Status),
+		_ => Car.Status,
+	};
+
+	/// <summary>
+	/// Gets a value indicating whether the driver can say that the car is in a car park: a car is saved and the driver did not say so yet.
+	/// </summary>
+	public bool CanSayCarPark => Car is { PlaceKind: not ParkingPlaceKind.CarParkConfirmed };
+
+	/// <summary>
+	/// Gets a value indicating whether the car is in a car park, by the guess of the app or the word of the driver, so that the driver can
+	/// say that it is on the street and no parking space can be chosen.
+	/// </summary>
+	public bool IsInCarPark => Car is { IsInCarPark: true };
 
 	/// <summary>
 	/// Gets the text of the popup of the car marker on the map, with the HTML escaped; empty when no car is saved.
@@ -525,7 +547,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			}
 
 			cancellationToken.ThrowIfCancellationRequested();
-			moved = stored with { Point = space, SpaceConfirmed = true };
+			moved = stored with { Point = space, SpaceConfirmed = true, PlaceKind = ParkingPlaceKind.Street };
 			await settings.SaveCarAsync(moved).ConfigureAwait(false);
 		}
 		catch (InvalidOperationException)
@@ -538,6 +560,35 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		Car = moved;
 		NotifyChanged();
 		return SpaceMoveOutcome.Moved;
+	}
+
+	/// <summary>
+	/// Records that the driver said the car is in a car park: the rules of the street are no longer shown, and a space that was confirmed on
+	/// the street is given up, so that nobody sees it as taken by this car.
+	/// </summary>
+	/// <returns>A task that completes when the car was saved, or the driver was told why not.</returns>
+	public async Task SayInCarParkAsync()
+	{
+		// Only a guess carries the name of a car park; anything else is an address on the street.
+		_ = await ChangePlaceKindAsync(stored => stored with
+		{
+			PlaceKind = ParkingPlaceKind.CarParkConfirmed,
+			SpaceConfirmed = false,
+			Where = stored.IsInCarPark ? stored.Where : string.Empty,
+		}).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Records that the driver said the car is on the street and checks the rules of its place again. The stop is not reported to others
+	/// any more: it happened too long ago to be of use.
+	/// </summary>
+	/// <returns>A task that completes when the car was saved and its place checked, or the driver was told why not.</returns>
+	public async Task SayOnStreetAsync()
+	{
+		if (await ChangePlaceKindAsync(stored => stored with { PlaceKind = ParkingPlaceKind.Street, Where = string.Empty }).ConfigureAwait(false) is { } changed)
+		{
+			await RedecideAsync(changed, notify: false).ConfigureAwait(false);
+		}
 	}
 
 	/// <summary>
@@ -714,6 +765,49 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 	#region Private Helpers
 	/// <summary>
+	/// Names the car park the car is in, when its name is known.
+	/// </summary>
+	/// <param name="unnamed">The text without a name.</param>
+	/// <param name="named">The text with a place for the name.</param>
+	/// <param name="name">The name; empty when unknown.</param>
+	/// <returns>The text to show.</returns>
+	private static string NameCarPark(string unnamed, string named, string name) => string.IsNullOrEmpty(name) ? unnamed : ResourceText.Format(named, name);
+
+	/// <summary>
+	/// Changes the saved car after the driver said where it stands, unless it was cleared or replaced meanwhile.
+	/// </summary>
+	/// <param name="change">Gives the changed car.</param>
+	/// <returns>A task with the changed car, or <see langword="null"/> when nothing was changed and the driver was told why.</returns>
+	private async Task<ParkedCar?> ChangePlaceKindAsync(Func<ParkedCar, ParkedCar> change)
+	{
+		var shown = Car;
+		try
+		{
+			// The background watcher saves cars straight into the store without telling this view model, so the store is asked again.
+			var stored = await settings.GetCarAsync().ConfigureAwait(false);
+			if (stored is null || stored.Time != shown?.Time)
+			{
+				Car = stored;
+				NotifyChanged();
+				toast.Show(CarTabTexts.SpaceChoiceCarGone);
+				return null;
+			}
+
+			var changed = change(stored);
+			await settings.SaveCarAsync(changed).ConfigureAwait(false);
+			Car = changed;
+			NotifyChanged();
+			return changed;
+		}
+		catch (InvalidOperationException)
+		{
+			// The store documents InvalidOperationException for a refused write and for saved data it cannot read.
+			toast.Show(CarTabTexts.PlaceKindSaveFailed);
+			return null;
+		}
+	}
+
+	/// <summary>
 	/// Reads the saved car, timer and alerts switch.
 	/// </summary>
 	/// <returns>A task that completes when the values were read.</returns>
@@ -734,7 +828,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task that completes when the check ended.</returns>
 	private async Task RedecideAsync(ParkedCar car, bool notify)
 	{
-		if (spot.IsTracking)
+		if (spot.IsTracking || car.PlaceKind == ParkingPlaceKind.CarParkConfirmed)
 		{
 			return;
 		}
@@ -756,7 +850,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		NotifyChanged();
 		if (notify && car.Status.Length > 0)
 		{
-			await notifier.NotifyAsync(CarTabTexts.StatusUpdatedTitle, headline).ConfigureAwait(false);
+			await notifier.NotifyAsync(CarTabTexts.StatusUpdatedTitle, AppSaid).ConfigureAwait(false);
 		}
 	}
 

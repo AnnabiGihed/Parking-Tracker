@@ -1,5 +1,6 @@
 using NSubstitute;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarParks.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -8,12 +9,14 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Tests.Features.SpotDecisions.TestDoubles;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.ZoneReadings;
+using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
@@ -34,6 +37,16 @@ public sealed class HandleParkedCommandHandlerTests
 	/// Where the car stands in the tests.
 	/// </summary>
 	private static readonly GeoPoint Place = new(50.8265, 4.3650);
+
+	/// <summary>
+	/// The last fix before the signal was lost, 30 m from <see cref="Centre"/>.
+	/// </summary>
+	private static readonly GpsFix Loss = new(new GeoPoint(50.8270, 4.3650), 7, 4, new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero));
+
+	/// <summary>
+	/// A published car park.
+	/// </summary>
+	private static readonly CarPark Centre = new(new GeoPoint(50.82727, 4.3650), "Centre", string.Empty, null, null, null, null, null);
 
 	/// <summary>
 	/// The English text of the reason the zone decisions of the tests carry.
@@ -58,7 +71,8 @@ public sealed class HandleParkedCommandHandlerTests
 	/// <param name="Notifier">The notifier substitute.</param>
 	/// <param name="Visibility">The substitute that says whether the app is on screen; it says no.</param>
 	/// <param name="Availability">The substitute for the sender of spot availability events.</param>
-	private sealed record Setup(HandleParkedCommandHandler Handler, ISender Sender, ISettingsStore Settings, INotifier Notifier, IAppVisibility Visibility, IAvailabilitySender Availability);
+	/// <param name="Directory">The substitute for the list of car parks; it is empty.</param>
+	private sealed record Setup(HandleParkedCommandHandler Handler, ISender Sender, ISettingsStore Settings, INotifier Notifier, IAppVisibility Visibility, IAvailabilitySender Availability, ICarParkDirectory Directory);
 
 	/// <summary>
 	/// Builds the handler and makes the decision query answer with the given decision.
@@ -74,7 +88,9 @@ public sealed class HandleParkedCommandHandlerTests
 		var notifier = Substitute.For<INotifier>();
 		var visibility = Substitute.For<IAppVisibility>();
 		var availability = Substitute.For<IAvailabilitySender>();
-		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability), sender, settings, notifier, visibility, availability);
+		var directory = Substitute.For<ICarParkDirectory>();
+		directory.CarParks.Returns([]);
+		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability, directory), sender, settings, notifier, visibility, availability, directory);
 	}
 
 	/// <summary>
@@ -275,6 +291,43 @@ public sealed class HandleParkedCommandHandlerTests
 		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Paid parking", string.Empty, 8));
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 		await setup.Sender.DidNotReceive().Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>());
+	}
+	#endregion
+
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that a signal lost near a car park saves the car there as a guess, says so with the rules of the street, and shares nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_SignalLostNearACarPark_ShouldSaveAGuessAndKeepTheStreetRules()
+	{
+		var setup = Build(InZone(Verdict.Free, HourlyRule));
+		setup.Directory.CarParks.Returns([Centre]);
+
+		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 20, Loss), CancellationToken.None);
+
+		result.Value.CarPark.Should().Be(new CarParkGuess(Loss, "Centre"));
+		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Loss.Point, new FixedClock().GetLocalNow(), "Free for you here", "Centre", 7, PlaceKind: ParkingPlaceKind.CarParkGuessed));
+		await setup.Sender.Received(1).Send(new DecideSpotQuery(Loss.Point.Latitude, Loss.Point.Longitude, 7), Arg.Any<CancellationToken>());
+		await setup.Notifier.Received(1).NotifyAsync("Parked, probably in car park Centre", $"If you are on the street: Free with your card. {DetailText}", Arg.Any<CancellationToken>());
+		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportStopConfirmedAsync(default, default);
+	}
+
+	/// <summary>
+	/// Verifies that a lost signal without a list of car parks is handled as a parking on the street.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_SignalLostWithoutAList_ShouldSaveTheReportedPlace()
+	{
+		var setup = Build(InZone(Verdict.Free, HourlyRule));
+
+		var result = await setup.Handler.Handle(new HandleParkedCommand(Place.Latitude, Place.Longitude, 8, Loss), CancellationToken.None);
+
+		result.Value.CarPark.Should().BeNull();
+		await setup.Settings.Received(1).SaveCarAsync(new ParkedCar(Place, new FixedClock().GetLocalNow(), "Free for you here", string.Empty, 8));
+		_ = setup.Availability.Received(1).ReportStopConfirmedAsync(Place, 8);
 	}
 	#endregion
 }

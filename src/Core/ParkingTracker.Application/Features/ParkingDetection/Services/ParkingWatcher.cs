@@ -353,6 +353,7 @@ public sealed partial class ParkingWatcher
 		await RefreshSavedCarAsync(cancellationToken).ConfigureAwait(false);
 		await CheckDepartureSafelyAsync(cancellationToken).ConfigureAwait(false);
 		GpsFix? parked;
+		GpsFix? signalLoss;
 		bool endsRide;
 		MobilityStateChangedEventArgs? change = null;
 		lock (gate)
@@ -370,6 +371,9 @@ public sealed partial class ParkingWatcher
 
 				return false;
 			}
+
+			// Read before the acknowledgement, which forgets the trip.
+			signalLoss = detector.FindSignalLoss(now);
 
 			// Acknowledged before the handling, so that a slow answer cannot announce the same stop twice.
 			endsRide = CurrentKind() == VehicleKind.Other;
@@ -391,7 +395,7 @@ public sealed partial class ParkingWatcher
 		LogParkedFound(logger, parked.AccuracyMetres);
 		try
 		{
-			var handled = await HandleAsync(parked, cancellationToken).ConfigureAwait(false);
+			var handled = await HandleAsync(parked, signalLoss, cancellationToken).ConfigureAwait(false);
 			if (handled)
 			{
 				NoteCarSaved(true);
@@ -562,13 +566,14 @@ public sealed partial class ParkingWatcher
 	/// Sends the command for a stop that was found and tells the screen when the app is on it.
 	/// </summary>
 	/// <param name="parked">Where the car stands.</param>
+	/// <param name="signalLoss">The last good fix before the signal was lost while driving, or <see langword="null"/>.</param>
 	/// <param name="cancellationToken">Cancels the handling.</param>
 	/// <returns>A task with <see langword="true"/> when the stop was handled.</returns>
-	private async Task<bool> HandleAsync(GpsFix parked, CancellationToken cancellationToken)
+	private async Task<bool> HandleAsync(GpsFix parked, GpsFix? signalLoss, CancellationToken cancellationToken)
 	{
 		using var scope = scopes.CreateScope();
 		var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-		var command = new HandleParkedCommand(parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres);
+		var command = new HandleParkedCommand(parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres, signalLoss);
 		var result = await sender.Send(command, cancellationToken).ConfigureAwait(false);
 		if (result.IsFailure)
 		{
@@ -578,7 +583,8 @@ public sealed partial class ParkingWatcher
 
 		if (result.Value.Delivery == ParkedDelivery.OnScreen)
 		{
-			ParkedOnScreen?.Invoke(this, new ParkedOnScreenEventArgs(result.Value.Headline, parked.Point, command.AccuracyMeters));
+			var saved = result.Value.CarPark?.Place ?? parked;
+			ParkedOnScreen?.Invoke(this, new ParkedOnScreenEventArgs(result.Value.Headline, saved.Point, saved.AccuracyMetres, result.Value.CarPark));
 		}
 
 		return true;

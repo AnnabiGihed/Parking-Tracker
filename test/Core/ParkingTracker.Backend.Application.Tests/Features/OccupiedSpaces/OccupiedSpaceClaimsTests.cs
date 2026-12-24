@@ -268,6 +268,20 @@ public sealed class OccupiedSpaceClaimsTests : IDisposable
 	}
 	#endregion
 
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that a car in a car park takes no space, whatever else the phone sends.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task HoldAsync_CarInACarPark_ShouldTakeNothing()
+	{
+		(await claims.HoldAsync(Account, Session() with { PlaceKind = "CarParkGuessed" }, null, CancellationToken.None)).Should().BeNull();
+
+		await AssertNothingTakenAsync();
+	}
+	#endregion
+
 	#region IDisposable Implementation
 	/// <inheritdoc />
 	public void Dispose()

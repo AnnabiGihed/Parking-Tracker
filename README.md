@@ -50,6 +50,7 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Public car parks** (capacity, height, operator, phone) and **EV charging points** as map layers (🗂️ switches).
 - **Taken spaces**: drivers can choose to show their exact space; it is then a red point on the map for every signed-in
   user. A white point means "no information", not "free" ([ADR-0054](docs/adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md)).
+- **Car park or street**: the app says when the car is probably in a public car park, and you can correct it.
 - **My car** (🚗): save where you parked, tap the exact parking space on the map, see it again, walk back with Google
   Maps.
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car

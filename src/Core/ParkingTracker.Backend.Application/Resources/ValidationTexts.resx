@@ -148,4 +148,12 @@
     <value>The decision has at most {0} arguments.</value>
     <comment>Validation message of the parking session: too many arguments in the decision; {0} is the most allowed.</comment>
   </data>
+  <data name="PlaceKindInvalid" xml:space="preserve">
+    <value>The kind of place is not known.</value>
+    <comment>Validation message of the parking session: the code of the place is not one of the car park codes.</comment>
+  </data>
+  <data name="CarParkWithConfirmedSpace" xml:space="preserve">
+    <value>A car in a car park cannot stand in a confirmed space on the street.</value>
+    <comment>Validation message of the parking session: a car park code comes together with a confirmed space.</comment>
+  </data>
 </root>

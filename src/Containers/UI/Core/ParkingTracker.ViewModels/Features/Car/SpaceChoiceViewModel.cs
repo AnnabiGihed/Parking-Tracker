@@ -290,6 +290,12 @@ public sealed class SpaceChoiceViewModel : ViewModelBase, IDisposable
 			return false;
 		}
 
+		if (saved.IsInCarPark)
+		{
+			Say(asked, CarTabTexts.SpaceChoiceInCarPark);
+			return false;
+		}
+
 		return await OpenForAsync(saved, asked, cancellationToken).ConfigureAwait(false);
 	}
 
@@ -371,7 +377,7 @@ public sealed class SpaceChoiceViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
-	/// Closes the choice, or drops the spaces being loaded, when the car they are for was cleared or replaced by a new parking.
+	/// Closes the choice, or drops the spaces being loaded, when the car they are for was cleared, replaced by a new parking or put in a car park.
 	/// </summary>
 	/// <param name="sender">The car view model.</param>
 	/// <param name="e">Not used.</param>
@@ -382,7 +388,7 @@ public sealed class SpaceChoiceViewModel : ViewModelBase, IDisposable
 			return;
 		}
 
-		if (car.Car?.Time == chosenFor.Time)
+		if (car.Car is { IsInCarPark: false } current && current.Time == chosenFor.Time)
 		{
 			carSeen = true;
 		}

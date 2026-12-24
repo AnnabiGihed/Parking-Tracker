@@ -339,6 +339,30 @@ public sealed class CarViewTests : UiTestContext
 	}
 	#endregion
 
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that the driver can say that the car is in a car park and take it back, and that the space choice is there only on the street.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Say_CarParkThenStreet_ShouldSwitchTheButtons()
+	{
+		Settings.SaveCarAsync(Arg.Do<ParkedCar>(saved => Settings.GetCarAsync().Returns(saved))).Returns(Task.CompletedTask);
+		var cut = await RenderParkedAsync("Free here", string.Empty);
+		cut.FindAll("#carOnStreet").Should().BeEmpty();
+
+		await cut.Find("#carInCarPark").ClickAsync();
+
+		cut.Find("#carAddress").TextContent.Should().Be("In a car park");
+		cut.FindAll("#carInCarPark, #carSpace, #carZone").Should().BeEmpty();
+
+		await cut.Find("#carOnStreet").ClickAsync();
+
+		cut.FindAll("#carOnStreet").Should().BeEmpty();
+		cut.FindAll("#carInCarPark, #carSpace").Should().HaveCount(2);
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Renders the tab with a saved car that was read into the view model.

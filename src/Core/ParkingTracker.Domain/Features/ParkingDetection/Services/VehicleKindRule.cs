@@ -21,6 +21,12 @@ public static class VehicleKindRule
 	/// <see cref="CarDeparture.DepartureDistance"/>: more than the scatter of a fix and than a walk to a nearby shop.
 	/// </summary>
 	public const double CarOriginRadius = 150;
+
+	/// <summary>
+	/// The same distance for a car in a car park (ADR-0055). The car is saved at the entrance where the signal was lost, and the trip begins
+	/// where the signal returns, which can be an exit on another side of the block.
+	/// </summary>
+	public const double CarParkOriginRadius = 300;
 	#endregion
 
 	#region Public Methods
@@ -39,7 +45,8 @@ public static class VehicleKindRule
 		}
 
 		var distance = GeoMath.Distance(origin.Point, car.Point) - origin.AccuracyMetres;
-		return distance <= CarOriginRadius ? VehicleKind.Car : VehicleKind.Other;
+		var radius = car.IsInCarPark ? CarParkOriginRadius : CarOriginRadius;
+		return distance <= radius ? VehicleKind.Car : VehicleKind.Other;
 	}
 	#endregion
 }

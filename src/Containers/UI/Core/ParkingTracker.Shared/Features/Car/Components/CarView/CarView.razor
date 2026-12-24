@@ -75,7 +75,18 @@
             <RadzenButton id="carWalk" ButtonStyle="ButtonStyle.Primary" class="btn-block" Style="width:100%" Click="OnWalkAsync"><Icon Name="walk" />@CarTabTexts.WalkToCar</RadzenButton>
             <p class="muted small">@CarTabTexts.WalkHint</p>
         </div>
-        <RadzenButton id="carSpace" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Click="OnChooseSpaceAsync">@CarTabTexts.ChooseSpace</RadzenButton>
+        @if (!ViewModel.IsInCarPark)
+        {
+            <RadzenButton id="carSpace" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Click="OnChooseSpaceAsync">@CarTabTexts.ChooseSpace</RadzenButton>
+        }
+        @if (ViewModel.CanSayCarPark)
+        {
+            <RadzenButton id="carInCarPark" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Click="OnSayInCarParkAsync">@CarTabTexts.SayInCarPark</RadzenButton>
+        }
+        @if (ViewModel.IsInCarPark)
+        {
+            <RadzenButton id="carOnStreet" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" class="btn-block" Style="width:100%" Click="OnSayOnStreetAsync">@CarTabTexts.SayOnStreet</RadzenButton>
+        }
         @alertsRow
         <RadzenButton id="carClear" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnForgetAsync">@CarTabTexts.ClearCar</RadzenButton>
     }

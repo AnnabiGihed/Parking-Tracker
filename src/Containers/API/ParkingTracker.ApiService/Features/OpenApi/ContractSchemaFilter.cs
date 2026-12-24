@@ -128,6 +128,7 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			["decision"] = new JsonObject { ["verdict"] = "Allowed", ["reasonKey"] = "PaidUntil", ["arguments"] = new JsonArray(new JsonObject { ["kind"] = "Hours", ["value"] = "2" }) },
 			["timer"] = new JsonObject { ["end"] = "2026-12-11T12:00:00+00:00", ["minutes"] = 120 },
 			["spaceConfirmed"] = true,
+			["placeKind"] = null,
 		},
 		[typeof(FreshnessEntryResponse)] = FreshnessEntry("ixelles", "Zones"),
 		[typeof(FreshnessReportResponse)] = new JsonObject { ["entries"] = new JsonArray(FreshnessEntry("ixelles", "Zones"), FreshnessEntry("region", "Works")) },

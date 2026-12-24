@@ -16,7 +16,8 @@ namespace ParkingTracker.Domain.Features.ParkingDetection.Services;
 ///              leaving the vehicle (activity path), when the phone stayed within 25 m of one place for 3 minutes while fixes kept
 ///              coming (still path), or when the phone stood still for 20 seconds, then stayed at walking pace or slower for 3
 ///              minutes and got 40 m away (walk-away path). The still and walk-away paths wait while the phone is in a vehicle.
-///              The place reported is where the car stopped, refined by <see cref="StopPositionEstimator"/>.
+///              The place reported is where the car stopped, refined by <see cref="StopPositionEstimator"/>. Beside that place it
+///              tells where the signal was lost while driving (<see cref="FindSignalLoss"/>), the sign of a car park (ADR-0055).
 /// </summary>
 public sealed class ParkingDetector
 {
@@ -65,6 +66,11 @@ public sealed class ParkingDetector
 	/// Distance in metres from the car stop at which the user counts as having walked away from the car.
 	/// </summary>
 	public const double WalkAwayDistance = 40;
+
+	/// <summary>
+	/// Distance in metres from the place where the signal was lost beyond which a fix shows that the car drove on, out of a tunnel for example.
+	/// </summary>
+	public const double DroveOnDistance = 200;
 	#endregion
 
 	#region Static Instances
@@ -143,6 +149,22 @@ public sealed class ParkingDetector
 	/// How old the last good fix may be when parking is asked for, and how old a fix may be on arrival (a cached one is dropped).
 	/// </summary>
 	public static readonly TimeSpan MaxFixAge = TimeSpan.FromSeconds(30);
+
+	/// <summary>
+	/// The shortest time without a good fix that counts as a lost signal.
+	/// </summary>
+	public static readonly TimeSpan MinimumSignalLoss = TimeSpan.FromSeconds(20);
+
+	/// <summary>
+	/// How long before the signal was lost the car may last have gone at vehicle speed; a longer pause is a stop on the street.
+	/// </summary>
+	public static readonly TimeSpan DrivingBeforeLoss = TimeSpan.FromSeconds(15);
+
+	/// <summary>
+	/// The shortest time between losing the signal and walking that a car park takes; a shorter one is a driver who parked on the
+	/// street and went into a building.
+	/// </summary>
+	public static readonly TimeSpan MinimumTimeToWalk = TimeSpan.FromSeconds(30);
 	#endregion
 
 	#region Fields
@@ -246,6 +268,22 @@ public sealed class ParkingDetector
 	/// When <see cref="lastEntered"/> was entered.
 	/// </summary>
 	private DateTimeOffset lastEnteredTime;
+
+	/// <summary>
+	/// The last good fix before the signal was lost while driving, or <see langword="null"/> when it was not lost or the car drove on.
+	/// </summary>
+	private GpsFix? signalLoss;
+
+	/// <summary>
+	/// How many fixes in a row since <see cref="signalLoss"/> went as fast as only a vehicle goes.
+	/// </summary>
+	private int fastFixesSinceLoss;
+
+	/// <summary>
+	/// Every moment at which walking began since the trip was last reset. <see cref="walkEnter"/> keeps only the latest one, which would hide a walk right
+	/// after the signal was lost.
+	/// </summary>
+	private readonly List<DateTimeOffset> walkStarts = [];
 	#endregion
 
 	#region Properties
@@ -318,6 +356,7 @@ public sealed class ParkingDetector
 		}
 
 		var speed = GetSpeed(fix);
+		TrackSignalLoss(fix, speed);
 		TrackStillness(fix);
 
 		// One fast reading is not a vehicle: the fused provider fills in a speed from the scatter of a parked phone, and one such spike
@@ -378,6 +417,7 @@ public sealed class ParkingDetector
 				break;
 			case MotionActivity.Walking or MotionActivity.Running when transition.Entered:
 				walkEnter = Latest(walkEnter, transition.Time);
+				walkStarts.Add(transition.Time);
 				break;
 			default:
 				// Leaving these, and standing still, say nothing about a car: a still phone is also a red light or a jam.
@@ -410,6 +450,28 @@ public sealed class ParkingDetector
 		}
 
 		return found is null ? null : StopPositionEstimator.Estimate(history, found, lastVehicleFix?.Time ?? found.Time, walkEnter);
+	}
+
+	/// <summary>
+	/// Finds where the signal was lost while driving, without changing the detector. It is a sign that the car went into a car park when
+	/// <see cref="GetParkedFix"/> reports a parking (ADR-0055), and says nothing before that: a tunnel begins the same way.
+	/// </summary>
+	/// <param name="now">The current time.</param>
+	/// <returns>The last good fix before the loss, or <see langword="null"/> when the signal was not lost, the car drove on afterwards, or
+	/// the user left the vehicle right before the loss or walked right before or after it.</returns>
+	public GpsFix? FindSignalLoss(DateTimeOffset now)
+	{
+		var loss = IsLostUntil(now) ? lastGood : signalLoss;
+		if (loss is null || (loss == signalLoss && HasRiddenAgainSinceLoss))
+		{
+			return null;
+		}
+
+		// An earlier exit is a mistake of the phone: the car still went at vehicle speed after it.
+		var stoppedDriving = loss.Time - DrivingBeforeLoss;
+		var exitedBefore = !IsInVehicle && vehicleExit > stoppedDriving && vehicleExit < loss.Time;
+		var walkedTooSoon = walkStarts.Exists(walked => walked > stoppedDriving && walked < loss.Time + MinimumTimeToWalk);
+		return exitedBefore || walkedTooSoon ? null : loss;
 	}
 
 	/// <summary>
@@ -500,6 +562,16 @@ public sealed class ParkingDetector
 	private bool IsCycling => lastEntered == MotionActivity.OnBicycle;
 
 	/// <summary>
+	/// Gets a value indicating whether the user started walking after the signal was lost.
+	/// </summary>
+	private bool HasWalkedSinceLoss => signalLoss is not null && walkEnter > signalLoss.Time;
+
+	/// <summary>
+	/// Gets a value indicating whether a new ride began after that walk, so that the car, or another one, is somewhere else by now.
+	/// </summary>
+	private bool HasRiddenAgainSinceLoss => HasWalkedSinceLoss && vehicleEnter > walkEnter;
+
+	/// <summary>
 	/// Gives the largest of a moment that may be missing and another moment.
 	/// </summary>
 	/// <param name="current">The moment so far, or <see langword="null"/>.</param>
@@ -556,6 +628,56 @@ public sealed class ParkingDetector
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// Remembers where the signal was lost when a fix ends a long pause, and forgets it when the fixes show that the car drove on
+	/// or a new ride began after a walk.
+	/// </summary>
+	/// <param name="fix">The new fix.</param>
+	/// <param name="speed">The speed of the fix, or <see langword="null"/> when unknown.</param>
+	private void TrackSignalLoss(GpsFix fix, double? speed)
+	{
+		if (HasRiddenAgainSinceLoss)
+		{
+			signalLoss = null;
+		}
+
+		if (IsLostUntil(fix.Time))
+		{
+			signalLoss = lastGood;
+			fastFixesSinceLoss = 0;
+		}
+
+		if (signalLoss is null)
+		{
+			return;
+		}
+
+		// On foot the distance says nothing about the car, and a burst of speed is scatter unless it is as fast as driving. The phone can
+		// report a walk by mistake in a jam, so driving still counts.
+		var isFast = HasWalkedSinceLoss ? speed >= DrivingSpeed : speed > WalkingSpeed;
+		fastFixesSinceLoss = isFast ? fastFixesSinceLoss + 1 : 0;
+		var isFarAway = !HasWalkedSinceLoss && GeoMath.Distance(fix.Point, signalLoss.Point) > DroveOnDistance;
+		if (fastFixesSinceLoss >= FastFixesForVehicle || isFarAway)
+		{
+			signalLoss = null;
+		}
+	}
+
+	/// <summary>
+	/// Tells whether the signal has been lost since the last good fix, while the car was driving.
+	/// </summary>
+	/// <param name="until">The moment up to which no good fix came.</param>
+	/// <returns><see langword="true"/> when the pause is long enough and the car went at vehicle speed right before it.</returns>
+	private bool IsLostUntil(DateTimeOffset until)
+	{
+		return confirmed
+			&& !HasWalkedSinceLoss
+			&& lastGood is not null
+			&& lastVehicleFix is not null
+			&& until - lastGood.Time >= MinimumSignalLoss
+			&& lastGood.Time - lastVehicleFix.Time <= DrivingBeforeLoss;
 	}
 
 	/// <summary>
@@ -727,7 +849,9 @@ public sealed class ParkingDetector
 		confirmed = false;
 		carStop = null;
 		lastVehicleFix = null;
+		signalLoss = null;
 		walkEnter = null;
+		walkStarts.Clear();
 		lastDriveEvidence = null;
 	}
 

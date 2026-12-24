@@ -7,6 +7,7 @@ using Android.OS;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.ApplicationModel;
 using ParkingTracker.App.Features.SpotDecisions;
+using ParkingTracker.Application.Features.CarParks.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
@@ -100,6 +101,11 @@ internal sealed partial class BackgroundLocationSession : IDisposable
 	/// The log, where the start, a mode change, a failure and the end go.
 	/// </summary>
 	private readonly ILogger<BackgroundLocationSession> logger;
+
+	/// <summary>
+	/// The car parks, which are read while the session lasts.
+	/// </summary>
+	private readonly ICarParkDirectory carParks;
 
 	/// <summary>
 	/// The context of the service, which the provider clients are made for.
@@ -219,16 +225,20 @@ internal sealed partial class BackgroundLocationSession : IDisposable
 	/// <param name="logger">The log, where the start, a mode change, a failure and the end go.</param>
 	/// <param name="context">The context of the service.</param>
 	/// <param name="permissions">Tells whether the user allowed the physical activity.</param>
-	public BackgroundLocationSession(ParkingWatcher watcher, ILogger<BackgroundLocationSession> logger, Context context, IActivityRecognitionPermissions permissions)
+	/// <param name="carParks">The car parks, which are read while the session lasts, whether or not the user drives.</param>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public BackgroundLocationSession(ParkingWatcher watcher, ILogger<BackgroundLocationSession> logger, Context context, IActivityRecognitionPermissions permissions, ICarParkDirectory carParks)
 	{
 		ArgumentNullException.ThrowIfNull(watcher);
 		ArgumentNullException.ThrowIfNull(logger);
 		ArgumentNullException.ThrowIfNull(context);
 		ArgumentNullException.ThrowIfNull(permissions);
+		ArgumentNullException.ThrowIfNull(carParks);
 		this.watcher = watcher;
 		this.logger = logger;
 		this.context = context;
 		this.permissions = permissions;
+		this.carParks = carParks;
 
 		// Availability changes need no action: the watcher looks at the clock, so a silent provider ends in "no stop found".
 		callback = new FusedLocationCallback(OnLocation, _ => { });
@@ -251,6 +261,7 @@ internal sealed partial class BackgroundLocationSession : IDisposable
 			watcher.Looked += OnLooked;
 			watcher.ParkingReported += OnParkingReported;
 			await ApplyDecidedModeAsync().ConfigureAwait(false);
+			carParks.StartReading();
 			LogStarted(logger, activityRegistered);
 		}
 		catch
@@ -275,6 +286,7 @@ internal sealed partial class BackgroundLocationSession : IDisposable
 		watcher.ActivityObserved -= OnActivityObserved;
 		watcher.Looked -= OnLooked;
 		watcher.ParkingReported -= OnParkingReported;
+		carParks.StopReading();
 		cancellation.Cancel();
 		StopLoop();
 		_ = ReleaseAsync();

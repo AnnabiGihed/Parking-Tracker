@@ -82,7 +82,12 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 		await settings.ClearCarAsync().ConfigureAwait(false);
 
 		// Offered only now: a clear that failed leaves the car saved, and the next fix would offer the same departure again.
-		_ = availability.ReportLeftAsync(car.Point, car.AccuracyMetres);
+		// A car that left a car park freed no space on the street (ADR-0055).
+		if (!car.IsInCarPark)
+		{
+			_ = availability.ReportLeftAsync(car.Point, car.AccuracyMetres);
+		}
+
 		if (visibility.IsVisible)
 		{
 			return Result.Success(DroveAwayOutcome.OnScreen);

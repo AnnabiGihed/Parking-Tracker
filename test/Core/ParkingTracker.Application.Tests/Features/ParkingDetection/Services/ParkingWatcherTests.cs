@@ -858,6 +858,31 @@ public sealed class ParkingWatcherTests : IDisposable
 	}
 	#endregion
 
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that the command carries the last fix before the signal was lost, and that the screen gets the place that was saved.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_SignalLostWhileDriving_ShouldPassTheLastFixAndTellTheSavedPlace()
+	{
+		Move(120, CarSpeed);
+		var loss = new GpsFix(Position, Accuracy, CarSpeed, clock.GetUtcNow());
+		sender.Send(Arg.Any<HandleParkedCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new ParkedOutcome("Paid parking", ParkedDelivery.OnScreen, new CarParkGuess(loss, "Centre"))));
+		ParkedOnScreenEventArgs? shown = null;
+		watcher.ParkedOnScreen += (_, e) => shown = e;
+		clock.Advance(TimeSpan.FromMinutes(4));
+		Move(30, 1.4);
+		Move(200, 0);
+
+		(await watcher.CheckAsync()).Should().BeTrue();
+
+		await sender.Received(1).Send(Arg.Is<HandleParkedCommand>(command => command.LastFixBeforeLoss == loss), Arg.Any<CancellationToken>());
+		shown!.Point.Should().Be(loss.Point);
+		shown.CarPark!.Name.Should().Be("Centre");
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Tells the watcher that the user left the vehicle and walks, which the activity path of the detector needs to find a stop.

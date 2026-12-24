@@ -55,6 +55,15 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
     Expected: the point is white again on the second phone within about two minutes after "You drove away".
 16. **Withdraw.** Repeat check 14, then switch the option off.
     Expected: the point is white on the second phone within about a minute.
+17. **Underground car park.** Drive into a public underground car park, park and walk out.
+    Expected: "Parked, probably in a car park" (with its name when no other is near), followed by "If you are on the
+    street: ...". The car icon is near the entrance.
+18. **Correct the app.** On the Car tab tap "The car is on the street", then "The car is in a car park".
+    Expected: the first shows the rules of the street again, the second hides them and the button for the exact space.
+19. **Street next to a car park.** Park on the street within 100 m of a public car park and walk into a building.
+    Expected: a normal parking alert that does not mention a car park.
+20. **Leave the car park.** Drive out after check 17.
+    Expected: "You drove away", as in check 9.
 
 ## If a check fails
 

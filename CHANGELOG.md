@@ -36,6 +36,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The app tells a car park from the street (T12, ADR-0055). When the phone loses its position while you drive near a
+  public car park, the car is saved at that place as "Probably in a car park", with the name when only one can be meant.
+  The rules of the street stay visible as "If you are on the street: ...". The Car tab has the buttons "The car is in a
+  car park" and "The car is on the street". Nothing is shared with other users for a car in a car park.
+  `/me/parking-session` has the new optional field `placeKind`. English, French and Dutch texts.
 - See which parking spaces are taken (T11, ADR-0054). A driver can switch on "Show my exact parking space to other users"
   in Account: a space confirmed on the map then turns red for every signed-in user, and is white again after the app
   notices that the car left, or after about 72 hours. It is off by default, separate from the anonymous sharing, and

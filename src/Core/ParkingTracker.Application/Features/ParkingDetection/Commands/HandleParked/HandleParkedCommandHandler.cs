@@ -1,11 +1,15 @@
 using System.Globalization;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarParks.Abstractions;
+using ParkingTracker.Application.Features.CarParks.Texts;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.Services;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
@@ -28,7 +32,9 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 ///              free spot only leaves the suggestion out; a failed decision (broken reference data) becomes the answer "can't verify",
 ///              which is saved and notified like any other, because the user must be told. The confirmed stop is also offered to the
 ///              availability sender (ADR-0045), once per stop: a run repeated after a failed notification finds the car already saved
-///              at the place and offers nothing, and the sender never waits and never fails.
+///              at the place and offers nothing, and the sender never waits and never fails. When the signal was lost near a published
+///              car park, the car is saved there as probably in it (ADR-0055): the alert says so and keeps the rules of the street, and
+///              nothing is offered to the availability sender, because no space on the street was taken.
 /// </summary>
 public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCommand, ParkedOutcome>
 {
@@ -74,6 +80,11 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// Shares the confirmed stop when the driver switched sharing on.
 	/// </summary>
 	private readonly IAvailabilitySender availability;
+
+	/// <summary>
+	/// The published car parks, read beforehand.
+	/// </summary>
+	private readonly ICarParkDirectory directory;
 	#endregion
 
 	#region Constructors
@@ -86,7 +97,8 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// <param name="visibility">Tells whether the app is on screen, in which case no notification is sent.</param>
 	/// <param name="clock">Clock that stamps the saved car.</param>
 	/// <param name="availability">Shares the confirmed stop when the driver switched sharing on.</param>
-	public HandleParkedCommandHandler(ISender sender, ISettingsStore settings, INotifier notifier, IAppVisibility visibility, TimeProvider clock, IAvailabilitySender availability)
+	/// <param name="directory">The published car parks, read beforehand.</param>
+	public HandleParkedCommandHandler(ISender sender, ISettingsStore settings, INotifier notifier, IAppVisibility visibility, TimeProvider clock, IAvailabilitySender availability, ICarParkDirectory directory)
 	{
 		this.sender = sender;
 		this.settings = settings;
@@ -94,6 +106,7 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		this.visibility = visibility;
 		this.clock = clock;
 		this.availability = availability;
+		this.directory = directory;
 	}
 	#endregion
 
@@ -101,30 +114,52 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// <inheritdoc />
 	public async Task<Result<ParkedOutcome>> Handle(HandleParkedCommand request, CancellationToken cancellationToken)
 	{
-		var place = new GeoPoint(request.Latitude, request.Longitude);
-		var accuracy = request.AccuracyMeters is > 0 ? Math.Min(request.AccuracyMeters.Value, SpotDecider.MaxGpsAccuracyMetres) : DefaultAccuracyMetres;
+		var guess = CarParkRule.Guess(request.LastFixBeforeLoss, directory.CarParks);
+		var place = guess?.Place.Point ?? new GeoPoint(request.Latitude, request.Longitude);
+		var accuracyMetres = guess?.Place.AccuracyMetres ?? request.AccuracyMeters;
+		var accuracy = accuracyMetres is > 0 ? Math.Min(accuracyMetres.Value, SpotDecider.MaxGpsAccuracyMetres) : DefaultAccuracyMetres;
 		var decision = await DecideAsync(place, accuracy, cancellationToken).ConfigureAwait(false);
 		var culture = CultureInfo.CurrentUICulture;
 		var headline = DecisionTextFormatter.Headline(decision, culture);
 		var alreadySaved = await settings.GetCarAsync().ConfigureAwait(false) is { } saved && saved.Point == place;
-		await settings.SaveCarAsync(new ParkedCar(place, clock.GetLocalNow(), headline, string.Empty, request.AccuracyMeters)).ConfigureAwait(false);
-		if (!alreadySaved)
+		await settings.SaveCarAsync(CreateCar(place, headline, accuracyMetres, guess)).ConfigureAwait(false);
+		if (!alreadySaved && guess is null)
 		{
-			_ = availability.ReportStopConfirmedAsync(place, request.AccuracyMeters);
+			_ = availability.ReportStopConfirmedAsync(place, accuracyMetres);
 		}
 
 		if (visibility.IsVisible)
 		{
-			return Result.Success(new ParkedOutcome(headline, ParkedDelivery.OnScreen));
+			return Result.Success(new ParkedOutcome(headline, ParkedDelivery.OnScreen, guess));
 		}
 
 		var body = await BuildBodyAsync(decision, place, culture, cancellationToken).ConfigureAwait(false);
-		await notifier.NotifyAsync(DecisionTextFormatter.AlertTitle(decision, culture), body, cancellationToken).ConfigureAwait(false);
-		return Result.Success(new ParkedOutcome(headline, ParkedDelivery.Notified));
+		var title = DecisionTextFormatter.AlertTitle(decision, culture);
+		if (guess is not null)
+		{
+			body = CarParkTextFormatter.OnlyOnStreet($"{title}. {body}");
+			title = CarParkTextFormatter.ProbablyParked(guess.Name);
+		}
+
+		await notifier.NotifyAsync(title, body, cancellationToken).ConfigureAwait(false);
+		return Result.Success(new ParkedOutcome(headline, ParkedDelivery.Notified, guess));
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Builds the car to save.
+	/// </summary>
+	/// <param name="place">Where the car stands.</param>
+	/// <param name="headline">The headline of the answer.</param>
+	/// <param name="accuracyMetres">The accuracy of the place in metres, or <see langword="null"/> when the device reported none.</param>
+	/// <param name="guess">The car park the car is thought to be in, or <see langword="null"/> on the street.</param>
+	/// <returns>The car, parked now.</returns>
+	private ParkedCar CreateCar(GeoPoint place, string headline, double? accuracyMetres, CarParkGuess? guess)
+	{
+		return new ParkedCar(place, clock.GetLocalNow(), headline, guess?.Name ?? string.Empty, accuracyMetres, PlaceKind: guess is null ? ParkingPlaceKind.Street : ParkingPlaceKind.CarParkGuessed);
+	}
+
 	/// <summary>
 	/// Decides the spot; a failed query (broken reference data) becomes the answer "can't verify" with the wording of the first
 	/// version, so that the car is still saved and the user still hears about it.

@@ -2,6 +2,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Car;
@@ -96,6 +97,27 @@ public sealed class ParkedOnScreenResponderTests
 		var act = () => responder.RespondAsync(null!);
 
 		await act.Should().ThrowAsync<ArgumentNullException>();
+	}
+	#endregion
+
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that a probable car park is said in place of the headline and that no space is offered.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Respond_CarPark_ShouldSaySoAndOfferNoSpace()
+	{
+		var loss = new GpsFix(UiFixture.Here, 6, 4, UiFixture.Start);
+		using var ui = new UiFixture(settings => settings.GetCarAsync().Returns(new ParkedCar(UiFixture.Here, UiFixture.Start, "Paid parking", string.Empty, PlaceKind: ParkingPlaceKind.CarParkGuessed)));
+		using var tabs = new ShellViewModel(ui.BackNavigation);
+		ui.AnswerSpaces(UiFixture.Here);
+		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs);
+
+		await responder.RespondAsync(new ParkedOnScreenEventArgs("Paid parking", UiFixture.Here, 6, new CarParkGuess(loss, null)));
+
+		ui.Toast.Message.Should().Be("Parked, probably in a car park");
+		ui.SpaceChoice.IsActive.Should().BeFalse();
 	}
 	#endregion
 }

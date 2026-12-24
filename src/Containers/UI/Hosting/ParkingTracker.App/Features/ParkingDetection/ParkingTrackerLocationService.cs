@@ -5,6 +5,7 @@ using Android.OS;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.ApplicationModel;
+using ParkingTracker.Application.Features.CarParks.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 
@@ -147,7 +148,7 @@ public sealed partial class ParkingTrackerLocationService : Service
 				return;
 			}
 
-			var started = new BackgroundLocationSession(services.GetRequiredService<ParkingWatcher>(), services.GetRequiredService<ILogger<BackgroundLocationSession>>(), this, services.GetRequiredService<IActivityRecognitionPermissions>());
+			var started = new BackgroundLocationSession(services.GetRequiredService<ParkingWatcher>(), services.GetRequiredService<ILogger<BackgroundLocationSession>>(), this, services.GetRequiredService<IActivityRecognitionPermissions>(), services.GetRequiredService<ICarParkDirectory>());
 			await MainThread.InvokeOnMainThreadAsync(() => started.StartAsync()).ConfigureAwait(false);
 			session = started;
 			if (state is not { IsRunning: true })

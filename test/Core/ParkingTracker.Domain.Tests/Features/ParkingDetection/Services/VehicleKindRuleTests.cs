@@ -122,6 +122,21 @@ public sealed class VehicleKindRuleTests
 	}
 	#endregion
 
+	#region Car Park Tests
+	/// <summary>
+	/// Verifies that a car in a car park is recognised from an exit on another side of the block, but not from anywhere.
+	/// </summary>
+	/// <param name="metres">How far from the saved place the trip began.</param>
+	/// <param name="expected">The kind.</param>
+	[Theory]
+	[InlineData(300, VehicleKind.Car)]
+	[InlineData(320, VehicleKind.Other)]
+	public void Classify_CarInACarPark_ShouldReachFarther(double metres, VehicleKind expected)
+	{
+		VehicleKindRule.Classify(Car with { PlaceKind = ParkingPlaceKind.CarParkGuessed }, OriginAt(metres, Entered.AddSeconds(-30)), Entered).Should().Be(expected);
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Builds an origin fix north of the car.

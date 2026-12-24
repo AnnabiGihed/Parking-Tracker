@@ -3,6 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Services;
+using ParkingTracker.Application.Features.CarParks.Abstractions;
+using ParkingTracker.Application.Features.CarParks.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Sectors.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
@@ -49,6 +51,9 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 		services.AddSingleton<IParkingAlertCoordinator, ParkingAlertCoordinator>();
 		services.AddSingleton<ActivityPermissionPrompter>();
 		services.AddSingleton<TimerRestorer>();
+
+		// One instance: the handler of a parking reads the list that the background service keeps up to date.
+		services.AddSingleton<ICarParkDirectory, CarParkDirectory>();
 
 		// One instance: the sender holds the events that wait for their random delay, and a withdrawal or a sign-out drops them all.
 		services.AddSingleton<IAvailabilitySender, AvailabilitySender>();
