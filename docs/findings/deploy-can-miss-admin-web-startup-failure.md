@@ -1,7 +1,7 @@
 # Deployment can miss an Admin Web startup failure
 
 - **Priority** P2
-- **Status** Open as of `8fb7963`
+- **Status** Fixed (T14). The server uses the check once `provision.sh` installed the new script.
 
 ## Finding
 

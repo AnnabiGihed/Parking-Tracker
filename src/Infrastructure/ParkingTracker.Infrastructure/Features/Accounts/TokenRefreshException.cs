@@ -6,7 +6,7 @@ namespace ParkingTracker.Infrastructure.Features.Accounts;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Raised by the <see cref="AuthenticatedHandler"/> when it cannot get a token for a request because the refresh failed for a reason
-///              that is not a rejected session (the network, or a server error). It is an <see cref="HttpRequestException"/>, so the pipeline treats
+///              that is not a rejected session (the network, a server error, or another account that signed in meanwhile). It is an <see cref="HttpRequestException"/>, so the pipeline treats
 ///              it as a failed request, and it carries the failure so that the client can report the right reason without signing the user out.
 /// </summary>
 internal sealed class TokenRefreshException : HttpRequestException

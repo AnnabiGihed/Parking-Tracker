@@ -125,6 +125,11 @@ public sealed class AuthenticatedHandlerTests
 		public InMemorySessionTokenStore Store { get; } = new();
 
 		/// <summary>
+		/// Gets the refresher behind the handler, which starts a session as a sign-in does.
+		/// </summary>
+		public AccessTokenRefresher Refresher => provider.GetRequiredService<AccessTokenRefresher>();
+
+		/// <summary>
 		/// Gets the requests received so far, in order of arrival.
 		/// </summary>
 		public IReadOnlyList<Received> Requests => [.. received];
@@ -365,6 +370,42 @@ public sealed class AuthenticatedHandlerTests
 
 		await refresher.EndSessionAsync("access-new", CancellationToken.None);
 		store.Current.Should().BeNull();
+	}
+	#endregion
+
+	#region Account Switch Tests
+	/// <summary>
+	/// Verifies that a 401 that arrives after another account signed in is reported as a changed session, not as a 401 that would sign the
+	/// new account out, for a body that cannot be sent twice and for the 401 of the retry.
+	/// </summary>
+	/// <param name="bodyBytes">The size of the body.</param>
+	/// <param name="switchedAt">The access token of the request during which the other account signs in.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(AuthenticatedHandler.MaxRetryBodyBytes + 1, "access-1")]
+	[InlineData(1, "access-2")]
+	public async Task SendAsync_AnotherAccountSignsInBeforeThe401_ShouldReportTheChangedSession(int bodyBytes, string switchedAt)
+	{
+		Harness? running = null;
+		var signIn = Task.CompletedTask;
+		using var harness = new Harness(request =>
+		{
+			if (string.Equals(request.Headers.Authorization?.Parameter, switchedAt, StringComparison.Ordinal) && running is not null)
+			{
+				signIn = running.Refresher.StartSessionAsync(new SessionTokens("other-access", Start.AddMinutes(10), "other-refresh"), CancellationToken.None);
+			}
+
+			return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+		});
+		running = harness;
+		using var request = new HttpRequestMessage(HttpMethod.Put, ProfileRoute) { Content = TextOfSize(bodyBytes) };
+
+		var sending = async () => await harness.Client.SendAsync(request).ConfigureAwait(false);
+
+		(await sending.Should().ThrowAsync<TokenRefreshException>()).Which.Error.Code.Should().Be(AccountErrors.SessionChangedCode);
+		await signIn;
+		harness.Store.Current!.AccessToken.Should().Be("other-access");
+		harness.Requests.Should().NotContain(entry => entry.Bearer == "other-access");
 	}
 	#endregion
 

@@ -2311,8 +2311,9 @@ accepts only `deploy sha-<12 hex>` (with the options `force` for the job window 
 `sudoers` line; `parking-deploy` is not in the `docker` group (ADR-0028; RaidManager's `deploy` account is another).
 The server pulls private images with a token limited to `read:packages`.
 
-The deploy sequence: pull, roles (`roles.sql`), pre-deploy dump, migrate, grants (`grants.sql`), start, health gate,
-jobs gate (a Hangfire server heartbeat of the release) and automatic rollback of the application when a gate fails.
+The deploy sequence: pull, roles (`roles.sql`), pre-deploy dump, migrate, grants (`grants.sql`), start, health gate
+(the API and, when the release has it, the admin web app), jobs gate (a Hangfire server heartbeat of the release) and
+automatic rollback of the application when a gate fails.
 
 ```mermaid
 sequenceDiagram
@@ -2331,7 +2332,8 @@ sequenceDiagram
         D-->>GH: exit 1, old containers still running
     else migration succeeds
         D->>H: compose up with the new release
-        D->>H: poll /health/ready through Caddy for up to 90 s
+        D->>H: poll /health/ready of the API through Caddy for up to 90 s
+        D->>H: poll /health/ready of the admin web app, when the release has it, for up to 90 s
         D->>DB: wait for the jobs host's Hangfire heartbeat
         alt healthy
             D-->>GH: exit 0, append to releases.log

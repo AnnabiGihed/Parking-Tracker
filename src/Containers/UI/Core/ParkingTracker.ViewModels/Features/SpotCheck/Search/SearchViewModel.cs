@@ -1,9 +1,11 @@
 using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
 using ParkingTracker.Domain.Features.AddressSearch.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Resources;
 using Pivot.Framework.Application.Abstractions.Messaging;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.ViewModels.Features.SpotCheck.Search;
 
@@ -15,7 +17,8 @@ namespace ParkingTracker.ViewModels.Features.SpotCheck.Search;
 ///              300 ms and opens the list with what it returns (ADR-0041); a failed suggestion says nothing. One match is
 ///              shown on the map with a pin and a spot check; several open a list to choose from, which closes when a match
 ///              is picked, when the text changes or when the map is tapped. "Not found" and a failed search are told to the
-///              user in the toast.
+///              user in the toast. A submitted search that the user has moved on from (a new text, a pick, another search,
+///              another place on the map) is cancelled, and an answer that still arrives is dropped.
 /// </summary>
 public sealed class SearchViewModel : ViewModelBase, IDisposable
 {
@@ -39,6 +42,16 @@ public sealed class SearchViewModel : ViewModelBase, IDisposable
 	/// Suggests addresses while the user types.
 	/// </summary>
 	private readonly AddressSuggester suggester;
+
+	/// <summary>
+	/// Keeps an answer from being shown while the user's next action supersedes its search.
+	/// </summary>
+	private readonly Lock searchGate = new();
+
+	/// <summary>
+	/// The submitted search whose answer is still wanted, or <see langword="null"/>; guarded by <see cref="searchGate"/>.
+	/// </summary>
+	private CancellationTokenSource? runningSearch;
 
 	/// <summary>
 	/// The text in the search box.
@@ -102,10 +115,10 @@ public sealed class SearchViewModel : ViewModelBase, IDisposable
 
 	#region Public Methods
 	/// <summary>
-	/// Handles the submit of the search box.
+	/// Handles the submit of the search box. The answer is dropped when the user moved on, or the pin moved, before it came.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the search.</param>
-	/// <returns>A task that completes when the result was shown or the user was told.</returns>
+	/// <returns>A task that completes when the result was shown, the user was told or the answer was dropped.</returns>
 	public async Task SubmitAsync(CancellationToken cancellationToken = default)
 	{
 		var typed = Text.Trim();
@@ -116,29 +129,26 @@ public sealed class SearchViewModel : ViewModelBase, IDisposable
 
 		suggester.Cancel();
 		CloseList();
-		var result = await sender.Send(new SearchAddressQuery(typed), cancellationToken).ConfigureAwait(false);
-		if (result.IsFailure)
+		var pinAtStart = spot.Pin;
+		using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		lock (searchGate)
 		{
-			toast.Show(SpotCheckTexts.SearchFailed);
-			return;
+			runningSearch = search;
 		}
 
-		var matches = result.Value.Matches;
-		if (matches.Count == 0)
+		try
 		{
-			toast.Show(SpotCheckTexts.AddressNotFound);
-			return;
+			var result = await sender.Send(new SearchAddressQuery(typed), search.Token).ConfigureAwait(false);
+			await DeliverAsync(search, pinAtStart, result).ConfigureAwait(false);
 		}
-
-		if (matches.Count == 1)
+		catch (OperationCanceledException) when (search.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
 		{
-			await spot.ShowSearchResultAsync(matches[0].Point).ConfigureAwait(false);
-			return;
+			// The user moved on, which cancelled the request: there is nothing to show and nothing to tell.
 		}
-
-		Matches = matches;
-		IsListOpen = true;
-		NotifyChanged();
+		finally
+		{
+			_ = TryFinish(search);
+		}
 	}
 
 	/// <summary>
@@ -154,10 +164,12 @@ public sealed class SearchViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
-	/// Closes the list of matches, for example on the back button, a tap on the map or a change of the text.
+	/// Closes the list of matches and drops a submitted search that has not answered yet, for example on the back button, a tap on the map
+	/// or a change of the text.
 	/// </summary>
 	public void CloseList()
 	{
+		SupersedeSearch();
 		if (!IsListOpen)
 		{
 			return;
@@ -173,11 +185,92 @@ public sealed class SearchViewModel : ViewModelBase, IDisposable
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		SupersedeSearch();
 		suggester.Dispose();
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Shows the answer of a search, unless the user moved on. The check and the start of the showing are one step under the gate, so an
+	/// action of the user comes either before (the answer is dropped) or after it (the action has the last word).
+	/// </summary>
+	/// <param name="search">The search that was answered.</param>
+	/// <param name="pinAtStart">Where the pin was when the search was submitted; a pin that moved since means the user chose another place.</param>
+	/// <param name="result">The answer.</param>
+	/// <returns>A task that completes when the answer was shown or dropped.</returns>
+	private Task DeliverAsync(CancellationTokenSource search, GeoPoint? pinAtStart, Result<SearchAddressResponse> result)
+	{
+		lock (searchGate)
+		{
+			return TryFinish(search) && spot.Pin == pinAtStart ? ShowAnswerAsync(result) : Task.CompletedTask;
+		}
+	}
+
+	/// <summary>
+	/// Shows one match on the map, opens the list for several, and tells the user when there is none or the search failed.
+	/// </summary>
+	/// <param name="result">The answer of the search.</param>
+	/// <returns>A task that completes when the answer was shown.</returns>
+	private Task ShowAnswerAsync(Result<SearchAddressResponse> result)
+	{
+		if (result.IsFailure)
+		{
+			toast.Show(SpotCheckTexts.SearchFailed);
+			return Task.CompletedTask;
+		}
+
+		var matches = result.Value.Matches;
+		if (matches.Count == 0)
+		{
+			toast.Show(SpotCheckTexts.AddressNotFound);
+			return Task.CompletedTask;
+		}
+
+		if (matches.Count == 1)
+		{
+			return spot.ShowSearchResultAsync(matches[0].Point);
+		}
+
+		Matches = matches;
+		IsListOpen = true;
+		NotifyChanged();
+		return Task.CompletedTask;
+	}
+
+	/// <summary>
+	/// Marks a search as answered when it is still the one the user waits for.
+	/// </summary>
+	/// <param name="search">The search.</param>
+	/// <returns><see langword="false"/> when the user moved on or the search was finished before.</returns>
+	private bool TryFinish(CancellationTokenSource search)
+	{
+		lock (searchGate)
+		{
+			if (!ReferenceEquals(runningSearch, search))
+			{
+				return false;
+			}
+
+			runningSearch = null;
+			return true;
+		}
+	}
+
+	/// <summary>
+	/// Drops the running search and cancels its request.
+	/// </summary>
+	private void SupersedeSearch()
+	{
+		// Cancelled under the gate, because the search disposes its source once it has passed the gate itself.
+		lock (searchGate)
+		{
+			var superseded = runningSearch;
+			runningSearch = null;
+			superseded?.Cancel();
+		}
+	}
+
 	/// <summary>
 	/// Opens the list with the suggestions of the typed text.
 	/// </summary>

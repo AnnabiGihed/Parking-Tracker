@@ -1,7 +1,7 @@
 # A late address search can overwrite a newer map selection
 
 - **Priority** P2
-- **Status** Open as of `8fb7963`
+- **Status** Fixed (T14). A newer action drops the running search.
 
 ## Finding
 

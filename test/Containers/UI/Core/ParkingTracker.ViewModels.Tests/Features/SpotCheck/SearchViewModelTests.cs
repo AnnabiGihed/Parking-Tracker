@@ -109,6 +109,163 @@ public sealed class SearchViewModelTests
 	}
 	#endregion
 
+	#region Late Answer Tests
+	/// <summary>
+	/// Verifies that an answer that arrives after the user did something else is dropped: the pin stays away, no list opens and nothing is
+	/// told, whatever the answer is.
+	/// </summary>
+	/// <param name="newerAction">What the user did while the search was running.</param>
+	/// <param name="matchCount">How many addresses the late answer holds.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("text", 1)]
+	[InlineData("text", 2)]
+	[InlineData("text", 0)]
+	[InlineData("close", 1)]
+	[InlineData("close", 2)]
+	[InlineData("dispose", 1)]
+	public async Task Submit_AnsweredAfterANewerAction_ShouldChangeNothing(string newerAction, int matchCount)
+	{
+		using var ui = new UiFixture();
+		var answer = AnswerLater(ui, "first");
+		ui.Search.Text = "first";
+		var searching = ui.Search.SubmitAsync();
+
+		Act(ui, newerAction);
+		answer.SetResult(Found(matchCount));
+		await searching;
+
+		ui.Spot.Pin.Should().BeNull();
+		ui.Search.IsListOpen.Should().BeFalse();
+		ui.Toast.Message.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that a search that fails, or is cancelled, after the user did something else says nothing.
+	/// </summary>
+	/// <param name="isCancelled">Whether the request ends as cancelled instead of failed.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task Submit_EndedWithoutAnAnswerAfterANewerAction_ShouldSayNothing(bool isCancelled)
+	{
+		using var ui = new UiFixture();
+		var answer = AnswerLater(ui, "first");
+		ui.Search.Text = "first";
+		var searching = ui.Search.SubmitAsync();
+
+		ui.Search.Text = "second";
+		if (isCancelled)
+		{
+			answer.SetCanceled();
+		}
+		else
+		{
+			answer.SetResult(Result.Failure<SearchAddressResponse>(new Error("Nominatim.Timeout", "address search timed out")));
+		}
+
+		await searching;
+
+		ui.Toast.Message.Should().BeEmpty();
+	}
+
+	/// <summary>
+	/// Verifies that an answer that arrives after the pin was dropped elsewhere leaves the pin there.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Submit_AnsweredAfterThePinMoved_ShouldKeepThePin()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		var answer = AnswerLater(ui, "first");
+		ui.Search.Text = "first";
+		var searching = ui.Search.SubmitAsync();
+
+		var chosen = new GeoPoint(50.86, 4.36);
+		await ui.Spot.HandlePinMovedAsync(chosen);
+		answer.SetResult(Found(1));
+		await searching;
+
+		ui.Spot.Pin.Should().Be(chosen);
+	}
+
+	/// <summary>
+	/// Verifies that a tap on the map while the found address waits for the tracker to stop keeps the tapped place.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Submit_MapTappedWhileTheTrackerStops_ShouldKeepTheTappedPlace()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		await ui.Spot.StartTrackingAsync();
+		var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		ui.Tracker.StopAsync(Arg.Any<CancellationToken>()).Returns(stopped.Task);
+		var answer = AnswerLater(ui, "first");
+		ui.Search.Text = "first";
+		answer.SetResult(Found(1));
+		var searching = ui.Search.SubmitAsync();
+
+		var tapped = new GeoPoint(50.86, 4.36);
+		await ui.Spot.HandleMapClickAsync(tapped);
+		stopped.SetResult();
+		await searching;
+
+		ui.Spot.Pin.Should().Be(tapped);
+	}
+
+	/// <summary>
+	/// Verifies that a search the user moved on from cancels its request to the search service.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Submit_Superseded_ShouldCancelTheRequest()
+	{
+		using var ui = new UiFixture();
+		var requestToken = CancellationToken.None;
+		ui.Sender.Send(Arg.Any<SearchAddressQuery>(), Arg.Any<CancellationToken>()).Returns(async call =>
+		{
+			requestToken = call.Arg<CancellationToken>();
+			await Task.Delay(Timeout.InfiniteTimeSpan, requestToken).ConfigureAwait(false);
+			return Found(1);
+		});
+		ui.Search.Text = "first";
+		var searching = ui.Search.SubmitAsync();
+
+		ui.Search.CloseList();
+		await searching;
+
+		requestToken.IsCancellationRequested.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that the result of the second search stays when the first search answers last.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Submit_AnsweredOutOfOrder_ShouldKeepTheNewestResult()
+	{
+		using var ui = new UiFixture();
+		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		var first = AnswerLater(ui, "first");
+		var second = AnswerLater(ui, "second");
+		ui.Search.Text = "first";
+		var searchingFirst = ui.Search.SubmitAsync();
+		ui.Search.Text = "second";
+		var searchingSecond = ui.Search.SubmitAsync();
+
+		var newest = new GeoPoint(50.86, 4.36);
+		second.SetResult(Result.Success(new SearchAddressResponse([new AddressMatch(newest, "Second")])));
+		await searchingSecond;
+		first.SetResult(Found(1));
+		await searchingFirst;
+
+		ui.Spot.Pin.Should().Be(newest);
+	}
+	#endregion
+
 	#region List Tests
 	/// <summary>
 	/// Verifies that picking a match shows it on the map and closes the list.
@@ -307,5 +464,50 @@ public sealed class SearchViewModelTests
 	{
 		ui.Sender.Send(Arg.Any<SearchAddressQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new SearchAddressResponse(matches)));
 	}
+
+	/// <summary>
+	/// Does what the user did while the search was running.
+	/// </summary>
+	/// <param name="ui">The fixture.</param>
+	/// <param name="action">The name of the action.</param>
+	/// <exception cref="ArgumentOutOfRangeException">The action is unknown.</exception>
+	private static void Act(UiFixture ui, string action)
+	{
+		switch (action)
+		{
+			case "text":
+				ui.Search.Text = "second";
+				break;
+			case "close":
+				ui.Search.CloseList();
+				break;
+			case "dispose":
+				ui.Search.Dispose();
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(nameof(action), action, "The action is unknown.");
+		}
+	}
+
+	/// <summary>
+	/// Makes the search for a text wait until the test answers it.
+	/// </summary>
+	/// <param name="ui">The fixture.</param>
+	/// <param name="text">The text that is searched.</param>
+	/// <returns>The source that completes the search.</returns>
+	private static TaskCompletionSource<Result<SearchAddressResponse>> AnswerLater(UiFixture ui, string text)
+	{
+		var answer = new TaskCompletionSource<Result<SearchAddressResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+		ui.Sender.Send(Arg.Is<SearchAddressQuery>(query => query.Text == text), Arg.Any<CancellationToken>()).Returns(_ => answer.Task);
+		return answer;
+	}
+
+	/// <summary>
+	/// Builds an answer with a number of addresses.
+	/// </summary>
+	/// <param name="count">How many addresses.</param>
+	/// <returns>The answer.</returns>
+	private static Result<SearchAddressResponse> Found(int count) =>
+		Result.Success(new SearchAddressResponse([.. Enumerable.Range(1, count).Select(number => new AddressMatch(new GeoPoint(50.8 + (number / 100d), 4.35), $"Match {number}"))]));
 	#endregion
 }

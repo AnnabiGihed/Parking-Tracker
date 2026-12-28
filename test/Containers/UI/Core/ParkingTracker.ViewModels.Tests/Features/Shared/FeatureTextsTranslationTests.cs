@@ -275,6 +275,19 @@ public sealed class FeatureTextsTranslationTests
 	}
 
 	/// <summary>
+	/// Verifies that the message of a session that another sign-in replaced is written in French and Dutch.
+	/// </summary>
+	/// <param name="language">The language code.</param>
+	/// <param name="expected">The expected message.</param>
+	[Theory]
+	[InlineData("fr", "Le compte a changé pendant l’opération. Réessayez.")]
+	[InlineData("nl", "Het account is intussen gewijzigd. Probeer opnieuw.")]
+	public void AccountErrorTexts_SessionChanged_ShouldBeWrittenInTheLanguage(string language, string expected)
+	{
+		Render(AccountErrorTexts.ResourceManager, nameof(AccountErrorTexts.SessionChanged), language).Should().Be(expected);
+	}
+
+	/// <summary>
 	/// Verifies that the messages of the Application account errors are written in French and Dutch.
 	/// </summary>
 	/// <param name="language">The language code.</param>

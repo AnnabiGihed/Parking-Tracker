@@ -21,9 +21,10 @@
 #      (keeps 5), runs the migrator and applies sql/grants.sql (the per-table rights, one transaction; a release
 #      without that file keeps the rights as they are); a failure here leaves the running release untouched;
 #   5. starts the new release's services (every service of its compose.yaml but PostgreSQL) and polls /health/ready
-#      through the shared Caddy for 90 seconds, checking that the running container is the pulled image; when the
-#      release has a jobs host it then waits up to 90 seconds for a heartbeat of its Hangfire server in the database
-#      (ADR-0035); `drill` polls a path that is never healthy, to prove the rollback;
+#      through the shared Caddy for 90 seconds, checking that the running container is the pulled image, and does
+#      the same for the admin site when the release has it; when the release has a jobs host it then waits up to 90
+#      seconds for a heartbeat of its Hangfire server in the database (ADR-0035); `drill` polls a path
+#      that is never healthy, to prove the rollback;
 #   6. on success moves the `current` and `previous` links, appends to releases.log and removes images and release
 #      folders no longer needed; when a service does not start or a gate fails, starts the fallback release's
 #      services again (the running release; for a drill of the running release, the one before it) and makes it
@@ -48,6 +49,7 @@ readonly EGRESS_FIREWALL=/usr/local/sbin/pt-egress-firewall
 readonly REGISTRY=ghcr.io/annabigihed
 readonly PROJECT=parking-tracker
 readonly HEALTH_URL=https://api.parking.pivotsoftwares.com/health/ready
+readonly ADMIN_HEALTH_URL=https://admin.parking.pivotsoftwares.com/health/ready
 readonly DRILL_URL=https://api.parking.pivotsoftwares.com/health/drill-is-never-healthy
 readonly HEALTH_TIMEOUT_SECONDS=90
 # The images a release may name, as <NAME>_IMAGE variables of its compose.yaml; ADMIN exists only in releases from S8 on.
@@ -246,14 +248,14 @@ dump_before_deploy() {
 		tail -n +$((KEEP_PRE_DEPLOY_DUMPS + 1)) | cut -d' ' -f2- | xargs -r rm -f
 }
 
-# Waits until the API container runs the expected image and the URL answers 200 through Caddy.
+# Waits until the container of a service (api, admin) runs the expected image and the URL answers 200 through Caddy.
 healthy_within_timeout() {
-	local release_dir=$1 expected_image=$2 url=$3
+	local release_dir=$1 service=$2 expected_image=$3 url=$4
 	local expected_id deadline container running_id
 	expected_id=$(docker image inspect --format '{{.Id}}' "$expected_image")
 	deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS))
 	while ((SECONDS < deadline)); do
-		container=$(compose "$release_dir" ps -q api || true)
+		container=$(compose "$release_dir" ps -q "$service" || true)
 		running_id=""
 		if [[ -n $container ]]; then
 			running_id=$(docker inspect --format '{{.Image}}' "$container" || true)
@@ -381,8 +383,11 @@ deploy() {
 	fi
 	local url=$HEALTH_URL
 	$drill && url=$DRILL_URL
-	if ! healthy_within_timeout "$release_dir" "$api_image" "$url"; then
+	if ! healthy_within_timeout "$release_dir" api "$api_image" "$url"; then
 		fall_back "$sha" "$release_dir" "$fallback" "$drill" "was not healthy within ${HEALTH_TIMEOUT_SECONDS}s"
+	fi
+	if contains admin "${services[@]}" && ! healthy_within_timeout "$release_dir" admin "$(image_of "$release_dir" ADMIN_IMAGE)" "$ADMIN_HEALTH_URL"; then
+		fall_back "$sha" "$release_dir" "$fallback" "$drill" "has an admin site that was not healthy within ${HEALTH_TIMEOUT_SECONDS}s"
 	fi
 	if contains jobs "${services[@]}" && ! jobs_alive_within_timeout "$release_dir" "$(image_of "$release_dir" JOBS_IMAGE)" "$sha"; then
 		fall_back "$sha" "$release_dir" "$fallback" "$drill" "sent no Hangfire heartbeat within ${JOBS_TIMEOUT_SECONDS}s"
@@ -409,8 +414,11 @@ rollback() {
 	record rollback "$current -> $previous"
 	local image
 	image=$(image_of "$RELEASES_DIR/$previous" API_IMAGE)
-	if ! healthy_within_timeout "$RELEASES_DIR/$previous" "$image" "$HEALTH_URL"; then
+	if ! healthy_within_timeout "$RELEASES_DIR/$previous" api "$image" "$HEALTH_URL"; then
 		fail "$previous runs again but is not healthy within ${HEALTH_TIMEOUT_SECONDS}s; run 'status'"
+	fi
+	if contains admin "${services[@]}" && ! healthy_within_timeout "$RELEASES_DIR/$previous" admin "$(image_of "$RELEASES_DIR/$previous" ADMIN_IMAGE)" "$ADMIN_HEALTH_URL"; then
+		fail "$previous runs again but its admin site is not healthy within ${HEALTH_TIMEOUT_SECONDS}s; run 'status'"
 	fi
 	if contains jobs "${services[@]}" && ! jobs_alive_within_timeout "$RELEASES_DIR/$previous" "$(image_of "$RELEASES_DIR/$previous" JOBS_IMAGE)" "$previous"; then
 		fail "$previous runs again but its jobs host sent no heartbeat within ${JOBS_TIMEOUT_SECONDS}s; run 'status'"
@@ -428,6 +436,19 @@ jobs_status() {
 	echo "jobs:     ${out:-no Hangfire server (no jobs host in this release)}"
 }
 
+# Prints whether the admin site answers, or says that the release has none.
+admin_status() {
+	local -a services=()
+	mapfile -t services < <(app_services "$1")
+	if ! contains admin "${services[@]}"; then
+		echo "admin:    no admin site in this release"
+	elif curl -fsS --max-time 5 -o /dev/null "$ADMIN_HEALTH_URL"; then
+		echo "admin:    ready"
+	else
+		echo "admin:    not ready"
+	fi
+}
+
 status() {
 	local current previous
 	current=$(release_of_link current)
@@ -438,6 +459,7 @@ status() {
 	[[ -n $current ]] && compose "$RELEASES_DIR/$current" ps
 	[[ -n $current ]] && jobs_status "$RELEASES_DIR/$current"
 	if curl -fsS --max-time 5 -o /dev/null "$HEALTH_URL"; then echo "health:   ready"; else echo "health:   not ready"; fi
+	if [[ -n $current ]]; then admin_status "$RELEASES_DIR/$current"; fi
 	if egress_firewall_in_place; then echo "egress:   firewall in place"; else echo "egress:   firewall NOT in place"; fi
 	tail -n 5 "$RELEASES_LOG" 2>/dev/null || true
 }

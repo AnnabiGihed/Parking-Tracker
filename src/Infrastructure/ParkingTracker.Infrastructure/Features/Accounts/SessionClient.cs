@@ -33,6 +33,11 @@ internal sealed class SessionClient : ISessionClient
 	private readonly ISessionTokenStore store;
 
 	/// <summary>
+	/// Starts and ends the session, in turn with the refreshes of its tokens.
+	/// </summary>
+	private readonly AccessTokenRefresher refresher;
+
+	/// <summary>
 	/// Google sign-in on the phone.
 	/// </summary>
 	private readonly IGoogleSignIn google;
@@ -45,17 +50,20 @@ internal sealed class SessionClient : ISessionClient
 	/// <param name="authenticated">The HTTP client of the signed-in user, with the authentication handler.</param>
 	/// <param name="clients">Creates the HTTP clients that have no authentication handler.</param>
 	/// <param name="store">Where the tokens are kept.</param>
+	/// <param name="refresher">Starts and ends the session, in turn with the refreshes of its tokens.</param>
 	/// <param name="google">Google sign-in on the phone.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public SessionClient(HttpClient authenticated, IHttpClientFactory clients, ISessionTokenStore store, IGoogleSignIn google)
+	public SessionClient(HttpClient authenticated, IHttpClientFactory clients, ISessionTokenStore store, AccessTokenRefresher refresher, IGoogleSignIn google)
 	{
 		ArgumentNullException.ThrowIfNull(authenticated);
 		ArgumentNullException.ThrowIfNull(clients);
 		ArgumentNullException.ThrowIfNull(store);
+		ArgumentNullException.ThrowIfNull(refresher);
 		ArgumentNullException.ThrowIfNull(google);
 		this.authenticated = authenticated;
 		this.clients = clients;
 		this.store = store;
+		this.refresher = refresher;
 		this.google = google;
 	}
 	#endregion
@@ -95,7 +103,7 @@ internal sealed class SessionClient : ISessionClient
 		}
 
 		var value = session.Value;
-		await store.SaveAsync(new SessionTokens(value.AccessToken, value.AccessTokenExpiresAt, value.RefreshToken), cancellationToken).ConfigureAwait(false);
+		await refresher.StartSessionAsync(new SessionTokens(value.AccessToken, value.AccessTokenExpiresAt, value.RefreshToken), cancellationToken).ConfigureAwait(false);
 		return Result.Success();
 	}
 
@@ -180,7 +188,7 @@ internal sealed class SessionClient : ISessionClient
 	/// <returns>A task that completes when both are cleared.</returns>
 	private async Task ForgetSessionAsync(CancellationToken cancellationToken)
 	{
-		await store.ClearAsync(cancellationToken).ConfigureAwait(false);
+		await refresher.ForgetSessionAsync(cancellationToken).ConfigureAwait(false);
 		await google.ClearStateAsync(cancellationToken).ConfigureAwait(false);
 	}
 

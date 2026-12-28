@@ -288,11 +288,15 @@ public sealed partial class Home : ComponentBase, IDisposable
 	}
 
 	/// <summary>
-	/// Handles the end of a drag of the pin.
+	/// Handles the end of a drag of the pin; a running address search is dropped.
 	/// </summary>
 	/// <param name="point">The place the pin was dropped on.</param>
 	/// <returns>A task that completes when the spot was checked.</returns>
-	private Task OnPinMovedAsync(GeoPoint point) => Spot.HandlePinMovedAsync(point);
+	private Task OnPinMovedAsync(GeoPoint point)
+	{
+		Search.CloseList();
+		return Spot.HandlePinMovedAsync(point);
+	}
 
 	/// <summary>
 	/// Handles the end of a drag of the picker's pin. The marker is already where it was dropped, so it is not drawn again.
@@ -330,17 +334,22 @@ public sealed partial class Home : ComponentBase, IDisposable
 	private void OnOpenLayers() => LayersSheet.Open();
 
 	/// <summary>
-	/// Handles the button that follows the position.
+	/// Handles the button that follows the position; a running address search is dropped, because its answer would stop the following.
 	/// </summary>
 	/// <returns>A task that completes when the tracking changed.</returns>
-	private Task OnToggleTrackingAsync() => Spot.ToggleTrackingAsync();
+	private Task OnToggleTrackingAsync()
+	{
+		Search.CloseList();
+		return Spot.ToggleTrackingAsync();
+	}
 
 	/// <summary>
-	/// Handles "Find free parking": expands the sheet and searches.
+	/// Handles "Find free parking": drops a running address search, which would move the map away, expands the sheet and searches.
 	/// </summary>
 	/// <returns>A task that completes when the search ended.</returns>
 	private Task OnFindAsync()
 	{
+		Search.CloseList();
 		sheetCompact = false;
 		return Spot.FindFreeParkingAsync();
 	}
@@ -423,12 +432,14 @@ public sealed partial class Home : ComponentBase, IDisposable
 	}
 
 	/// <summary>
-	/// Shows the car on the map with its popup open, as the Car tab asked.
+	/// Shows the car on the map with its popup open, as the Car tab asked; a running address search is dropped, because its answer would move
+	/// the map away from the car.
 	/// </summary>
 	/// <param name="sender">The car view model.</param>
 	/// <param name="e">The request.</param>
 	private void OnCarShowRequested(object? sender, ValueEventArgs<MapViewRequest> e)
 	{
+		Search.CloseList();
 		var request = e.Value;
 		_ = InvokeAsync(async () =>
 		{

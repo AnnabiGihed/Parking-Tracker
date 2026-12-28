@@ -1,7 +1,7 @@
 # Authenticated retries can switch accounts
 
 - **Priority** P1
-- **Status** Open as of `8fb7963`
+- **Status** Fixed (T14). A request carries the version of the session it started in.
 
 ## Finding
 

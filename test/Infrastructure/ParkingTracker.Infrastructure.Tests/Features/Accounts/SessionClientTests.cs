@@ -213,6 +213,136 @@ public sealed class SessionClientTests
 	private static Harness Arrange(Func<HttpRequestMessage, HttpResponseMessage> server) => new(request => Task.FromResult(server(request)));
 	#endregion
 
+	#region Account Switch Tests
+	/// <summary>
+	/// Verifies that a request answered 401 after another account signed in is not sent again with the token of that account, and that the
+	/// new session is kept.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetMeAsync_AnotherAccountSignedInMeanwhile_ShouldNotRetryAsThatAccount()
+	{
+		Harness? running = null;
+		using var harness = new Harness(async request =>
+		{
+			if (IsRoute(request, ChallengeRoute))
+			{
+				return StubHttpMessageHandler.Text(HttpStatusCode.OK, """{"nonce":"nonce-1","expiresAt":"2026-11-17T10:05:00+00:00"}""");
+			}
+
+			if (IsRoute(request, ExchangeRoute))
+			{
+				return Session("other-access", "other-refresh");
+			}
+
+			if (IsRoute(request, MeRoute) && HasBearer(request, "access-1") && running is not null)
+			{
+				(await running.Client.SignInAsync().ConfigureAwait(false)).IsSuccess.Should().BeTrue();
+			}
+
+			return Status(HttpStatusCode.Unauthorized);
+		});
+		running = harness;
+		harness.Store.Seed(Valid);
+
+		var result = await harness.Client.GetMeAsync();
+
+		result.IsFailure.Should().BeTrue();
+		result.Error.Code.Should().Be(AccountErrors.SessionChangedCode, "the new account is signed in, so the screen must not show it signed out");
+		harness.Received.Should().NotContain($"{MeRoute} other-access");
+		harness.Store.Current!.AccessToken.Should().Be("other-access");
+	}
+
+	/// <summary>
+	/// Verifies that a refresh of the old session that ends after another account signed in does not replace the tokens of that account.
+	/// </summary>
+	/// <param name="refreshStatus">What the API answers to the refresh of the old session.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(HttpStatusCode.OK)]
+	[InlineData(HttpStatusCode.Unauthorized)]
+	public async Task SignInAsync_WhileTheOldSessionIsRefreshed_ShouldKeepTheNewSession(HttpStatusCode refreshStatus)
+	{
+		var refreshStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var refreshMayEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var harness = new Harness(async request =>
+		{
+			switch (Route(request))
+			{
+				case ChallengeRoute:
+					return StubHttpMessageHandler.Text(HttpStatusCode.OK, """{"nonce":"nonce-1","expiresAt":"2026-11-17T10:05:00+00:00"}""");
+				case ExchangeRoute:
+					return Session("other-access", "other-refresh");
+				case RefreshRoute:
+					refreshStarted.SetResult();
+					await refreshMayEnd.Task.ConfigureAwait(false);
+					return refreshStatus == HttpStatusCode.OK ? Session("access-2", "refresh-2") : Status(refreshStatus);
+				default:
+					return Status(HttpStatusCode.OK);
+			}
+		});
+		harness.Store.Seed(Expired);
+
+		var reading = harness.Client.GetMeAsync();
+		await refreshStarted.Task;
+		var signingIn = harness.Client.SignInAsync();
+
+		// The sign-in either ends now, or waits for the refresh; both orders must leave the new account signed in.
+		using var patience = new CancellationTokenSource();
+		await Task.WhenAny(signingIn, Task.Delay(TimeSpan.FromMilliseconds(200), patience.Token));
+		await patience.CancelAsync();
+		refreshMayEnd.SetResult();
+		await Task.WhenAll(reading, signingIn);
+
+		harness.Store.Current!.AccessToken.Should().Be("other-access");
+	}
+
+	/// <summary>
+	/// Verifies that a refresh that ends after the user signed out does not bring the session back.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task SignOutAsync_WhileAnotherRequestRefreshes_ShouldLeaveNoSession()
+	{
+		var signOutArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var signOutMayEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var refreshStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		var refreshMayEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		using var harness = new Harness(async request =>
+		{
+			switch (Route(request))
+			{
+				case SignOutRoute:
+					signOutArrived.SetResult();
+					await signOutMayEnd.Task.ConfigureAwait(false);
+					return Status(HttpStatusCode.NoContent);
+				case RefreshRoute:
+					refreshStarted.SetResult();
+					await refreshMayEnd.Task.ConfigureAwait(false);
+					return Session("access-2", "refresh-2");
+				default:
+					return Status(HasBearer(request, "access-1") ? HttpStatusCode.Unauthorized : HttpStatusCode.OK);
+			}
+		});
+		harness.Store.Seed(Valid);
+
+		var signingOut = harness.Client.SignOutAsync();
+		await signOutArrived.Task;
+		var reading = harness.Client.GetMeAsync();
+		await refreshStarted.Task;
+		signOutMayEnd.SetResult();
+
+		// Time for the sign-out to delete the tokens, if it did not wait for the refresh.
+		using var patience = new CancellationTokenSource();
+		await Task.WhenAny(signingOut, Task.Delay(TimeSpan.FromMilliseconds(200), patience.Token));
+		await patience.CancelAsync();
+		refreshMayEnd.SetResult();
+		await Task.WhenAll(signingOut, reading);
+
+		harness.Store.Current.Should().BeNull();
+	}
+	#endregion
+
 	#region Sign In Tests
 	/// <summary>
 	/// Verifies that a sign-in asks for a nonce, gives it to Google, exchanges the ID token and stores the tokens.
