@@ -604,7 +604,7 @@ check "a rollback checks the admin site and exits 0 when it answers" accept roll
 
 # The admin line of `status`: the services of the release, whether the site answers and the expected line.
 admin_line_is() {
-	local services=$1 answers=$2 expected=$3 work line
+	local release_services=$1 answers=$2 expected=$3 work line
 	work=$(mktemp -d)
 	root_copy "$work"
 	line=$(bash -c '
@@ -613,7 +613,7 @@ admin_line_is() {
 		app_services() { printf "%s\n" $release_services; }
 		curl() { [[ $answers == yes ]]; }
 		admin_status "$work"
-	' _ "$work" "$services" "$answers")
+	' _ "$work" "$release_services" "$answers")
 	rm -rf "$work"
 	[[ $line == "$expected" ]]
 }
