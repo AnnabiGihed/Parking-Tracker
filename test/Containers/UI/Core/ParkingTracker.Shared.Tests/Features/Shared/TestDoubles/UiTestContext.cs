@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Models;
@@ -256,6 +257,11 @@ public abstract class UiTestContext : BunitContext
 	protected IAlarmScheduler Alarms { get; } = Substitute.For<IAlarmScheduler>();
 
 	/// <summary>
+	/// Gets the substitute for the planner of the alerts before the paid hours; it holds no plan.
+	/// </summary>
+	protected IMoveCarAlertPlanner Planner { get; } = Substitute.For<IMoveCarAlertPlanner>();
+
+	/// <summary>
 	/// Gets the notifier substitute, which allows notifications.
 	/// </summary>
 	protected INotifier Notifier { get; } = Substitute.For<INotifier>();
@@ -352,10 +358,11 @@ public abstract class UiTestContext : BunitContext
 
 	/// <summary>
 	/// Registers the detection diagnostics memory, switched off, and a watcher that reads no saved car, which the diagnostics view of the
-	/// Account tab needs.
+	/// Account tab needs, with the planner of the alerts before the paid hours.
 	/// </summary>
 	private void AddDetectionServices()
 	{
+		Services.AddSingleton(Planner);
 		Services.AddSingleton<DetectionDiagnostics>();
 		Services.AddSingleton(provider => new ParkingWatcher(
 			provider.GetRequiredService<IServiceScopeFactory>(),

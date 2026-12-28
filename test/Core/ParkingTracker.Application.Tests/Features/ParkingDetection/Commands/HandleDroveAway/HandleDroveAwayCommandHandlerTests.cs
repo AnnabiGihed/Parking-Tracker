@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
@@ -47,7 +48,8 @@ public sealed class HandleDroveAwayCommandHandlerTests
 	/// <param name="Alarms">The alarm scheduler substitute.</param>
 	/// <param name="Notifier">The notifier substitute.</param>
 	/// <param name="Availability">The substitute for the sender of spot availability events.</param>
-	private sealed record Setup(HandleDroveAwayCommandHandler Handler, ISettingsStore Settings, IAlarmScheduler Alarms, INotifier Notifier, IAvailabilitySender Availability);
+	/// <param name="Planner">The substitute for the planner of the alerts before the paid hours.</param>
+	private sealed record Setup(HandleDroveAwayCommandHandler Handler, ISettingsStore Settings, IAlarmScheduler Alarms, INotifier Notifier, IAvailabilitySender Availability, IMoveCarAlertPlanner Planner);
 
 	/// <summary>
 	/// Builds the handler with a saved car, or none.
@@ -64,7 +66,8 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var visibility = Substitute.For<IAppVisibility>();
 		visibility.IsVisible.Returns(visible);
 		var availability = Substitute.For<IAvailabilitySender>();
-		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability), settings, alarms, notifier, availability);
+		var planner = Substitute.For<IMoveCarAlertPlanner>();
+		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability, planner), settings, alarms, notifier, availability, planner);
 	}
 
 	/// <summary>
@@ -89,9 +92,29 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		result.Value.Should().Be(DroveAwayOutcome.Notified);
 		await setup.Settings.Received(1).ClearCarAsync();
 		await setup.Settings.Received(1).ClearTimerAsync();
-		await setup.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await setup.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 		await setup.Notifier.Received(1).NotifyDepartureAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, Arg.Any<CancellationToken>());
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
+	}
+
+	/// <summary>
+	/// Verifies that the alerts before the paid hours are removed only after the car is cleared, so that a refresh in between finds
+	/// no car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_DroveAway_ShouldCancelThePaidHoursAlertsAfterClearingTheCar()
+	{
+		var setup = Build(hasCar: true);
+
+		await setup.Handler.Handle(Drove(), CancellationToken.None);
+
+		Received.InOrder(() =>
+		{
+			_ = setup.Settings.ClearCarAsync();
+			_ = setup.Planner.CancelAsync(Arg.Any<CancellationToken>());
+		});
+		await setup.Alarms.DidNotReceive().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -170,7 +193,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 	public async Task Handle_AlarmCancelThrows_ShouldKeepTheCar()
 	{
 		var setup = Build(hasCar: true);
-		setup.Alarms.CancelAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromException(new InvalidOperationException("Alarm service down")));
+		setup.Alarms.CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>()).Returns(_ => Task.FromException(new InvalidOperationException("Alarm service down")));
 
 		var act = () => setup.Handler.Handle(Drove(), CancellationToken.None);
 
@@ -210,7 +233,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		result.Value.Should().Be(DroveAwayOutcome.StillParked);
 		await setup.Settings.DidNotReceive().ClearCarAsync();
 		await setup.Settings.DidNotReceive().ClearTimerAsync();
-		await setup.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		await setup.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default, default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}

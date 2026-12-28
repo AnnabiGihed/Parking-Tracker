@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.Places;
@@ -15,8 +16,8 @@ namespace ParkingTracker.ViewModels.Features.Account;
 ///              no data on disk, so there is nothing to delete: the stores forget what they hold in memory
 ///              (<see cref="AccountDataResetNotice"/>) and the view models read their data again through the loads they already have, which raise
 ///              their own <c>Changed</c> events, so that the chips, the favourites, the vehicle, the card line and the parked car show the
-///              data of the account that is signed in. After a sign-out or a deletion the reminder alarms of the timer are cancelled too,
-///              because they belong to the account that left.
+///              data of the account that is signed in. After a sign-out or a deletion the reminder alarms of the timer and the alerts before
+///              the paid hours are cancelled too, because they belong to the account that left.
 /// </summary>
 public sealed partial class AccountDataReset
 {
@@ -55,6 +56,11 @@ public sealed partial class AccountDataReset
 	/// The log.
 	/// </summary>
 	private readonly ILogger<AccountDataReset> logger;
+
+	/// <summary>
+	/// Removes the alerts before the paid hours of the account that left.
+	/// </summary>
+	private readonly IMoveCarAlertPlanner planner;
 	#endregion
 
 	#region Constructors
@@ -68,8 +74,9 @@ public sealed partial class AccountDataReset
 	/// <param name="car">The parked car and its timer.</param>
 	/// <param name="alarms">Cancels the reminders of the timer of the account that left.</param>
 	/// <param name="logger">The log.</param>
+	/// <param name="planner">Removes the alerts before the paid hours.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public AccountDataReset(AccountDataResetNotice resetNotice, PlacesViewModel places, VehicleViewModel vehicle, CardViewModel card, CarViewModel car, IAlarmScheduler alarms, ILogger<AccountDataReset> logger)
+	public AccountDataReset(AccountDataResetNotice resetNotice, PlacesViewModel places, VehicleViewModel vehicle, CardViewModel card, CarViewModel car, IAlarmScheduler alarms, ILogger<AccountDataReset> logger, IMoveCarAlertPlanner planner)
 	{
 		ArgumentNullException.ThrowIfNull(resetNotice);
 		ArgumentNullException.ThrowIfNull(places);
@@ -78,6 +85,7 @@ public sealed partial class AccountDataReset
 		ArgumentNullException.ThrowIfNull(car);
 		ArgumentNullException.ThrowIfNull(alarms);
 		ArgumentNullException.ThrowIfNull(logger);
+		ArgumentNullException.ThrowIfNull(planner);
 		this.resetNotice = resetNotice;
 		this.places = places;
 		this.vehicle = vehicle;
@@ -85,6 +93,7 @@ public sealed partial class AccountDataReset
 		this.car = car;
 		this.alarms = alarms;
 		this.logger = logger;
+		this.planner = planner;
 	}
 	#endregion
 
@@ -113,7 +122,8 @@ public sealed partial class AccountDataReset
 	}
 
 	/// <summary>
-	/// Forgets the data of the account that signed out or was deleted: cancels the reminder alarms of its timer, then reloads. A failure
+	/// Forgets the data of the account that signed out or was deleted: cancels the reminder alarms of its timer and the alerts
+	/// before the paid hours, then reloads. A failure
 	/// of the alarms is logged and does not stop the screens from reloading.
 	/// </summary>
 	/// <param name="cancellationToken">A token to cancel the alarm cancellation.</param>
@@ -122,13 +132,15 @@ public sealed partial class AccountDataReset
 	{
 		try
 		{
-			await alarms.CancelAsync(cancellationToken).ConfigureAwait(false);
+			await alarms.CancelAsync(ReminderGroup.Timer, cancellationToken).ConfigureAwait(false);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			LogAlarmCancelFailed(logger, exception);
 		}
 
+		// Through the planner, which also makes a refresh that is still waiting for its answer schedule nothing.
+		await planner.CancelAsync(cancellationToken).ConfigureAwait(false);
 		await ReloadAsync().ConfigureAwait(false);
 	}
 	#endregion

@@ -254,6 +254,7 @@ public sealed class SpotDeciderTests
 		decision.Status.Should().Be(SpotStatus.Pay);
 		decision.Reason.Should().Be(Then(Of(ReasonCode.PayZone, Street, ReasonArgument.Colour(1)), ReasonCode.PayHint));
 		decision.TariffRule.Should().Be(rule);
+		decision.PaidHoursVerdict.Should().BeNull();
 	}
 
 	/// <summary>
@@ -268,6 +269,7 @@ public sealed class SpotDeciderTests
 		var decision = Decide(script, ZoneBuilder.Question(WholeMunicipality(), now: Sunday));
 
 		decision.Verdict.Should().Be(Verdict.FreeNow);
+		decision.PaidHoursVerdict.Should().Be(Verdict.Pay);
 		decision.Reason.Should().Be(Of(
 			ReasonCode.NoNeedToPay,
 			Nested(ReasonCode.PaidParking),

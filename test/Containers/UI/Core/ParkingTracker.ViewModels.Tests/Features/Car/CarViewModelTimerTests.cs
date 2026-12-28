@@ -217,7 +217,7 @@ public sealed class CarViewModelTimerTests
 		started.Should().BeTrue();
 		var expected = new ParkingTimer(UiFixture.Start.AddMinutes(120), 120);
 		ui.Car.Timer.Should().Be(expected);
-		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
 		await ui.Settings.Received(1).SaveTimerAsync(expected);
 		ui.Toast.Message.Should().Be("Timer set: 2 h");
@@ -294,7 +294,7 @@ public sealed class CarViewModelTimerTests
 		ui.Car.ReminderText.Should().BeEmpty();
 		ui.Car.TimeLeftText.Should().BeEmpty();
 		await ui.Settings.Received(1).ClearTimerAsync();
-		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -312,7 +312,7 @@ public sealed class CarViewModelTimerTests
 
 		added.Should().BeTrue();
 		ui.Car.Timer.Should().Be(new ParkingTimer(UiFixture.Start.AddMinutes(90), 90));
-		await ui.Alarms.Received(2).CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(2).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -479,7 +479,7 @@ public sealed class CarViewModelTimerTests
 		await ui.Settings.DidNotReceiveWithAnyArgs().SaveCarAsync(default!);
 		await ui.Settings.DidNotReceiveWithAnyArgs().SaveTimerAsync(default!);
 		await ui.Alarms.DidNotReceiveWithAnyArgs().ScheduleAsync(default!, default);
-		await ui.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		await ui.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default, default);
 		ui.Car.Timer.Should().BeNull();
 	}
 
@@ -560,7 +560,7 @@ public sealed class CarViewModelTimerTests
 
 		Received.InOrder(() =>
 		{
-			_ = ui.Alarms.CancelAsync(Arg.Any<CancellationToken>());
+			_ = ui.Alarms.CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 			_ = ui.Settings.ClearCarAsync();
 		});
 	}

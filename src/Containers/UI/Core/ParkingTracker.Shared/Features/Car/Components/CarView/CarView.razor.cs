@@ -9,7 +9,8 @@ namespace ParkingTracker.Shared.Features.Car.Components;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The Car tab (ui-design.md section 5.3). With a saved car it shows the address as one button that shows the car on the
-///              map, what the app said, a button that chooses the exact parking space, buttons that say whether
+///              map, what the app said, when the paid hours start again
+///              and when the app warns, a button that chooses the exact parking space, buttons that say whether
 ///              the car is in a car park or on the street, the timer card (the ring with the time left, its end and reminder, "+30 min"
 ///              and "Change", or an invitation to set a timer), "Walk to my car" as the one primary button and "I left, clear my car", which can be undone.
 ///              Without a car it invites the user to save where they park. Both states carry the parking alerts switch. The timer itself

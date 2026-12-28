@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Provider;
 using Microsoft.Maui.ApplicationModel;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.MoveCar;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using AndroidUri = Android.Net.Uri;
 
@@ -15,7 +16,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 ///              that also fires in doze mode (<c>SetExactAndAllowWhileIdle</c>) when the app may schedule exact alarms, and an inexact
 ///              one (<c>SetAndAllowWhileIdle</c>) otherwise, which the system may delay by some minutes. Each alarm broadcasts to
 ///              <see cref="TimerAlarmReceiver"/> with a request code equal to the reminder id, so that scheduling again replaces it
-///              and cancelling needs only the ids. Alarms do not survive a restart of the phone.
+///              and cancelling needs only the ids of the group. Alarms do not survive a restart of the phone.
 /// </summary>
 /// <remarks>
 /// This class depends on Android, so it cannot be unit-tested on a PC; the emulator test covers it (docs/architecture.md, section 6.3).
@@ -26,7 +27,12 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// <summary>
 	/// The ids of the reminders a timer can have.
 	/// </summary>
-	private static readonly int[] ReminderIds = [ParkingTimer.WarningId, ParkingTimer.EndId];
+	private static readonly int[] TimerIds = [ParkingTimer.WarningId, ParkingTimer.EndId];
+
+	/// <summary>
+	/// The ids of the alerts before the paid hours.
+	/// </summary>
+	private static readonly int[] PaidHoursIds = [.. Enumerable.Range(MoveCarPlan.FirstId, MoveCarPlan.IdCount)];
 	#endregion
 
 	#region IAlarmScheduler Implementation
@@ -43,7 +49,7 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 		var exact = CanScheduleExact(alarms);
 		foreach (var reminder in reminders)
 		{
-			var pending = BuildPendingIntent(reminder.Id, reminder.Body);
+			var pending = BuildPendingIntent(reminder.Id, reminder.Body, reminder.Group);
 			var at = reminder.At.ToUnixTimeMilliseconds();
 			if (exact)
 			{
@@ -60,14 +66,16 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	}
 
 	/// <inheritdoc />
-	public Task CancelAsync(CancellationToken cancellationToken = default)
+	public Task CancelAsync(ReminderGroup group, CancellationToken cancellationToken = default)
 	{
-		var alarms = GetAlarmManager();
-		foreach (var id in ReminderIds)
-		{
-			alarms.Cancel(BuildPendingIntent(id, string.Empty));
-		}
+		Cancel(IdsOf(group));
+		return Task.CompletedTask;
+	}
 
+	/// <inheritdoc />
+	public Task CancelAllButAsync(ReminderGroup group, int keptId, CancellationToken cancellationToken = default)
+	{
+		Cancel(IdsOf(group).Where(id => id != keptId));
 		return Task.CompletedTask;
 	}
 
@@ -94,6 +102,33 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Gets the ids the reminders of a group can have.
+	/// </summary>
+	/// <param name="group">The group.</param>
+	/// <returns>The ids.</returns>
+	private static int[] IdsOf(ReminderGroup group) => group == ReminderGroup.PaidHours ? PaidHoursIds : TimerIds;
+
+	/// <summary>
+	/// Cancels the alarms with the given ids. An id without a pending intent has no alarm, so nothing is created for it.
+	/// </summary>
+	/// <param name="ids">The ids.</param>
+	private static void Cancel(IEnumerable<int> ids)
+	{
+		var context = Platform.AppContext;
+		var alarms = GetAlarmManager();
+		foreach (var id in ids)
+		{
+			// The system matches the pending intent by its receiver and request code; the extras take no part.
+			var intent = new Intent(context, typeof(TimerAlarmReceiver));
+			if (PendingIntent.GetBroadcast(context, id, intent, PendingIntentFlags.NoCreate | PendingIntentFlags.Immutable) is { } pending)
+			{
+				alarms.Cancel(pending);
+				pending.Cancel();
+			}
+		}
+	}
+
 	/// <summary>
 	/// Gets the alarm manager of the phone.
 	/// </summary>
@@ -140,13 +175,15 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// </summary>
 	/// <param name="id">The id of the reminder.</param>
 	/// <param name="body">The text of the reminder.</param>
+	/// <param name="group">The group of the reminder.</param>
 	/// <returns>The pending intent.</returns>
-	private static PendingIntent BuildPendingIntent(int id, string body)
+	private static PendingIntent BuildPendingIntent(int id, string body, ReminderGroup group)
 	{
 		var context = Platform.AppContext;
 		var intent = new Intent(context, typeof(TimerAlarmReceiver));
 		intent.PutExtra(TimerAlarmReceiver.IdExtra, id);
 		intent.PutExtra(TimerAlarmReceiver.BodyExtra, body);
+		intent.PutExtra(TimerAlarmReceiver.GroupExtra, (int)group);
 		return PendingIntent.GetBroadcast(context, id, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
 	}
 	#endregion

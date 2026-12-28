@@ -168,7 +168,7 @@ public static class SpotAnnotator
 			if (NeedsPaying(result.Verdict) && !PaidHoursCalculator.IsPaidAt(rule, question.Now))
 			{
 				notes.Insert(0, DecisionReason.Of(ReasonCode.DuringPaidHours, ReasonArgument.Nested(result.Reason)));
-				result = result with { Verdict = Verdict.FreeNow, Reason = FreeNowReason(rule, question.Now) };
+				result = result with { Verdict = Verdict.FreeNow, Reason = FreeNowReason(rule, question.Now), PaidHoursVerdict = result.Verdict };
 			}
 		}
 

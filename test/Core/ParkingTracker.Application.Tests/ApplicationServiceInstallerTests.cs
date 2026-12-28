@@ -2,6 +2,7 @@ using NSubstitute;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Application.Abstractions.Messaging;
@@ -80,7 +81,7 @@ public sealed class ApplicationServiceInstallerTests
 	}
 
 	/// <summary>
-	/// Verifies that the watcher, the alert coordinator and the timer restorer are registered as singletons, because the host
+	/// Verifies that the watcher, the alert coordinator, the timer restorer and the paid-hours alert planner are registered as singletons, because the host
 	/// reaches them from the root provider.
 	/// </summary>
 	[Fact]
@@ -90,7 +91,7 @@ public sealed class ApplicationServiceInstallerTests
 
 		new ApplicationServiceInstaller().Install(services, EmptyConfiguration(), includeConventionBasedRegistration: false);
 
-		foreach (var type in new[] { typeof(ParkingWatcher), typeof(IParkingAlertCoordinator), typeof(TimerRestorer) })
+		foreach (var type in new[] { typeof(ParkingWatcher), typeof(IParkingAlertCoordinator), typeof(TimerRestorer), typeof(IMoveCarAlertPlanner) })
 		{
 			services.Should().Contain(descriptor => descriptor.ServiceType == type && descriptor.Lifetime == ServiceLifetime.Singleton);
 		}

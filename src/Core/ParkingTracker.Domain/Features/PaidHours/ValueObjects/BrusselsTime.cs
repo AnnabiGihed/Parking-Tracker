@@ -20,6 +20,11 @@ public readonly record struct BrusselsTime(DateOnly Date, DayOfWeek Day, int Min
 	internal const int MinutesPerHour = 60;
 
 	/// <summary>
+	/// Number of minutes in a day without a change of the clocks.
+	/// </summary>
+	internal const int MinutesPerDay = 24 * MinutesPerHour;
+
+	/// <summary>
 	/// IANA identifier of the Brussels time zone, known on Android, Linux, macOS and current Windows.
 	/// </summary>
 	private const string IanaZoneId = "Europe/Brussels";
@@ -48,6 +53,26 @@ public readonly record struct BrusselsTime(DateOnly Date, DayOfWeek Day, int Min
 	{
 		var local = TimeZoneInfo.ConvertTime(instant, Zone);
 		return new BrusselsTime(DateOnly.FromDateTime(local.DateTime), local.DayOfWeek, (local.Hour * MinutesPerHour) + local.Minute);
+	}
+
+	/// <summary>
+	/// Gets the instant at which the clocks of Brussels show a time of day on a date.
+	/// </summary>
+	/// <param name="date">The calendar date in Brussels.</param>
+	/// <param name="minuteOfDay">Minutes since midnight, 0 to 1439.</param>
+	/// <returns>
+	/// The instant with the offset of Brussels on that day. A time that the clocks skip when summer time begins is moved one hour
+	/// later.
+	/// </returns>
+	internal static DateTimeOffset InstantOf(DateOnly date, int minuteOfDay)
+	{
+		var local = date.ToDateTime(TimeOnly.MinValue).AddMinutes(minuteOfDay);
+		if (Zone.IsInvalidTime(local))
+		{
+			local = local.AddHours(1);
+		}
+
+		return new DateTimeOffset(local, Zone.GetUtcOffset(local));
 	}
 	#endregion
 

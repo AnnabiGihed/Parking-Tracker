@@ -19,6 +19,14 @@ public interface INotifier
 	Task<bool> AreAllowedAsync(CancellationToken cancellationToken = default);
 
 	/// <summary>
+	/// Tells whether the alerts before the paid hours can be shown now: notifications are allowed and the user did not switch off the
+	/// category of these alerts.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task with <see langword="true"/> when the alerts can be shown.</returns>
+	Task<bool> ArePaidHoursAlertsAllowedAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
 	/// Asks the user to allow notifications, unless that is already the case.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>

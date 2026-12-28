@@ -21,6 +21,12 @@ public static class PaidHours
 	private const int LookAheadDays = 9;
 
 	/// <summary>
+	/// Days looked ahead by <see cref="NextStarts"/> for each start asked for: two weeks, so that a rule paid on one weekday only
+	/// still finds its starts when holidays take some of those weeks away.
+	/// </summary>
+	private const int LookAheadDaysPerStart = 14;
+
+	/// <summary>
 	/// Number of characters of <c>HH:mm</c> kept from an hour such as <c>09:00:00</c>.
 	/// </summary>
 	internal const int HourTextLength = 5;
@@ -98,6 +104,48 @@ public static class PaidHours
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// Finds the exact moments at which paying (or a disc) starts again, on the clocks of Brussels and therefore with the offset
+	/// of summer or winter time of each day.
+	/// </summary>
+	/// <param name="rule">The rule of the zone, or <see langword="null"/>.</param>
+	/// <param name="instant">The instant the starts have to come after.</param>
+	/// <param name="count">How many starts to look for.</param>
+	/// <returns>
+	/// The starts strictly after <paramref name="instant"/>, earliest first. Empty for a <see langword="null"/> rule, a rule
+	/// without a start hour or a free zone; fewer than <paramref name="count"/> when the paid days are too rare to be found
+	/// within two weeks per start asked for.
+	/// </returns>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+	public static IReadOnlyList<DateTimeOffset> NextStarts(ParkingRule? rule, DateTimeOffset instant, int count)
+	{
+		ArgumentOutOfRangeException.ThrowIfNegative(count);
+		var start = Minutes(rule?.StartHour);
+		if (rule is null || rule.Type == ZoneType.Free || start is not { } minute || minute >= BrusselsTime.MinutesPerDay)
+		{
+			return [];
+		}
+
+		var today = BrusselsTime.At(instant).Date;
+		var starts = new List<DateTimeOffset>(count);
+		for (var offset = 0; offset < (count + 1) * LookAheadDaysPerStart && starts.Count < count; offset++)
+		{
+			var date = today.AddDays(offset);
+			if (!AppliesOn(rule, new BrusselsTime(date, date.DayOfWeek, minute)))
+			{
+				continue;
+			}
+
+			var moment = BrusselsTime.InstantOf(date, minute);
+			if (moment > instant)
+			{
+				starts.Add(moment);
+			}
+		}
+
+		return starts;
 	}
 
 	/// <summary>

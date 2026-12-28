@@ -2181,11 +2181,11 @@ right language without a network.
   read waits until the signed-in account is verified as the phone's owner, so a session the API refuses is never ended
   by it. A failure leaves the phone as it is. A change in the sheet is `PUT` first; only on success is it kept,
   applied and the page loaded again. Offline, or when the write fails, nothing changes and the sheet says why.
-- **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the three notification channels again (same
+- **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the four notification channels again (same
   ids, new names, which Android renames in place), shows the permanent notice again when the service runs, and plans the
-  timer reminders again. `MainLayout` then loads the page again (`forceLoad`), which draws every screen in the new
-  language, and sets `<html lang>`. The map starts where it starts after a cold launch. The body of a timer reminder
-  is written in the new language when it is planned again (6.10).
+  timer reminders and the alerts before the paid hours again. `MainLayout` then loads the page again (`forceLoad`),
+  which draws every screen in the new language, and sets `<html lang>`. The map starts where it starts after a cold
+  launch. The body of a timer reminder is written in the new language when it is planned again (6.10).
 - **Texts.** The notification texts are `NotificationTexts.resx` in the host with French and Dutch files; the language
   row and sheet use `LanguageTexts.resx` of the view models. The scanner holds the notification code of the host to the
   rule that no user text is written in code.

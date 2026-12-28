@@ -3,6 +3,7 @@ using Android.Content;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 
 namespace ParkingTracker.App.Features.ParkingDetection;
 
@@ -12,9 +13,10 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// Purpose     : Receives the system broadcasts after which the app must put its background work back (ADR-0002, ADR-0033): the end of
 ///              the boot and the replacement of the app by an update, when the phone has forgotten the parking alert service and the
 ///              activity transition registration, and the change of the permission for exact alarms, after which the system cancels
-///              the exact alarms. It schedules the alarms of the saved parking timer again through <see cref="TimerRestorer"/> and,
-///              after a boot or an update, starts the parking alert service when the alerts are on and the location is allowed all the
-///              time. It is not exported; the system can still call it for these actions. It holds no logic of its own.
+///              the exact alarms. It schedules the alarms of the saved parking timer again through <see cref="TimerRestorer"/>, plans
+///              the alerts before the paid hours again through <see cref="IMoveCarAlertPlanner"/> (ADR-0056) and,
+///              after a boot or an update, starts the parking alert service when the alerts are on and the location is allowed all
+///              the time. It is not exported; the system can still call it for these actions. It holds no logic of its own.
 /// </summary>
 /// <remarks>
 /// This class depends on Android, so it cannot be unit-tested on a PC; the logic is in <see cref="TimerRestorer"/> and
@@ -54,8 +56,8 @@ public sealed partial class BootReceiver : BroadcastReceiver
 
 	#region Private Helpers
 	/// <summary>
-	/// Schedules the alarms of the saved timer again and, after a boot or an update, applies the switch of the parking alerts. A failure is
-	/// logged; the broadcast is always finished.
+	/// Schedules the alarms of the saved timer and the alerts before the paid hours again and, after a boot or an update, applies the
+	/// switch of the parking alerts. A failure is logged; the broadcast is always finished.
 	/// </summary>
 	/// <param name="services">The root provider of the app.</param>
 	/// <param name="action">The broadcast received; after a boot or an update the alert service is started too.</param>
@@ -63,8 +65,11 @@ public sealed partial class BootReceiver : BroadcastReceiver
 	/// <returns>A task that completes when the work ended.</returns>
 	private static async Task RestoreAsync(IServiceProvider services, string? action, PendingResult? pending)
 	{
+		var paidHours = Task.CompletedTask;
 		try
 		{
+			// Runs beside the other steps: it asks the network, and the alert service must not start later because of that.
+			paidHours = services.GetRequiredService<IMoveCarAlertPlanner>().RefreshAsync();
 			await services.GetRequiredService<TimerRestorer>().RestoreAsync().ConfigureAwait(false);
 			if (IsStartUp(action))
 			{
@@ -77,6 +82,7 @@ public sealed partial class BootReceiver : BroadcastReceiver
 		}
 		finally
 		{
+			await BroadcastWork.WaitWithinLimitAsync(paidHours).ConfigureAwait(false);
 			pending?.Finish();
 		}
 	}

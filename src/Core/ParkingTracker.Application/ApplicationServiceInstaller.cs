@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Availability.Services;
 using ParkingTracker.Application.Features.CarParks.Abstractions;
 using ParkingTracker.Application.Features.CarParks.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Sectors.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Services;
 using Pivot.Framework.Application.Behaviors;
@@ -18,7 +19,8 @@ namespace ParkingTracker.Application;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Registers the Application layer: the parking watcher, alert coordinator and timer restorer, the Pivot mediator with
+/// Purpose     : Registers the Application layer: the parking watcher, alert coordinator, timer restorer and paid-hours alert
+///              planner, the Pivot mediator with
 ///              every query and command handler of this assembly, the FluentValidation validators of this assembly, the
 ///              validation pipeline behavior, called from the composition root.
 /// </summary>
@@ -51,6 +53,9 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 		services.AddSingleton<IParkingAlertCoordinator, ParkingAlertCoordinator>();
 		services.AddSingleton<ActivityPermissionPrompter>();
 		services.AddSingleton<TimerRestorer>();
+
+		// One instance: it holds the plan in memory and orders the calls that change its alarms.
+		services.AddSingleton<IMoveCarAlertPlanner, MoveCarAlertPlanner>();
 
 		// One instance: the handler of a parking reads the list that the background service keeps up to date.
 		services.AddSingleton<ICarParkDirectory, CarParkDirectory>();

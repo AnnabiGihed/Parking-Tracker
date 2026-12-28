@@ -355,8 +355,8 @@ APIs; the view models and the tests only see the interfaces.
 | `ILocationPermissions` | `Shared/Abstractions` | Reads the foreground and background permission, asks for the foreground one, opens the app's location settings for "Allow all the time" | host |
 | `ILinkLauncher` | `Shared/Abstractions` | Opens an address (Waze, Google Maps, payment app, e-mail) outside the app | host, MAUI `Launcher` |
 | `ISettingsStore` | `Shared/Abstractions` | Card, parked car, parking timer, parking alerts switch, layer switches, welcome seen, location banner postponement | host, `SecureStorage` and `Preferences` |
-| `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+) and shows one parking alert (title, body; a tap opens the app) or the "You drove away" notice (same id, no "Start timer") | host, `NotificationCompat`, channel `parking_alerts` |
-| `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102), cancels them, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
+| `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+), tells whether the "Paid hours" category is on, and shows one parking alert (title, body; a tap opens the app) or the "You drove away" notice (same id, no "Start timer") | host, `NotificationCompat`, channel `parking_alerts` |
+| `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102) and the alerts before the paid hours (ids 4110 to 4237, one per day in turn, planned by `MoveCarAlertPlanner`, ADR-0056), cancels one of the two groups, whole or except an alert that is due, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
 | `IParkingWatchService` | `ParkingDetection/Abstractions` | Starts and stops the background service that follows the position for the parking alerts | host, foreground service of type `location` |
 | `ICardTextReader` | `Cards/Abstractions` | Takes or picks a photo of the card and returns the text on it (`Result<string>`); the user leaving the camera is the failure code `CardScan.Cancelled`, a refused camera and picker `CardScan.Unavailable`, a photo that cannot be read `CardScan.Failed` | host, MAUI `MediaPicker` and ML Kit text recognition (Latin, on the device) |
 | `IAppVisibility` | `ParkingDetection/Abstractions` | Says whether the app is on screen, so that a parking alert becomes a message and a check instead of a notification | host, the window events (`Activated`, `Deactivated`, `Stopped`) |
@@ -446,15 +446,19 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
   return to the app, and `CarViewModel` when the alerts switch changes. The service also checks it when the system
   restarts it.
 - `AndroidNotifier` (alerts channel, the MAUI `Permissions.PostNotifications` permission), `AndroidAlarmScheduler` plus
-  the receiver `TimerAlarmReceiver` (timer channel, title "🅿️ Parking Tracker"; not exported) and
-  `AndroidParkingWatchService`. The alerts and timer channels and their notifications are private on the lock screen,
-  because the text of an alert names the zone and the tariff.
-- `BootReceiver` (not exported) listens for `BOOT_COMPLETED` and for
-  `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`. It only calls `TimerRestorer` (Application, tested), which
-  cancels the alarms and schedules those of the saved `pt.timer` that are still ahead, and after a boot
+  the receiver `TimerAlarmReceiver` (not exported) and `AndroidParkingWatchService`. The receiver picks the channel and
+  the title by `ReminderGroup`: the timer channel with "🅿️ Parking Tracker", or the paid-hours channel with
+  `MoveCarTexts.Title`. After a paid-hours alert it calls `IMoveCarAlertPlanner.RefreshAsync`, which plans the days
+  ahead again (ADR-0056). The alerts, timer and paid-hours channels and their notifications are private on the lock
+  screen, because the text of an alert names the zone and the tariff.
+- `BootReceiver` (not exported) listens for `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` and
+  `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`. It calls `TimerRestorer` (Application, tested), which
+  cancels the timer alarms and schedules those of the saved `pt.timer` that are still ahead,
+  `IMoveCarAlertPlanner.RefreshAsync` for the alerts before the paid hours, and after a boot or an update
   `ParkingAlertCoordinator.ApplyAsync`, which starts the alert service when the alerts are on and the location is
   allowed all the time. Android may refuse that start from a boot broadcast; the refusal is logged and the service then
-  starts at the next launch of the app.
+  starts at the next launch of the app. Both receivers wait at most 8 seconds for the planner (`BroadcastWork`), because
+  the system limits how long a broadcast may take.
 - The manifest declares `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`,
   `SCHEDULE_EXACT_ALARM` and `RECEIVE_BOOT_COMPLETED`; the service and the receivers are declared by their attributes. A
   timer started without exact alarms still runs, with inexact alarms, and the system screen where the user allows exact
@@ -593,9 +597,9 @@ sequenceDiagram
 When the user drives away from the saved car, `ParkingWatcher.CheckAsync` sends `HandleDroveAwayCommand` (own scope,
 outside
 the lock) at each look while the detector holds an in-vehicle transition and a fix after it that was not asked yet. The
-handler reads the car, applies `CarDeparture.HasLeft` and, when true, clears the car, the timer and the alarms, as "I
-left"
-does. It notifies "You drove away" (`CarTexts.resx`), or with the app on screen returns `OnScreen`, and the watcher
+handler reads the car, applies `CarDeparture.HasLeft` and, when true, clears the timer with its alarms, the car, and then
+the alerts before the paid hours, as "I left" does. It notifies "You drove away" (`CarTexts.resx`), or with the app on
+screen returns `OnScreen`, and the watcher
 raises
 `DroveAwayOnScreen`: `PlatformRelay` passes it to `DroveAwayOnScreenResponder`, which shows the toast and reads the car
 again. Once the parked state ended for a transition it is not asked again, and the car is gone, so the message comes

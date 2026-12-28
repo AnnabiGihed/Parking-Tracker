@@ -1,6 +1,7 @@
 using System.Globalization;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
 using ParkingTracker.ViewModels.Features.Account;
@@ -699,7 +700,7 @@ public sealed class AccountViewModelTests : IDisposable
 		await account.SignOutAsync();
 
 		notices.Should().Be(1);
-		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -717,7 +718,7 @@ public sealed class AccountViewModelTests : IDisposable
 		await account.SignOutAsync();
 
 		notices.Should().Be(0);
-		await ui.Alarms.DidNotReceive().CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.DidNotReceive().CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -736,7 +737,7 @@ public sealed class AccountViewModelTests : IDisposable
 		await account.ConfirmDeleteAsync();
 
 		notices.Should().Be(1);
-		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 		account.IsSignedIn.Should().BeFalse();
 	}
 

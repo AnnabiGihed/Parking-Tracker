@@ -1,6 +1,7 @@
 using Microsoft.Maui.ApplicationModel;
 using ParkingTracker.App.Features.ParkingDetection;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using ParkingTracker.ViewModels.Features.Language;
 
@@ -10,8 +11,9 @@ namespace ParkingTracker.App.Features.Localization;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The <see cref="ILanguageApplier"/> of the phone (ADR-0044, section 3): switches the cultures of the process, creates the
-///              three notification channels again so that Android renames them in place (same ids, new names), shows the permanent notice again
-///              when the background service runs, and plans the reminders of the saved timer again through <see cref="TimerRestorer"/>.
+///              four notification channels again so that Android renames them in place (same ids, new names), shows the permanent notice again
+///              when the background service runs, plans the reminders of the saved timer again through <see cref="TimerRestorer"/>
+///              and the alerts before the paid hours through <see cref="IMoveCarAlertPlanner"/>.
 ///              The text of a reminder still comes from the Domain and stays English until the Domain texts move to resources.
 /// </summary>
 /// <remarks>
@@ -29,6 +31,11 @@ public sealed class AndroidLanguageApplier : ILanguageApplier
 	/// Tells whether the background service, and with it the permanent notice, exists.
 	/// </summary>
 	private readonly ParkingServiceState service;
+
+	/// <summary>
+	/// Plans the alerts before the paid hours again.
+	/// </summary>
+	private readonly IMoveCarAlertPlanner planner;
 	#endregion
 
 	#region Constructors
@@ -37,13 +44,16 @@ public sealed class AndroidLanguageApplier : ILanguageApplier
 	/// </summary>
 	/// <param name="timers">Plans the reminders of the saved timer again.</param>
 	/// <param name="service">Tells whether the background service exists.</param>
+	/// <param name="planner">Plans the alerts before the paid hours again.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public AndroidLanguageApplier(TimerRestorer timers, ParkingServiceState service)
+	public AndroidLanguageApplier(TimerRestorer timers, ParkingServiceState service, IMoveCarAlertPlanner planner)
 	{
 		ArgumentNullException.ThrowIfNull(timers);
 		ArgumentNullException.ThrowIfNull(service);
+		ArgumentNullException.ThrowIfNull(planner);
 		this.timers = timers;
 		this.service = service;
+		this.planner = planner;
 	}
 	#endregion
 
@@ -59,6 +69,9 @@ public sealed class AndroidLanguageApplier : ILanguageApplier
 			ParkingNotifications.RefreshWatchNotice(context);
 		}
 
+		// Not waited for: the new language must show without waiting for the network. The planner never fails, so a failing timer
+		// does not stop it.
+		_ = planner.RefreshAsync();
 		_ = await timers.RestoreAsync().ConfigureAwait(false);
 	}
 	#endregion

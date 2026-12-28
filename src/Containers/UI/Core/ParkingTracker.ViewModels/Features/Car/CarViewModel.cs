@@ -6,9 +6,11 @@ using ParkingTracker.Application.Features.CarParks.Texts;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.MoveCar;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ViewModels.Features.AccountResources;
@@ -27,7 +29,8 @@ namespace ParkingTracker.ViewModels.Features.Car;
 ///              map, opens Google Maps with walking directions back to it, and forgets it (with an "Undo" for 8 seconds). It also holds the
 ///              parking alerts switch (which starts and stops the background service) and the parking timer (presets, a stepper of 15
 ///              minutes, start, stop, +30 minutes while a timer runs), with the texts of the ring, the reminder line, the timer sheet and
-///              the badge of the tab, which turn warn 15 minutes before the end. The texts refresh every 30 seconds. The sheet
+///              the badge of the tab, which turn warn 15 minutes before the end. The texts refresh every 30 seconds. It also keeps the
+///              alerts before the paid hours in step with what the driver does with the car and says when they come (ADR-0056). The sheet
 ///              that sets the timer is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so this class never references Radzen.
 /// </summary>
 public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
@@ -146,6 +149,16 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// The consent to show the exact space, which ends with the alerts because without them the app does not notice that the car left.
 	/// </summary>
 	private readonly IOccupiedSpaceConsent occupiedSpaceConsent;
+
+	/// <summary>
+	/// Plans and removes the alerts before the paid hours.
+	/// </summary>
+	private readonly IMoveCarAlertPlanner planner;
+
+	/// <summary>
+	/// Whether the alerts before the paid hours could be shown when last asked, so that the screen does not promise one that cannot.
+	/// </summary>
+	private bool paidHoursAlertsAllowed;
 	#endregion
 
 	#region Constructors
@@ -164,8 +177,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="flusher">Writes the pending change of the parked car when the network returns.</param>
 	/// <param name="availability">Shares a car saved by hand at the car when the driver switched sharing on.</param>
 	/// <param name="occupiedSpaceConsent">The consent to show the exact space, which is withdrawn when the alerts are switched off.</param>
+	/// <param name="planner">Plans and removes the alerts before the paid hours.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -179,6 +193,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(flusher);
 		ArgumentNullException.ThrowIfNull(availability);
 		ArgumentNullException.ThrowIfNull(occupiedSpaceConsent);
+		ArgumentNullException.ThrowIfNull(planner);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -191,6 +206,8 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.flusher = flusher;
 		this.availability = availability;
 		this.occupiedSpaceConsent = occupiedSpaceConsent;
+		this.planner = planner;
+		planner.Changed += OnPlanChanged;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
@@ -420,6 +437,25 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	};
 
 	/// <summary>
+	/// Gets the line that says when the paid hours start where the car stands and, when notifications are allowed and the alert is
+	/// still ahead, when the app warns; empty when no alert is planned for the car.
+	/// </summary>
+	public string PaidHoursText
+	{
+		get
+		{
+			var now = clock.GetUtcNow();
+			if (Car is null || Car.IsInCarPark || planner.CurrentPlan?.NextStartAfter(now) is not { } start)
+			{
+				return string.Empty;
+			}
+
+			var warns = paidHoursAlertsAllowed && MoveCarPlan.IsAlertAhead(start, now);
+			return MoveCarTextFormatter.Line(start, warns, now, CultureInfo.CurrentUICulture);
+		}
+	}
+
+	/// <summary>
 	/// Gets a value indicating whether the driver can say that the car is in a car park: a car is saved and the driver did not say so yet.
 	/// </summary>
 	public bool CanSayCarPark => Car is { PlaceKind: not ParkingPlaceKind.CarParkConfirmed };
@@ -446,12 +482,14 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	#region Public Methods
 	/// <summary>
 	/// Reads the saved car, timer and alerts switch. Call it when the screen starts and when the user comes back to the app, because
-	/// the background service saves a parked car while the app is away.
+	/// the background service saves a parked car while the app is away. The alerts before the paid hours are refreshed without being
+	/// waited for, so that the screen does not wait for the network.
 	/// </summary>
 	/// <returns>A task that completes when the values were read.</returns>
 	public async Task LoadAsync()
 	{
 		await ReadAsync().ConfigureAwait(false);
+		_ = planner.RefreshAsync();
 		if (Car is { Status.Length: 0 } restored)
 		{
 			// A parked car restored from the server has no headline: the server keeps decision codes only (ADR-0043), so the place is checked again.
@@ -461,7 +499,8 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 	/// <summary>
 	/// Handles the return of the network: writes the pending change of the parked car, reads the car again and checks its place again,
-	/// so that the headline is rebuilt and a changed answer updates the notification (ADR-0043 section 5).
+	/// so that the headline is rebuilt and a changed answer updates the notification (ADR-0043 section 5). The alerts before
+	/// the paid hours are refreshed too (ADR-0056).
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task that completes when the pending write was tried and the place was checked again.</returns>
@@ -473,6 +512,8 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		{
 			await RedecideAsync(car, notify: true).ConfigureAwait(false);
 		}
+
+		await planner.RefreshAsync(cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -517,6 +558,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		NotifyChanged();
 		toast.Show(CarTabTexts.ToastCarSaved);
 		ShareHandSavedCar(at);
+		_ = PlanHandSavedCarAsync(car);
 		return true;
 	}
 
@@ -559,6 +601,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 		Car = moved;
 		NotifyChanged();
+		_ = planner.ReplanAsync(moved, CancellationToken.None);
 		return SpaceMoveOutcome.Moved;
 	}
 
@@ -570,12 +613,16 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public async Task SayInCarParkAsync()
 	{
 		// Only a guess carries the name of a car park; anything else is an address on the street.
-		_ = await ChangePlaceKindAsync(stored => stored with
+		var changed = await ChangePlaceKindAsync(stored => stored with
 		{
 			PlaceKind = ParkingPlaceKind.CarParkConfirmed,
 			SpaceConfirmed = false,
 			Where = stored.IsInCarPark ? stored.Where : string.Empty,
 		}).ConfigureAwait(false);
+		if (changed is not null)
+		{
+			await planner.CancelAsync().ConfigureAwait(false);
+		}
 	}
 
 	/// <summary>
@@ -587,6 +634,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	{
 		if (await ChangePlaceKindAsync(stored => stored with { PlaceKind = ParkingPlaceKind.Street, Where = string.Empty }).ConfigureAwait(false) is { } changed)
 		{
+			_ = planner.ReplanAsync(changed);
 			await RedecideAsync(changed, notify: false).ConfigureAwait(false);
 		}
 	}
@@ -633,6 +681,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		await settings.ClearCarAsync().ConfigureAwait(false);
 		Car = null;
 		NotifyChanged();
+
+		// After the clear, so that a refresh that runs in between finds no car and cannot plan the alerts again.
+		await planner.CancelAsync().ConfigureAwait(false);
 		if (forgotten is null)
 		{
 			return;
@@ -757,13 +808,29 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public async Task StopTimerAsync()
 	{
 		await settings.ClearTimerAsync().ConfigureAwait(false);
-		await alarms.CancelAsync().ConfigureAwait(false);
+		await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
 		Timer = null;
 		NotifyChanged();
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Plans the alerts of a car saved by hand and asks for the permission to notify only when there is an alert to show.
+	/// </summary>
+	/// <param name="car">The saved car.</param>
+	/// <returns>A task that completes when the alerts are planned and the permission was answered.</returns>
+	private async Task PlanHandSavedCarAsync(ParkedCar car)
+	{
+		await planner.ReplanAsync(car).ConfigureAwait(false);
+		if (planner.CurrentPlan is { } plan && plan.Reminders(clock.GetUtcNow()).Count > 0)
+		{
+			_ = await notifier.RequestPermissionAsync().ConfigureAwait(false);
+			paidHoursAlertsAllowed = await notifier.ArePaidHoursAlertsAllowedAsync().ConfigureAwait(false);
+			NotifyChanged();
+		}
+	}
+
 	/// <summary>
 	/// Names the car park the car is in, when its name is known.
 	/// </summary>
@@ -816,6 +883,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		Car = await settings.GetCarOrNoneAsync().ConfigureAwait(false);
 		Timer = await settings.GetTimerOrNoneAsync().ConfigureAwait(false);
 		AlertsEnabled = await settings.GetAlertsEnabledAsync().ConfigureAwait(false);
+		paidHoursAlertsAllowed = await notifier.ArePaidHoursAlertsAllowedAsync().ConfigureAwait(false);
 		NotifyChanged();
 	}
 
@@ -896,7 +964,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task with how exact the alarms are.</returns>
 	private async Task<AlarmPrecision> RunTimerAsync(ParkingTimer timer)
 	{
-		await alarms.CancelAsync().ConfigureAwait(false);
+		await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
 		var precision = await alarms.ScheduleAsync(TimerTextFormatter.Alarms(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty), CultureInfo.CurrentUICulture)).ConfigureAwait(false);
 		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
 		Timer = timer;
@@ -925,6 +993,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 			await settings.SaveCarAsync(car).ConfigureAwait(false);
 			Car = car;
+			_ = planner.ReplanAsync(car);
 			if (stopped is not null && stopped.Remaining(clock.GetLocalNow()) > TimeSpan.Zero)
 			{
 				await RunTimerAsync(stopped).ConfigureAwait(false);
@@ -942,10 +1011,20 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 	#endregion
 
+	#region Event Handlers
+	/// <summary>
+	/// Writes the line about the paid hours again when the plan changed.
+	/// </summary>
+	/// <param name="sender">The planner.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnPlanChanged(object? sender, EventArgs e) => NotifyChanged();
+	#endregion
+
 	#region IDisposable Implementation
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		planner.Changed -= OnPlanChanged;
 		refreshTimer.Dispose();
 	}
 	#endregion

@@ -5,9 +5,9 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Port to the alarms of the phone that show the timer reminders while the app is closed: schedules the reminders of
-///              a <see cref="ParkingTimer"/> as exact alarms when the app is allowed to, as inexact ones otherwise, cancels them, and
-///              opens the system screen where the user allows exact alarms.
+/// Purpose     : Port to the alarms of the phone that show reminders while the app is closed: schedules the reminders of a
+///              <see cref="ParkingTimer"/> and of the paid hours as exact alarms when the app is allowed to, as inexact ones
+///              otherwise, cancels one group of them, and opens the system screen where the user allows exact alarms.
 /// </summary>
 public interface IAlarmScheduler
 {
@@ -21,11 +21,21 @@ public interface IAlarmScheduler
 	Task<AlarmPrecision> ScheduleAsync(IReadOnlyList<ReminderAlarm> reminders, CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// Cancels the reminders of the timer; nothing happens when none is scheduled.
+	/// Cancels the reminders of one group; nothing happens when none is scheduled.
 	/// </summary>
+	/// <param name="group">The group whose reminders are cancelled.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task that completes when the alarms are cancelled.</returns>
-	Task CancelAsync(CancellationToken cancellationToken = default);
+	Task CancelAsync(ReminderGroup group, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Cancels the reminders of one group but one, which is due and may still be on its way.
+	/// </summary>
+	/// <param name="group">The group whose reminders are cancelled.</param>
+	/// <param name="keptId">The id of the reminder that stays scheduled when it is.</param>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task that completes when the other alarms are cancelled.</returns>
+	Task CancelAllButAsync(ReminderGroup group, int keptId, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Tells whether the app may schedule exact alarms.
