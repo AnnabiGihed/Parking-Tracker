@@ -4,7 +4,9 @@ using System.Text.Json;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Contracts.Features.CarSharing;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Infrastructure.Features.Accounts;
+using ParkingTracker.Infrastructure.Features.ParkingDataApi;
 using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Infrastructure.Features.CarSharing;
@@ -21,6 +23,11 @@ internal sealed class CarShareClient : ICarShareClient
 	/// The route of the shared car.
 	/// </summary>
 	private const string Route = "api/v1/me/car-share";
+
+	/// <summary>
+	/// The route of the answer about the shared car.
+	/// </summary>
+	private const string AnswerRoute = "api/v1/me/parking-session/answer";
 
 	/// <summary>
 	/// The start of the server's codes of the shared car.
@@ -49,6 +56,24 @@ internal sealed class CarShareClient : ICarShareClient
 	#endregion
 
 	#region ICarShareClient Implementation
+	/// <inheritdoc />
+	public Task<Result<CarAnswer>> GetAnswerAsync(CancellationToken cancellationToken = default)
+	{
+		return SendAsync(
+			new HttpRequestMessage(HttpMethod.Get, AnswerRoute),
+			async response =>
+			{
+				if (!response.IsSuccessStatusCode)
+				{
+					return Result.Failure<CarAnswer>(AccountErrors.Server());
+				}
+
+				var body = await response.Content.ReadFromJsonAsync(CarShareJsonContext.Default.CarAnswerResponse, cancellationToken).ConfigureAwait(false);
+				return ToAnswer(body);
+			},
+			cancellationToken);
+	}
+
 	/// <inheritdoc />
 	public Task<Result<CarShareStatus>> GetAsync(CancellationToken cancellationToken = default)
 	{
@@ -105,6 +130,36 @@ internal sealed class CarShareClient : ICarShareClient
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Reads an answer; one this version does not understand is no answer.
+	/// </summary>
+	/// <param name="body">The body.</param>
+	/// <returns>The answer, or a failure.</returns>
+	private static Result<CarAnswer> ToAnswer(CarAnswerResponse? body)
+	{
+		if (body?.Cautions is null || ToVerdict(body.Verdict) is not { } verdict)
+		{
+			return Result.Failure<CarAnswer>(AccountErrors.Server());
+		}
+
+		try
+		{
+			var rule = body.Rule is null ? null : ParkingDataApiMapper.ToDomain(body.Rule);
+			return new CarAnswer(body.ParkedAt, verdict, ToVerdict(body.PaidHoursVerdict), rule, body.Cautions);
+		}
+		catch (FormatException)
+		{
+			return Result.Failure<CarAnswer>(AccountErrors.Server());
+		}
+	}
+
+	/// <summary>
+	/// Reads the name of a verdict.
+	/// </summary>
+	/// <param name="name">The name, or <see langword="null"/>.</param>
+	/// <returns>The verdict, or <see langword="null"/> for no or an unknown name.</returns>
+	private static Verdict? ToVerdict(string? name) => Enum.TryParse<Verdict>(name, ignoreCase: false, out var verdict) && Enum.IsDefined(verdict) ? verdict : null;
+
 	/// <summary>
 	/// Reads a status.
 	/// </summary>

@@ -20,7 +20,9 @@ namespace ParkingTracker.ViewModels.Features.AccountResources;
 ///              reads the server again: the session with the newer <c>parkedAt</c> wins; with the same or an older one the write is repeated on the
 ///              new revision. Some writes are narrower: a change of the timer, or an edit of a car the server holds, never brings back a car the
 ///              server no longer holds, and leaving a car never removes one parked later. A refusal that a retry does not fix drops the write, forgets the copy and logs the status only. The decision of the
-///              session is not sent: the phone keeps the sentence it showed in memory only.
+///              session is not sent: the phone keeps the sentence it showed in memory only. A car, a timer or a leave that
+///              was started while the side of a shared car had never been read (ADR-0058) is sent only when this phone turns out not to be the
+///              second person's.
 /// </summary>
 internal sealed partial class SessionResource : IDisposable
 {
@@ -116,6 +118,11 @@ internal sealed partial class SessionResource : IDisposable
 	/// How often the car was given up for another car or account. A write that the server refused for good does not count.
 	/// </summary>
 	private int replacements;
+
+	/// <summary>
+	/// Whether the pending write was left waiting while the side of this phone in a shared car had never been read.
+	/// </summary>
+	private bool madeWithoutSide;
 	#endregion
 
 	#region Constructors
@@ -266,11 +273,14 @@ internal sealed partial class SessionResource : IDisposable
 
 		// Another car or account from here on, also while this waits, makes the car that was to be left somebody else's: it is not removed.
 		var replacementsBefore = Volatile.Read(ref replacements);
+		var isSideUnread = shares is { Current: null };
 		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
 			_ = await FlushLockedAsync(cancellationToken).ConfigureAwait(false);
-			if (replacementsBefore != Volatile.Read(ref replacements))
+
+			// Asked for while the side was never read, and the phone is the second person's: it was not meant for the car of another.
+			if (replacementsBefore != Volatile.Read(ref replacements) || (isSideUnread && IsSecondPerson()))
 			{
 				return CarLeaveOutcome.AlreadyGone;
 			}
@@ -287,11 +297,13 @@ internal sealed partial class SessionResource : IDisposable
 			}
 
 			leftParkedAt = expected.Time;
+			madeWithoutSide = isSideUnread;
 			serverHeldCar = !slot.IsLoaded || slot.Revision is not null;
 			deleteOutcome = CarLeaveOutcome.Removed;
 			slot.Set(slot.Revision, SessionState.Empty, clock.GetUtcNow());
 			pending = PendingWrite.Delete;
 			_ = await FlushLockedAsync(cancellationToken, immediate: true).ConfigureAwait(false);
+			_ = await SettleSideAsync(cancellationToken).ConfigureAwait(false);
 			if (replacementsBefore != Volatile.Read(ref replacements))
 			{
 				return CarLeaveOutcome.AlreadyGone;
@@ -330,6 +342,7 @@ internal sealed partial class SessionResource : IDisposable
 	{
 		_ = Interlocked.Increment(ref replacements);
 		pending = PendingWrite.None;
+		madeWithoutSide = false;
 		slot.Forget();
 	}
 	#endregion
@@ -393,6 +406,7 @@ internal sealed partial class SessionResource : IDisposable
 	{
 		var swapsBefore = Volatile.Read(ref swaps);
 		var droppedBefore = Volatile.Read(ref dropped);
+		var isSideUnread = shares is { Current: null };
 		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
@@ -414,12 +428,18 @@ internal sealed partial class SessionResource : IDisposable
 			if (after.Car is not null)
 			{
 				owedKind = KindAfter(before.Car, savedCar);
+
+				// A save of a car is a write of its own; a timer change also carries what was already waiting.
+				madeWithoutSide = isSideUnread || (savedCar is null && pending != PendingWrite.None && madeWithoutSide);
 				pending = PendingWrite.Write;
 			}
 
 			slot.Set(slot.Revision, after, clock.GetUtcNow());
 
 			_ = await FlushLockedAsync(cancellationToken, immediate: true).ConfigureAwait(false);
+
+			// Another reader can have learned the side while the write was on its way and did not arrive.
+			_ = await SettleSideAsync(cancellationToken).ConfigureAwait(false);
 			return lost == Volatile.Read(ref dropped) ? CarSaveOutcome.Saved : CarSaveOutcome.DroppedBySharing;
 		}
 		finally
@@ -457,6 +477,11 @@ internal sealed partial class SessionResource : IDisposable
 	{
 		for (var attempt = 0; attempt <= MaximumConflictRetries && pending != PendingWrite.None; attempt++)
 		{
+			if (!await SettleSideAsync(cancellationToken).ConfigureAwait(false))
+			{
+				break;
+			}
+
 			// A write that waited, or that creates a car, first makes sure of the side it is written from.
 			if (!await IsSideKnownAsync(force: !immediate || slot.Revision is null, cancellationToken).ConfigureAwait(false))
 			{
@@ -500,6 +525,57 @@ internal sealed partial class SessionResource : IDisposable
 		}
 
 		return read.IsSuccess;
+	}
+
+	/// <summary>
+	/// Says whether the server said that this phone is the second person's of a shared car.
+	/// </summary>
+	/// <returns>Whether it did.</returns>
+	private bool IsSecondPerson() => shares?.Current?.Role == CarShareRole.Member;
+
+	/// <summary>
+	/// A car, a timer or a leave that was started while the side had never been read never touches the car of another person: before it is
+	/// sent, that side is learned, and a phone that turns out to be the second person's drops it. A lost car or timer is reported, a leave
+	/// needs no word. Accepted limit: with sharing switched on and the read of the side failing, the write waits until the side can be read,
+	/// also for people who share nothing; it then behaves as any change made without a connection.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with <see langword="false"/> when the side cannot be learned yet, so that nothing is written.</returns>
+	private async Task<bool> SettleSideAsync(CancellationToken cancellationToken)
+	{
+		if (!madeWithoutSide || shares is null || pending == PendingWrite.None)
+		{
+			return true;
+		}
+
+		if (shares.Current is null)
+		{
+			var learned = await shares.LearnAsync(cancellationToken).ConfigureAwait(false);
+			if (learned.IsFailure)
+			{
+				LogPending(logger, learned.Error.Code);
+				return false;
+			}
+		}
+
+		// While sharing does not matter nothing is read; the write stays marked in case it has to wait longer.
+		if (shares.Current is null)
+		{
+			return true;
+		}
+
+		madeWithoutSide = false;
+		if (IsSecondPerson())
+		{
+			if (pending == PendingWrite.Write)
+			{
+				ReportDropped();
+			}
+
+			Forget();
+		}
+
+		return true;
 	}
 
 	/// <summary>
@@ -638,7 +714,14 @@ internal sealed partial class SessionResource : IDisposable
 		}
 
 		var read = await shares.RefreshAsync(force: true, cancellationToken).ConfigureAwait(false);
-		return read.IsSuccess ? epoch == slot.Epoch : null;
+		if (read.IsFailure)
+		{
+			return null;
+		}
+
+		// The refusal can be the first time the side is read: a second person's write ends here instead of being repeated.
+		_ = await SettleSideAsync(cancellationToken).ConfigureAwait(false);
+		return epoch == slot.Epoch;
 	}
 
 	/// <summary>

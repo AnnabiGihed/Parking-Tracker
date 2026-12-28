@@ -668,4 +668,36 @@
     <value>Event</value>
     <comment>The title of the roadworks note for a traffic event when the source gives none; it is the {0} of the Roadworks note.</comment>
   </data>
+  <data name="SharedAnswer" xml:space="preserve">
+    <value>This answer is for the shared car.</value>
+    <comment>A reason: the answer is about the shared car.</comment>
+  </data>
+  <data name="SharedPaidUntil" xml:space="preserve">
+    <value>This answer is for the shared car. Paid hours end {0}.</value>
+    <comment>A reason for a shared car during paid hours. {0} is when they end.</comment>
+  </data>
+  <data name="SharedAnswerNext" xml:space="preserve">
+    <value>This answer is for the shared car. Paid hours start again {0}.</value>
+    <comment>A reason for a shared car outside paid hours. {0} is when they start again.</comment>
+  </data>
+  <data name="SharedRoadworks" xml:space="preserve">
+    <value>🚧 Roadworks or an event here. Parking may be forbidden: check the signs.</value>
+    <comment>A caution for a shared car: roadworks or an event at its place.</comment>
+  </data>
+  <data name="SharedReservedNearby" xml:space="preserve">
+    <value>⚠️ A reserved space is close by — don't park on it.</value>
+    <comment>A caution for a shared car: a reserved space near it.</comment>
+  </data>
+  <data name="SharedNotChecked" xml:space="preserve">
+    <value>Could not check the shared car. Follow the signs.</value>
+    <comment>A reason: the answer about the shared car could not be had.</comment>
+  </data>
+  <data name="Banner_FreeShared" xml:space="preserve">
+    <value>Free here</value>
+    <comment>The title of the verdict Free in the banner for the second person of a shared car, who has no card in play.</comment>
+  </data>
+  <data name="Headline_FreeShared" xml:space="preserve">
+    <value>Free here</value>
+    <comment>The headline of the verdict Free for the second person of a shared car, without 'for you'.</comment>
+  </data>
 </root>

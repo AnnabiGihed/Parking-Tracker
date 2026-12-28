@@ -56,6 +56,11 @@ public sealed class SharedSessionResourceTests : IDisposable
 	private readonly CarShareStore shares;
 
 	/// <summary>
+	/// The client configuration, loaded unless a test says otherwise.
+	/// </summary>
+	private readonly IClientConfigProvider config = Substitute.For<IClientConfigProvider>();
+
+	/// <summary>
 	/// The resource under test.
 	/// </summary>
 	private readonly SessionResource resource;
@@ -67,12 +72,228 @@ public sealed class SharedSessionResourceTests : IDisposable
 	/// </summary>
 	public SharedSessionResourceTests()
 	{
-		var config = Substitute.For<IClientConfigProvider>();
+		config.IsLoaded.Returns(true);
 		config.Current.Returns(ClientConfigSnapshot.Default with { CarSharing = true });
 		shares = new CarShareStore(shareClient, config, clock, notice);
 		resource = new SessionResource(client, clock, NullLogger<SessionResource>.Instance, shares);
 		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
 		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(CarShareRole.Member));
+	}
+	#endregion
+
+	#region Side Never Read Tests
+	/// <summary>
+	/// Verifies that a car or a timer written while the side was never read never reaches the shared car of the second person.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	/// <param name="learnedElsewhere">Whether the side is learned by a screen rather than by the write itself.</param>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task Flush_MadeWithoutASideThenMember_ShouldDropAndReport(bool learnedElsewhere)
+	{
+		await LeaveWithoutASideAsync();
+		var reported = 0;
+		shares.ChangeDropped += (_, _) => reported++;
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(CarShareRole.Member));
+		if (learnedElsewhere)
+		{
+			shares.Apply(Status(CarShareRole.Member));
+		}
+
+		_ = await resource.FlushAsync();
+
+		resource.Pending.Should().Be(PendingWrite.None);
+		reported.Should().Be(1);
+		shares.TakeDroppedChange().Should().BeTrue();
+		shares.TakeDroppedChange().Should().BeFalse();
+		await client.DidNotReceiveWithAnyArgs().PutAsync(null!, null);
+	}
+
+	/// <summary>
+	/// Verifies that the write is sent as usual when the phone turns out to be the owner's or to share nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	/// <param name="role">The side learned.</param>
+	[Theory]
+	[InlineData(CarShareRole.Owner)]
+	[InlineData(CarShareRole.None)]
+	public async Task Flush_MadeWithoutASideThenNotMember_ShouldSend(CarShareRole role)
+	{
+		await LeaveWithoutASideAsync();
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(role));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+
+		_ = await resource.FlushAsync();
+
+		await client.ReceivedWithAnyArgs(1).PutAsync(null!, null);
+	}
+
+	/// <summary>
+	/// Verifies that the write waits while the configuration cannot be loaded, so that the side cannot be learned.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Flush_MadeWithoutASideAndNoConfiguration_ShouldWait()
+	{
+		await LeaveWithoutASideAsync();
+		config.IsLoaded.Returns(false);
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+
+		_ = await resource.FlushAsync();
+
+		resource.Pending.Should().Be(PendingWrite.Write);
+		await config.Received().RefreshAsync(Arg.Any<CancellationToken>());
+		await client.DidNotReceiveWithAnyArgs().PutAsync(null!, null);
+	}
+
+	/// <summary>
+	/// Verifies that a car or a timer started while the side was never read is dropped and told once when the call itself learns that the phone is the second person's.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	/// <param name="timer">Whether a timer is started on a car rather than a car saved.</param>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task Change_OwnCallLearnsMember_ShouldSendNothing(bool timer)
+	{
+		if (timer)
+		{
+			client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(3, new ParkingSessionDocument(Start, 50.84, 4.35, null, null, null, null))));
+			shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarShareStatus>(AccountErrors.Network()));
+			_ = await resource.GetAsync();
+			shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(CarShareRole.Member));
+		}
+
+		var reported = 0;
+		shares.ChangeDropped += (_, _) => reported++;
+
+		var outcome = timer ? await resource.ChangeAsync(new ParkingTimer(Start.AddHours(1), 60)) : await resource.ChangeAsync(Car(Start));
+
+		outcome.Should().Be(CarSaveOutcome.DroppedBySharing);
+		reported.Should().Be(1);
+		await client.DidNotReceiveWithAnyArgs().PutAsync(null!, null);
+	}
+
+	/// <summary>
+	/// Verifies that the same write is sent as usual when the phone turns out to be the owner's or to share nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	/// <param name="role">The side learned.</param>
+	[Theory]
+	[InlineData(CarShareRole.Owner)]
+	[InlineData(CarShareRole.None)]
+	public async Task Change_OwnCallLearnsNotMember_ShouldWrite(CarShareRole role)
+	{
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(role));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+
+		(await resource.ChangeAsync(Car(Start))).Should().Be(CarSaveOutcome.Saved);
+
+		await client.ReceivedWithAnyArgs(1).PutAsync(null!, null);
+	}
+
+	/// <summary>
+	/// Verifies that another reader learning the side while the write is on its way ends it, when it did not arrive.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Change_AnotherReaderLearnsMemberWhileSending_ShouldDrop()
+	{
+		config.Current.Returns(ClientConfigSnapshot.Default);
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(_ =>
+		{
+			shares.Apply(Status(CarShareRole.Member));
+			return Result.Failure<ResourceWrite>(AccountErrors.Network());
+		});
+
+		(await resource.ChangeAsync(Car(Start))).Should().Be(CarSaveOutcome.DroppedBySharing);
+
+		resource.Pending.Should().Be(PendingWrite.None);
+	}
+
+	/// <summary>
+	/// Verifies that an "I left" started while the side was never read removes nothing on a phone that turns out to be the second person, whether its own delete or an earlier waiting write finds that out.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	/// <param name="waiting">Whether a write was already waiting.</param>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task Leave_SideNeverReadThenMember_ShouldSayAlreadyGone(bool waiting)
+	{
+		if (waiting)
+		{
+			await LeaveWithoutASideAsync();
+			shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(CarShareRole.Member));
+		}
+
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(3, new ParkingSessionDocument(Start, 50.84, 4.35, null, null, null, null))));
+		client.DeleteAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(4)));
+
+		(await resource.LeaveAsync(Car(Start))).Should().Be(CarLeaveOutcome.AlreadyGone);
+
+		await client.DidNotReceiveWithAnyArgs().DeleteAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that an "I left" that waited while the side was learned says "already gone", not that a newer car of the other person was kept.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Leave_MemberLearnedWhileWaiting_ShouldSayAlreadyGone()
+	{
+		var read = new TaskCompletionSource<Result<ResourceRead<ParkingSessionDocument>>>();
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(read.Task);
+		var reading = resource.GetAsync();
+		var leaving = resource.LeaveAsync(Car(Start));
+
+		shares.Apply(Status(CarShareRole.Member));
+		read.SetResult(Result.Success(ResourceReads.Found(3, new ParkingSessionDocument(Start.AddMinutes(5), 50.84, 4.35, null, null, null, null))));
+		_ = await reading;
+
+		(await leaving).Should().Be(CarLeaveOutcome.AlreadyGone);
+		await client.DidNotReceiveWithAnyArgs().DeleteAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that while the side cannot be read a save waits and is held like any save without a connection.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Change_SideUnreadableAndSharingOn_ShouldWaitAsWithoutAConnection()
+	{
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarShareStatus>(AccountErrors.Network()));
+
+		(await resource.ChangeAsync(Car(Start))).Should().Be(CarSaveOutcome.Saved);
+
+		resource.Pending.Should().Be(PendingWrite.Write);
+		(await resource.GetAsync()).Value.Car.Should().NotBeNull();
+		(await resource.GetSavedCarTimeAsync()).Should().BeNull();
+		await client.DidNotReceiveWithAnyArgs().PutAsync(null!, null);
+	}
+
+	/// <summary>
+	/// Verifies that an "I left" made while the side was never read is dropped without a word for the second person.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Flush_LeaveMadeWithoutASideThenMember_ShouldDropSilently()
+	{
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarShareStatus>(AccountErrors.Network()));
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceRead<ParkingSessionDocument>>(AccountErrors.Network()));
+		(await resource.LeaveAsync(Car(Start))).Should().Be(CarLeaveOutcome.Pending);
+		var reported = 0;
+		shares.ChangeDropped += (_, _) => reported++;
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(CarShareRole.Member));
+		client.ClearReceivedCalls();
+
+		_ = await resource.FlushAsync();
+
+		resource.Pending.Should().Be(PendingWrite.None);
+		reported.Should().Be(0);
+		await client.DidNotReceiveWithAnyArgs().DeleteAsync(default);
+		await client.DidNotReceiveWithAnyArgs().GetAsync(null);
 	}
 	#endregion
 
@@ -238,6 +459,7 @@ public sealed class SharedSessionResourceTests : IDisposable
 	[Fact]
 	public async Task Change_WaitingWhileSigningOut_ShouldNotBlameSharing()
 	{
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Status(CarShareRole.Owner));
 		var read = new TaskCompletionSource<Result<ResourceRead<ParkingSessionDocument>>>();
 		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(read.Task);
 		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
@@ -427,6 +649,19 @@ public sealed class SharedSessionResourceTests : IDisposable
 	/// <param name="time">When it was parked.</param>
 	/// <returns>The car.</returns>
 	private static ParkedCar Car(DateTimeOffset time) => new(new GeoPoint(50.84, 4.35), time, "Allowed", "Rue");
+
+	/// <summary>
+	/// Saves a car while the side cannot be read, as a phone that started offline does.
+	/// </summary>
+	/// <returns>A task that completes when the car is pending.</returns>
+	private async Task LeaveWithoutASideAsync()
+	{
+		shareClient.GetAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarShareStatus>(AccountErrors.Network()));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceWrite>(AccountErrors.Network()));
+		await resource.ChangeAsync(Car(Start)).ConfigureAwait(false);
+		resource.Pending.Should().Be(PendingWrite.Write);
+		client.ClearReceivedCalls();
+	}
 
 	/// <summary>
 	/// Saves a car without a connection, so that the write waits.

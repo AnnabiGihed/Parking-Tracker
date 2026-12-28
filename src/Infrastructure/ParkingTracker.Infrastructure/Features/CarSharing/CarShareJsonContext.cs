@@ -10,6 +10,7 @@ namespace ParkingTracker.Infrastructure.Features.CarSharing;
 /// Purpose     : Source-generated JSON of the shared car, safe under trimming.
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(CarAnswerResponse))]
 [JsonSerializable(typeof(CarShareResponse))]
 [JsonSerializable(typeof(CarShareCodeResponse))]
 [JsonSerializable(typeof(JoinCarShareRequest))]

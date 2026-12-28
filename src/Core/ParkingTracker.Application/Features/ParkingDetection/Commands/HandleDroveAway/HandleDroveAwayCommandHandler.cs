@@ -1,10 +1,13 @@
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Resources;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
 using Pivot.Framework.Domain.Shared;
 
@@ -19,11 +22,18 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDr
 ///              With the app on screen no notification is sent and the outcome is <see cref="DroveAwayOutcome.OnScreen"/>. The departure is
 ///              also offered to the availability sender (ADR-0045) with the place of the car, read before the car is cleared and
 ///              offered once it is cleared, so that a failed clear cannot repeat the event; the sender never waits and never fails. When the car
-///              was already gone, or a car parked later is saved, nothing is told and the answer is "still parked".
+///              was already gone, or a car parked later is saved, nothing is told and the answer is "still parked". While the car is shared
+///              (ADR-0058), only the phone whose trip started at the car clears it, and it tells and reports the departure only when the
+///              removal is confirmed. A side that was never read changes nothing.
 /// </summary>
 public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveAwayCommand, DroveAwayOutcome>
 {
 	#region Fields
+	/// <summary>
+	/// Says whose car it is.
+	/// </summary>
+	private readonly ICarDecider decider;
+
 	/// <summary>
 	/// The saved settings, which hold the car and the timer.
 	/// </summary>
@@ -71,8 +81,10 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 	/// <param name="availability">Shares the departure when the driver switched sharing on.</param>
 	/// <param name="planner">Removes the alerts before the paid hours.</param>
 	/// <param name="timers">Plans the alarms of a car parked later.</param>
-	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility, IAvailabilitySender availability, IMoveCarAlertPlanner planner, TimerRestorer timers)
+	/// <param name="decider">Says whose car it is and decides about it.</param>
+	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility, IAvailabilitySender availability, IMoveCarAlertPlanner planner, TimerRestorer timers, ICarDecider decider)
 	{
+		this.decider = decider;
 		this.settings = settings;
 		this.alarms = alarms;
 		this.notifier = notifier;
@@ -89,6 +101,13 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 	{
 		var car = await settings.GetCarAsync().ConfigureAwait(false);
 		if (car is null || !CarDeparture.HasLeft(car, request.VehicleEnteredAt, request.VehicleExitedAt, request.LastGoodFix, request.LastVehicleFix))
+		{
+			return Result.Success(DroveAwayOutcome.StillParked);
+		}
+
+		// A shared car is cleared only by the phone whose trip started at it.
+		var shared = await decider.ReadRoleAsync(cancellationToken).ConfigureAwait(false) is CarShareRole.Owner or CarShareRole.Member;
+		if (shared && request.Vehicle != VehicleKind.Car)
 		{
 			return Result.Success(DroveAwayOutcome.StillParked);
 		}
@@ -110,6 +129,10 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 
 		// After the clear, so that a refresh that runs in between finds no car and cannot plan the alerts again.
 		await planner.CancelAsync(cancellationToken).ConfigureAwait(false);
+		if (shared && outcome != CarLeaveOutcome.Removed)
+		{
+			return Result.Success(DroveAwayOutcome.Cleared);
+		}
 
 		// Offered only now: a clear that failed leaves the car saved, and the next fix would offer the same departure again.
 		// A car that left a car park freed no space on the street (ADR-0055).

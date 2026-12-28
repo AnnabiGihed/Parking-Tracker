@@ -40,6 +40,10 @@
         {
             <p><span id="carZone" class="chip">@ViewModel.AppSaid</span></p>
         }
+        @if (ViewModel.SharedDetailText.Length > 0)
+        {
+            <p id="carSharedDetail" class="muted small">@ViewModel.SharedDetailText</p>
+        }
         @if (!string.IsNullOrEmpty(ViewModel.PaidHoursText))
         {
             <p id="carPaidHours" class="muted small">@ViewModel.PaidHoursText</p>

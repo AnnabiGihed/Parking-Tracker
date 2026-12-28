@@ -2,13 +2,12 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
-using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.Services.Deciders;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
-using Pivot.Framework.Application.Abstractions.Messaging;
 using PaidHoursCalculator = ParkingTracker.Domain.Features.PaidHours.Services.PaidHours;
 
 namespace ParkingTracker.Application.Features.Cars.Services.Widget;
@@ -221,10 +220,9 @@ public sealed partial class CarWidgetReader : ICarWidgetReader
 	{
 		double? accuracy = car.SpaceConfirmed || car.AccuracyMetres is not { } metres ? null : Math.Min(metres, SpotDecider.MaxGpsAccuracyMetres);
 		using var scope = scopes.CreateScope();
-		var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-		var query = new DecideSpotQuery(car.Point.Latitude, car.Point.Longitude, accuracy);
-		var decided = await sender.Send(query, cancellationToken).ConfigureAwait(false);
-		return decided.IsSuccess ? decided.Value : null;
+		var decider = scope.ServiceProvider.GetRequiredService<ICarDecider>();
+		var decided = await decider.DecideAsync(car, accuracy, cancellationToken).ConfigureAwait(false);
+		return decided.IsAnswered ? decided.Decision : null;
 	}
 	#endregion
 

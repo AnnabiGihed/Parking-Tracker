@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.Availability.Abstractions;
@@ -52,6 +53,7 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 		// stateless; the host reaches all three from the root provider, outside the scope of the web view.
 		services.AddSingleton<DetectionDiagnostics>();
 		services.AddSingleton<ParkingWatcher>();
+		services.AddTransient<ICarDecider, CarDecider>();
 		services.AddSingleton<IParkingAlertCoordinator, ParkingAlertCoordinator>();
 		services.AddSingleton<ActivityPermissionPrompter>();
 		services.AddSingleton<TimerRestorer>();

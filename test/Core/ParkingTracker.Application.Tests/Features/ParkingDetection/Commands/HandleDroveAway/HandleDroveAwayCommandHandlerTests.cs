@@ -1,15 +1,19 @@
 using NSubstitute;
-using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDroveAway;
+using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Resources;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
-using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
-using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
+using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using Pivot.Framework.Application.Abstractions.Messaging;
 
 namespace ParkingTracker.Application.Tests.Features.ParkingDetection.Commands.HandleDroveAway;
 
@@ -69,7 +73,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		visibility.IsVisible.Returns(visible);
 		var availability = Substitute.For<IAvailabilitySender>();
 		var planner = Substitute.For<IMoveCarAlertPlanner>();
-		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability, planner, new TimerRestorer(settings, alarms, TimeProvider.System)), settings, alarms, notifier, availability, planner);
+		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability, planner, new TimerRestorer(settings, alarms, TimeProvider.System), new CarDecider(Substitute.For<ISender>(), Substitute.For<ICarShareStore>(), Substitute.For<ICarShareClient>(), Substitute.For<IClientConfigProvider>(), settings, TimeProvider.System)), settings, alarms, notifier, availability, planner);
 	}
 
 	/// <summary>

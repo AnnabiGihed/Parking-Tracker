@@ -1,6 +1,7 @@
 using System.Net;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Infrastructure.Features.CarSharing;
 using ParkingTracker.Infrastructure.Tests.Features.Shared.TestDoubles;
 
@@ -36,6 +37,43 @@ public sealed class CarShareClientTests
 		var result = await Client(HttpStatusCode.OK, """{"role":"Member","joinedOn":"2026-12-01","codeExpiresAt":null,"shareKey":"k1"}""").GetAsync();
 
 		result.Value.Should().Be(new CarShareStatus(CarShareRole.Member, new DateOnly(2026, 12, 1), null, "k1"));
+	}
+	#endregion
+
+	#region Answer Tests
+	/// <summary>
+	/// Verifies that the answer about the shared car is read with its verdicts, rule and cautions, from its own route.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task GetAnswerAsync_Answer_ShouldReadIt()
+	{
+		var handler = StubHttpMessageHandler.Always(HttpStatusCode.OK, """{"parkedAt":"2026-12-01T09:00:00+00:00","decidedAt":"2026-12-01T09:01:00+00:00","verdict":"FreeNow","paidHoursVerdict":"Pay","rule":null,"cautions":["Roadworks"]}""");
+
+		var result = await new CarShareClient(new HttpClient(handler) { BaseAddress = new Uri("https://parking.test/") }).GetAnswerAsync();
+
+		result.Value.ParkedAt.Should().Be(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+		result.Value.Verdict.Should().Be(Verdict.FreeNow);
+		result.Value.PaidHoursVerdict.Should().Be(Verdict.Pay);
+		result.Value.Cautions.Should().Equal("Roadworks");
+		handler.Requests.Should().ContainSingle().Which.Should().Be("GET https://parking.test/api/v1/me/parking-session/answer");
+	}
+
+	/// <summary>
+	/// Verifies that no answer of the server, or one this version does not understand, is a failure and not a verdict.
+	/// </summary>
+	/// <param name="status">The status of the answer.</param>
+	/// <param name="body">The body of the answer.</param>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Theory]
+	[InlineData(HttpStatusCode.ServiceUnavailable, "")]
+	[InlineData(HttpStatusCode.NotFound, "")]
+	[InlineData(HttpStatusCode.OK, """{"parkedAt":"2026-12-01T09:00:00+00:00","verdict":"Unheard","cautions":[]}""")]
+	public async Task GetAnswerAsync_NoUsableAnswer_ShouldFail(HttpStatusCode status, string body)
+	{
+		var result = await Client(status, body).GetAnswerAsync();
+
+		result.IsFailure.Should().BeTrue();
 	}
 	#endregion
 

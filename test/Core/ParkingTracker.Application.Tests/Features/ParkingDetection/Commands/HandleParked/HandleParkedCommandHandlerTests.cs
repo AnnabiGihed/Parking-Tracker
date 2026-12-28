@@ -1,9 +1,12 @@
 using NSubstitute;
-using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.CarParks.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Commands.HandleParked;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
@@ -93,7 +96,7 @@ public sealed class HandleParkedCommandHandlerTests
 		var directory = Substitute.For<ICarParkDirectory>();
 		directory.CarParks.Returns([]);
 		var planner = Substitute.For<IMoveCarAlertPlanner>();
-		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability, directory, planner), sender, settings, notifier, visibility, availability, directory, planner);
+		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability, directory, planner, new CarDecider(sender, Substitute.For<ICarShareStore>(), Substitute.For<ICarShareClient>(), Substitute.For<IClientConfigProvider>(), settings, TimeProvider.System), Substitute.For<ICarShareStore>()), sender, settings, notifier, visibility, availability, directory, planner);
 	}
 
 	/// <summary>

@@ -11,6 +11,13 @@ public interface ICarShareClient
 {
 	#region Methods
 	/// <summary>
+	/// Asks whether the shared car may stand where it is parked.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task with the answer, or a failure when there is none now.</returns>
+	Task<Result<CarAnswer>> GetAnswerAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
 	/// Reads the side the account is on. A server without sharing answers as one where nothing is shared.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>

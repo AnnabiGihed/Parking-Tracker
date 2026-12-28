@@ -3,6 +3,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -52,6 +55,16 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 	private readonly IAlarmScheduler alarms = Substitute.For<IAlarmScheduler>();
 
 	/// <summary>
+	/// The side of the shared car; by default sharing is not possible.
+	/// </summary>
+	private readonly ICarShareStore shares = Substitute.For<ICarShareStore>();
+
+	/// <summary>
+	/// The server side of a shared car.
+	/// </summary>
+	private readonly ICarShareClient shareClient = Substitute.For<ICarShareClient>();
+
+	/// <summary>
 	/// The mediator substitute.
 	/// </summary>
 	private readonly ISender sender = Substitute.For<ISender>();
@@ -78,11 +91,54 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 	/// </summary>
 	public MoveCarAlertPlannerTests()
 	{
-		provider = new ServiceCollection().AddSingleton(sender).BuildServiceProvider();
+		provider = new ServiceCollection()
+			.AddSingleton(sender)
+			.AddSingleton<ICarDecider>(new CarDecider(sender, shares, shareClient, Substitute.For<IClientConfigProvider>(), settings, clock))
+			.BuildServiceProvider();
 		planner = new MoveCarAlertPlanner(settings, alarms, provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<MoveCarAlertPlanner>.Instance);
 		settings.GetCarAsync().Returns(Car);
 		settings.GetSavedCarTimeAsync().Returns(Car.Time);
 		Answer(Decision(Verdict.Pay));
+	}
+	#endregion
+
+	#region Shared Car Tests
+	/// <summary>
+	/// Verifies that with the side never read the alerts are replaced as without sharing, not kept as the second person's.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReplanAsync_SideNeverRead_ShouldReplaceTheAlertsAsWithoutSharing()
+	{
+		await planner.PlanAsync(Car, Decision(Verdict.Pay));
+		shares.IsSharingPossible.Returns(true);
+		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("x", "y")));
+		alarms.ClearReceivedCalls();
+
+		await planner.ReplanAsync(Car);
+
+		await alarms.Received().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that without an answer of the server the second person's phone keeps the alerts of the car it holds.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshAsync_MemberWithoutAnAnswer_ShouldKeepTheAlertsOfTheCar()
+	{
+		shares.IsSharingPossible.Returns(true);
+		shares.Current.Returns(new CarShareStatus(CarShareRole.Member, null, null, "key"));
+		shares.RefreshAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		shareClient.GetAnswerAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarAnswer>(new Error("x", "y")));
+		await planner.PlanAsync(Car, Decision(Verdict.Pay));
+		alarms.ClearReceivedCalls();
+
+		await planner.RefreshAsync();
+
+		await alarms.DidNotReceive().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
+		await alarms.DidNotReceiveWithAnyArgs().ScheduleAsync(default!, default);
+		await sender.DidNotReceive().Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
 	}
 	#endregion
 

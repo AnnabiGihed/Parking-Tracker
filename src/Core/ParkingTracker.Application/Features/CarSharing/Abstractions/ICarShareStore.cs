@@ -37,6 +37,14 @@ public interface ICarShareStore
 	Task<Result> RefreshAsync(bool force = false, CancellationToken cancellationToken = default);
 
 	/// <summary>
+	/// Learns the side before a write that was made without knowing it: loads the client configuration when it was never loaded, then
+	/// reads the status.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the requests.</param>
+	/// <returns>A task with the outcome. On success, <see cref="Current"/> is <see langword="null"/> only when sharing does not matter.</returns>
+	Task<Result> LearnAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
 	/// Takes over a status the server just gave.
 	/// </summary>
 	/// <param name="status">The status.</param>
@@ -47,6 +55,12 @@ public interface ICarShareStore
 	/// Tells that a change of the parked car or its timer was lost because the account got another car.
 	/// </summary>
 	void ReportDroppedChange();
+
+	/// <summary>
+	/// Says whether a lost change was reported that no screen has taken yet, and marks it as taken.
+	/// </summary>
+	/// <returns>Whether there was one.</returns>
+	bool TakeDroppedChange();
 	#endregion
 
 	#region Events

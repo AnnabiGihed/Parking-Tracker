@@ -353,5 +353,35 @@ public enum ReasonCode
 	/// The title the roadworks note shows for a traffic event when the source gives none.
 	/// </summary>
 	EventDefaultTitle,
+
+	/// <summary>
+	/// The answer of a shared car, without a rule that names hours.
+	/// </summary>
+	SharedAnswer,
+
+	/// <summary>
+	/// The answer of a shared car during paid hours; the argument is when they end.
+	/// </summary>
+	SharedPaidUntil,
+
+	/// <summary>
+	/// The answer of a shared car outside paid hours; the argument is when they start again.
+	/// </summary>
+	SharedAnswerNext,
+
+	/// <summary>
+	/// A caution of a shared car: roadworks or an event.
+	/// </summary>
+	SharedRoadworks,
+
+	/// <summary>
+	/// A caution of a shared car: a reserved space near it.
+	/// </summary>
+	SharedReservedNearby,
+
+	/// <summary>
+	/// The shared car could not be checked.
+	/// </summary>
+	SharedNotChecked,
 	#endregion
 }

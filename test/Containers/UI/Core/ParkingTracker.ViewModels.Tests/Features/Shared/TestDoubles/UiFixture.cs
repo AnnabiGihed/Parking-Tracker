@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.CarSharing.Abstractions;
@@ -17,6 +18,7 @@ using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindNearbySpaces;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
@@ -102,10 +104,10 @@ internal sealed class UiFixture : IDisposable
 		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
-		var shares = Substitute.For<ICarShareStore>();
-		shares.RefreshAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-		Sharing = new CarShareRoleChange(shares, Alarms, Planner, new TimerRestorer(Settings, Alarms, Clock), Widget, NullLogger<CarShareRoleChange>.Instance);
-		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent, Planner, CardReminders, Widget, new TimerRestorer(Settings, Alarms, Clock), Sharing);
+		Shares.RefreshAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		Decider = new CarDecider(Sender, Shares, ShareClient, Substitute.For<IClientConfigProvider>(), Settings, Clock);
+		Sharing = new CarShareRoleChange(Shares, Alarms, Planner, new TimerRestorer(Settings, Alarms, Clock), Widget, NullLogger<CarShareRoleChange>.Instance);
+		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent, Planner, CardReminders, Widget, new TimerRestorer(Settings, Alarms, Clock), Sharing, Decider);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
@@ -120,6 +122,21 @@ internal sealed class UiFixture : IDisposable
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets the substitute for the side of the shared car; by default sharing is not possible.
+	/// </summary>
+	public ICarShareStore Shares { get; } = Substitute.For<ICarShareStore>();
+
+	/// <summary>
+	/// Gets the substitute for the server side of a shared car.
+	/// </summary>
+	public ICarShareClient ShareClient { get; } = Substitute.For<ICarShareClient>();
+
+	/// <summary>
+	/// Gets the decider of the parked car, over <see cref="Sender"/>, <see cref="Shares"/> and <see cref="ShareClient"/>.
+	/// </summary>
+	public ICarDecider Decider { get; }
+
 	/// <summary>
 	/// Gets the fake clock every view model reads; a test moves it with <c>Advance</c>.
 	/// </summary>

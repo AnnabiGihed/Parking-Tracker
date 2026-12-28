@@ -13,4 +13,6 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 /// <param name="Longitude">The longitude in degrees, -180 to 180.</param>
 /// <param name="AccuracyMeters">The GPS accuracy in metres, or <see langword="null"/> when the device reported none.</param>
 /// <param name="LastFixBeforeLoss">The last good fix before the signal was lost while driving, or <see langword="null"/> when it was not lost; near a car park it says that the car went in (ADR-0055).</param>
-public sealed record HandleParkedCommand(double Latitude, double Longitude, double? AccuracyMeters, GpsFix? LastFixBeforeLoss = null) : ICommand<ParkedOutcome>;
+/// <param name="Vehicle">Which vehicle the trip was in; it matters only while the car is shared.</param>
+/// <param name="VehicleEnteredAt">When the driver got into the vehicle, or <see langword="null"/> when unknown.</param>
+public sealed record HandleParkedCommand(double Latitude, double Longitude, double? AccuracyMeters, GpsFix? LastFixBeforeLoss = null, VehicleKind Vehicle = VehicleKind.Unknown, DateTimeOffset? VehicleEnteredAt = null) : ICommand<ParkedOutcome>;

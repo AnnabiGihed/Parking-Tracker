@@ -18,7 +18,8 @@ namespace ParkingTracker.ViewModels.Features.CarSharing;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The \"Shared car\" section of the Account tab (ADR-0058): offering a code, joining with one and stopping. A code is\n///              held only while it can be used on this screen: never stored, logged or put in an address.
+/// Purpose     : The "Shared car" section of the Account tab (ADR-0058): offering a code, joining with one and stopping. A code is
+///              held only while it can be used on this screen: never stored, logged or put in an address.
 /// </summary>
 public sealed class CarShareViewModel : ViewModelBase, IDialogViewModel, IDisposable
 {

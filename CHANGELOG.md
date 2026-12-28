@@ -36,6 +36,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The shared car for the second person and in detection (T20): their phone asks the server whether the car may stand
+  there and shows "could not check" without an answer. While a car is shared, a phone saves or clears it by itself only
+  after a trip that started at the car, asks "Did you park the shared car?" when it cannot tell, and says nothing about
+  a stop the other phone already saved. A phone that does not yet know its side behaves as without sharing, except that
+  a place only its own card makes free is not announced as free. What it saves, times or clears then never reaches
+  another person's car, and a lost car or timer is reported.
 - Sharing a car in the app (T20): Account gets the section "Shared car" to show a code, enter one and stop sharing,
   with a confirmation that says what the other person can see and do. The Car tab shows "Shared car", and the switch
   for the exact parking space says it is paused. Joining, leaving and the end of a share replace the second person's

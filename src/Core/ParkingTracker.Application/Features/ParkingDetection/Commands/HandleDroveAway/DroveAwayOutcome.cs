@@ -23,4 +23,9 @@ public enum DroveAwayOutcome
 	/// The parked state ended and no notification was sent, because the app is on screen; the screen shows a message instead.
 	/// </summary>
 	OnScreen = 2,
+
+	/// <summary>
+	/// The car was cleared and nothing is said: the car is shared and the server has not confirmed it yet.
+	/// </summary>
+	Cleared = 3,
 }

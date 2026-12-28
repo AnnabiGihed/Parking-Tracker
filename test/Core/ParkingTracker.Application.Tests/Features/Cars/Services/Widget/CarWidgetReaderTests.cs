@@ -5,7 +5,10 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.Cars.Services.Widget;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
@@ -54,6 +57,16 @@ public sealed class CarWidgetReaderTests : IDisposable
 	private readonly ISettingsStore settings = Substitute.For<ISettingsStore>();
 
 	/// <summary>
+	/// The side of the shared car; by default sharing is not possible.
+	/// </summary>
+	private readonly ICarShareStore shares = Substitute.For<ICarShareStore>();
+
+	/// <summary>
+	/// The server side of a shared car.
+	/// </summary>
+	private readonly ICarShareClient shareClient = Substitute.For<ICarShareClient>();
+
+	/// <summary>
 	/// The mediator substitute.
 	/// </summary>
 	private readonly ISender sender = Substitute.For<ISender>();
@@ -80,11 +93,34 @@ public sealed class CarWidgetReaderTests : IDisposable
 	/// </summary>
 	public CarWidgetReaderTests()
 	{
-		provider = new ServiceCollection().AddSingleton(sender).BuildServiceProvider();
+		provider = new ServiceCollection()
+			.AddSingleton(sender)
+			.AddSingleton<ICarDecider>(new CarDecider(sender, shares, shareClient, Substitute.For<IClientConfigProvider>(), settings, clock))
+			.BuildServiceProvider();
 		reader = new CarWidgetReader(sessions, settings, provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<CarWidgetReader>.Instance);
 		sessions.GetAsync(Arg.Any<CancellationToken>()).Returns(new SessionTokens("access", Now.AddHours(1), "refresh"));
 		settings.GetCarAsync().Returns(Car);
 		Answer(Decision(Verdict.Pay));
+	}
+	#endregion
+
+	#region Shared Car Tests
+	/// <summary>
+	/// Verifies that the second person's widget decides nothing with their own card and shows no verdict without an answer.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReadAsync_MemberWithoutAnAnswer_ShouldNotDecideWithTheOwnCard()
+	{
+		shares.IsSharingPossible.Returns(true);
+		shares.Current.Returns(new CarShareStatus(CarShareRole.Member, null, null, "key"));
+		shares.RefreshAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		shareClient.GetAnswerAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarAnswer>(new Error("x", "y")));
+
+		_ = await reader.ReadAsync();
+
+		await shareClient.Received(1).GetAnswerAsync(Arg.Any<CancellationToken>());
+		await sender.DidNotReceive().Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
 	}
 	#endregion
 

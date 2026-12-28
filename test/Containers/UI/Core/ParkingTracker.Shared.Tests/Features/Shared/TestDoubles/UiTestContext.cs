@@ -12,6 +12,7 @@ using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Models;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -355,6 +356,7 @@ public abstract class UiTestContext : BunitContext
 	{
 		CarShares.GetAsync(Arg.Any<CancellationToken>()).Returns(new CarShareStatus(CarShareRole.None, null, null));
 		Services.AddSingleton(CarShares);
+		Services.AddTransient<ICarDecider, CarDecider>();
 	}
 
 	/// <summary>

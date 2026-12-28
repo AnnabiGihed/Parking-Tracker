@@ -9,6 +9,7 @@ using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -157,6 +158,7 @@ public sealed class UiServiceInstallerTests
 	{
 		services.AddSingleton(Substitute.For<ISessionTokenStore>());
 		services.AddSingleton(Substitute.For<ICarShareClient>());
+		services.AddSingleton(Substitute.For<ICarDecider>());
 		services.AddSingleton(Substitute.For<IClientConfigProvider>());
 	}
 	#endregion

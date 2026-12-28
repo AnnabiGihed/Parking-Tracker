@@ -60,6 +60,11 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 	/// Counts the accounts, so that a late answer of a former one is dropped.
 	/// </summary>
 	private int account;
+
+	/// <summary>
+	/// Whether a lost change was reported that no screen has taken.
+	/// </summary>
+	private bool dropUnseen;
 	#endregion
 
 	#region Constructors
@@ -166,6 +171,19 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 	}
 
 	/// <inheritdoc />
+	public async Task<Result> LearnAsync(CancellationToken cancellationToken = default)
+	{
+		if (!config.IsLoaded)
+		{
+			await config.RefreshAsync(cancellationToken).ConfigureAwait(false);
+		}
+
+		return !config.IsLoaded && !IsShared
+			? Result.Failure(AccountErrors.Network())
+			: await RefreshAsync(force: true, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
 	public void Apply(CarShareStatus status)
 	{
 		ArgumentNullException.ThrowIfNull(status);
@@ -178,8 +196,8 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 			version++;
 		}
 
-		// The first status that is learned is no change of car. Known limit: a place saved while the phone did not know its side yet goes to
-		// the car the account uses now. Between no share and owning, the car stays the same.
+		// The first status that is learned is no change of car; what was started while it was not known is handled by the writer
+		// (SessionResource drops it for the second person). Between no share and owning, the car stays the same.
 		var swapped = former is not null
 			&& (former.Role == CarShareRole.Member || status.Role == CarShareRole.Member)
 			&& (former.Role != status.Role || !string.Equals(former.ShareKey, status.ShareKey, StringComparison.Ordinal));
@@ -196,7 +214,26 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 	}
 
 	/// <inheritdoc />
-	public void ReportDroppedChange() => ChangeDropped?.Invoke(this, EventArgs.Empty);
+	public void ReportDroppedChange()
+	{
+		lock (gate)
+		{
+			dropUnseen = true;
+		}
+
+		ChangeDropped?.Invoke(this, EventArgs.Empty);
+	}
+
+	/// <inheritdoc />
+	public bool TakeDroppedChange()
+	{
+		lock (gate)
+		{
+			var taken = dropUnseen;
+			dropUnseen = false;
+			return taken;
+		}
+	}
 	#endregion
 
 	#region IDisposable Implementation
@@ -219,6 +256,7 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 		lock (gate)
 		{
 			current = null;
+			dropUnseen = false;
 			readAt = default;
 			version++;
 			account++;
