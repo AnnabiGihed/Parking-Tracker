@@ -1708,13 +1708,21 @@ payload cannot be moved to another resource, account or revision. The columns ar
 The phone reads the reference data once from `GET /api/v1/reference-data` (`ApiReferenceData`: strong `ETag`, `304`,
 revalidation after one hour, the copy in memory is kept when a revalidation fails; a failed first load is
 `ReferenceData.Unavailable`). The stores `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` serve the card,
-places, vehicle, parked car, timer, map layers, appearance and navigation app from the API behind the existing ports
-and hold them in memory only; they answer from the device stores while `/client-config` does not say
-`accountResources: true`. The parked car is the only edit that works offline: it is one pending write, latest wins,
-retried by the next read or change, and a `412` keeps the session with the newer `parkedAt`. Every other edit without a
-network is refused with "No connection - not saved". `AccountMove` runs once per device and account (section 5.8) and
-`409 profile-moved` on the old profile route, which the server no longer answers (`404`), keeps the edit and shows an
-error; follow-up A removes the profile rounds of the phone.
+places, vehicle, parked car, timer, map layers, appearance and navigation app from the API behind the existing ports and
+hold them in memory only; they answer from the device stores while `/client-config` does not say `accountResources:
+true`. The parked car is the only edit that works offline: it is one pending write, latest wins, retried by the next
+read or change, and a `412` keeps the session with the newer `parkedAt`. A change of the timer or an edit of the car
+never brings back a parking that was cleared or replaced, and leaving a car never removes one parked later. A car
+reminder carries the car's time only when the server held that car at planning time. When it rings, the car and the
+timer are read again, and the reminder is silent only if the saved car as the app reads it, possibly a recent copy, is
+gone or replaced by a later one (after a later parking, a timer reminder still shows while a timer is saved); in every
+doubt it is shown. A return to the app or of the network plans the timer alarms again. Limit: a timer stopped on another
+phone can still ring on this one, because a missing timer cannot be told from one that was not sent yet. Without a
+connection the app may also still take an old copy of a car that another phone cleared as saved, so a reminder of a
+timer set then can stay silent. Every other edit without a network is refused with "No connection - not saved".
+`AccountMove` runs once per device and account (section 5.8) and `409 profile-moved` on the old profile route, which the
+server no longer answers (`404`), keeps the edit and shows an error; follow-up A removes the profile rounds of the
+phone.
 
 Known limit: the pending write of the parked car is held in memory only, because rule R13 allows no driver data on the
 phone. A car parked while the phone is offline is lost if the app is killed before the network returns.

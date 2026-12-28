@@ -7,6 +7,8 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Resources;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.ParkingDetection.ValueObjects;
+using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 
 namespace ParkingTracker.Application.Tests.Features.ParkingDetection.Commands.HandleDroveAway;
@@ -67,7 +69,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		visibility.IsVisible.Returns(visible);
 		var availability = Substitute.For<IAvailabilitySender>();
 		var planner = Substitute.For<IMoveCarAlertPlanner>();
-		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability, planner), settings, alarms, notifier, availability, planner);
+		return new Setup(new HandleDroveAwayCommandHandler(settings, alarms, notifier, visibility, availability, planner, new TimerRestorer(settings, alarms, TimeProvider.System)), settings, alarms, notifier, availability, planner);
 	}
 
 	/// <summary>
@@ -90,8 +92,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var result = await setup.Handler.Handle(Drove(), CancellationToken.None);
 
 		result.Value.Should().Be(DroveAwayOutcome.Notified);
-		await setup.Settings.Received(1).ClearCarAsync();
-		await setup.Settings.Received(1).ClearTimerAsync();
+		await setup.Settings.Received(1).LeaveCarAsync(Arg.Any<ParkedCar>());
 		await setup.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 		await setup.Notifier.Received(1).NotifyDepartureAsync(CarTexts.DroveAwayTitle, CarTexts.DroveAwayBody, Arg.Any<CancellationToken>());
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
@@ -111,7 +112,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 
 		Received.InOrder(() =>
 		{
-			_ = setup.Settings.ClearCarAsync();
+			_ = setup.Settings.LeaveCarAsync(Arg.Any<ParkedCar>());
 			_ = setup.Planner.CancelAsync(Arg.Any<CancellationToken>());
 		});
 		await setup.Alarms.DidNotReceive().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
@@ -130,7 +131,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 
 		Received.InOrder(() =>
 		{
-			_ = setup.Settings.ClearCarAsync();
+			_ = setup.Settings.LeaveCarAsync(Arg.Any<ParkedCar>());
 			_ = setup.Availability.ReportLeftAsync(Spot, 8);
 		});
 	}
@@ -143,7 +144,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 	public async Task Handle_ClearFails_ShouldOfferNothing()
 	{
 		var setup = Build(hasCar: true);
-		setup.Settings.ClearCarAsync().Returns(_ => Task.FromException(new InvalidOperationException("Storage down")));
+		setup.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(_ => Task.FromException<CarLeaveOutcome>(new InvalidOperationException("Storage down")));
 
 		var act = () => setup.Handler.Handle(Drove(), CancellationToken.None);
 
@@ -163,7 +164,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var result = await setup.Handler.Handle(new HandleDroveAwayCommand(Saved.AddMinutes(-10), null, null, null), CancellationToken.None);
 
 		result.Value.Should().Be(DroveAwayOutcome.StillParked);
-		await setup.Settings.DidNotReceive().ClearCarAsync();
+		await setup.Settings.DidNotReceive().LeaveCarAsync(Arg.Any<ParkedCar>());
 		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportLeftAsync(default, default);
 	}
 
@@ -179,7 +180,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var result = await setup.Handler.Handle(Drove(), CancellationToken.None);
 
 		result.Value.Should().Be(DroveAwayOutcome.OnScreen);
-		await setup.Settings.Received(1).ClearCarAsync();
+		await setup.Settings.Received(1).LeaveCarAsync(Arg.Any<ParkedCar>());
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}
@@ -198,7 +199,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var act = () => setup.Handler.Handle(Drove(), CancellationToken.None);
 
 		await act.Should().ThrowAsync<InvalidOperationException>();
-		await setup.Settings.DidNotReceive().ClearCarAsync();
+		await setup.Settings.DidNotReceive().LeaveCarAsync(Arg.Any<ParkedCar>());
 	}
 
 	/// <summary>
@@ -213,7 +214,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var result = await setup.Handler.Handle(Drove(), CancellationToken.None);
 
 		result.Value.Should().Be(DroveAwayOutcome.StillParked);
-		await setup.Settings.DidNotReceive().ClearCarAsync();
+		await setup.Settings.DidNotReceive().LeaveCarAsync(Arg.Any<ParkedCar>());
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
 	}
@@ -231,11 +232,52 @@ public sealed class HandleDroveAwayCommandHandlerTests
 		var result = await setup.Handler.Handle(new HandleDroveAwayCommand(Saved.AddMinutes(5), null, near, null), CancellationToken.None);
 
 		result.Value.Should().Be(DroveAwayOutcome.StillParked);
-		await setup.Settings.DidNotReceive().ClearCarAsync();
+		await setup.Settings.DidNotReceive().LeaveCarAsync(Arg.Any<ParkedCar>());
 		await setup.Settings.DidNotReceive().ClearTimerAsync();
 		await setup.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default, default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default!, default!, default);
 		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
+	}
+	#endregion
+
+	#region Other Phone Tests
+	/// <summary>
+	/// Verifies that when the car was already removed, or a car parked later is saved, nothing is told or reported and the alerts
+	/// before the paid hours follow what is saved.
+	/// </summary>
+	/// <param name="outcome">What became of the car.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(CarLeaveOutcome.AlreadyGone)]
+	[InlineData(CarLeaveOutcome.NewerCar)]
+	public async Task Handle_CarNotRemovedByUs_ShouldSayNothing(CarLeaveOutcome outcome)
+	{
+		var setup = Build(hasCar: true);
+		setup.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(outcome);
+
+		var result = await setup.Handler.Handle(Drove(), CancellationToken.None);
+
+		result.Value.Should().Be(DroveAwayOutcome.StillParked);
+		await setup.Notifier.DidNotReceiveWithAnyArgs().NotifyDepartureAsync(default!, default!, default);
+		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportLeftAsync(default, default);
+		await setup.Planner.Received(1).RefreshAsync(Arg.Any<CancellationToken>());
+		await setup.Planner.DidNotReceiveWithAnyArgs().CancelAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that the timer of a car parked later gets its alarms again after those of the old parking were cancelled.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_NewerCar_ShouldPlanItsTimerAgain()
+	{
+		var setup = Build(hasCar: true);
+		setup.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(CarLeaveOutcome.NewerCar);
+		setup.Settings.GetTimerAsync().Returns(new ParkingTimer(DateTimeOffset.UtcNow.AddHours(1), 60));
+
+		await setup.Handler.Handle(Drove(), CancellationToken.None);
+
+		await setup.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
 	}
 	#endregion
 
@@ -252,7 +294,7 @@ public sealed class HandleDroveAwayCommandHandlerTests
 
 		await setup.Handler.Handle(Drove(), CancellationToken.None);
 
-		await setup.Settings.Received(1).ClearCarAsync();
+		await setup.Settings.Received(1).LeaveCarAsync(Arg.Any<ParkedCar>());
 		_ = setup.Availability.DidNotReceiveWithAnyArgs().ReportLeftAsync(default, default);
 	}
 	#endregion

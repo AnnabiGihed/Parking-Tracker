@@ -3,6 +3,8 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
@@ -14,6 +16,7 @@ using ParkingTracker.Domain.Features.Appearance.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.SavedPlaces.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
@@ -59,6 +62,13 @@ public sealed class ApiStoresTests
 		var session = new SessionResource(Substitute.For<IParkingSessionClient>(), clock, NullLogger<SessionResource>.Instance);
 		return new ApiSettingsStore(device, cards, preferences, session, referenceData, clock, notice);
 	}
+
+	/// <summary>
+	/// Builds the settings store over a session.
+	/// </summary>
+	/// <param name="session">The parked car and its timer.</param>
+	/// <returns>The store.</returns>
+	private ApiSettingsStore CreateSettings(SessionResource session) => new(Substitute.For<IKeyValueStorage>(), Substitute.For<ICardClient>(), Substitute.For<IPreferencesClient>(), session, Substitute.For<IReferenceData>(), clock, notice);
 	#endregion
 
 	#region Places Tests
@@ -272,6 +282,96 @@ public sealed class ApiStoresTests
 
 		flushed.Should().BeTrue();
 		session.Pending.Should().Be(PendingWrite.None);
+	}
+	#endregion
+
+	#region Reminder Tests
+	/// <summary>
+	/// Verifies that the reminder of a car parked offline shows after the process restarted and the server never got the car.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Reminder_ParkedOfflineThenRestarted_ShouldShow()
+	{
+		var offline = Substitute.For<IParkingSessionClient>();
+		offline.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceWrite>(AccountErrors.Network()));
+		offline.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceRead<ParkingSessionDocument>>(AccountErrors.Network()));
+		using var session = new SessionResource(offline, clock, NullLogger<SessionResource>.Instance);
+		using var store = CreateSettings(session);
+		await store.SaveCarAsync(new ParkedCar(new GeoPoint(50.84, 4.35), clock.GetUtcNow(), "x", "y"));
+		var parkedAt = await store.GetSavedCarTimeAsync();
+
+		var empty = Substitute.For<IParkingSessionClient>();
+		empty.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+		using var restartedSession = new SessionResource(empty, clock, NullLogger<SessionResource>.Instance);
+		using var restarted = CreateSettings(restartedSession);
+
+		(await new ReminderAlarmGuard(restarted, clock, NullLogger<ReminderAlarmGuard>.Instance).ShouldShowAsync(parkedAt, ReminderGroup.Timer)).Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a timer set on a screen that still shows a car cleared from another phone rings.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Reminder_TimerSetAfterTheCarWasClearedElsewhere_ShouldShow()
+	{
+		var document = new ParkingSessionDocument(clock.GetUtcNow(), 50.84, 4.35, null, "y", null, null, false, null);
+		var sessions = Substitute.For<IParkingSessionClient>();
+		sessions.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(
+			Result.Success(ResourceReads.Found(3, document)),
+			Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+		sessions.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		using var session = new SessionResource(sessions, clock, NullLogger<SessionResource>.Instance);
+		using var store = CreateSettings(session);
+		(await store.GetCarAsync()).Should().NotBeNull();
+
+		await store.SaveTimerAsync(ParkingTimer.StartingAt(60, clock.GetUtcNow()));
+		var parkedAt = await store.GetSavedCarTimeAsync();
+
+		parkedAt.Should().BeNull();
+		(await new ReminderAlarmGuard(store, clock, NullLogger<ReminderAlarmGuard>.Instance).ShouldShowAsync(parkedAt, ReminderGroup.Timer)).Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that after parking, starting a timer and parking again later, the first timer alarm still shows and the first
+	/// paid-hours alert does not.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Reminder_ParkedAgainWithATimer_ShouldShowTheTimerReminderOnly()
+	{
+		var sessions = Substitute.For<IParkingSessionClient>();
+		sessions.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+		sessions.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+		using var session = new SessionResource(sessions, clock, NullLogger<SessionResource>.Instance);
+		using var store = CreateSettings(session);
+		await store.SaveCarAsync(new ParkedCar(new GeoPoint(50.84, 4.35), clock.GetUtcNow(), "x", "y"));
+		await store.SaveTimerAsync(ParkingTimer.StartingAt(120, clock.GetUtcNow()));
+		var firstParkedAt = await store.GetSavedCarTimeAsync();
+		clock.Advance(TimeSpan.FromMinutes(30));
+		await store.SaveCarAsync(new ParkedCar(new GeoPoint(50.85, 4.36), clock.GetUtcNow(), "x", "y"));
+		var guard = new ReminderAlarmGuard(store, clock, NullLogger<ReminderAlarmGuard>.Instance);
+
+		firstParkedAt.Should().NotBeNull();
+		(await guard.ShouldShowAsync(firstParkedAt, ReminderGroup.Timer)).Should().BeTrue();
+		(await guard.ShouldShowAsync(firstParkedAt, ReminderGroup.PaidHours)).Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that the time of a car the server holds is told.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task SavedCarTime_CarOnTheServer_ShouldBeItsTime()
+	{
+		var document = new ParkingSessionDocument(clock.GetUtcNow(), 50.84, 4.35, null, "y", null, null, false, null);
+		var sessions = Substitute.For<IParkingSessionClient>();
+		sessions.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(3, document)));
+		using var session = new SessionResource(sessions, clock, NullLogger<SessionResource>.Instance);
+		using var store = CreateSettings(session);
+
+		(await store.GetSavedCarTimeAsync()).Should().Be(document.ParkedAt);
 	}
 	#endregion
 }

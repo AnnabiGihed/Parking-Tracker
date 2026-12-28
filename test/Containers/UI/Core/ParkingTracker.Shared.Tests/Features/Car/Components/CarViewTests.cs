@@ -156,7 +156,7 @@ public sealed class CarViewTests : UiTestContext
 
 		await cut.Find("#carClear").ClickAsync();
 
-		_ = Settings.Received(1).ClearCarAsync();
+		_ = Settings.Received(1).LeaveCarAsync(Arg.Any<ParkedCar>());
 		await cut.WaitForAssertionAsync(() => cut.FindAll("#carEmpty").Should().ContainSingle());
 		cut.FindAll("#carShow, #carClear").Should().BeEmpty();
 		Resolve<ToastViewModel>().Message.Should().Be("Car cleared.");

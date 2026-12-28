@@ -1,7 +1,11 @@
 using NSubstitute;
 using ParkingTracker.Application.Features.Availability.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
@@ -159,7 +163,7 @@ public sealed class CarViewModelTests
 
 		await car.ForgetAsync();
 
-		_ = ui.Settings.Received(1).ClearCarAsync();
+		_ = ui.Settings.Received(1).LeaveCarAsync(Arg.Any<ParkedCar>());
 		car.Car.Should().BeNull();
 		car.PopupHtml.Should().BeEmpty();
 	}
@@ -180,6 +184,66 @@ public sealed class CarViewModelTests
 	}
 	#endregion
 
+	#region Other Phone Tests
+	/// <summary>
+	/// Verifies that "I left" with a car parked later from another phone shows that car, says so and offers no "Undo".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_NewerCarSaved_ShouldShowItAndClearNothing()
+	{
+		using var ui = SavedCarFixture();
+		var car = await BuildCarViewModelAsync(ui);
+		var newer = car.Car! with { Time = UiFixture.Start.AddMinutes(5) };
+		ui.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(CarLeaveOutcome.NewerCar);
+		ui.Settings.GetCarAsync().Returns(newer);
+
+		await car.ForgetAsync();
+
+		car.Car.Should().Be(newer);
+		ui.Toast.Message.Should().Be("A newer parking place is saved for the car. It was not cleared.");
+		ui.Toast.PendingAction.Should().BeNull();
+		await ui.Planner.DidNotReceiveWithAnyArgs().CancelAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that the timer of the newer car is planned again after "I left" found it.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_NewerCarWithATimer_ShouldPlanItsTimer()
+	{
+		using var ui = SavedCarFixture();
+		var car = await BuildCarViewModelAsync(ui);
+		var newer = car.Car! with { Time = UiFixture.Start.AddMinutes(5) };
+		ui.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(CarLeaveOutcome.NewerCar);
+		ui.Settings.GetCarAsync().Returns(newer);
+		ui.Settings.GetTimerAsync().Returns(new ParkingTimer(UiFixture.Start.AddHours(2), 120));
+		ui.Alarms.ClearReceivedCalls();
+
+		await car.ForgetAsync();
+
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 2), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a car that somebody else already removed is not offered back with "Undo".
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Forget_AlreadyGone_ShouldOfferNoUndo()
+	{
+		using var ui = SavedCarFixture();
+		var car = await BuildCarViewModelAsync(ui);
+		ui.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(CarLeaveOutcome.AlreadyGone);
+
+		await car.ForgetAsync();
+
+		car.Car.Should().BeNull();
+		ui.Toast.PendingAction.Should().BeNull();
+	}
+	#endregion
+
 	#region Widget Tests
 	/// <summary>
 	/// Verifies that opening the app, saving, moving, changing the kind of place, undoing, the timer, the network and clearing the car each ask
@@ -193,7 +257,7 @@ public sealed class CarViewModelTests
 		ParkedCar? stored = null;
 		ui.Settings.GetCarAsync().Returns(_ => stored);
 		ui.Settings.When(settings => settings.SaveCarAsync(Arg.Any<ParkedCar>())).Do(call => stored = call.Arg<ParkedCar>());
-		ui.Settings.When(settings => settings.ClearCarAsync()).Do(_ => stored = null);
+		ui.Settings.When(settings => settings.LeaveCarAsync(Arg.Any<ParkedCar>())).Do(_ => stored = null);
 		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
 
 		await ui.Car.SaveHereAsync();
@@ -220,9 +284,8 @@ public sealed class CarViewModelTests
 		await ui.Car.HandleNetworkReturnedAsync();
 		await ShouldHaveAskedAsync(ui);
 
-		// Once for the stopped timer and once for the cleared car.
 		await ui.Car.ForgetAsync();
-		await ShouldHaveAskedAsync(ui, times: 2);
+		await ShouldHaveAskedAsync(ui);
 
 		await ui.Toast.RunActionAsync();
 		await ShouldHaveAskedAsync(ui);
@@ -234,11 +297,10 @@ public sealed class CarViewModelTests
 	/// Verifies that the widget was asked for and forgets the calls.
 	/// </summary>
 	/// <param name="ui">The fixture.</param>
-	/// <param name="times">How often the widget must have been asked for.</param>
 	/// <returns>A task that completes when the assertion has run.</returns>
-	private static async Task ShouldHaveAskedAsync(UiFixture ui, int times = 1)
+	private static async Task ShouldHaveAskedAsync(UiFixture ui)
 	{
-		await ui.Widget.ReceivedWithAnyArgs(times).RefreshAsync(default).ConfigureAwait(false);
+		await ui.Widget.ReceivedWithAnyArgs(1).RefreshAsync(default).ConfigureAwait(false);
 		ui.Widget.ClearReceivedCalls();
 	}
 
@@ -258,7 +320,7 @@ public sealed class CarViewModelTests
 	/// <returns>A task with the car view model, after it read the saved car.</returns>
 	private static async Task<CarViewModel> BuildCarViewModelAsync(UiFixture ui)
 	{
-		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability, ui.OccupiedSpaceConsent, ui.Planner, ui.CardReminders, ui.Widget);
+		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability, ui.OccupiedSpaceConsent, ui.Planner, ui.CardReminders, ui.Widget, new TimerRestorer(ui.Settings, ui.Alarms, ui.Clock));
 		await car.LoadAsync().ConfigureAwait(false);
 		return car;
 	}

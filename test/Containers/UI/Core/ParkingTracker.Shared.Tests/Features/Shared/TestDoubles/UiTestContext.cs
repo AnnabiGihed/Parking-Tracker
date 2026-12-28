@@ -367,6 +367,7 @@ public abstract class UiTestContext : BunitContext
 		Services.AddSingleton(Planner);
 		Services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
 		Services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
+		Services.AddSingleton<TimerRestorer>();
 		Services.AddSingleton<DetectionDiagnostics>();
 		Services.AddSingleton(provider => new ParkingWatcher(
 			provider.GetRequiredService<IServiceScopeFactory>(),

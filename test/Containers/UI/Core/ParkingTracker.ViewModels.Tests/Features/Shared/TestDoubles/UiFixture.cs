@@ -100,7 +100,7 @@ internal sealed class UiFixture : IDisposable
 		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
-		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent, Planner, CardReminders, Widget);
+		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent, Planner, CardReminders, Widget, new TimerRestorer(Settings, Alarms, Clock));
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);

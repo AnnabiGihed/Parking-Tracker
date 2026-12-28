@@ -169,6 +169,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	private readonly ICarWidgetUpdater widget;
 
 	/// <summary>
+	/// Plans the alarms of the saved timer again when a car parked later took the place of the one shown.
+	/// </summary>
+	private readonly TimerRestorer timers;
+
+	/// <summary>
 	/// Whether the alerts before the paid hours could be shown when last asked, so that the screen does not promise one that cannot.
 	/// </summary>
 	private bool paidHoursAlertsAllowed;
@@ -193,8 +198,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="planner">Plans and removes the alerts before the paid hours.</param>
 	/// <param name="cardReminders">Plans the card expiry reminders when the app opens and when the network returns.</param>
 	/// <param name="widget">Draws the home screen widget again when the car or the timer changed.</param>
+	/// <param name="timers">Plans the alarms of a car parked later from another phone.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, ICarWidgetUpdater widget)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, ICarWidgetUpdater widget, TimerRestorer timers)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -211,6 +217,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(planner);
 		ArgumentNullException.ThrowIfNull(cardReminders);
 		ArgumentNullException.ThrowIfNull(widget);
+		ArgumentNullException.ThrowIfNull(timers);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -226,6 +233,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.planner = planner;
 		this.cardReminders = cardReminders;
 		this.widget = widget;
+		this.timers = timers;
 		planner.Changed += OnPlanChanged;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
@@ -696,16 +704,33 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	}
 
 	/// <summary>
-	/// Stops the timer, then forgets the saved car, as leaving the spot ends the parking time, and offers "Undo" for
-	/// <see cref="UndoDuration"/> because the button sits where a thumb can hit it by mistake.
+	/// Forgets the saved car and its timer, as leaving the spot ends the parking time, and offers "Undo" for
+	/// <see cref="UndoDuration"/> because the button sits where a thumb can hit it by mistake. A car parked later, from another phone,
+	/// stays and is shown; a car that somebody else already removed cannot be brought back with "Undo".
 	/// </summary>
 	/// <returns>A task that completes when the car was forgotten.</returns>
 	public async Task ForgetAsync()
 	{
 		var forgotten = Car;
 		var stopped = Timer;
-		await StopTimerAsync().ConfigureAwait(false);
-		await settings.ClearCarAsync().ConfigureAwait(false);
+		var outcome = CarLeaveOutcome.AlreadyGone;
+		if (forgotten is null)
+		{
+			await StopTimerAsync().ConfigureAwait(false);
+		}
+		else
+		{
+			outcome = await settings.LeaveCarAsync(forgotten).ConfigureAwait(false);
+			if (outcome == CarLeaveOutcome.NewerCar)
+			{
+				await ShowNewerCarAsync().ConfigureAwait(false);
+				return;
+			}
+
+			await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
+			Timer = null;
+		}
+
 		Car = null;
 		NotifyChanged();
 
@@ -718,6 +743,12 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		}
 
 		var message = stopped is null ? CarTabTexts.CarCleared : CarTabTexts.CarClearedTimerStopped;
+		if (outcome == CarLeaveOutcome.AlreadyGone)
+		{
+			toast.Show(message);
+			return;
+		}
+
 		toast.Show(message, UndoDuration, new ToastAction(CarTabTexts.Undo, () => UndoForgetAsync(forgotten, stopped)));
 	}
 
@@ -844,6 +875,24 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Shows the car that was parked after the one the driver left, and brings the alarms in line with it.
+	/// </summary>
+	/// <returns>A task that completes when the car was read and the driver was told.</returns>
+	private async Task ShowNewerCarAsync()
+	{
+		await ReadAsync().ConfigureAwait(false);
+		if (Timer is null)
+		{
+			await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
+		}
+
+		_ = await timers.RestoreAsync().ConfigureAwait(false);
+		_ = planner.RefreshAsync();
+		_ = widget.RefreshAsync();
+		toast.Show(CarTabTexts.CarNotClearedNewer);
+	}
+
 	/// <summary>
 	/// Plans the alerts of a car saved by hand and asks for the permission to notify only when there is an alert to show.
 	/// </summary>
@@ -993,8 +1042,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task with how exact the alarms are.</returns>
 	private async Task<AlarmPrecision> RunTimerAsync(ParkingTimer timer)
 	{
+		// The stored car, because the background service may have saved one that this screen has not read yet; read before the
+		// cancel, so that a request that hangs never leaves the phone without its alarms.
+		var parkedAt = await settings.GetSavedCarTimeWithinLimitAsync(clock).ConfigureAwait(false);
 		await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
-		var precision = await alarms.ScheduleAsync(TimerTextFormatter.Alarms(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty), CultureInfo.CurrentUICulture)).ConfigureAwait(false);
+		var precision = await alarms.ScheduleAsync(TimerTextFormatter.Alarms(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty), CultureInfo.CurrentUICulture, parkedAt)).ConfigureAwait(false);
 		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
 		Timer = timer;
 		NotifyChanged();

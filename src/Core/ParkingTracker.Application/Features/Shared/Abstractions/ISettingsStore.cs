@@ -54,10 +54,28 @@ public interface ISettingsStore
 	Task SaveCarAsync(ParkedCar car);
 
 	/// <summary>
-	/// Forgets the parked car.
+	/// Reads the car and the timer together.
 	/// </summary>
-	/// <returns>A task that completes when the car is forgotten.</returns>
-	Task ClearCarAsync();
+	/// <returns>A task with both.</returns>
+	/// <exception cref="SavedDataUnreadableException">The saved data cannot be read.</exception>
+	Task<SavedParking> GetParkingAsync();
+
+	/// <summary>
+	/// Reads when the car was parked, only when the server holds that car and nothing of it waits to be written. A reminder carries
+	/// this time so that it can stay silent once the car is gone; without it the reminder always shows, because "the server has no
+	/// car" says nothing about a car it never held.
+	/// </summary>
+	/// <returns>A task with the moment, or <see langword="null"/> without such a car or when it cannot be told.</returns>
+	Task<DateTimeOffset?> GetSavedCarTimeAsync();
+
+	/// <summary>
+	/// Ends the parking the user left: forgets the car and its timer in one step. A car parked later than <paramref name="expected"/>
+	/// is never removed.
+	/// </summary>
+	/// <param name="expected">The car the user left, as the caller last saw it.</param>
+	/// <returns>A task that says what became of the car.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="expected"/> is <see langword="null"/>.</exception>
+	Task<CarLeaveOutcome> LeaveCarAsync(ParkedCar expected);
 
 	/// <summary>
 	/// Gets the saved parking timer.

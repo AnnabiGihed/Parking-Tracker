@@ -9,7 +9,8 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDr
 public enum DroveAwayOutcome
 {
 	/// <summary>
-	/// No car is saved or the user has not left it; nothing changed.
+	/// No car is saved or the user has not left it; nothing changed. Also returned when the car was already gone or a car parked
+	/// later is saved.
 	/// </summary>
 	StillParked = 0,
 

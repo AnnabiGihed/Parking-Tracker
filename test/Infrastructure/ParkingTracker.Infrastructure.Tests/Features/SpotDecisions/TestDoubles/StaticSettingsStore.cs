@@ -50,7 +50,13 @@ public sealed class StaticSettingsStore : ISettingsStore
 	public Task SaveCarAsync(ParkedCar car) => throw new NotSupportedException("This store is read-only.");
 
 	/// <inheritdoc />
-	public Task ClearCarAsync() => throw new NotSupportedException("This store is read-only.");
+	public Task<SavedParking> GetParkingAsync() => Task.FromResult(default(SavedParking));
+
+	/// <inheritdoc />
+	public Task<DateTimeOffset?> GetSavedCarTimeAsync() => Task.FromResult<DateTimeOffset?>(null);
+
+	/// <inheritdoc />
+	public Task<CarLeaveOutcome> LeaveCarAsync(ParkedCar expected) => throw new NotSupportedException("This store is read-only.");
 
 	/// <inheritdoc />
 	public Task<ParkingTimer?> GetTimerAsync() => Task.FromResult<ParkingTimer?>(null);

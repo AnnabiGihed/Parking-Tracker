@@ -81,11 +81,43 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 		provider = new ServiceCollection().AddSingleton(sender).BuildServiceProvider();
 		planner = new MoveCarAlertPlanner(settings, alarms, provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<MoveCarAlertPlanner>.Instance);
 		settings.GetCarAsync().Returns(Car);
+		settings.GetSavedCarTimeAsync().Returns(Car.Time);
 		Answer(Decision(Verdict.Pay));
 	}
 	#endregion
 
 	#region Plan Tests
+	/// <summary>
+	/// Verifies that a store that never answers keeps the alerts until the limit, then plans them without the car's time.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshAsync_CarTimeNeverAnswered_ShouldCancelOnlyAfterTheLimitAndPlanWithoutATime()
+	{
+		settings.GetSavedCarTimeAsync().Returns(new TaskCompletionSource<DateTimeOffset?>().Task);
+
+		var refreshed = planner.RefreshAsync();
+		await alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		clock.Advance(TimeSpan.FromSeconds(5));
+		await refreshed;
+
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count > 0 && plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the alerts of a car the server does not hold carry no time, so that they always show.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task PlanAsync_CarNotOnTheServer_ShouldPutNoTimeInTheAlerts()
+	{
+		settings.GetSavedCarTimeAsync().Returns((DateTimeOffset?)null);
+
+		await planner.PlanAsync(Car, Decision(Verdict.Pay));
+
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
+	}
+
 	/// <summary>
 	/// Verifies that planning removes the old alerts, then schedules seven of the paid hours group and announces the plan.
 	/// </summary>
@@ -102,7 +134,7 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 		{
 			_ = alarms.CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
 			_ = alarms.CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
-			_ = alarms.ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 7 && plan.All(alarm => alarm.Group == ReminderGroup.PaidHours)), Arg.Any<CancellationToken>());
+			_ = alarms.ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 7 && plan.All(alarm => alarm.Group == ReminderGroup.PaidHours && alarm.CarParkedAt == Car.Time)), Arg.Any<CancellationToken>());
 		});
 		planner.CurrentPlan!.Kind.Should().Be(MoveCarKind.Pay);
 		changes.Should().BePositive();

@@ -50,6 +50,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ISettingsStore>());
 		services.AddSingleton(Substitute.For<ILinkLauncher>());
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
+		services.AddSingleton<TimerRestorer>();
 		services.AddSingleton(Substitute.For<IMoveCarAlertPlanner>());
 		services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
 		services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
@@ -83,6 +84,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ISettingsStore>());
 		services.AddSingleton(Substitute.For<ILinkLauncher>());
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
+		services.AddSingleton<TimerRestorer>();
 		services.AddSingleton(Substitute.For<IMoveCarAlertPlanner>());
 		services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
 		services.AddSingleton(Substitute.For<ICarWidgetUpdater>());

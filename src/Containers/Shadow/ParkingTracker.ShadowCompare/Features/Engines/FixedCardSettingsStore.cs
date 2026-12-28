@@ -51,7 +51,13 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	public Task SaveCarAsync(ParkedCar car) => throw ReadOnly();
 
 	/// <inheritdoc />
-	public Task ClearCarAsync() => throw ReadOnly();
+	public Task<SavedParking> GetParkingAsync() => Task.FromResult(default(SavedParking));
+
+	/// <inheritdoc />
+	public Task<DateTimeOffset?> GetSavedCarTimeAsync() => Task.FromResult<DateTimeOffset?>(null);
+
+	/// <inheritdoc />
+	public Task<CarLeaveOutcome> LeaveCarAsync(ParkedCar expected) => throw ReadOnly();
 
 	/// <inheritdoc />
 	public Task<ParkingTimer?> GetTimerAsync() => Task.FromResult<ParkingTimer?>(null);

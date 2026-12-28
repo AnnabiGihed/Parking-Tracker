@@ -601,6 +601,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- "I left" and drive-away detection no longer remove a car that was parked again since from another phone of the same
+  account, and a timer or a change of the car's space or kind of place made on a phone with an old screen no longer
+  brings back a car that was cleared (T20).
+- A timer or paid-hours reminder stays silent when the saved car as the app reads it, possibly a recent copy, is gone or
+  replaced by a later one. After a later parking, a timer reminder still rings while a timer is saved. A return to the
+  app plans the reminders of the saved timer again. A timer stopped on another phone can still ring (T20).
 - A request that was running while another account signed in on the phone could be sent again as that account, for
   example with the previous account's profile. A request now stays with the session that started it, and a late token
   refresh of the previous session no longer replaces the new one (T14).

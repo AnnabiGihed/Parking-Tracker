@@ -21,7 +21,7 @@ namespace ParkingTracker.Application;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Registers the Application layer: the parking watcher, alert coordinator, timer restorer, paid-hours alert
+/// Purpose     : Registers the Application layer: the parking watcher, alert coordinator, timer restorer, reminder alarm guard, paid-hours alert
 ///              planner and home screen widget updater, the Pivot mediator with
 ///              every query and command handler of this assembly, the FluentValidation validators of this assembly, the
 ///              validation pipeline behavior, called from the composition root.
@@ -55,6 +55,7 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 		services.AddSingleton<IParkingAlertCoordinator, ParkingAlertCoordinator>();
 		services.AddSingleton<ActivityPermissionPrompter>();
 		services.AddSingleton<TimerRestorer>();
+		services.AddSingleton<ReminderAlarmGuard>();
 
 		// One instance: it holds the plan in memory and orders the calls that change its alarms.
 		services.AddSingleton<IMoveCarAlertPlanner, MoveCarAlertPlanner>();

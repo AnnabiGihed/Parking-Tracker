@@ -113,7 +113,7 @@ public sealed class CarViewModelPaidHoursTests
 
 		Received.InOrder(() =>
 		{
-			_ = ui.Settings.ClearCarAsync();
+			_ = ui.Settings.LeaveCarAsync(Arg.Any<ParkedCar>());
 			_ = ui.Planner.CancelAsync(Arg.Any<CancellationToken>());
 		});
 		await ui.Alarms.DidNotReceive().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());

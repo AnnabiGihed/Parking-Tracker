@@ -55,7 +55,7 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 		var exact = CanScheduleExact(alarms);
 		foreach (var reminder in reminders)
 		{
-			var pending = BuildPendingIntent(reminder.Id, reminder.Body, reminder.Group);
+			var pending = BuildPendingIntent(reminder);
 			var at = reminder.At.ToUnixTimeMilliseconds();
 			if (exact)
 			{
@@ -184,18 +184,21 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// <summary>
 	/// Builds what an alarm sends: a broadcast to the receiver, with the reminder id as request code so that each reminder has its own.
 	/// </summary>
-	/// <param name="id">The id of the reminder.</param>
-	/// <param name="body">The text of the reminder.</param>
-	/// <param name="group">The group of the reminder.</param>
+	/// <param name="reminder">The reminder.</param>
 	/// <returns>The pending intent.</returns>
-	private static PendingIntent BuildPendingIntent(int id, string body, ReminderGroup group)
+	private static PendingIntent BuildPendingIntent(ReminderAlarm reminder)
 	{
 		var context = Platform.AppContext;
 		var intent = new Intent(context, typeof(TimerAlarmReceiver));
-		intent.PutExtra(TimerAlarmReceiver.IdExtra, id);
-		intent.PutExtra(TimerAlarmReceiver.BodyExtra, body);
-		intent.PutExtra(TimerAlarmReceiver.GroupExtra, (int)group);
-		return PendingIntent.GetBroadcast(context, id, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
+		intent.PutExtra(TimerAlarmReceiver.IdExtra, reminder.Id);
+		intent.PutExtra(TimerAlarmReceiver.BodyExtra, reminder.Body);
+		intent.PutExtra(TimerAlarmReceiver.GroupExtra, (int)reminder.Group);
+		if (reminder.CarParkedAt is { } parkedAt)
+		{
+			intent.PutExtra(TimerAlarmReceiver.CarParkedAtExtra, parkedAt.ToUnixTimeMilliseconds());
+		}
+
+		return PendingIntent.GetBroadcast(context, reminder.Id, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
 	}
 	#endregion
 }

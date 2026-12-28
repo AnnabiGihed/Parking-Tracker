@@ -50,12 +50,13 @@ public static class TimerTextFormatter
 	/// </summary>
 	/// <param name="reminders">The reminders of <see cref="ParkingTimer.Plan(DateTimeOffset, string)"/>.</param>
 	/// <param name="culture">The language to write in.</param>
+	/// <param name="carParkedAt">When the car of the timer was parked, or <see langword="null"/> when the server does not hold that car.</param>
 	/// <returns>The alarms, in the order of the reminders.</returns>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public static IReadOnlyList<ReminderAlarm> Alarms(IReadOnlyList<TimerReminder> reminders, CultureInfo culture)
+	public static IReadOnlyList<ReminderAlarm> Alarms(IReadOnlyList<TimerReminder> reminders, CultureInfo culture, DateTimeOffset? carParkedAt = null)
 	{
 		ArgumentNullException.ThrowIfNull(reminders);
-		return reminders.Select(reminder => new ReminderAlarm(reminder.Id, reminder.At, Body(reminder, culture))).ToList();
+		return reminders.Select(reminder => new ReminderAlarm(reminder.Id, reminder.At, Body(reminder, culture), CarParkedAt: carParkedAt)).ToList();
 	}
 	#endregion
 

@@ -459,9 +459,18 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
   for the notification permission. Two limits: a restart removes the alarms and the card comes from the server, so after
   a restart without a connection the reminders return when the app is opened; and a reminder that is due today is kept
   under its id, so an old alarm can stay when the date was changed on another phone and no earlier read succeeded.
+- Two phones of one account (ADR-0043): a change of the timer or an edit of the car never brings back a parking that was
+  cleared or replaced, and leaving a car never removes one parked later. A car reminder carries the car's time only when
+  the server held that car at planning time. When it rings, `ReminderAlarmGuard` reads the car and the timer and stays
+  silent only if the saved car as the app reads it, possibly a recent copy, is gone or replaced by a later one (after
+  a later parking, a timer reminder still shows while a timer is saved); in every doubt the reminder is shown anyway. A
+  return to the app or of the network plans the timer alarms again. Limits: a timer stopped on another phone can still
+  ring on this one; and without a connection the app may still take an old copy of a car that another phone cleared as
+  saved, so a reminder of a timer set then can stay silent.
 - `BootReceiver` (not exported) listens for `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` and
   `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`. It calls `TimerRestorer` (Application, tested), which
-  cancels the timer alarms and schedules those of the saved `pt.timer` that are still ahead,
+  replaces the timer alarms by those of the saved `pt.timer` that are still ahead (without a saved timer they are left as
+  they are),
   `IMoveCarAlertPlanner.RefreshAsync` for the alerts before the paid hours,
   `ICardExpiryReminderPlanner.RefreshAsync` for the card expiry reminders, and after a boot or an update
   `ParkingAlertCoordinator.ApplyAsync`, which starts the alert service when the alerts are on and the location is

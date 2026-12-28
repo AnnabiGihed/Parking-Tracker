@@ -302,7 +302,7 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 			effectiveCall = call;
 			CurrentPlan = null;
 			plannedFor = null;
-			await ReplaceAlarmsAsync(planning.Plan, saved.Where, cancellationToken).ConfigureAwait(false);
+			await ReplaceAlarmsAsync(planning.Plan, saved, cancellationToken).ConfigureAwait(false);
 			if (planning.Plan is { } plan)
 			{
 				CurrentPlan = plan;
@@ -321,11 +321,13 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 	/// Replaces the alarms by those of a plan. An alert that is due keeps its alarm: the phone may deliver it some minutes late.
 	/// </summary>
 	/// <param name="plan">The plan, or <see langword="null"/> when no alert is needed.</param>
-	/// <param name="street">Where the car stands.</param>
+	/// <param name="car">The car the alerts are about.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task that completes when the alarms are replaced.</returns>
-	private async Task ReplaceAlarmsAsync(MoveCarPlan? plan, string street, CancellationToken cancellationToken)
+	private async Task ReplaceAlarmsAsync(MoveCarPlan? plan, ParkedCar car, CancellationToken cancellationToken)
 	{
+		// Read before the cancel, so that a request that hangs never leaves the phone without its alarms.
+		var savedAt = plan is null ? null : await settings.GetSavedCarTimeWithinLimitAsync(clock, cancellationToken).ConfigureAwait(false);
 		var now = clock.GetUtcNow();
 		var cancelled = plan?.DueAlertId(now) is { } dueId
 			? alarms.CancelAllButAsync(ReminderGroup.PaidHours, dueId, cancellationToken)
@@ -333,7 +335,8 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 		await cancelled.ConfigureAwait(false);
 		if (plan is not null)
 		{
-			var reminders = MoveCarTextFormatter.Alarms(plan.Reminders(now, street), CultureInfo.CurrentUICulture);
+			var parkedAt = savedAt is { } time && car.IsParkingOf(time) ? car.Time : (DateTimeOffset?)null;
+			var reminders = MoveCarTextFormatter.Alarms(plan.Reminders(now, car.Where), CultureInfo.CurrentUICulture, parkedAt);
 			_ = await alarms.ScheduleAsync(reminders, cancellationToken).ConfigureAwait(false);
 		}
 	}
