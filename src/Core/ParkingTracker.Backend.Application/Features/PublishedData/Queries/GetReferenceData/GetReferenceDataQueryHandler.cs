@@ -7,6 +7,7 @@ using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging.Queries;
 using Pivot.Framework.Domain.Shared;
@@ -16,11 +17,12 @@ namespace ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetR
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Handles <see cref="GetReferenceDataQuery"/>: reads the four published reference sources of the region and answers them
+/// Purpose     : Handles <see cref="GetReferenceDataQuery"/>: reads the five published reference sources of the region and answers them
 ///              together. Reference data never goes stale (ADR-0043), so no age check applies and every published entry is reported
 ///              fresh with the moment it was published; a municipality or sector source that was never published (the seeder has not
 ///              run) fails the whole answer as missing, never as an empty list. The vehicle makes are the exception: while they were
 ///              never published the answer carries an empty list and no entry for them, so the phone keeps working with only Other.
+///              So are the low-emission zone rules: without them the answer carries none and the phone says it cannot tell.
 ///              The entity tag is the hash of the snapshot identifiers (a fixed marker for unpublished makes), so it changes exactly
 ///              when a source is published again.
 /// </summary>
@@ -67,6 +69,7 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 		var citySectors = await reader.ReadCitySectorsAsync(query, cancellationToken).ConfigureAwait(false);
 		var toleranceSectors = await reader.ReadToleranceSectorsAsync(query, cancellationToken).ConfigureAwait(false);
 		var vehicleMakes = await reader.ReadVehicleMakesAsync(query, cancellationToken).ConfigureAwait(false);
+		var zoneRules = await reader.ReadLowEmissionZoneRulesAsync(query, cancellationToken).ConfigureAwait(false);
 
 		var entries = new List<(SourceKind Source, PublishedSource? Published)>
 		{
@@ -87,8 +90,14 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 			published.Add((SourceKind.VehicleMakes, makesPublished));
 		}
 
+		var zonePublished = PublishedOf(zoneRules.Sources);
+		if (zonePublished is not null)
+		{
+			published.Add((SourceKind.LowEmissionZoneRules, zonePublished));
+		}
+
 		var freshness = published.Select(entry => new FreshnessEntry(entry.Published.Area, entry.Source, entry.Published.VerifiedAtUtc, FreshnessStatus.Fresh)).ToList();
-		var data = new ReferenceDataSet(municipalities.Rows, citySectors.Rows, toleranceSectors.Rows, vehicleMakes.Rows);
+		var data = new ReferenceDataSet(municipalities.Rows, citySectors.Rows, toleranceSectors.Rows, vehicleMakes.Rows, RulesOf(zoneRules.Rows));
 		var tagParts = published.Select(entry => entry.Published.SnapshotId.Value.ToString()).ToList();
 		if (makesPublished is null)
 		{
@@ -106,6 +115,16 @@ public sealed class GetReferenceDataQueryHandler : IQueryHandler<GetReferenceDat
 	/// <param name="sources">The datasets the read drew from; at most one, since the reference data is published for the region only.</param>
 	/// <returns>The dataset, or <see langword="null"/> when nothing is published.</returns>
 	private static PublishedSource? PublishedOf(IReadOnlyList<PublishedSource> sources) => sources.Count > 0 ? sources[0] : null;
+
+	/// <summary>
+	/// Puts the published rows of the low-emission zone together.
+	/// </summary>
+	/// <param name="rows">The rows.</param>
+	/// <returns>The rules with the day they were read, or <see langword="null"/> without rows.</returns>
+	private static LowEmissionRules? RulesOf(IReadOnlyList<LowEmissionRuleEntry> rows)
+	{
+		return rows.Count == 0 ? null : new LowEmissionRules(rows[0].ReadOn, [.. rows.Select(row => row.Rule)]);
+	}
 
 	/// <summary>
 	/// Builds the strong entity tag of the answer from the published snapshots.

@@ -900,7 +900,7 @@ parity tests touch is renamed or reshaped.
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | monthly | 45 days (ADR-0052) | `OfficialListStatus.Unverified`; City answers stop |
-| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors` and `VehicleMakes`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list |
+| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors`, `VehicleMakes` and `LowEmissionZoneRules` (T17), seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list and the low-emission zone rules null |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
@@ -1075,9 +1075,9 @@ and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches
 `AddAccountResources` and `AddAccountVehicles`, 5.11) are read and written by `pt_api` only. The reference data tables
 (`reference_municipalities`,
 `reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043, and
-`reference_vehicle_makes`, migration `AddVehicleMakesReference`, R13) are read by `pt_api`
-and
-`pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors` and
+`reference_vehicle_makes`, migration `AddVehicleMakesReference`, R13, and `reference_lez_rules`, migration
+`AddLowEmissionZoneRules`, T17) are read by `pt_api`, and
+`pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors` and
 `reference_tolerance_sectors`, because the City documents check reads its list of documents there.
 Each row table has a deferrable snapshot key like the others; the
 nested lists (documents, streets, tolerance agreements, prefixes) are `jsonb` columns of their row. `pt_jobs` owns the
@@ -1121,7 +1121,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /works?bbox=&at=` | signed-in user | roadworks and events active at `at` |
 | `GET /car-parks?bbox=`, `GET /charging-points?bbox=` | signed-in user | map markers and `asOf` |
 | `GET /official-lists/status` | signed-in user | City document status (Ok, Changed, Unverified) and checked at |
-| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, vehicleMakes, asOf}`: the 19 municipalities, the sectors of the City and of the tolerance agreements as the phone reads them today, and the curated vehicle makes (`code`, `name`, in the order the screens show them, without the aliases and without "other", which the phone adds last), with `asOf` (when each source was published). Strong `ETag` = hash of the published snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when the municipalities or a sector list was never published, never because of age; vehicle makes never published are `200` with an empty `vehicleMakes` and a null `asOf.vehicleMakes` (stable `ETag`, which changes when they are published) |
+| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, vehicleMakes, asOf}`: the 19 municipalities, the sectors of the City and of the tolerance agreements as the phone reads them today, and the curated vehicle makes (`code`, `name`, in the order the screens show them, without the aliases and without "other", which the phone adds last), and the low-emission zone rules (`lowEmissionZone`, null while never published, T17), with `asOf` (when each source was published). Strong `ETag` = hash of the published snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when the municipalities or a sector list was never published, never because of age; vehicle makes never published are `200` with an empty `vehicleMakes` and a null `asOf.vehicleMakes` (stable `ETag`, which changes when they are published) |
 | `GET /freshness` | signed-in user | every area by source |
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
@@ -1594,6 +1594,13 @@ the reference data is unavailable it shows the usual `ReferenceData.Unavailable`
 the makes were never published (before the jobs host has seeded them after a deploy) the answer is `200` with an empty
 list and a null `asOf.vehicleMakes`: the form lists only "Other" and `PUT /me/vehicle` refuses other codes. A new make
 is added to `vehicle-makes.json`: the seeder publishes the changed file at the next start of the jobs host.
+
+**Low-emission zone rules (T17).** The rules of the Brussels low-emission zone for passenger cars follow the path of the
+vehicle makes: `lez-rules.json` (source, day read, one row per fuel group and standard step) is published by the seeder,
+at every start, as the source `LowEmissionZoneRules` (16) on the region, in the table `reference_lez_rules` (migration
+`AddLowEmissionZoneRules`). `GET /reference-data` answers them in the optional `lowEmissionZone` with their `asOf`,
+inside the strong `ETag`; they are null while never published. The phone decides with the pure domain service
+`LowEmissionZoneCheck` from the fuel, the emission standard and the Brussels day, and stores nothing.
 
 **Catalogue snapshots.** Three new sources on the `region` area, on the pipeline of
 [ADR-0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md): `VehicleRegistrations`

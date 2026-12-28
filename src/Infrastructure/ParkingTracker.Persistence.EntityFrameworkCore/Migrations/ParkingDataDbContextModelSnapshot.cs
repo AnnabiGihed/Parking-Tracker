@@ -18,7 +18,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223210000_AddOccupiedSpaces";
+    public override string LastMigrationId => "20261228160514_AddLowEmissionZoneRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -864,6 +864,36 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("reference_city_sectors");
             });
 
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones.LowEmissionRuleRow", b =>
+            {
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("Allowed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("FuelGroup")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateOnly?>("LastAllowedDay")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("RulesReadOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Step")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("SnapshotId", "Ordinal");
+
+                b.ToTable("reference_lez_rules");
+            });
+
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities.MunicipalityRow", b =>
             {
                 b.Property<Guid>("SnapshotId")
@@ -1616,6 +1646,15 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectors.CitySectorRow", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("SnapshotId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones.LowEmissionRuleRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()

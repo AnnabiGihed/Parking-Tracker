@@ -5023,7 +5023,7 @@
           "Reference data"
         ],
         "summary": "Get the reference data",
-        "description": "Returns the municipalities, the residents' sectors of the City of Brussels, the sectors that carry tolerance agreements and the curated vehicle makes (code and name, without the aliases, which stay on the server; the phone adds Other itself) in one answer, with the moment each list was published (asOf). Reference data does not go stale: no age makes it 503, and the answer says how old it is. It is 503 with the problem type parking-data-stale only when the municipalities, the City sectors or the tolerance sectors were never published. Vehicle makes never published are not an error: vehicleMakes is then empty and asOf.vehicleMakes is null. The strong ETag is the hash of the published snapshots and changes only when a list is published again; the answer is private, no-cache, so send If-None-Match to revalidate (304 with no body). Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the municipalities, the residents' sectors of the City of Brussels, the sectors that carry tolerance agreements, the curated vehicle makes (code and name, without the aliases, which stay on the server; the phone adds Other itself) and the rules of the Brussels low-emission zone for passenger cars (information, not a legal statement) in one answer, with the moment each list was published (asOf). Reference data does not go stale: no age makes it 503, and the answer says how old it is. It is 503 with the problem type parking-data-stale only when the municipalities, the City sectors or the tolerance sectors were never published. Vehicle makes never published are not an error: vehicleMakes is then empty and asOf.vehicleMakes is null. Low-emission zone rules never published are not an error either: lowEmissionZone and asOf.lowEmissionZone are then null. The strong ETag is the hash of the published snapshots and changes only when a list is published again; the answer is private, no-cache, so send If-None-Match to revalidate (304 with no body). Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getReferenceData",
         "responses": {
           "200": {
@@ -7615,6 +7615,11 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "lowEmissionZone": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -7655,6 +7660,9 @@
           },
           "asOf": {
             "$ref": "#/components/schemas/ReferenceDataAsOfResponse"
+          },
+          "lowEmissionZone": {
+            "$ref": "#/components/schemas/ReferenceLowEmissionZoneResponse"
           }
         },
         "additionalProperties": false,
@@ -7715,9 +7723,66 @@
             "municipalities": "2026-12-11T03:00:00+00:00",
             "citySectors": "2026-12-11T03:00:00+00:00",
             "toleranceSectors": "2026-12-11T03:00:00+00:00",
-            "vehicleMakes": "2026-12-11T03:00:00+00:00"
+            "vehicleMakes": "2026-12-11T03:00:00+00:00",
+            "lowEmissionZone": "2026-12-28T03:00:00+00:00"
+          },
+          "lowEmissionZone": {
+            "rulesReadOn": "2026-12-28",
+            "rules": [
+              {
+                "fuelGroup": "Diesel",
+                "step": "Euro6",
+                "allowed": true,
+                "lastAllowedDay": "2027-12-31"
+              }
+            ]
           }
         }
+      },
+      "ReferenceLowEmissionRuleResponse": {
+        "required": [
+          "allowed",
+          "fuelGroup",
+          "step"
+        ],
+        "type": "object",
+        "properties": {
+          "fuelGroup": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "lastAllowedDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceLowEmissionZoneResponse": {
+        "required": [
+          "rules",
+          "rulesReadOn"
+        ],
+        "type": "object",
+        "properties": {
+          "rulesReadOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceLowEmissionRuleResponse"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "ReferenceMunicipalityResponse": {
         "required": [
@@ -8405,7 +8470,8 @@
           12,
           13,
           14,
-          15
+          15,
+          16
         ],
         "type": "integer",
         "format": "int32"

@@ -144,4 +144,56 @@
     <value>Inconnue</value>
     <comment>The emission standard of the emission standard list of the vehicle form when it is not known.</comment>
   </data>
+  <data name="LowEmissionTitle" xml:space="preserve">
+    <value>Zone de basses émissions (LEZ) de Bruxelles</value>
+    <comment>The heading of the low-emission zone line of the vehicle form.</comment>
+  </data>
+  <data name="LowEmissionAllowed" xml:space="preserve">
+    <value>Votre véhicule peut circuler dans la zone.</value>
+    <comment>The vehicle may drive and no end date is known.</comment>
+  </data>
+  <data name="LowEmissionAllowedUntil" xml:space="preserve">
+    <value>Votre véhicule peut circuler dans la zone jusqu’au {0}.</value>
+    <comment>The vehicle may drive until a day. {0} is the day.</comment>
+  </data>
+  <data name="LowEmissionNotAllowed" xml:space="preserve">
+    <value>Votre véhicule ne peut pas circuler dans la zone. Un pass d’un jour ou une dérogation peut exister.</value>
+    <comment>The vehicle may not drive in the zone.</comment>
+  </data>
+  <data name="LowEmissionDepends" xml:space="preserve">
+    <value>Cela dépend : vérifiez la norme exacte et, pour un hybride, le carburant du moteur sur le certificat d’immatriculation.</value>
+    <comment>The answer depends on details the app does not ask.</comment>
+  </data>
+  <data name="LowEmissionCannotTell" xml:space="preserve">
+    <value>Impossible à dire : la norme Euro est inconnue ou les règles ne sont pas disponibles.</value>
+    <comment>The app cannot say whether the vehicle may drive.</comment>
+  </data>
+  <data name="LowEmissionRulesOf" xml:space="preserve">
+    <value>Règles du {0}. À titre d’information, sans valeur juridique.</value>
+    <comment>The day the rules were read. {0} is the day.</comment>
+  </data>
+  <data name="LowEmissionLink" xml:space="preserve">
+    <value>Vérifier sur lez.brussels</value>
+    <comment>The button that opens the official website of the zone.</comment>
+  </data>
+  <data name="LowEmissionRowAllowed" xml:space="preserve">
+    <value>LEZ : autorisé</value>
+    <comment>Short state of the vehicle row: allowed.</comment>
+  </data>
+  <data name="LowEmissionRowAllowedUntil" xml:space="preserve">
+    <value>LEZ : autorisé jusqu’au {0}</value>
+    <comment>Short state of the vehicle row: allowed until a day. {0} is the day.</comment>
+  </data>
+  <data name="LowEmissionRowNotAllowed" xml:space="preserve">
+    <value>LEZ : non autorisé</value>
+    <comment>Short state of the vehicle row: not allowed.</comment>
+  </data>
+  <data name="LowEmissionRowDepends" xml:space="preserve">
+    <value>LEZ : ça dépend, vérifiez les détails</value>
+    <comment>Short state of the vehicle row: depends.</comment>
+  </data>
+  <data name="LowEmissionRowCannotTell" xml:space="preserve">
+    <value>LEZ : impossible à dire</value>
+    <comment>Short state of the vehicle row: cannot tell.</comment>
+  </data>
 </root>

@@ -5,6 +5,7 @@ using ParkingTracker.Backend.Application.Features.PublishedData.Queries.GetRefer
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
@@ -131,7 +132,46 @@ public sealed class GetReferenceDataQueryHandlerTests
 	}
 	#endregion
 
+	#region Low-Emission Zone Tests
+	/// <summary>
+	/// Verifies that unpublished low-emission zone rules are no rules and no freshness entry, and that publishing them puts them in
+	/// the answer and changes the entity tag, as publishing them again does.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_WhenTheZoneRulesArePublished_ShouldCarryThemAndChangeTheEntityTag()
+	{
+		var handler = new GetReferenceDataQueryHandler(reader);
+		GivenPublished(DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New(), DatasetSnapshotId.New());
+		var without = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value;
+		GivenZoneRules(DatasetSnapshotId.New());
+		var with = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value;
+		GivenZoneRules(DatasetSnapshotId.New());
+
+		var again = (await handler.Handle(new GetReferenceDataQuery(), CancellationToken.None)).Value;
+
+		without.Rows[0].LowEmissionZone.Should().BeNull();
+		without.Freshness.Should().NotContain(entry => entry.Source == SourceKind.LowEmissionZoneRules);
+		with.Rows[0].LowEmissionZone!.ReadOn.Should().Be(new DateOnly(2026, 12, 28));
+		with.Rows[0].LowEmissionZone!.Rules.Should().ContainSingle();
+		with.Freshness.Should().Contain(entry => entry.Source == SourceKind.LowEmissionZoneRules);
+		with.EntityTag.Should().NotBe(without.EntityTag);
+		again.EntityTag.Should().NotBe(with.EntityTag);
+	}
+	#endregion
+
 	#region Private Helpers
+	/// <summary>
+	/// Makes the reader answer one published rule of the low-emission zone.
+	/// </summary>
+	/// <param name="snapshot">The snapshot of the rules.</param>
+	private void GivenZoneRules(DatasetSnapshotId snapshot)
+	{
+		var entry = new LowEmissionRuleEntry(new DateOnly(2026, 12, 28), new LowEmissionRule(LowEmissionFuelGroup.Diesel, LowEmissionStep.Euro6, true, new DateOnly(2027, 12, 31)));
+		_ = reader.ReadLowEmissionZoneRulesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())
+			.Returns(new PublishedRows<LowEmissionRuleEntry>([entry], [PublishedDataTestData.ReadOf("region", snapshot, PublishedDataTestData.Now.AddHours(-1))]));
+	}
+
 	/// <summary>
 	/// Makes the reader answer that the vehicle makes were never published.
 	/// </summary>
@@ -150,6 +190,7 @@ public sealed class GetReferenceDataQueryHandlerTests
 	private void GivenPublished(DatasetSnapshotId municipalities, DatasetSnapshotId citySectors, DatasetSnapshotId toleranceSectors, DatasetSnapshotId vehicleMakes)
 	{
 		var moment = PublishedDataTestData.Now.AddHours(-1);
+		_ = reader.ReadLowEmissionZoneRulesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>()).Returns(new PublishedRows<LowEmissionRuleEntry>([], []));
 		var municipality = new Municipality("ixelles", "Ixelles", "Elsene", "IXELLES", MunicipalityKind.Mailles, [], [], null);
 		var sector = new SectorDefinition("louise", "Louise", "Louiza", null, null, [], [], []);
 		_ = reader.ReadMunicipalitiesAsync(Arg.Any<DataQuery>(), Arg.Any<CancellationToken>())

@@ -60,6 +60,8 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
   the phone then tells the app when you start driving, and the GPS runs only during the trip. Without it the app checks
   your position every minute at low power, which costs more battery and misses very short trips.
 - **Paid hours alert**: a notification 30 minutes before the paid hours start where the car is parked, every paid day.
+- **Brussels low-emission zone**: says whether your passenger car may drive in the zone and until when, from rules the
+  server publishes; information only.
 - **Resident card expiry**: a notification 30 and 7 days before the last valid day of your card, and on that day.
 - **Parking timer**: notification 10 minutes before the end and at the end; it survives a restart of the phone.
 - **Pay** buttons open 4411 / EasyPark / Seety: paying itself happens in those apps.

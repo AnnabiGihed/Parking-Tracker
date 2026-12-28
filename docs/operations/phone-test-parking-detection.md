@@ -89,6 +89,13 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
 29. **Sign out.** Save a card that expires today and sign out before 10:00.
     Expected: no reminder comes.
 
+30. **Low-emission zone.** In Account, Vehicle, choose diesel and Euro 5, then Euro 6, then electric.
+    Expected: not allowed, then allowed until 31 December 2027, then allowed; each time the day of the rules shows below.
+31. **Zone link.** Tap "Check on lez.brussels" with the app in French.
+    Expected: the French page of lez.brussels opens in the browser.
+32. **Vehicle row.** Save a petrol Euro 5 car and go back to Account.
+    Expected: the vehicle row says "LEZ: allowed until 31 December 2029".
+
 ## If a check fails
 
 Note the check number, the time, roughly where you were and whether you were walking, sitting or driving, and take a

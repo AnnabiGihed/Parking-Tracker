@@ -1,6 +1,9 @@
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Domain.Features.LowEmissionZones.Services;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
+using ParkingTracker.Domain.Features.PaidHours.ValueObjects;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Aggregates;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
@@ -25,7 +28,8 @@ namespace ParkingTracker.ViewModels.Features.Vehicles;
 ///              road in the model year first; the model is still free text, so an unknown make, a failed read or a model that is not
 ///              listed leaves the user typing. A save or a removal shows a toast and closes the dialog. The text for the side
 ///              menu comes from the saved profile. The dialog is drawn by a <c>DialogBridge</c> through <see cref="IDialogViewModel"/>, so
-///              this class never references Radzen.
+///              this class never references Radzen. It also says, from the published rules and the Brussels day, whether the
+///              vehicle may drive in the low-emission zone, for the form and for the saved vehicle.
 /// </summary>
 public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 {
@@ -76,6 +80,11 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// The vehicle makes of the reference data, or <see langword="null"/> while they were not read.
 	/// </summary>
 	private IReadOnlyList<VehicleMakeEntry>? publishedMakes;
+
+	/// <summary>
+	/// The published rules of the low-emission zone, or <see langword="null"/> while they were not read or are not published.
+	/// </summary>
+	private LowEmissionRules? lowEmissionRules;
 
 	/// <summary>
 	/// The car models of the make in the form, most registered first; empty while none were read or the make has none.
@@ -241,6 +250,31 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 	/// Gets a value indicating whether the emission standard is asked: an electric or a hydrogen vehicle has none.
 	/// </summary>
 	public bool ShowsEuroNorm => Fuel is not (FuelType.Electric or FuelType.Hydrogen);
+
+	/// <summary>
+	/// Gets what the low-emission zone check says about the values in the form, today in Brussels.
+	/// </summary>
+	public LowEmissionAccess LowEmissionAccess => AccessOf(Fuel, ShowsEuroNorm ? EuroNorm : EuroNorm.Unknown);
+
+	/// <summary>
+	/// Gets the sentence of the form about the low-emission zone.
+	/// </summary>
+	public string LowEmissionText => LowEmissionZoneText.Sentence(LowEmissionAccess);
+
+	/// <summary>
+	/// Gets the line with the day the rules were read, or an empty text while the rules are not available.
+	/// </summary>
+	public string LowEmissionRulesText => LowEmissionZoneText.RulesOf(LowEmissionAccess);
+
+	/// <summary>
+	/// Gets the short state of the saved vehicle for the Account row, or <see langword="null"/> when no vehicle is saved.
+	/// </summary>
+	public string? LowEmissionRowText => saved is null ? null : LowEmissionZoneText.Row(AccessOf(saved.Fuel, saved.EuroNorm));
+
+	/// <summary>
+	/// Gets the tone of <see cref="LowEmissionRowText"/>, or <see langword="null"/> when no vehicle is saved.
+	/// </summary>
+	public string? LowEmissionRowTone => saved is null ? null : LowEmissionZoneText.Tone(AccessOf(saved.Fuel, saved.EuroNorm));
 
 	/// <summary>
 	/// Gets the latest model year: the year after the current one, as the domain allows.
@@ -550,6 +584,7 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 		}
 
 		publishedMakes = data.Value.VehicleMakes;
+		lowEmissionRules = data.Value.LowEmissionZone;
 		return Result.Success();
 	}
 
@@ -585,6 +620,17 @@ public sealed class VehicleViewModel : ViewModelBase, IDialogViewModel
 		connectors.Clear();
 		BatteryKwh = null;
 		RangeKm = null;
+	}
+
+	/// <summary>
+	/// Checks a vehicle against the low-emission zone rules on today's day in Brussels.
+	/// </summary>
+	/// <param name="fuel">What the vehicle runs on.</param>
+	/// <param name="euroNorm">The emission standard.</param>
+	/// <returns>The answer of the check.</returns>
+	private LowEmissionAccess AccessOf(FuelType fuel, EuroNorm euroNorm)
+	{
+		return LowEmissionZoneCheck.Decide(fuel, euroNorm, lowEmissionRules, BrusselsTime.At(clock.GetUtcNow()).Date);
 	}
 
 	/// <summary>

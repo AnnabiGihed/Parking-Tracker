@@ -7,6 +7,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AddressPoints;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.AreaOutlines;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CarParks;
@@ -53,7 +54,7 @@ public sealed class SnapshotRowTablesTests
 	/// <summary>
 	/// Every snapshot row table.
 	/// </summary>
-	private static readonly string[] AllTables = [.. GeometryTables, "parking_rules", "official_documents", "reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors", "reference_vehicle_makes"];
+	private static readonly string[] AllTables = [.. GeometryTables, "parking_rules", "official_documents", "reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors", "reference_vehicle_makes", "reference_lez_rules"];
 	#endregion
 
 	#region Fields
@@ -176,6 +177,28 @@ public sealed class SnapshotRowTablesTests
 		var outline = await read.Set<AreaOutlineRow>().AsNoTracking().SingleAsync();
 		(outline.AreaCode, outline.NationalCode, outline.DutchName).Should().Be(("ixelles", "21009", "Elsene"));
 		(await read.Set<SectorMailleRow>().AsNoTracking().SingleAsync()).NameFrench.Should().BeNull();
+	}
+	#endregion
+
+	#region Low-Emission Zone Row Tests
+	/// <summary>
+	/// Verifies that the rules table of the low-emission zone takes a row and returns its days.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LowEmissionRules_WithARow_ShouldAcceptAndReturnIt()
+	{
+		var (connection, snapshotId) = await CreateDatabaseWithSnapshotAsync();
+		using (var write = ParkingDataTestSupport.CreateContext(connection))
+		{
+			write.Add(new LowEmissionRuleRow { SnapshotId = snapshotId, Ordinal = 0, FuelGroup = "Diesel", Step = "Euro6", Allowed = true, LastAllowedDay = new DateOnly(2027, 12, 31), RulesReadOn = new DateOnly(2026, 12, 28) });
+			await write.SaveChangesAsync();
+		}
+
+		using var read = ParkingDataTestSupport.CreateContext(connection);
+		var row = await read.Set<LowEmissionRuleRow>().AsNoTracking().SingleAsync();
+
+		(row.LastAllowedDay, row.RulesReadOn).Should().Be((new DateOnly(2027, 12, 31), new DateOnly(2026, 12, 28)));
 	}
 	#endregion
 

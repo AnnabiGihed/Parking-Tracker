@@ -1,4 +1,5 @@
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 using Pivot.Framework.Domain.Shared;
@@ -17,7 +18,19 @@ public sealed class SeedReferenceData : IReferenceData
 	/// <summary>
 	/// The seed data, read once.
 	/// </summary>
-	private static readonly ReferenceDataSet Data = new(ReferenceSeedReader.ReadMunicipalities(), ReferenceSeedReader.ReadCitySectors(), ReferenceSeedReader.ReadToleranceSectors(), ReferenceSeedReader.ReadVehicleMakes());
+	private static readonly ReferenceDataSet Data = new(ReferenceSeedReader.ReadMunicipalities(), ReferenceSeedReader.ReadCitySectors(), ReferenceSeedReader.ReadToleranceSectors(), ReferenceSeedReader.ReadVehicleMakes(), LowEmissionZoneRulesOfTheSeed());
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Puts the rows of the low-emission zone seed together as the API answers them.
+	/// </summary>
+	/// <returns>The rules.</returns>
+	private static LowEmissionRules LowEmissionZoneRulesOfTheSeed()
+	{
+		var rows = ReferenceSeedReader.ReadLowEmissionZoneRules();
+		return new LowEmissionRules(rows[0].ReadOn, [.. rows.Select(row => row.Rule)]);
+	}
 	#endregion
 
 	#region IReferenceData Implementation

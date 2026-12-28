@@ -309,6 +309,9 @@ a space nearby, an automatic offer shows nothing and `#carSpace` says why.
   check on the current one), Privacy and data, then "Sign out" (`#signOut`) and "Delete account" (`#deleteAccount`) as
   destructive text rows. The confirmation of the deletion and of a sign-out with
   changes that are not saved stay in the account sheet.
+  With a saved vehicle, the Vehicle row has a note on the Brussels low-emission zone (LEZ), in words with a tone:
+  "LEZ: allowed" or "LEZ: allowed until" and the day (`free`), "LEZ: not allowed" (`pay`), "LEZ: depends, check the details"
+  (`check`) and "LEZ: cannot tell" (`unknown`).
   A choice in the language sheet is written to the account first. Only when that worked does the sheet close and the page
   load again in the new language; offline the three choices are disabled and `#languageOffline` says a connection is
   needed, and when the server does not store the language `#languageError` says so and the language stays as it was.
@@ -322,6 +325,10 @@ a space nearby, an automatic offer shows nothing and `#carSpace` says why.
   variant, from the API (a filtering drop-down for makes and models, cards for variants), or "Not in the list" for a
   manual entry. The form then shows the energy, battery and charging prefilled from the variant, and the user confirms
   or edits every value, including the Euro class, which is only a hint ("Check your registration certificate").
+  Under these values, a block headed "Brussels low-emission zone (LEZ)" (`#vehicleLez`) holds one sentence that follows
+  the fuel and the Euro class (`#vehicleLezState`), the day the rules were read with "For information only, not a legal
+  statement" (`#vehicleLezDate`, hidden while the rules are not available) and the button "Check on lez.brussels"
+  (`#vehicleLezLink`), which opens the official website in the language of the app.
   "Save" sends the vehicle to the account; a conflict from another phone reloads it with "Changed on another phone".
   A footnote under the vehicle credits the data sources (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
   Design: [ADR-0042](../adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md).

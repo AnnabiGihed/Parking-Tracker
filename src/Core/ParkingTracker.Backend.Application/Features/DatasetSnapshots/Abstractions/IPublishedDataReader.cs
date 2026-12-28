@@ -2,6 +2,7 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
@@ -129,6 +130,14 @@ public interface IPublishedDataReader
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>The rows and the datasets they came from.</returns>
 	Task<PublishedRows<VehicleMakeEntry>> ReadVehicleMakesAsync(DataQuery query, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the published rules of the Brussels low-emission zone.
+	/// </summary>
+	/// <param name="query">The area and filters of the read.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The rows of the rules; none while they were never published.</returns>
+	Task<PublishedRows<LowEmissionRuleEntry>> ReadLowEmissionZoneRulesAsync(DataQuery query, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Reads the published car models of one make, the most registered first.

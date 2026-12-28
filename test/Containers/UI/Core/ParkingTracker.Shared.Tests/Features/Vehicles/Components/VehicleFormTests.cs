@@ -46,6 +46,27 @@ public sealed class VehicleFormTests : UiTestContext
 	}
 	#endregion
 
+	#region Low-Emission Zone Tests
+	/// <summary>
+	/// Verifies that the form says it cannot tell without rules, follows the fuel, and opens the official website in the language of
+	/// the screen.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LowEmissionZone_Line_ShouldFollowTheFuelAndLinkToTheOfficialSite()
+	{
+		var host = await OpenAsync();
+
+		host.Find("#vehicleLezState").TextContent.Should().StartWith("Cannot tell");
+		host.FindAll("#vehicleLezDate").Should().BeEmpty();
+		await host.InvokeAsync(() => Resolve<VehicleViewModel>().SelectFuel(FuelType.Electric));
+		await host.WaitForAssertionAsync(() => host.Find("#vehicleLezState").TextContent.Should().Be("Your vehicle may drive in the zone."));
+		await host.Find("#vehicleLezLink").ClickAsync();
+
+		await Launcher.Received(1).OpenAsync(new Uri("https://www.lez.brussels/lez/en"), Arg.Any<CancellationToken>());
+	}
+	#endregion
+
 	#region Field Tests
 	/// <summary>
 	/// Verifies that a new vehicle shows the fields that every vehicle has, with their labels, and no charging fields or "Remove".

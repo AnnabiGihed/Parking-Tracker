@@ -8,7 +8,7 @@ namespace ParkingTracker.ViewModels.Features.Shared.Navigation;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Builds the addresses the screen opens outside the app: Waze, Google Maps for driving and walking, the payment
-///              applications and the e-mail to renew a card. The addresses are the ones of the first version of the app.
+///              applications, the website of the low-emission zone and the e-mail to renew a card. The addresses are the ones of the first version of the app.
 /// </summary>
 public static class NavigationLinks
 {
@@ -27,6 +27,11 @@ public static class NavigationLinks
 	/// The address of the Seety parking application.
 	/// </summary>
 	private const string SeetyAddress = "https://seety.co";
+
+	/// <summary>
+	/// The official website of the Brussels low-emission zone.
+	/// </summary>
+	private const string LowEmissionZoneAddress = "https://www.lez.brussels/";
 
 	/// <summary>
 	/// The e-mail address of the City of Brussels service that renews residents' cards.
@@ -67,6 +72,20 @@ public static class NavigationLinks
 	/// <param name="destination">The place.</param>
 	/// <returns>The Google Maps address.</returns>
 	public static Uri GoogleMapsWalking(GeoPoint destination) => new($"https://www.google.com/maps/dir/?api=1&destination={Pair(destination)}&travelmode=walking");
+
+	/// <summary>
+	/// Builds the address of the official website of the low-emission zone, in the language of the screen when the site has it.
+	/// </summary>
+	/// <param name="culture">The language of the screen.</param>
+	/// <returns>The page in French, Dutch or English, or the home page for another language.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="culture"/> is <see langword="null"/>.</exception>
+	public static Uri LowEmissionZone(CultureInfo culture)
+	{
+		ArgumentNullException.ThrowIfNull(culture);
+		return culture.TwoLetterISOLanguageName is "fr" or "nl" or "en"
+			? new Uri($"{LowEmissionZoneAddress}lez/{culture.TwoLetterISOLanguageName}")
+			: new Uri(LowEmissionZoneAddress);
+	}
 
 	/// <summary>
 	/// Builds the e-mail address that asks the City to renew a card.

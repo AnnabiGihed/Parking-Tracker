@@ -429,6 +429,21 @@ table by hand. When the publication guard refuses the new file (for example a li
 still starts, keeps the published makes and logs the warning "the changed seed was not published"; approve or reject
 the refused snapshot in the admin app.
 
+### The low-emission zone rules
+
+The rules of the Brussels low-emission zone for passenger cars (`reference_lez_rules`, the source
+`LowEmissionZoneRules`) are seeded from `lez-rules.json` of the persistence project. As for the vehicle makes, the
+seeder publishes the file again at every start of the jobs host, so no job reads them from the internet. While they were
+never published, `GET /reference-data` answers a null `lowEmissionZone` and the phone says "cannot tell".
+
+To update the rules, read "Access criteria" on <https://www.lez.brussels/>, edit `lastAllowedDay` and `allowed` of the
+rows, set `readOn` to the day you read the page (the phone shows it), ship the reviewed change and deploy. A step that
+is not allowed has `allowed: false` and `lastAllowedDay: null`. The table and `readOn` are also pinned in the test
+`ReferenceSeedReaderLowEmissionZoneTests`: update it in the same change. A new step or fuel group needs a code change
+first: the phone ignores a value it does not know. When the publication guard refuses the new file, the published rules
+stay and the jobs host logs "the changed seed was not published"; approve or reject the snapshot in the admin app. A
+phone reads new rules the next time the app starts.
+
 ### The car models
 
 The car models (`reference_vehicle_models`, the source `VehicleModels`) come from the Dutch vehicle register (RDW) by

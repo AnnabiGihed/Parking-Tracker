@@ -36,6 +36,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Whether your vehicle may drive in the Brussels low-emission zone (LEZ), in the vehicle form and on the vehicle row of
+  the Account tab (T17): allowed (with the last day when one is set), not allowed, depends on details of the
+  registration certificate, or cannot tell, with the day the rules were read and a link to lez.brussels. Passenger cars
+  only; it is information, not a legal statement, and nothing is stored on the phone. English, French and Dutch texts.
+- `GET /api/v1/reference-data` has the new optional fields `lowEmissionZone` and `asOf.lowEmissionZone` with the rules,
+  which the server seeds from a file. Deployments apply the migration `AddLowEmissionZoneRules` and `grants.sql`.
 - A notification that your resident card expires: 30 days before its last valid day, 7 days before and on that day,
   at 10:00 (T16). It names the last valid day and asks you to renew the card and enter the new dates; it shows no card
   number, plate or sector. It has its own notification category, "Resident card". English, French and Dutch texts.

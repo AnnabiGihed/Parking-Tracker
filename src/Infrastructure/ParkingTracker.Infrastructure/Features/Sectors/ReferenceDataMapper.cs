@@ -1,4 +1,5 @@
 using ParkingTracker.Contracts.Features.ReferenceData;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
@@ -30,11 +31,46 @@ internal static class ReferenceDataMapper
 			[.. response.Municipalities.Select(ToMunicipality)],
 			[.. response.CitySectors.Select(ToSector)],
 			[.. response.ToleranceSectors.Select(ToSector)],
-			[.. (response.VehicleMakes ?? []).Select(make => new VehicleMakeEntry(make.Code, make.Name, []))]);
+			[.. (response.VehicleMakes ?? []).Select(make => new VehicleMakeEntry(make.Code, make.Name, []))],
+			response.LowEmissionZone is { } zone ? ToRules(zone) : null);
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Converts the rules of the low-emission zone. A row with a fuel group or step this version does not know is left out, so the
+	/// check answers that it cannot tell for the vehicles it was about.
+	/// </summary>
+	/// <param name="zone">The rules of the answer.</param>
+	/// <returns>The rules.</returns>
+	private static LowEmissionRules ToRules(ReferenceLowEmissionZoneResponse zone)
+	{
+		var rules = new List<LowEmissionRule>();
+		foreach (var row in zone.Rules ?? [])
+		{
+			if (TryName<LowEmissionFuelGroup>(row.FuelGroup, out var group) && TryName<LowEmissionStep>(row.Step, out var step))
+			{
+				rules.Add(new LowEmissionRule(group, step, row.Allowed, row.LastAllowedDay));
+			}
+		}
+
+		return new LowEmissionRules(zone.RulesReadOn, rules);
+	}
+
+	/// <summary>
+	/// Reads a name of an enumeration value; a number is not a name.
+	/// </summary>
+	/// <typeparam name="T">The enumeration.</typeparam>
+	/// <param name="text">The text.</param>
+	/// <param name="value">The value when the text names one.</param>
+	/// <returns><see langword="true"/> when the text names a value.</returns>
+	private static bool TryName<T>(string? text, out T value)
+		where T : struct, Enum
+	{
+		value = default;
+		return text is { Length: > 0 } && char.IsLetter(text[0]) && Enum.TryParse(text, ignoreCase: false, out value) && Enum.IsDefined(value);
+	}
+
 	/// <summary>
 	/// Converts a municipality.
 	/// </summary>

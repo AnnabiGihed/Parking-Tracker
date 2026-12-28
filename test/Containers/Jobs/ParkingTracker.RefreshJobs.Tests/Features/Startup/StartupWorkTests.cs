@@ -140,7 +140,7 @@ public sealed class StartupWorkTests
 
 	#region Reference Data Tests
 	/// <summary>
-	/// Verifies that a start on an empty database publishes the four reference data sets on the region, with the counts of the seed
+	/// Verifies that a start on an empty database publishes the five reference data sets on the region, with the counts of the seed
 	/// files, and that the jobs role can read the City sectors it needs to list the City documents.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -151,11 +151,12 @@ public sealed class StartupWorkTests
 
 		await harness.StartAsync();
 
-		(await harness.ScalarAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(4L);
+		(await harness.ScalarAsync("SELECT count(*) FROM published_datasets WHERE \"Source\" IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes', 'LowEmissionZoneRules')")).Should().Be(5L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_municipalities")).Should().Be(19L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors")).Should().Be(10L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_tolerance_sectors")).Should().Be(1L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_vehicle_makes")).Should().Be(ReferenceSeedReader.ReadVehicleMakes().Count);
+		(await harness.ScalarAsync("SELECT count(*) FROM reference_lez_rules")).Should().Be(ReferenceSeedReader.ReadLowEmissionZoneRules().Count);
 		(await harness.ScalarAsync("SELECT count(*) FROM refresh_runs")).Should().Be(0L);
 	}
 
@@ -172,7 +173,7 @@ public sealed class StartupWorkTests
 
 		await harness.StartAsync();
 
-		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes')")).Should().Be(4L);
+		(await harness.ScalarAsync("SELECT count(*) FROM dataset_snapshots WHERE \"Source\" IN ('Municipalities', 'CitySectors', 'ToleranceSectors', 'VehicleMakes', 'LowEmissionZoneRules')")).Should().Be(5L);
 		(await harness.ScalarAsync("SELECT count(*) FROM reference_city_sectors")).Should().Be(10L);
 	}
 
