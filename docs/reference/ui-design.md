@@ -105,6 +105,12 @@ No text is smaller than 12 px. Text scales with the phone's font size up to 200 
 One set: the paths in `IconPaths`, drawn by the `Icon` component at 20 px in lists and buttons, 24 px in the tab bar,
 and 28 px in the banner. A new icon is added to `IconPaths`, never as an inline SVG or another font.
 
+The launcher icon is a white map pin with a blue P and a green check on a blue gradient. Its source is three vector
+files in `Platforms/Android/Resources/drawable`: `ic_launcher_background.xml`, `ic_launcher_foreground.xml` and
+`ic_launcher_monochrome.xml` (the one-colour shape for themed icons, Android 13 and later). The PNG files in the
+`mipmap-*` folders are the same drawing for Android 7. The notification icon stays the plain P, because Android shows it
+very small and in one colour.
+
 ### 3.5 Motion
 
 Sheets slide up in 200 ms; tab changes do not animate; the banner cross-fades between answers in 150 ms. With the
