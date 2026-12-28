@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
@@ -363,6 +364,7 @@ public abstract class UiTestContext : BunitContext
 	private void AddDetectionServices()
 	{
 		Services.AddSingleton(Planner);
+		Services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
 		Services.AddSingleton<DetectionDiagnostics>();
 		Services.AddSingleton(provider => new ParkingWatcher(
 			provider.GetRequiredService<IServiceScopeFactory>(),

@@ -25,8 +25,8 @@
   <uses-feature android:name="android.hardware.location.gps" android:required="false" />
   <!--
     Parking alerts (ADR-0002): a foreground service of type location follows the position while the app is off screen, with a
-    small permanent notification; notifications need their runtime permission on Android 13+; the reminders of the timer and
-    of the paid hours are exact alarms. The service and the receivers are declared by attributes on their classes (not exported). The boot permission lets
+    small permanent notification; notifications need their runtime permission on Android 13+; the reminders of the timer,
+    of the paid hours and of the card expiry are exact alarms. The service and the receivers are declared by attributes on their classes (not exported). The boot permission lets
     the app schedule these alarms again, and start the alert service, after the phone restarts.
   -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

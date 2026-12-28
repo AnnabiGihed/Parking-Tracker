@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Services;
 using ParkingTracker.Application.Features.CarParks.Texts;
@@ -156,6 +157,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	private readonly IMoveCarAlertPlanner planner;
 
 	/// <summary>
+	/// Plans the reminders that the residents' card expires.
+	/// </summary>
+	private readonly ICardExpiryReminderPlanner cardReminders;
+
+	/// <summary>
 	/// Whether the alerts before the paid hours could be shown when last asked, so that the screen does not promise one that cannot.
 	/// </summary>
 	private bool paidHoursAlertsAllowed;
@@ -178,8 +184,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="availability">Shares a car saved by hand at the car when the driver switched sharing on.</param>
 	/// <param name="occupiedSpaceConsent">The consent to show the exact space, which is withdrawn when the alerts are switched off.</param>
 	/// <param name="planner">Plans and removes the alerts before the paid hours.</param>
+	/// <param name="cardReminders">Plans the card expiry reminders when the app opens and when the network returns.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -194,6 +201,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(availability);
 		ArgumentNullException.ThrowIfNull(occupiedSpaceConsent);
 		ArgumentNullException.ThrowIfNull(planner);
+		ArgumentNullException.ThrowIfNull(cardReminders);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -207,6 +215,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.availability = availability;
 		this.occupiedSpaceConsent = occupiedSpaceConsent;
 		this.planner = planner;
+		this.cardReminders = cardReminders;
 		planner.Changed += OnPlanChanged;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
@@ -490,6 +499,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	{
 		await ReadAsync().ConfigureAwait(false);
 		_ = planner.RefreshAsync();
+		_ = cardReminders.RefreshAsync();
 		if (Car is { Status.Length: 0 } restored)
 		{
 			// A parked car restored from the server has no headline: the server keeps decision codes only (ADR-0043), so the place is checked again.
@@ -514,6 +524,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		}
 
 		await planner.RefreshAsync(cancellationToken).ConfigureAwait(false);
+		await cardReminders.RefreshAsync(cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>

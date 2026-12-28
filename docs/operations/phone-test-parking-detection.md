@@ -75,6 +75,19 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
     Expected: the line on the Car tab is back and the alert still comes.
 24. **Clear the car.** With an alert planned, tap "I left, clear my car".
     Expected: no alert comes, also not the next day.
+25. **Card saved.** The expiry reminders come at 10:00, so checks 25 to 29 start before 10:00; put the real dates of your
+    card back afterwards. Save a card whose last valid day is today, with notifications not yet allowed.
+    Expected: the app asks for the permission; at 10:00 "Your resident card expires today" comes, with the date in the
+    text and no card number, plate or sector.
+26. **A week ahead.** Before 10:00, save a card whose last valid day is 7 days ahead.
+    Expected: at 10:00 "Your resident card expires soon".
+27. **Renewed card.** Save a card that expires today, then save it again with a last valid day next year.
+    Expected: no reminder comes at 10:00.
+28. **Restart and language.** Save a card that expires today, restart the phone and switch the app to French.
+    Keep the phone connected: without a connection the reminder returns when you open the app.
+    Expected: the reminder still comes at 10:00, in French.
+29. **Sign out.** Save a card that expires today and sign out before 10:00.
+    Expected: no reminder comes.
 
 ## If a check fails
 

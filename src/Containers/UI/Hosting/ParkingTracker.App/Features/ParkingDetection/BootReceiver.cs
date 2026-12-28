@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 
@@ -14,7 +15,8 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 ///              the boot and the replacement of the app by an update, when the phone has forgotten the parking alert service and the
 ///              activity transition registration, and the change of the permission for exact alarms, after which the system cancels
 ///              the exact alarms. It schedules the alarms of the saved parking timer again through <see cref="TimerRestorer"/>, plans
-///              the alerts before the paid hours again through <see cref="IMoveCarAlertPlanner"/> (ADR-0056) and,
+///              the alerts before the paid hours again through <see cref="IMoveCarAlertPlanner"/> (ADR-0056) and the card expiry reminders
+///              through <see cref="ICardExpiryReminderPlanner"/>, and,
 ///              after a boot or an update, starts the parking alert service when the alerts are on and the location is allowed all
 ///              the time. It is not exported; the system can still call it for these actions. It holds no logic of its own.
 /// </summary>
@@ -56,7 +58,7 @@ public sealed partial class BootReceiver : BroadcastReceiver
 
 	#region Private Helpers
 	/// <summary>
-	/// Schedules the alarms of the saved timer and the alerts before the paid hours again and, after a boot or an update, applies the
+	/// Schedules the alarms of the saved timer, the alerts before the paid hours and the card expiry reminders again and, after a boot or an update, applies the
 	/// switch of the parking alerts. A failure is logged; the broadcast is always finished.
 	/// </summary>
 	/// <param name="services">The root provider of the app.</param>
@@ -65,11 +67,13 @@ public sealed partial class BootReceiver : BroadcastReceiver
 	/// <returns>A task that completes when the work ended.</returns>
 	private static async Task RestoreAsync(IServiceProvider services, string? action, PendingResult? pending)
 	{
-		var paidHours = Task.CompletedTask;
+		var planning = Task.CompletedTask;
 		try
 		{
 			// Runs beside the other steps: it asks the network, and the alert service must not start later because of that.
-			paidHours = services.GetRequiredService<IMoveCarAlertPlanner>().RefreshAsync();
+			planning = Task.WhenAll(
+				services.GetRequiredService<IMoveCarAlertPlanner>().RefreshAsync(),
+				services.GetRequiredService<ICardExpiryReminderPlanner>().RefreshAsync());
 			await services.GetRequiredService<TimerRestorer>().RestoreAsync().ConfigureAwait(false);
 			if (IsStartUp(action))
 			{
@@ -82,7 +86,7 @@ public sealed partial class BootReceiver : BroadcastReceiver
 		}
 		finally
 		{
-			await BroadcastWork.WaitWithinLimitAsync(paidHours).ConfigureAwait(false);
+			await BroadcastWork.WaitWithinLimitAsync(planning).ConfigureAwait(false);
 			pending?.Finish();
 		}
 	}

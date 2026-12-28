@@ -36,6 +36,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- A notification that your resident card expires: 30 days before its last valid day, 7 days before and on that day,
+  at 10:00 (T16). It names the last valid day and asks you to renew the card and enter the new dates; it shows no card
+  number, plate or sector. It has its own notification category, "Resident card". English, French and Dutch texts.
 - An alert, "Paid hours start soon", 30 minutes before the paid hours start where your car is parked, every paid day
   until you move or clear the car (T15, ADR-0056). In a blue zone it asks for the parking disc, and where the app
   cannot tell it asks you to check your card. No alert when your card covers the place, in a free zone or in a car

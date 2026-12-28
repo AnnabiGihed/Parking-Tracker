@@ -356,7 +356,7 @@ APIs; the view models and the tests only see the interfaces.
 | `ILinkLauncher` | `Shared/Abstractions` | Opens an address (Waze, Google Maps, payment app, e-mail) outside the app | host, MAUI `Launcher` |
 | `ISettingsStore` | `Shared/Abstractions` | Card, parked car, parking timer, parking alerts switch, layer switches, welcome seen, location banner postponement | host, `SecureStorage` and `Preferences` |
 | `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+), tells whether the "Paid hours" category is on, and shows one parking alert (title, body; a tap opens the app) or the "You drove away" notice (same id, no "Start timer") | host, `NotificationCompat`, channel `parking_alerts` |
-| `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102) and the alerts before the paid hours (ids 4110 to 4237, one per day in turn, planned by `MoveCarAlertPlanner`, ADR-0056), cancels one of the two groups, whole or except an alert that is due, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
+| `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102), the alerts before the paid hours (ids 4110 to 4237, one per day in turn, planned by `MoveCarAlertPlanner`, ADR-0056) and the card expiry reminders (ids 4240 to 4242, 30, 7 and 0 days before the last valid day at 10:00 Brussels time, planned by `CardExpiryReminderPlanner`), cancels one of the three groups, whole or except an alert that is due, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
 | `IParkingWatchService` | `ParkingDetection/Abstractions` | Starts and stops the background service that follows the position for the parking alerts | host, foreground service of type `location` |
 | `ICardTextReader` | `Cards/Abstractions` | Takes or picks a photo of the card and returns the text on it (`Result<string>`); the user leaving the camera is the failure code `CardScan.Cancelled`, a refused camera and picker `CardScan.Unavailable`, a photo that cannot be read `CardScan.Failed` | host, MAUI `MediaPicker` and ML Kit text recognition (Latin, on the device) |
 | `IAppVisibility` | `ParkingDetection/Abstractions` | Says whether the app is on screen, so that a parking alert becomes a message and a check instead of a notification | host, the window events (`Activated`, `Deactivated`, `Stopped`) |
@@ -447,17 +447,26 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
   restarts it.
 - `AndroidNotifier` (alerts channel, the MAUI `Permissions.PostNotifications` permission), `AndroidAlarmScheduler` plus
   the receiver `TimerAlarmReceiver` (not exported) and `AndroidParkingWatchService`. The receiver picks the channel and
-  the title by `ReminderGroup`: the timer channel with "🅿️ Parking Tracker", or the paid-hours channel with
-  `MoveCarTexts.Title`. After a paid-hours alert it calls `IMoveCarAlertPlanner.RefreshAsync`, which plans the days
-  ahead again (ADR-0056). The alerts, timer and paid-hours channels and their notifications are private on the lock
-  screen, because the text of an alert names the zone and the tariff.
+  the title by `ReminderGroup`: the timer channel with "🅿️ Parking Tracker", the paid-hours channel with
+  `MoveCarTexts.Title`, or the "Resident card" channel (`parking_card_expiry`) with the title of
+  `CardExpiryTexts`. After a paid-hours alert it calls `IMoveCarAlertPlanner.RefreshAsync`, which plans the days
+  ahead again (ADR-0056). The alerts, timer, paid-hours and card channels and their notifications are private on the
+  lock screen: the text of an alert names the zone and the tariff, and that of a reminder the end date of the card.
+- `CardExpiryReminderPlanner` (Application, tested) plans the reminders from the end date of the saved card
+  (`CardExpiryPlan`, Domain) when the app opens or comes back to the front, when the network returns, after a card is
+  saved, after a boot or an update and after a change of language, and removes them at sign-out. A card that cannot be
+  read keeps the planned alarms; no card or no end date removes them. After a save with a reminder ahead the app asks
+  for the notification permission. Two limits: a restart removes the alarms and the card comes from the server, so after
+  a restart without a connection the reminders return when the app is opened; and a reminder that is due today is kept
+  under its id, so an old alarm can stay when the date was changed on another phone and no earlier read succeeded.
 - `BootReceiver` (not exported) listens for `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` and
   `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`. It calls `TimerRestorer` (Application, tested), which
   cancels the timer alarms and schedules those of the saved `pt.timer` that are still ahead,
-  `IMoveCarAlertPlanner.RefreshAsync` for the alerts before the paid hours, and after a boot or an update
+  `IMoveCarAlertPlanner.RefreshAsync` for the alerts before the paid hours,
+  `ICardExpiryReminderPlanner.RefreshAsync` for the card expiry reminders, and after a boot or an update
   `ParkingAlertCoordinator.ApplyAsync`, which starts the alert service when the alerts are on and the location is
   allowed all the time. Android may refuse that start from a boot broadcast; the refusal is logged and the service then
-  starts at the next launch of the app. Both receivers wait at most 8 seconds for the planner (`BroadcastWork`), because
+  starts at the next launch of the app. Both receivers wait at most 8 seconds for the planners (`BroadcastWork`), because
   the system limits how long a broadcast may take.
 - The manifest declares `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`,
   `SCHEDULE_EXACT_ALARM` and `RECEIVE_BOOT_COMPLETED`; the service and the receivers are declared by their attributes. A

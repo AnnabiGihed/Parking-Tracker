@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Provider;
 using Microsoft.Maui.ApplicationModel;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Expiry;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.MoveCar;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using AndroidUri = Android.Net.Uri;
@@ -33,6 +34,11 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// The ids of the alerts before the paid hours.
 	/// </summary>
 	private static readonly int[] PaidHoursIds = [.. Enumerable.Range(MoveCarPlan.FirstId, MoveCarPlan.IdCount)];
+
+	/// <summary>
+	/// The ids of the card expiry reminders.
+	/// </summary>
+	private static readonly int[] CardExpiryIds = [CardExpiryPlan.MonthBeforeId, CardExpiryPlan.WeekBeforeId, CardExpiryPlan.LastDayId];
 	#endregion
 
 	#region IAlarmScheduler Implementation
@@ -107,7 +113,12 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// </summary>
 	/// <param name="group">The group.</param>
 	/// <returns>The ids.</returns>
-	private static int[] IdsOf(ReminderGroup group) => group == ReminderGroup.PaidHours ? PaidHoursIds : TimerIds;
+	private static int[] IdsOf(ReminderGroup group) => group switch
+	{
+		ReminderGroup.PaidHours => PaidHoursIds,
+		ReminderGroup.CardExpiry => CardExpiryIds,
+		_ => TimerIds,
+	};
 
 	/// <summary>
 	/// Cancels the alarms with the given ids. An id without a pending intent has no alarm, so nothing is created for it.

@@ -6,7 +6,7 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Port to the alarms of the phone that show reminders while the app is closed: schedules the reminders of a
-///              <see cref="ParkingTimer"/> and of the paid hours as exact alarms when the app is allowed to, as inexact ones
+///              <see cref="ParkingTimer"/>, of the paid hours and of the card expiry as exact alarms when the app is allowed to, as inexact ones
 ///              otherwise, cancels one group of them, and opens the system screen where the user allows exact alarms.
 /// </summary>
 public interface IAlarmScheduler

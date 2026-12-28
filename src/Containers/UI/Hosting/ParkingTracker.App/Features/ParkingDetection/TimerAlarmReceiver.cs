@@ -4,6 +4,7 @@ using Android.Content;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.App.Resources;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
@@ -14,7 +15,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Receives the alarm of a reminder (timer, or before the paid hours) and shows its notification, so that the reminder
+/// Purpose     : Receives the alarm of a reminder (timer, before the paid hours, or card expiry) and shows its notification, so that the reminder
 ///              comes while the app is closed (ADR-0002); the group of the reminder picks the channel and the title. After an alert
 ///              before the paid hours it refreshes the plan, which extends the days ahead (ADR-0056). It is not exported: only the
 ///              alarm manager, through the pending intent of <see cref="AndroidAlarmScheduler"/>, can call it. It holds no logic besides reading the intent.
@@ -56,12 +57,31 @@ public sealed partial class TimerAlarmReceiver : BroadcastReceiver
 		// An alarm set by an earlier version carries no group, and only the timer had alarms then.
 		var group = (ReminderGroup)intent.GetIntExtra(GroupExtra, (int)ReminderGroup.Timer);
 		var body = intent.GetStringExtra(BodyExtra);
-		if (group != ReminderGroup.PaidHours)
+		switch (group)
 		{
-			ParkingNotifications.Show(context, id, ParkingNotifications.TimerChannelId, NotificationTexts.TimerTitle, body ?? TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture));
-			return;
+			case ReminderGroup.PaidHours:
+				ShowPaidHours(context, id, body);
+				break;
+			case ReminderGroup.CardExpiry:
+				var expiry = CardExpiryTextFormatter.Title(id, CultureInfo.CurrentUICulture);
+				ParkingNotifications.Show(context, id, ParkingNotifications.CardExpiryChannelId, expiry, body ?? expiry);
+				break;
+			default:
+				ParkingNotifications.Show(context, id, ParkingNotifications.TimerChannelId, NotificationTexts.TimerTitle, body ?? TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture));
+				break;
 		}
+	}
+	#endregion
 
+	#region Private Helpers
+	/// <summary>
+	/// Shows an alert before the paid hours and plans the alerts again.
+	/// </summary>
+	/// <param name="context">The context of the broadcast.</param>
+	/// <param name="id">The id of the reminder.</param>
+	/// <param name="body">The text of the alert, or <see langword="null"/> when the alarm carried none.</param>
+	private void ShowPaidHours(Context context, int id, string? body)
+	{
 		var title = MoveCarTextFormatter.Title(CultureInfo.CurrentUICulture);
 		ParkingNotifications.Show(context, id, ParkingNotifications.PaidHoursChannelId, title, body ?? title);
 		if (IPlatformApplication.Current?.Services is { } services)
@@ -71,9 +91,7 @@ public sealed partial class TimerAlarmReceiver : BroadcastReceiver
 			_ = RefreshAsync(services, pending);
 		}
 	}
-	#endregion
 
-	#region Private Helpers
 	/// <summary>
 	/// Plans the alerts before the paid hours again. A failure is logged; the broadcast is always finished.
 	/// </summary>

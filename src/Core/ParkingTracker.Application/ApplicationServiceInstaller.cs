@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Services;
 using ParkingTracker.Application.Features.CarParks.Abstractions;
@@ -56,6 +57,9 @@ public sealed class ApplicationServiceInstaller : BaseServiceInstaller, IService
 
 		// One instance: it holds the plan in memory and orders the calls that change its alarms.
 		services.AddSingleton<IMoveCarAlertPlanner, MoveCarAlertPlanner>();
+
+		// One instance: it orders the calls that change the alarms of the card expiry reminders.
+		services.AddSingleton<ICardExpiryReminderPlanner, CardExpiryReminderPlanner>();
 
 		// One instance: the handler of a parking reads the list that the background service keeps up to date.
 		services.AddSingleton<ICarParkDirectory, CarParkDirectory>();

@@ -2,6 +2,8 @@ using System.Globalization;
 using ParkingTracker.Application.Features.Cards.Abstractions;
 using ParkingTracker.Application.Features.Cards.Queries.ReadCard;
 using ParkingTracker.Application.Features.Cards.Services;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Sectors.Queries.GetMailles;
 using ParkingTracker.Application.Features.Sectors.Queries.GetOfficialListStatus;
@@ -9,6 +11,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cards.ValueObjects;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Expiry;
 using ParkingTracker.Domain.Features.Cards.ValueObjects.Validity;
 using ParkingTracker.Domain.Features.ResidentCards.Aggregates;
 using ParkingTracker.Domain.Features.ResidentCards.Errors;
@@ -109,6 +112,16 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// Refreshes the alerts before the paid hours after the card changed.
 	/// </summary>
 	private readonly IMoveCarAlertPlanner planner;
+
+	/// <summary>
+	/// Plans the reminders that the card expires, after a save.
+	/// </summary>
+	private readonly ICardExpiryReminderPlanner cardReminders;
+
+	/// <summary>
+	/// Asks for the permission to notify when a saved card has reminders ahead.
+	/// </summary>
+	private readonly INotifier notifier;
 	#endregion
 
 	#region Constructors
@@ -121,7 +134,9 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// <param name="launcher">Opens the renewal e-mail.</param>
 	/// <param name="clock">Clock for the validity of the card.</param>
 	/// <param name="planner">Refreshes the alerts before the paid hours after a save.</param>
-	public CardViewModel(ISender sender, ISettingsStore settings, IReferenceData referenceData, ILinkLauncher launcher, TimeProvider clock, IMoveCarAlertPlanner planner)
+	/// <param name="cardReminders">Plans the card expiry reminders after a save.</param>
+	/// <param name="notifier">Asks for the permission to notify.</param>
+	public CardViewModel(ISender sender, ISettingsStore settings, IReferenceData referenceData, ILinkLauncher launcher, TimeProvider clock, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, INotifier notifier)
 	{
 		this.sender = sender;
 		this.settings = settings;
@@ -129,6 +144,8 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		this.launcher = launcher;
 		this.clock = clock;
 		this.planner = planner;
+		this.cardReminders = cardReminders;
+		this.notifier = notifier;
 		Line = CardLinePresenter.Present(null, null, null, null, Today());
 	}
 	#endregion
@@ -469,6 +486,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 
 		// The card decides whether an alert before the paid hours is needed (ADR-0056); the dialog does not wait for the network.
 		_ = planner.RefreshAsync();
+		_ = PlanExpiryRemindersAsync();
 	}
 
 	/// <summary>
@@ -543,6 +561,20 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Plans the card expiry reminders of the saved card and asks for the permission to notify only when one is still ahead.
+	/// </summary>
+	/// <returns>A task that completes when the reminders are planned and the permission was answered.</returns>
+	private async Task PlanExpiryRemindersAsync()
+	{
+		await cardReminders.RefreshAsync().ConfigureAwait(false);
+		var card = await settings.GetCardOrNoneAsync().ConfigureAwait(false);
+		if (CardExpiryPlan.From(card?.Period, clock.GetUtcNow()).Reminders.Count > 0)
+		{
+			_ = await notifier.RequestPermissionAsync().ConfigureAwait(false);
+		}
+	}
+
 	/// <summary>
 	/// Loads the reference data from the API when it is not held yet; a failure leaves <see cref="Data"/> empty and is tried again at the next call.
 	/// </summary>
