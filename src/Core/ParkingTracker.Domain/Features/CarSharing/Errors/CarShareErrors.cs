@@ -64,5 +64,10 @@ public static class CarShareErrors
 	/// Only the second person of a car asks for its answer.
 	/// </summary>
 	public static readonly Error NotMember = new("CarShare.NotMember", "You do not use another person's car.");
+
+	/// <summary>
+	/// The answer for the shared car cannot be worked out now, for example because a data source is missing.
+	/// </summary>
+	public static readonly Error AnswerUnavailable = new("CarShare.AnswerUnavailable", "The answer for this car cannot be worked out now. Try again later.");
 	#endregion
 }

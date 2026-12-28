@@ -6,7 +6,9 @@ using ParkingTracker.Backend.Application.Features.AccountResources.Commands.Chan
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.DeleteParkingSession;
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.SaveParkingSession;
 using ParkingTracker.Backend.Application.Features.AccountResources.Queries.GetParkingSession;
+using ParkingTracker.Backend.Application.Features.CarSharing.Queries.GetCarAnswer;
 using ParkingTracker.Contracts.Features.AccountResources;
+using ParkingTracker.Contracts.Features.CarSharing;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Authentication.Models;
 
@@ -62,6 +64,33 @@ public sealed class ParkingSessionController : AccountResourceController
 		}
 
 		return AnswerRead(await Sender.Send(new GetParkingSessionQuery(accountId), cancellationToken).ConfigureAwait(false));
+	}
+
+	/// <summary>
+	/// Says whether the shared car may stand where it is, for its second person.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>200 with the answer, never cached; 401; 404 for anyone but the second person, or without a parked car; 503 when it cannot be worked out now.</returns>
+	[HttpGet("answer")]
+	[EndpointName("getParkingSessionAnswer")]
+	[EndpointSummary("Get whether the shared car may stand where it is")]
+	[EndpointDescription("Only for the second person of a shared car (ADR-0058). The server runs the decision of the app on the stored position with the owner's card and returns the verdict, the tariff of the street and cautions (Roadworks, RoadworksUnknown, ReservedSpaceNearby): no reason, nothing from the card and nothing about the owner. An owner without a usable card gets the same answer as one with an expired card. 404 CarShare.NotMember for anyone else and while sharing is switched off, 404 ParkingSession.NotFound when no car is parked, 503 CarShare.AnswerUnavailable when a data source the verdict needs is missing or out of date, or the car keeps changing while it is worked out: try again later. Limited per account: 30 requests per minute with a burst of 10.")]
+	[ProducesResponseType<CarAnswerResponse>(StatusCodes.Status200OK, "application/json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+	public async Task<IActionResult> GetAnswer(CancellationToken cancellationToken)
+	{
+		if (!TryGetAccount(out var accountId))
+		{
+			return Unauthorized();
+		}
+
+		Response.Headers.CacheControl = "no-store";
+		var result = await Sender.Send(new GetCarAnswerQuery(accountId), cancellationToken).ConfigureAwait(false);
+		return result.IsFailure ? AnswerFailure(result) : Ok(result.Value);
 	}
 
 	/// <summary>

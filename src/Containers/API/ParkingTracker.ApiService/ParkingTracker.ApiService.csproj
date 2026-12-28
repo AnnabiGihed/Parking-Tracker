@@ -31,6 +31,8 @@
     <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Persistence.EntityFrameworkCore\ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />
     <ProjectReference Include="..\..\..\Core\ParkingTracker.Contracts\ParkingTracker.Contracts.csproj" />
+    <!-- The phone's own engine on the published data, for the answer of a shared car (ADR-0058); used only while sharing is on. -->
+    <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Infrastructure.PublishedDecisions\ParkingTracker.Infrastructure.PublishedDecisions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

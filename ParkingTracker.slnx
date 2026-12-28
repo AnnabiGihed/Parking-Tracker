@@ -30,6 +30,7 @@
   <Folder Name="/src/Infrastructure/">
     <Project Path="src/Infrastructure/ParkingTracker.Infrastructure/ParkingTracker.Infrastructure.csproj" />
     <Project Path="src/Infrastructure/ParkingTracker.Infrastructure.Upstream/ParkingTracker.Infrastructure.Upstream.csproj" />
+    <Project Path="src/Infrastructure/ParkingTracker.Infrastructure.PublishedDecisions/ParkingTracker.Infrastructure.PublishedDecisions.csproj" />
     <Project Path="src/Infrastructure/ParkingTracker.Persistence.EntityFrameworkCore/ParkingTracker.Persistence.EntityFrameworkCore.csproj" />
   </Folder>
   <Folder Name="/test/Core/">

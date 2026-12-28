@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Backend.Application;
 using ParkingTracker.Infrastructure;
+using ParkingTracker.Infrastructure.PublishedDecisions;
 using ParkingTracker.Persistence.EntityFrameworkCore;
 using ParkingTracker.ServiceDefaults.Features.Hosting;
 using ParkingTracker.ShadowCompare.Features.Engines;

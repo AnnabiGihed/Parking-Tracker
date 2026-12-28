@@ -460,4 +460,8 @@
     <value>U gebruikt niet de auto van iemand anders.</value>
     <comment>The text of the error with the code CarShare.NotMember, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.AnswerUnavailable" xml:space="preserve">
+    <value>Het antwoord voor deze auto kan nu niet worden bepaald. Probeer het later opnieuw.</value>
+    <comment>The text of the error with the code CarShare.AnswerUnavailable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

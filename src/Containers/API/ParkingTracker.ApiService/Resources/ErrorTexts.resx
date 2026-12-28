@@ -460,4 +460,8 @@
     <value>You do not use another person's car.</value>
     <comment>The text of the error with the code CarShare.NotMember, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.AnswerUnavailable" xml:space="preserve">
+    <value>The answer for this car cannot be worked out now. Try again later.</value>
+    <comment>The text of the error with the code CarShare.AnswerUnavailable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

@@ -3668,6 +3668,108 @@
         ]
       }
     },
+    "/api/v1/me/parking-session/answer": {
+      "get": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "Get whether the shared car may stand where it is",
+        "description": "Only for the second person of a shared car (ADR-0058). The server runs the decision of the app on the stored position with the owner's card and returns the verdict, the tariff of the street and cautions (Roadworks, RoadworksUnknown, ReservedSpaceNearby): no reason, nothing from the card and nothing about the owner. An owner without a usable card gets the same answer as one with an expired card. 404 CarShare.NotMember for anyone else and while sharing is switched off, 404 ParkingSession.NotFound when no car is parked, 503 CarShare.AnswerUnavailable when a data source the verdict needs is missing or out of date, or the car keeps changing while it is worked out: try again later. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getParkingSessionAnswer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAnswerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.NotMember",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "You do not use another person's car."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.Unreadable",
+                  "title": "Internal Server Error",
+                  "status": 500
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.AnswerUnavailable",
+                  "title": "Service Unavailable",
+                  "status": 503,
+                  "detail": "The answer for this car cannot be worked out now. Try again later."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/parking-session/timer": {
       "put": {
         "tags": [
@@ -6561,6 +6663,42 @@
             }
           ]
         }
+      },
+      "CarAnswerResponse": {
+        "required": [
+          "cautions",
+          "decidedAt",
+          "parkedAt",
+          "verdict"
+        ],
+        "type": "object",
+        "properties": {
+          "parkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "paidHoursVerdict": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule": {
+            "$ref": "#/components/schemas/ParkingRuleResponse"
+          },
+          "cautions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "CarParkResponse": {
         "required": [

@@ -68,6 +68,16 @@ internal sealed class ApiModeHarness : IAsyncDisposable
 
 	#region Properties
 	/// <summary>
+	/// Gets the services of the API, whose clock stands at the recorded moment.
+	/// </summary>
+	public IServiceProvider Services => api.Factory.Services;
+
+	/// <summary>
+	/// Gets the connection of the database's owner, to publish more data.
+	/// </summary>
+	public string ConnectionString => api.Database.OwnerConnectionString;
+
+	/// <summary>
 	/// Gets the recorded scenario.
 	/// </summary>
 	public ParityScenario Scenario { get; }

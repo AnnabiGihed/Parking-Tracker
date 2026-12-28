@@ -34,5 +34,12 @@ internal sealed class AccountResourceRepository<TResource> : BaseAsyncCommandRep
 		ArgumentNullException.ThrowIfNull(id);
 		return DbContext.Set<TResource>().FirstOrDefaultAsync(resource => resource.Id == id, ct);
 	}
+
+	/// <inheritdoc />
+	public Task<TResource?> ReadByIdAsync(UserAccountId accountId, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(accountId);
+		return DbContext.Set<TResource>().AsNoTracking().FirstOrDefaultAsync(resource => resource.Id == accountId, cancellationToken);
+	}
 	#endregion
 }

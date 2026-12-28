@@ -105,6 +105,19 @@ public sealed partial class ResourceStore<TResource>
 	}
 
 	/// <summary>
+	/// Reads the row of an account as it is in the database now, for a request that reads it more than once to see what others
+	/// saved. The row is not tracked, so it cannot be written; a deleted resource is not found.
+	/// </summary>
+	/// <param name="accountId">The account.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>The row, or <see langword="null"/> when the account has none or deleted it.</returns>
+	public async Task<TResource?> ReadAsync(UserAccountId accountId, CancellationToken cancellationToken)
+	{
+		var row = await rows.ReadByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
+		return row is { HasPayload: true } ? row : null;
+	}
+
+	/// <summary>
 	/// Finds the row of an account. A deleted resource, which stays as a tombstone row to keep its revision, is not found.
 	/// </summary>
 	/// <param name="accountId">The account.</param>

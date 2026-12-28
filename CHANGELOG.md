@@ -40,6 +40,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
   `POST /api/v1/me/car-share/code` and `/join`, the setting `CarSharing:Enabled` (off by default) and the optional
   `carSharing` field of `GET /api/v1/client-config`. While it is on, a second account that enters the code reads and
   changes the owner's parked car, without the decision; no occupied space is shown for a shared car.
+- The answer for a shared car (T20): `GET /api/v1/me/parking-session/answer` tells the second person whether the car
+  may stand where it is, decided on the server with the owner's card, without any reason or card detail. It gives no
+  answer while a data source the verdict needs is missing. The server loads the decision engine only while
+  `CarSharing:Enabled` is on.
 - A home screen widget for the parked car (T18, ADR-0057): the street without the house number, whether it is free
   there, and until when the timer runs or when the paid hours start. A tap opens the Car tab. It shows clock times,
   is redrawn about every 30 minutes, and is visible to anyone who sees your home screen.

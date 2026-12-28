@@ -5,6 +5,7 @@ using ParkingTracker.Backend.Application.Features.AccountResources.Errors;
 using ParkingTracker.Backend.Application.Features.Accounts.Errors;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Contracts.Features.AccountResources;
+using ParkingTracker.Domain.Features.CarSharing.Errors;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Authentication.Models;
 using Pivot.Framework.Containers.API.Abstractions;
@@ -190,6 +191,11 @@ public abstract class AccountResourceController : ApiController
 		if (string.Equals(code, AccountResourceErrors.PreconditionFailed.Code, StringComparison.Ordinal))
 		{
 			return Refuse(StatusCodes.Status412PreconditionFailed, "Precondition Failed", code, "Read the resource again before writing."); // not-user-text: placeholder that the problem texts filter replaces from the resources
+		}
+
+		if (string.Equals(code, CarShareErrors.AnswerUnavailable.Code, StringComparison.Ordinal))
+		{
+			return Refuse(StatusCodes.Status503ServiceUnavailable, "Service Unavailable", code, "Try again later."); // not-user-text: placeholder that the problem texts filter replaces from the resources
 		}
 
 		if (IsUnreadable(code))

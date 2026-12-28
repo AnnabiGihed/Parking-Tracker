@@ -6,13 +6,13 @@ using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 
-namespace ParkingTracker.ShadowCompare.Features.Engines;
+namespace ParkingTracker.Infrastructure.PublishedDecisions;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The settings of the engine in the comparison: one fixed card, or none, and nothing else. The engine only reads the card; the
-///              saving members are refused, because the comparison never changes a setting.
+/// Purpose     : The settings of the engine on the server, in the API and in the shadow comparison: one fixed card, or none, and nothing
+///              else. The engine only reads the card; the saving members are refused, because the server's engine never changes a setting.
 /// </summary>
 public sealed class FixedCardSettingsStore : ISettingsStore
 {
@@ -110,6 +110,6 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	/// Makes the exception of a member that would change a setting.
 	/// </summary>
 	/// <returns>The exception.</returns>
-	private static NotSupportedException ReadOnly() => new("The settings of the comparison are fixed."); // not-user-text: diagnostic of the comparison tool, never shown to a driver
+	private static NotSupportedException ReadOnly() => new("The settings of the engine on the server are fixed."); // not-user-text: diagnostic of the comparison tool, never shown to a driver
 	#endregion
 }
