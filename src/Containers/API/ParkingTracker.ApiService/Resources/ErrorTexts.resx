@@ -416,4 +416,24 @@
     <value>The content is not a PDF document.</value>
     <comment>The text of the error with the code CityDocument.Content.NotAPdf, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.CodeHash.Invalid" xml:space="preserve">
+    <value>A code hash is 64 lowercase hexadecimal characters.</value>
+    <comment>The text of the error with the code CarShare.CodeHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.RevisionBase.Invalid" xml:space="preserve">
+    <value>The revision base is a positive multiple of 2147483648.</value>
+    <comment>The text of the error with the code CarShare.RevisionBase.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CodeInvalid" xml:space="preserve">
+    <value>The code is not valid. Ask for a new one.</value>
+    <comment>The text of the error with the code CarShare.CodeInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnCode" xml:space="preserve">
+    <value>This is your own code. Enter it on the other phone.</value>
+    <comment>The text of the error with the code CarShare.OwnCode, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyShared" xml:space="preserve">
+    <value>The car is already shared. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.AlreadyShared, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

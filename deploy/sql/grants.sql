@@ -24,6 +24,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
 	account_cards, account_places, account_vehicles, account_parking_sessions
 	TO pt_api;
 
+-- API: the shared cars (ADR-0058). The jobs role has no right on them: the daily clean-up of the expired codes runs in the API host.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE car_shares TO pt_api;
+
 -- API: the parking data it serves and the history of the runs it lists (ADR-0011).
 GRANT SELECT ON TABLE
 	coverage_areas, published_datasets, dataset_snapshots, refresh_runs, source_fetches,

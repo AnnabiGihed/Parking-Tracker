@@ -416,4 +416,24 @@
     <value>De inhoud is geen PDF-document.</value>
     <comment>The text of the error with the code CityDocument.Content.NotAPdf, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.CodeHash.Invalid" xml:space="preserve">
+    <value>De hash van een code bestaat uit 64 hexadecimale tekens in kleine letters.</value>
+    <comment>The text of the error with the code CarShare.CodeHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.RevisionBase.Invalid" xml:space="preserve">
+    <value>De revisiebasis is een positief veelvoud van 2147483648.</value>
+    <comment>The text of the error with the code CarShare.RevisionBase.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CodeInvalid" xml:space="preserve">
+    <value>De code is niet geldig. Vraag een nieuwe.</value>
+    <comment>The text of the error with the code CarShare.CodeInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnCode" xml:space="preserve">
+    <value>Dit is uw eigen code. Voer ze in op de andere telefoon.</value>
+    <comment>The text of the error with the code CarShare.OwnCode, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyShared" xml:space="preserve">
+    <value>De auto wordt al gedeeld. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.AlreadyShared, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>
