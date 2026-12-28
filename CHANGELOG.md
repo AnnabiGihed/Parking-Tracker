@@ -399,6 +399,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The app has a new icon (T13): a map pin with the P and a green check, in place of the plain P. On Android 13 and later
+  it follows the colours of the phone when themed icons are on.
 - The saved place of a detected parking is now worked out from several position readings taken while the car stood
   still, instead of one, so it is closer to the car. When a parking is noticed is unchanged (T11).
 - Several building blocks now come from Pivot.Framework 3.0.0 instead of copies in this repository: the rate limiter,
