@@ -1,7 +1,7 @@
 # The electric vehicle parser accepts non-finite optional measurements
 
 - **Priority** P2
-- **Status** Partially addressed in `ed70ab5`. Charging power and consumption remain open.
+- **Status** Fixed (T19). An optional measurement that is not finite reads as unknown and the car still parses.
 
 ## Finding
 

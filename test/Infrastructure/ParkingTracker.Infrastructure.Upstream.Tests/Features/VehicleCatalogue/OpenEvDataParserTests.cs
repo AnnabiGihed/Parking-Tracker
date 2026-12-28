@@ -16,9 +16,9 @@ public sealed class OpenEvDataParserTests
 {
 	#region Constants
 	/// <summary>
-	/// The recording of six entries of the pinned file, from the repository root.
+	/// The recording of six entries of the pinned file, which the build copies next to the tests.
 	/// </summary>
-	private const string SampleFixture = "test/fixtures/open-ev-data/ev-data.sample.json";
+	private const string SampleFixture = "Fixtures/OpenEvData/ev-data.sample.json";
 
 	/// <summary>
 	/// A well-formed car entry of a document, to which a test adds or removes one value.
@@ -145,6 +145,33 @@ public sealed class OpenEvDataParserTests
 		row.RangeKm.Should().BeNull();
 		row.Variant.Should().BeEmpty();
 		row.MakeCode.Should().Be("abarth");
+	}
+
+	/// <summary>
+	/// Verifies that an optional measurement that is not finite reads as unknown and keeps the car, as a number and as text.
+	/// </summary>
+	/// <param name="written">The measurement as the file writes it.</param>
+	/// <param name="expected">The value read, or <see langword="null"/> when it is unknown.</param>
+	[Theory]
+	[InlineData("22", 22)]
+	[InlineData("\"22\"", 22)]
+	[InlineData("\"Infinity\"", null)]
+	[InlineData("\"-Infinity\"", null)]
+	[InlineData("\"NaN\"", null)]
+	[InlineData("1e999", null)]
+	[InlineData("\"1e999\"", null)]
+	[InlineData("-1e999", null)]
+	public void Parse_OptionalMeasurement_ShouldKeepTheCarAndReadOnlyFiniteValues(string written, int? expected)
+	{
+		var entry = ValidEntry[..^1]
+			+ $",\"ac_charger\":{{\"max_power\":{written}}},\"dc_charger\":{{\"max_power\":{written}}},\"energy_consumption\":{{\"average_consumption\":{written},\"range\":{written}}}}}";
+
+		var row = Parse($"{{\"data\":[{entry}]}}").Rows.Should().ContainSingle().Subject;
+
+		row.AcMaxKw.Should().Be(expected);
+		row.DcMaxKw.Should().Be(expected);
+		row.ConsumptionKwhPer100Km.Should().Be(expected);
+		row.RangeKm.Should().Be(expected);
 	}
 
 	/// <summary>
@@ -309,25 +336,6 @@ public sealed class OpenEvDataParserTests
 	/// Parses the recording of six entries.
 	/// </summary>
 	/// <returns>The parse result.</returns>
-	private static OpenEvDataParse ParseSample() => Parse(File.ReadAllText(FixturePath(SampleFixture)));
-
-	/// <summary>
-	/// Looks for a file of the repository above the test output.
-	/// </summary>
-	/// <param name="relativePath">The path from the repository root.</param>
-	/// <returns>The full path of the file.</returns>
-	private static string FixturePath(string relativePath)
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var candidate = Path.Combine(directory.FullName, relativePath);
-			if (File.Exists(candidate))
-			{
-				return candidate;
-			}
-		}
-
-		throw new FileNotFoundException($"{relativePath} was not found above {AppContext.BaseDirectory}.");
-	}
+	private static OpenEvDataParse ParseSample() => Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, SampleFixture)));
 	#endregion
 }

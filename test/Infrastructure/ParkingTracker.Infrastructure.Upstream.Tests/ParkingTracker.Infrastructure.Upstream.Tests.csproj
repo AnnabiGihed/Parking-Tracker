@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Copied next to the tests, so that they also find it when the build output is outside the checkout (artifacts path). -->
+    <None Include="..\..\fixtures\open-ev-data\ev-data.sample.json" Link="Fixtures\OpenEvData\ev-data.sample.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\src\Infrastructure\ParkingTracker.Infrastructure.Upstream\ParkingTracker.Infrastructure.Upstream.csproj" />
   </ItemGroup>
 
