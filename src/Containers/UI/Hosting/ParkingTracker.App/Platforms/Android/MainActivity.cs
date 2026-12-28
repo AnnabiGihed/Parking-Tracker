@@ -16,12 +16,17 @@ namespace ParkingTracker.App;
 ///              the app; otherwise .NET generates a <c>crc64…</c> name, shortcuts to the old component break and the emulator test's
 ///              <c>am start</c> fails. The screen survives rotation and similar changes without restarting the activity. It reads the
 ///              intent that started or reached it: the "Start timer" and "Choose space" actions of a parking alert are passed on to the
-///              screen through <see cref="LaunchRequests"/>. It holds no other logic, so it is covered by the emulator and not by unit tests.
+///              screen through <see cref="LaunchRequests"/>, and so is a tap on the home screen widget, which asks for the Car tab. It holds no other logic, so it is covered by the emulator and not by unit tests.
 /// </summary>
 [Activity(Name = "be.parkingtracker.app.MainActivity", Theme = "@style/Maui.MainTheme.NoActionBar", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask, ConfigurationChanges = HandledChanges)]
 public class MainActivity : MauiAppCompatActivity
 {
 	#region Constants
+	/// <summary>
+	/// The extra that the tap on the home screen widget carries to ask for the Car tab; also the action of that intent.
+	/// </summary>
+	public const string OpenCarExtra = "be.parkingtracker.app.OPEN_CAR";
+
 	/// <summary>
 	/// The configuration changes the activity handles itself, so rotation or a keyboard does not restart the web view.
 	/// </summary>
@@ -57,12 +62,17 @@ public class MainActivity : MauiAppCompatActivity
 
 	#region Private Helpers
 	/// <summary>
-	/// Records the request of a notification action when the intent carries it, and removes it so that a rotation or a later start does not repeat it.
+	/// Records the request of a notification action or of the widget when the intent carries it, and removes it so that a rotation or a later start does not repeat it.
 	/// The caller keeps the cleaned intent as the current one, so a restore does not replay the extra.
 	/// </summary>
 	/// <param name="intent">The intent that started or reached the activity.</param>
 	private static void PassOnRequest(Intent? intent)
 	{
+		if (Take(intent, OpenCarExtra))
+		{
+			IPlatformApplication.Current?.Services.GetService<LaunchRequests>()?.RequestCar();
+		}
+
 		if (Take(intent, ParkingNotifications.StartTimerExtra))
 		{
 			IPlatformApplication.Current?.Services.GetService<LaunchRequests>()?.RequestTimer();

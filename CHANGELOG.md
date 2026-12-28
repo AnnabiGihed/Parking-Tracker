@@ -36,6 +36,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- A home screen widget for the parked car (T18, ADR-0057): the street without the house number, whether it is free
+  there, and until when the timer runs or when the paid hours start. A tap opens the Car tab. It shows clock times,
+  is redrawn about every 30 minutes, and is visible to anyone who sees your home screen.
 - Whether your vehicle may drive in the Brussels low-emission zone (LEZ), in the vehicle form and on the vehicle row of
   the Account tab (T17): allowed (with the last day when one is set), not allowed, depends on details of the
   registration certificate, or cannot tell, with the day the rules were read and a link to lez.brussels. Passenger cars

@@ -2,6 +2,7 @@ using NSubstitute;
 using ParkingTracker.Application.Features.Availability.Services;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Car;
@@ -179,7 +180,68 @@ public sealed class CarViewModelTests
 	}
 	#endregion
 
+	#region Widget Tests
+	/// <summary>
+	/// Verifies that opening the app, saving, moving, changing the kind of place, undoing, the timer, the network and clearing the car each ask
+	/// for a new drawing of the home screen widget.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task CarAndTimerChanges_ShouldDrawTheWidgetAgain()
+	{
+		using var ui = new UiFixture();
+		ParkedCar? stored = null;
+		ui.Settings.GetCarAsync().Returns(_ => stored);
+		ui.Settings.When(settings => settings.SaveCarAsync(Arg.Any<ParkedCar>())).Do(call => stored = call.Arg<ParkedCar>());
+		ui.Settings.When(settings => settings.ClearCarAsync()).Do(_ => stored = null);
+		await ui.Spot.HandleMapClickAsync(UiFixture.Here);
+
+		await ui.Car.SaveHereAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.LoadAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.MoveToSpaceAsync(ui.Car.Car!, new GeoPoint(50.8251, 4.3607));
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.SayInCarParkAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.SayOnStreetAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.StartTimerAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.StopTimerAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		await ui.Car.HandleNetworkReturnedAsync();
+		await ShouldHaveAskedAsync(ui);
+
+		// Once for the stopped timer and once for the cleared car.
+		await ui.Car.ForgetAsync();
+		await ShouldHaveAskedAsync(ui, times: 2);
+
+		await ui.Toast.RunActionAsync();
+		await ShouldHaveAskedAsync(ui);
+	}
+	#endregion
+
 	#region Private Helpers
+	/// <summary>
+	/// Verifies that the widget was asked for and forgets the calls.
+	/// </summary>
+	/// <param name="ui">The fixture.</param>
+	/// <param name="times">How often the widget must have been asked for.</param>
+	/// <returns>A task that completes when the assertion has run.</returns>
+	private static async Task ShouldHaveAskedAsync(UiFixture ui, int times = 1)
+	{
+		await ui.Widget.ReceivedWithAnyArgs(times).RefreshAsync(default).ConfigureAwait(false);
+		ui.Widget.ClearReceivedCalls();
+	}
+
 	/// <summary>
 	/// Builds the fixture whose settings already hold a parked car, before any view model reads them.
 	/// </summary>
@@ -196,7 +258,7 @@ public sealed class CarViewModelTests
 	/// <returns>A task with the car view model, after it read the saved car.</returns>
 	private static async Task<CarViewModel> BuildCarViewModelAsync(UiFixture ui)
 	{
-		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability, ui.OccupiedSpaceConsent, ui.Planner, ui.CardReminders);
+		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability, ui.OccupiedSpaceConsent, ui.Planner, ui.CardReminders, ui.Widget);
 		await car.LoadAsync().ConfigureAwait(false);
 		return car;
 	}

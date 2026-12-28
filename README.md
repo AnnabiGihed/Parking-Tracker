@@ -63,6 +63,8 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Brussels low-emission zone**: says whether your passenger car may drive in the zone and until when, from rules the
   server publishes; information only.
 - **Resident card expiry**: a notification 30 and 7 days before the last valid day of your card, and on that day.
+- **Home screen widget**: the street of your parked car, whether it is free there, and the timer or the start of the
+  paid hours.
 - **Parking timer**: notification 10 minutes before the end and at the end; it survives a restart of the phone.
 - **Pay** buttons open 4411 / EasyPark / Seety: paying itself happens in those apps.
 

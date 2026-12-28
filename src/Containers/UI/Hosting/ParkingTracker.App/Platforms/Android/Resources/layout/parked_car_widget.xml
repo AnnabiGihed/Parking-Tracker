@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget of the parked car (ADR-0057). Sizes of text are in sp, so that they follow the large-text setting. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/parked_car_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/parked_car_widget_background"
+    android:contentDescription="@string/parked_car_widget_loading"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="4dp">
+
+  <TextView
+      android:id="@+id/parked_car_widget_street"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:textColor="@color/parked_car_widget_text"
+      android:textSize="14sp"
+      android:maxLines="1"
+      android:textStyle="bold"
+      android:visibility="gone" />
+
+  <TextView
+      android:id="@+id/parked_car_widget_status"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:textColor="@color/parked_car_widget_text"
+      android:textSize="16sp"
+      android:maxLines="2"
+      android:text="@string/parked_car_widget_loading" />
+
+  <TextView
+      android:id="@+id/parked_car_widget_time"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:textColor="@color/parked_car_widget_secondary"
+      android:textSize="13sp"
+      android:maxLines="1"
+      android:visibility="gone" />
+</LinearLayout>

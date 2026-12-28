@@ -315,8 +315,9 @@ still holds for mandatory sign-in and for everything outside the profile.
 **Changed by ADR-0043 (accepted 2026-12, built in T7):** the card, places, parking session, preferences and vehicle live
 on the server as account resources, and the phone holds none of them (5.11). The phone keeps only the session tokens in
 the Android keystore, the alarms it scheduled and a few device preferences (language, alerts switch, welcome mark,
-permission snooze). Follow-up A removed the on-device database and the profile sync; a phone with an earlier release
-deletes what is left on its first start (5.8).
+permission snooze). While a home screen widget is placed (ADR-0057), Android also keeps the text that the widget
+shows: the street without house number and the status. Follow-up A removed the on-device database and the profile
+sync; a phone with an earlier release deletes what is left on its first start (5.8).
 
 ### 3.9 API style and versioning
 

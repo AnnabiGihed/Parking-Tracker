@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="parked_car_widget_surface">#FFFFFF</color>
+  <color name="parked_car_widget_text">#1B1B1F</color>
+  <color name="parked_car_widget_secondary">#46464F</color>
+</resources>

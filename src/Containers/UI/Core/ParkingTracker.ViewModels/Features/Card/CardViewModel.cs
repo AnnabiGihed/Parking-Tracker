@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.Cards.Abstractions;
 using ParkingTracker.Application.Features.Cards.Queries.ReadCard;
 using ParkingTracker.Application.Features.Cards.Services;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Sectors.Queries.GetMailles;
@@ -122,6 +123,11 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// Asks for the permission to notify when a saved card has reminders ahead.
 	/// </summary>
 	private readonly INotifier notifier;
+
+	/// <summary>
+	/// Draws the home screen widget again, because the card decides what applies where the car stands (ADR-0057).
+	/// </summary>
+	private readonly ICarWidgetUpdater widget;
 	#endregion
 
 	#region Constructors
@@ -136,7 +142,8 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// <param name="planner">Refreshes the alerts before the paid hours after a save.</param>
 	/// <param name="cardReminders">Plans the card expiry reminders after a save.</param>
 	/// <param name="notifier">Asks for the permission to notify.</param>
-	public CardViewModel(ISender sender, ISettingsStore settings, IReferenceData referenceData, ILinkLauncher launcher, TimeProvider clock, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, INotifier notifier)
+	/// <param name="widget">Draws the home screen widget again after a save.</param>
+	public CardViewModel(ISender sender, ISettingsStore settings, IReferenceData referenceData, ILinkLauncher launcher, TimeProvider clock, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, INotifier notifier, ICarWidgetUpdater widget)
 	{
 		this.sender = sender;
 		this.settings = settings;
@@ -146,6 +153,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 		this.planner = planner;
 		this.cardReminders = cardReminders;
 		this.notifier = notifier;
+		this.widget = widget;
 		Line = CardLinePresenter.Present(null, null, null, null, Today());
 	}
 	#endregion
@@ -486,6 +494,7 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 
 		// The card decides whether an alert before the paid hours is needed (ADR-0056); the dialog does not wait for the network.
 		_ = planner.RefreshAsync();
+		_ = widget.RefreshAsync();
 		_ = PlanExpiryRemindersAsync();
 	}
 

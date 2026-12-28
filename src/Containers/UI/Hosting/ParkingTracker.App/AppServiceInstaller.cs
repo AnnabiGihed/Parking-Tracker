@@ -10,8 +10,10 @@ using ParkingTracker.App.Features.Localization;
 using ParkingTracker.App.Features.ParkingDetection;
 using ParkingTracker.App.Features.Shared;
 using ParkingTracker.App.Features.SpotDecisions;
+using ParkingTracker.App.Features.Widget;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Cards.Abstractions;
+using ParkingTracker.Application.Features.Cars.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -36,7 +38,7 @@ namespace ParkingTracker.App;
 /// Date        : 11-2026
 /// Purpose     : Registers what only the phone can provide: the implementations of the device ports of the Application layer
 ///              (position, permissions, links, card photo text, connection, the device state in the preferences, notifications, alarms, the
-///              background service of the parking alerts, whether the app is on screen, Google sign-in, the stored session tokens and the app
+///              background service of the parking alerts, whether the app is on screen, the home screen widget, Google sign-in, the stored session tokens and the app
 ///              version) and the helpers that join phone events to the view models. They are
 ///              registered by hand, not by convention, because each one is tied to the platform.
 /// </summary>
@@ -112,6 +114,9 @@ public sealed class AppServiceInstaller : IServiceInstaller
 
 		// The "Notifications" row of the Account tab opens the notification settings of the phone.
 		services.AddSingleton<INotificationSettings, AndroidNotificationSettings>();
+
+		// The home screen widget of the parked car (ADR-0057).
+		services.AddSingleton<IParkedCarWidget, AndroidParkedCarWidget>();
 
 		// Parking alerts (ADR-0002): notifications, exact alarms for the timer and the foreground service. Singletons, because the
 		// service and the receivers live outside the scope of the web view and reach them from the root provider.

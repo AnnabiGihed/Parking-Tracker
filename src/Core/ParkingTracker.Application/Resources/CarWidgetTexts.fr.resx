@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Votre voiture</value>
+    <comment>The first words of the widget description for a screen reader.</comment>
+  </data>
+  <data name="SignedOut" xml:space="preserve">
+    <value>Connectez-vous pour voir votre voiture</value>
+    <comment>Widget: nobody is signed in.</comment>
+  </data>
+  <data name="NoCar" xml:space="preserve">
+    <value>Aucune voiture garée</value>
+    <comment>Widget: no car is saved.</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Ouvrez l’application pour vérifier</value>
+    <comment>Widget: the answer could not be read.</comment>
+  </data>
+  <data name="Free" xml:space="preserve">
+    <value>Stationnement gratuit ici</value>
+    <comment>Widget status: covered by the card or a free zone.</comment>
+  </data>
+  <data name="FreeNow" xml:space="preserve">
+    <value>Gratuit pour le moment</value>
+    <comment>Widget status: paid hours do not run now.</comment>
+  </data>
+  <data name="Pay" xml:space="preserve">
+    <value>Vous devez payer</value>
+    <comment>Widget status.</comment>
+  </data>
+  <data name="ParkingDisc" xml:space="preserve">
+    <value>Placez le disque de stationnement</value>
+    <comment>Widget status: blue zone.</comment>
+  </data>
+  <data name="CheckCard" xml:space="preserve">
+    <value>Vérifiez votre carte</value>
+    <comment>Widget status.</comment>
+  </data>
+  <data name="CheckSigns" xml:space="preserve">
+    <value>Vérifiez les panneaux</value>
+    <comment>Widget status.</comment>
+  </data>
+  <data name="CheckNumber" xml:space="preserve">
+    <value>Vérifiez le numéro de la maison</value>
+    <comment>Widget status.</comment>
+  </data>
+  <data name="Reserved" xml:space="preserve">
+    <value>Emplacement réservé</value>
+    <comment>Widget status.</comment>
+  </data>
+  <data name="CarPark" xml:space="preserve">
+    <value>Dans un parking</value>
+    <comment>Widget status.</comment>
+  </data>
+  <data name="TimerUntil" xml:space="preserve">
+    <value>Minuteur jusqu’à {0}</value>
+    <comment>{0} is the time the timer ends, with the weekday when not today.</comment>
+  </data>
+  <data name="PaidHoursStart" xml:space="preserve">
+    <value>Payant à partir de {0}</value>
+    <comment>{0} is the time the paid hours start, with the weekday when not today.</comment>
+  </data>
+  <data name="DayTime" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>{0} is the weekday and {1} the time.</comment>
+  </data>
+</root>

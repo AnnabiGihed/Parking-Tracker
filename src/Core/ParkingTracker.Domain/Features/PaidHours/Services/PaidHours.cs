@@ -149,6 +149,36 @@ public static class PaidHours
 	}
 
 	/// <summary>
+	/// Finds the next moment at which the paid hours end, on the clocks of Brussels.
+	/// </summary>
+	/// <param name="rule">The rule of the zone, or <see langword="null"/>.</param>
+	/// <param name="instant">The instant the end has to come after.</param>
+	/// <returns>
+	/// The first end on a paid day strictly after <paramref name="instant"/>, within two weeks; <see langword="null"/> for a
+	/// <see langword="null"/> rule, a free zone or a rule without an end hour before midnight.
+	/// </returns>
+	public static DateTimeOffset? NextEnd(ParkingRule? rule, DateTimeOffset instant)
+	{
+		var end = Minutes(rule?.EndHour);
+		if (rule is null || rule.Type == ZoneType.Free || end is not { } minute || minute >= BrusselsTime.MinutesPerDay)
+		{
+			return null;
+		}
+
+		var today = BrusselsTime.At(instant).Date;
+		for (var offset = 0; offset < LookAheadDaysPerStart; offset++)
+		{
+			var date = today.AddDays(offset);
+			if (AppliesOn(rule, new BrusselsTime(date, date.DayOfWeek, minute)) && BrusselsTime.InstantOf(date, minute) is var moment && moment > instant)
+			{
+				return moment;
+			}
+		}
+
+		return null;
+	}
+
+	/// <summary>
 	/// Determines whether a rule applies on the day of a Brussels time: the weekday is paid and, on a public holiday, the
 	/// rule also applies on holidays.
 	/// </summary>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="parked_car_widget_label">Parked car</string>
+  <string name="parked_car_widget_description">Where your car stands, whether it is free there and until when.</string>
+  <string name="parked_car_widget_loading">Open the app to check</string>
+</resources>

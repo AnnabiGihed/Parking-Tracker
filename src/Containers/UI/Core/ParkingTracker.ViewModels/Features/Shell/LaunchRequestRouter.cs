@@ -6,8 +6,8 @@ namespace ParkingTracker.ViewModels.Features.Shell;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Carries out what the phone asked of the app at launch (<see cref="ILaunchRequests"/>): the "Start timer" action of the
-///              parking alert opens the Car tab with the timer sheet open, and "Choose space" opens the choice of the parking space on
-///              the map. It takes a request that came before the screen was ready when it
+///              parking alert opens the Car tab with the timer sheet open, "Choose space" opens the choice of the parking space on
+///              the map, and a tap on the home screen widget opens the Car tab. It takes a request that came before the screen was ready when it
 ///              starts, and the ones that come while the screen is shown through the event of the port.
 /// </summary>
 public sealed class LaunchRequestRouter : IDisposable
@@ -75,6 +75,8 @@ public sealed class LaunchRequestRouter : IDisposable
 		started = true;
 		requests.TimerRequested += OnTimerRequested;
 		requests.SpaceChoiceRequested += OnSpaceChoiceRequested;
+		requests.CarRequested += OnCarRequested;
+		OpenCarIfRequested();
 		OpenTimerIfRequested();
 		_ = ChooseSpaceIfRequestedAsync();
 	}
@@ -88,6 +90,7 @@ public sealed class LaunchRequestRouter : IDisposable
 		{
 			requests.TimerRequested -= OnTimerRequested;
 			requests.SpaceChoiceRequested -= OnSpaceChoiceRequested;
+			requests.CarRequested -= OnCarRequested;
 			started = false;
 		}
 	}
@@ -100,6 +103,28 @@ public sealed class LaunchRequestRouter : IDisposable
 	/// <param name="sender">The port.</param>
 	/// <param name="e">Not used.</param>
 	private void OnTimerRequested(object? sender, EventArgs e) => OpenTimerIfRequested();
+
+	/// <summary>
+	/// Carries out a request for the Car tab that arrived while the screen is shown.
+	/// </summary>
+	/// <param name="sender">The port.</param>
+	/// <param name="e">Not used.</param>
+	private void OnCarRequested(object? sender, EventArgs e) => OpenCarIfRequested();
+
+	/// <summary>
+	/// Shows the Car tab when a request is pending.
+	/// </summary>
+	private void OpenCarIfRequested()
+	{
+		if (!requests.TakeCarRequest())
+		{
+			return;
+		}
+
+		// The bar of the choice would lie over the Car tab.
+		spaceChoice.Close();
+		tabs.Select(AppTab.Car);
+	}
 
 	/// <summary>
 	/// Carries out a request for the parking space that arrived while the screen is shown.

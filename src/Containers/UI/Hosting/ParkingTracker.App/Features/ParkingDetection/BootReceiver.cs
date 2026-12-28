@@ -3,6 +3,7 @@ using Android.Content;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 
@@ -16,7 +17,7 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 ///              activity transition registration, and the change of the permission for exact alarms, after which the system cancels
 ///              the exact alarms. It schedules the alarms of the saved parking timer again through <see cref="TimerRestorer"/>, plans
 ///              the alerts before the paid hours again through <see cref="IMoveCarAlertPlanner"/> (ADR-0056) and the card expiry reminders
-///              through <see cref="ICardExpiryReminderPlanner"/>, and,
+///              through <see cref="ICardExpiryReminderPlanner"/>, draws the home screen widget again, and,
 ///              after a boot or an update, starts the parking alert service when the alerts are on and the location is allowed all
 ///              the time. It is not exported; the system can still call it for these actions. It holds no logic of its own.
 /// </summary>
@@ -73,7 +74,8 @@ public sealed partial class BootReceiver : BroadcastReceiver
 			// Runs beside the other steps: it asks the network, and the alert service must not start later because of that.
 			planning = Task.WhenAll(
 				services.GetRequiredService<IMoveCarAlertPlanner>().RefreshAsync(),
-				services.GetRequiredService<ICardExpiryReminderPlanner>().RefreshAsync());
+				services.GetRequiredService<ICardExpiryReminderPlanner>().RefreshAsync(),
+				services.GetRequiredService<ICarWidgetUpdater>().RefreshAsync());
 			await services.GetRequiredService<TimerRestorer>().RestoreAsync().ConfigureAwait(false);
 			if (IsStartUp(action))
 			{

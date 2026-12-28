@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Infrastructure;
 using Pivot.Framework.Tools.DependencyInjection.Abstractions;
 using ScreenServiceInstaller = ParkingTracker.Shared.UiServiceInstaller;
@@ -45,7 +47,11 @@ public static class MauiProgram
 			installer.Install(builder.Services, builder.Configuration);
 		}
 
-		return builder.Build();
+		var app = builder.Build();
+
+		// Created at once, so that it follows the session and the plan in every process, also one that a receiver or the service started.
+		_ = app.Services.GetRequiredService<ICarWidgetUpdater>();
+		return app;
 	}
 	#endregion
 }

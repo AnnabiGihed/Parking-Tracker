@@ -2,6 +2,7 @@ using NSubstitute;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -92,7 +93,7 @@ public sealed class ApplicationServiceInstallerTests
 
 		new ApplicationServiceInstaller().Install(services, EmptyConfiguration(), includeConventionBasedRegistration: false);
 
-		foreach (var type in new[] { typeof(ParkingWatcher), typeof(IParkingAlertCoordinator), typeof(TimerRestorer), typeof(IMoveCarAlertPlanner), typeof(ICardExpiryReminderPlanner) })
+		foreach (var type in new[] { typeof(ParkingWatcher), typeof(IParkingAlertCoordinator), typeof(TimerRestorer), typeof(IMoveCarAlertPlanner), typeof(ICardExpiryReminderPlanner), typeof(ICarWidgetReader), typeof(ICarWidgetUpdater) })
 		{
 			services.Should().Contain(descriptor => descriptor.ServiceType == type && descriptor.Lifetime == ServiceLifetime.Singleton);
 		}

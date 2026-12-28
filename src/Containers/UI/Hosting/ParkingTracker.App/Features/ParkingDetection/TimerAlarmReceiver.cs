@@ -4,6 +4,7 @@ using Android.Content;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.App.Resources;
+using ParkingTracker.App.Features.Widget;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
@@ -68,6 +69,9 @@ public sealed partial class TimerAlarmReceiver : BroadcastReceiver
 				break;
 			default:
 				ParkingNotifications.Show(context, id, ParkingNotifications.TimerChannelId, NotificationTexts.TimerTitle, body ?? TimerTextFormatter.Body(ReminderKind.End, 0, string.Empty, CultureInfo.CurrentUICulture));
+
+				// The time line of the widget changes when the timer ends.
+				CarWidgetRedraw.Run(this);
 				break;
 		}
 	}

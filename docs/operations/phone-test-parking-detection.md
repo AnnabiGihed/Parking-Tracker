@@ -96,6 +96,23 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
 32. **Vehicle row.** Save a petrol Euro 5 car and go back to Account.
     Expected: the vehicle row says "LEZ: allowed until 31 December 2029".
 
+33. **Place the widget.** Long-press the home screen, add "Parked car" from Parking Tracker, then resize it.
+    Expected: it shows "No parked car", or your car with the street without house number; light and dark themes and a
+    large font size stay readable, and TalkBack reads it as one sentence.
+34. **Park and clear.** Save the car with the app, look at the home screen, then clear the car.
+    Expected: the widget shows the street and the status, then "No parked car".
+35. **Timer and paid hours.** Start a timer, then stop it outside the paid hours, with the car
+    on a paid street.
+    Expected: "Timer until ..." with a clock time, then "Paid hours start ..." with the weekday when it is not today.
+36. **Tap.** With the app closed, tap the widget; then go to another tab, press home and tap it again.
+    Expected: the app opens on the Car tab both times.
+37. **Sign out.** Sign out, then sign in again.
+    Expected: "Sign in to see your car" at once, then your car again.
+38. **Restart and language.** Restart the phone, then switch the app to Dutch.
+    Expected: the widget is filled again and then shows Dutch.
+39. **No connection.** Switch on flight mode, restart the phone and wait for the widget to update.
+    Expected: "Open the app to check", never "free".
+
 ## If a check fails
 
 Note the check number, the time, roughly where you were and whether you were walking, sitting or driving, and take a

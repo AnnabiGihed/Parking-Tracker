@@ -6,7 +6,7 @@ namespace ParkingTracker.App.Features.Shared;
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : The <see cref="ILaunchRequests"/> of the phone: <c>MainActivity</c> records here that the "Start timer" or "Choose
-///              space" action of the parking alert opened the app, and the screen takes the request when it is ready. A flag is kept
+///              space" action of the parking alert, or a tap on the home screen widget, opened the app, and the screen takes the request when it is ready. A flag is kept
 ///              until it is taken, so a start that goes through the sign-in or the first-run flow first still carries it out.
 /// </summary>
 /// <remarks>
@@ -24,6 +24,11 @@ public sealed class LaunchRequests : ILaunchRequests
 	/// Whether a request to choose the parking space waits to be taken; read and written like <see cref="timerPending"/>.
 	/// </summary>
 	private int spaceChoicePending;
+
+	/// <summary>
+	/// Whether a request to show the Car tab waits to be taken; read and written like <see cref="timerPending"/>.
+	/// </summary>
+	private int carPending;
 	#endregion
 
 	#region Events
@@ -32,6 +37,9 @@ public sealed class LaunchRequests : ILaunchRequests
 
 	/// <inheritdoc />
 	public event EventHandler? SpaceChoiceRequested;
+
+	/// <inheritdoc />
+	public event EventHandler? CarRequested;
 	#endregion
 
 	#region Public Methods
@@ -52,6 +60,18 @@ public sealed class LaunchRequests : ILaunchRequests
 		Interlocked.Exchange(ref spaceChoicePending, 1);
 		SpaceChoiceRequested?.Invoke(this, EventArgs.Empty);
 	}
+
+	/// <summary>
+	/// Records a request to show the Car tab and tells the screen, when it is shown.
+	/// </summary>
+	public void RequestCar()
+	{
+		Interlocked.Exchange(ref carPending, 1);
+		CarRequested?.Invoke(this, EventArgs.Empty);
+	}
+
+	/// <inheritdoc />
+	public bool TakeCarRequest() => Interlocked.Exchange(ref carPending, 0) == 1;
 
 	/// <inheritdoc />
 	public bool TakeSpaceChoiceRequest() => Interlocked.Exchange(ref spaceChoicePending, 0) == 1;

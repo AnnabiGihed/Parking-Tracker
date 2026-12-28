@@ -468,6 +468,12 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
   allowed all the time. Android may refuse that start from a boot broadcast; the refusal is logged and the service then
   starts at the next launch of the app. Both receivers wait at most 8 seconds for the planners (`BroadcastWork`), because
   the system limits how long a broadcast may take.
+- Home screen widget (ADR-0057): `CarWidgetReader` decides what it says and `CarWidgetUpdater` when it is drawn again
+  (both Application, tested). The host implements `IParkedCarWidget` with `AndroidParkedCarWidget` (`RemoteViews`, and
+  one inexact alarm with request code 4310 at the next change). `ParkedCarWidgetProvider` is exported and answers the
+  system's update, placing and removal of widgets; `CarWidgetAlarmReceiver` is not exported. `MauiProgram` creates the
+  updater in every process, so that it follows the session and the plan of the alerts. A tap sends the extra
+  `OPEN_CAR` to `MainActivity`, which hands it to `LaunchRequests`. Android keeps the last drawn text.
 - The manifest declares `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`,
   `SCHEDULE_EXACT_ALARM` and `RECEIVE_BOOT_COMPLETED`; the service and the receivers are declared by their attributes. A
   timer started without exact alarms still runs, with inexact alarms, and the system screen where the user allows exact

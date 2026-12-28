@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
@@ -51,6 +52,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
 		services.AddSingleton(Substitute.For<IMoveCarAlertPlanner>());
 		services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
+		services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
 		services.AddSingleton(Substitute.For<INotifier>());
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
 		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
@@ -83,6 +85,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
 		services.AddSingleton(Substitute.For<IMoveCarAlertPlanner>());
 		services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
+		services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
 		services.AddSingleton(Substitute.For<INotifier>());
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
 		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());

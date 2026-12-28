@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="parked_car_widget_label">Voiture garée</string>
+  <string name="parked_car_widget_description">Où se trouve votre voiture, si le stationnement y est gratuit et jusqu’à quand.</string>
+  <string name="parked_car_widget_loading">Ouvrez l’application pour vérifier</string>
+</resources>

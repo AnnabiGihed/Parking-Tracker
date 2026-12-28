@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="parked_car_widget_label">Geparkeerde auto</string>
+  <string name="parked_car_widget_description">Waar uw auto staat, of parkeren er gratis is en tot wanneer.</string>
+  <string name="parked_car_widget_loading">Open de app om te controleren</string>
+</resources>
