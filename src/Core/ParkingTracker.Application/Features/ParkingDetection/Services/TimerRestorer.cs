@@ -67,7 +67,7 @@ public sealed class TimerRestorer
 
 		var car = await settings.GetCarOrNoneAsync().ConfigureAwait(false);
 		var reminders = timer.Plan(clock.GetLocalNow(), car?.Where ?? string.Empty);
-		await alarms.CancelAsync(cancellationToken).ConfigureAwait(false);
+		await alarms.CancelAsync(ReminderGroup.Timer, cancellationToken).ConfigureAwait(false);
 		if (reminders.Count == 0)
 		{
 			return false;

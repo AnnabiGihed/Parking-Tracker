@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
@@ -85,25 +86,26 @@ internal sealed class UiFixture : IDisposable
 		ReferenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(Data()));
 		Toast = new ToastViewModel(Clock);
 		Permission = new LocationPermissionViewModel(Permissions, Settings, Clock, Toast);
-		Card = new CardViewModel(Sender, Settings, ReferenceData, Launcher, Clock);
+		Card = new CardViewModel(Sender, Settings, ReferenceData, Launcher, Clock, Planner);
 		FirstRun = new FirstRunViewModel(Settings, Permission, Card, BackNavigation);
 		Nearest = new NearestSpotViewModel(Sender, Launcher, Clock);
 		Spot = new SpotCheckViewModel(Sender, Tracker, Clock, Toast, Nearest, Card);
 		Search = new SearchViewModel(Sender, Spot, Toast, Clock);
 		Notifier.RequestPermissionAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Notifier.AreAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
+		Notifier.ArePaidHoursAlertsAllowedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		ActivityPermissions.IsGrantedAsync(Arg.Any<CancellationToken>()).Returns(true);
 		Alarms.ScheduleAsync(Arg.Any<IReadOnlyList<ReminderAlarm>>(), Arg.Any<CancellationToken>()).Returns(AlarmPrecision.Exact);
 		OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
-		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent);
+		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent, Planner);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
 		Places = new PlacesViewModel(PlacesStore, Spot, Toast);
 		VehicleModels.GetModelsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<VehicleModelOption>>([]));
 		Vehicle = new VehicleViewModel(VehicleStore, ReferenceData, VehicleModels, Toast, Clock);
-		Reset = new AccountDataReset(ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<AccountDataReset>.Instance);
+		Reset = new AccountDataReset(ResetNotice, Places, Vehicle, Card, Car, Alarms, NullLogger<AccountDataReset>.Instance, Planner);
 		AnswerSpaces();
 		Picker = new PlacePickerViewModel(PlacesStore, Sender, Spot, Places, Toast, Clock);
 		SpaceChoice = new SpaceChoiceViewModel(Settings, Sender, Car, Picker, Spot, Toast, ResetNotice);
@@ -210,6 +212,11 @@ internal sealed class UiFixture : IDisposable
 	/// Gets the substitute for the alarms that show the timer reminders; it schedules exact alarms.
 	/// </summary>
 	public IAlarmScheduler Alarms { get; } = Substitute.For<IAlarmScheduler>();
+
+	/// <summary>
+	/// Gets the substitute for the planner of the alerts before the paid hours; it holds no plan.
+	/// </summary>
+	public IMoveCarAlertPlanner Planner { get; } = Substitute.For<IMoveCarAlertPlanner>();
 
 	/// <summary>
 	/// Gets the substitute for the background service of the parking alerts; it is not running.

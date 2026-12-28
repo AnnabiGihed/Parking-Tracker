@@ -36,6 +36,10 @@
         {
             <p><span id="carZone" class="chip">@ViewModel.AppSaid</span></p>
         }
+        @if (!string.IsNullOrEmpty(ViewModel.PaidHoursText))
+        {
+            <p id="carPaidHours" class="muted small">@ViewModel.PaidHoursText</p>
+        }
         <div id="timerCard" class="timer-card">
             @if (ViewModel.Timer is not null)
             {

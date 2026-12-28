@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.CarParks.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -72,7 +73,8 @@ public sealed class HandleParkedCommandHandlerTests
 	/// <param name="Visibility">The substitute that says whether the app is on screen; it says no.</param>
 	/// <param name="Availability">The substitute for the sender of spot availability events.</param>
 	/// <param name="Directory">The substitute for the list of car parks; it is empty.</param>
-	private sealed record Setup(HandleParkedCommandHandler Handler, ISender Sender, ISettingsStore Settings, INotifier Notifier, IAppVisibility Visibility, IAvailabilitySender Availability, ICarParkDirectory Directory);
+	/// <param name="Planner">The substitute for the planner of the alerts before the paid hours.</param>
+	private sealed record Setup(HandleParkedCommandHandler Handler, ISender Sender, ISettingsStore Settings, INotifier Notifier, IAppVisibility Visibility, IAvailabilitySender Availability, ICarParkDirectory Directory, IMoveCarAlertPlanner Planner);
 
 	/// <summary>
 	/// Builds the handler and makes the decision query answer with the given decision.
@@ -90,7 +92,8 @@ public sealed class HandleParkedCommandHandlerTests
 		var availability = Substitute.For<IAvailabilitySender>();
 		var directory = Substitute.For<ICarParkDirectory>();
 		directory.CarParks.Returns([]);
-		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability, directory), sender, settings, notifier, visibility, availability, directory);
+		var planner = Substitute.For<IMoveCarAlertPlanner>();
+		return new Setup(new HandleParkedCommandHandler(sender, settings, notifier, visibility, new FixedClock(), availability, directory, planner), sender, settings, notifier, visibility, availability, directory, planner);
 	}
 
 	/// <summary>
@@ -107,6 +110,25 @@ public sealed class HandleParkedCommandHandlerTests
 	#endregion
 
 	#region Handle Tests
+	/// <summary>
+	/// Verifies that a detected car gets its alerts planned from the answer of its place, after it is saved.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_Parked_ShouldPlanTheAlertsFromTheAnswerAfterSavingTheCar()
+	{
+		var decision = InZone(Verdict.Pay, HourlyRule);
+		var setup = Build(decision);
+
+		await setup.Handler.Handle(new HandleParkedCommand(50.8270, 4.3650, 10), CancellationToken.None);
+
+		Received.InOrder(() =>
+		{
+			_ = setup.Settings.SaveCarAsync(Arg.Any<ParkedCar>());
+			_ = setup.Planner.PlanAsync(Arg.Any<ParkedCar>(), decision, Arg.Any<CancellationToken>());
+		});
+	}
+
 	/// <summary>
 	/// Verifies that a free answer saves the car and notifies with the explanation alone, without a tariff or a search.
 	/// </summary>

@@ -36,6 +36,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- An alert, "Paid hours start soon", 30 minutes before the paid hours start where your car is parked, every paid day
+  until you move or clear the car (T15, ADR-0056). In a blue zone it asks for the parking disc, and where the app
+  cannot tell it asks you to check your card. No alert when your card covers the place, in a free zone or in a car
+  park. The Car tab says when the paid hours start and when you are warned. The alerts have their own notification
+  category, "Paid hours". English, French and Dutch texts.
 - The app tells a car park from the street (T12, ADR-0055). When the phone loses its position while you drive near a
   public car park, the car is saved at that place as "Probably in a car park", with the name when only one can be meant.
   The rules of the street stay visible as "If you are on the street: ...". The Car tab has the buttons "The car is in a

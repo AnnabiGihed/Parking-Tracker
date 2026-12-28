@@ -65,6 +65,17 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
 20. **Leave the car park.** Drive out after check 17.
     Expected: "You drove away", as in check 9.
 
+21. **Alert before paid hours.** Outside the paid hours, park or save the car in a paid street that your card does not
+    cover, with notifications allowed.
+    Expected: the Car tab says when the paid hours start and when you are warned, and the "Paid hours start soon" notification
+    comes 30 minutes before the start.
+22. **Timer beside the alert.** After check 21, start and stop a parking timer.
+    Expected: the alert of check 21 still comes, and the timer reminders do not remove it.
+23. **Restart.** With an alert planned, restart the phone, wait for the connection and open the app.
+    Expected: the line on the Car tab is back and the alert still comes.
+24. **Clear the car.** With an alert planned, tap "I left, clear my car".
+    Expected: no alert comes, also not the next day.
+
 ## If a check fails
 
 Note the check number, the time, roughly where you were and whether you were walking, sitting or driving, and take a

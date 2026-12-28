@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Betalend parkeren begint straks</value>
+    <comment>The title of the alert before the paid hours start.</comment>
+  </data>
+  <data name="Pay" xml:space="preserve">
+    <value>Betalend parkeren begint om {0} waar je auto staat. Verplaats je auto of betaal.</value>
+    <comment>The alert in a paid zone; {0} is the time the paid hours start.</comment>
+  </data>
+  <data name="Disc" xml:space="preserve">
+    <value>De parkeerschijf is verplicht vanaf {0} waar je auto staat.</value>
+    <comment>The alert in a blue zone; {0} is the time the parking disc is required from.</comment>
+  </data>
+  <data name="Check" xml:space="preserve">
+    <value>Betalend parkeren begint om {0} waar je auto staat. Controleer of je kaart hier geldt.</value>
+    <comment>The alert where the app cannot tell whether the card covers the place; {0} is the time the paid hours start.</comment>
+  </data>
+  <data name="WithStreet" xml:space="preserve">
+    <value>{0} · {1}</value>
+    <comment>An alert followed by the street where the car stands: {0} is the sentence and {1} the street.</comment>
+  </data>
+  <data name="Starts" xml:space="preserve">
+    <value>Betalend parkeren begint {0} om {1}.</value>
+    <comment>The line of the Car tab; {0} is the day and {1} the time the paid hours start.</comment>
+  </data>
+  <data name="WarnAt" xml:space="preserve">
+    <value>We waarschuwen je om {0}.</value>
+    <comment>Follows Starts after a space; {0} is the time of the alert, on the same day.</comment>
+  </data>
+  <data name="WarnOn" xml:space="preserve">
+    <value>We waarschuwen je {0} om {1}.</value>
+    <comment>Follows Starts after a space; {0} is the day and {1} the time of the alert, when it is another day than the start.</comment>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>vandaag</value>
+    <comment>The day of a start or an alert that is today.</comment>
+  </data>
+  <data name="Tomorrow" xml:space="preserve">
+    <value>morgen</value>
+    <comment>The day of a start or an alert that is tomorrow.</comment>
+  </data>
+</root>

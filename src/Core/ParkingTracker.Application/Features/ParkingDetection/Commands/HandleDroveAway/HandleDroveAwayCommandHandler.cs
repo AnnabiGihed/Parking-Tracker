@@ -1,5 +1,6 @@
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Resources;
 using ParkingTracker.Domain.Features.ParkingDetection.Services;
@@ -12,8 +13,8 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDr
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Handles <see cref="HandleDroveAwayCommand"/>: reads the saved car and, when <see cref="CarDeparture.HasLeft"/> says
-///              the user drove away from it, clears the car, its timer and the alarms of the timer, the same three steps as
-///              "I left" on the Car tab. The user hears about it once: the car is gone afterwards, so the rule cannot fire again.
+///              the user drove away from it, clears the car, its timer and the alarms of the timer, the same steps as
+///              "I left" on the Car tab, and then removes the alerts before the paid hours (ADR-0056). The user hears about it once: the car is gone afterwards, so the rule cannot fire again.
 ///              With the app on screen no notification is sent and the outcome is <see cref="DroveAwayOutcome.OnScreen"/>. The departure is
 ///              also offered to the availability sender (ADR-0045) with the place of the car, read before the car is cleared and
 ///              offered once it is cleared, so that a failed clear cannot repeat the event; the sender never waits and never fails.
@@ -45,6 +46,11 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 	/// Shares the departure when the driver switched sharing on.
 	/// </summary>
 	private readonly IAvailabilitySender availability;
+
+	/// <summary>
+	/// Removes the alerts before the paid hours.
+	/// </summary>
+	private readonly IMoveCarAlertPlanner planner;
 	#endregion
 
 	#region Constructors
@@ -56,13 +62,15 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 	/// <param name="notifier">Shows the alert.</param>
 	/// <param name="visibility">Tells whether the app is on screen, in which case no notification is sent.</param>
 	/// <param name="availability">Shares the departure when the driver switched sharing on.</param>
-	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility, IAvailabilitySender availability)
+	/// <param name="planner">Removes the alerts before the paid hours.</param>
+	public HandleDroveAwayCommandHandler(ISettingsStore settings, IAlarmScheduler alarms, INotifier notifier, IAppVisibility visibility, IAvailabilitySender availability, IMoveCarAlertPlanner planner)
 	{
 		this.settings = settings;
 		this.alarms = alarms;
 		this.notifier = notifier;
 		this.visibility = visibility;
 		this.availability = availability;
+		this.planner = planner;
 	}
 	#endregion
 
@@ -77,9 +85,12 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 		}
 
 		// The car is cleared last: a failure before it leaves the car saved, so the next fix asks again and the user is still told.
-		await alarms.CancelAsync(cancellationToken).ConfigureAwait(false);
+		await alarms.CancelAsync(ReminderGroup.Timer, cancellationToken).ConfigureAwait(false);
 		await settings.ClearTimerAsync().ConfigureAwait(false);
 		await settings.ClearCarAsync().ConfigureAwait(false);
+
+		// After the clear, so that a refresh that runs in between finds no car and cannot plan the alerts again.
+		await planner.CancelAsync(cancellationToken).ConfigureAwait(false);
 
 		// Offered only now: a clear that failed leaves the car saved, and the next fix would offer the same departure again.
 		// A car that left a car park freed no space on the street (ADR-0055).

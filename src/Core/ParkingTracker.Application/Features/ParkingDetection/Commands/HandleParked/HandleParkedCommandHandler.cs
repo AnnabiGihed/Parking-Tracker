@@ -3,6 +3,7 @@ using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.CarParks.Abstractions;
 using ParkingTracker.Application.Features.CarParks.Texts;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
@@ -34,7 +35,8 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandlePa
 ///              availability sender (ADR-0045), once per stop: a run repeated after a failed notification finds the car already saved
 ///              at the place and offers nothing, and the sender never waits and never fails. When the signal was lost near a published
 ///              car park, the car is saved there as probably in it (ADR-0055): the alert says so and keeps the rules of the street, and
-///              nothing is offered to the availability sender, because no space on the street was taken.
+///              nothing is offered to the availability sender, because no space on the street was taken. The alerts before the paid
+///              hours are planned from the same answer (ADR-0056).
 /// </summary>
 public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCommand, ParkedOutcome>
 {
@@ -85,6 +87,11 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// The published car parks, read beforehand.
 	/// </summary>
 	private readonly ICarParkDirectory directory;
+
+	/// <summary>
+	/// Plans the alerts before the paid hours.
+	/// </summary>
+	private readonly IMoveCarAlertPlanner planner;
 	#endregion
 
 	#region Constructors
@@ -98,7 +105,8 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 	/// <param name="clock">Clock that stamps the saved car.</param>
 	/// <param name="availability">Shares the confirmed stop when the driver switched sharing on.</param>
 	/// <param name="directory">The published car parks, read beforehand.</param>
-	public HandleParkedCommandHandler(ISender sender, ISettingsStore settings, INotifier notifier, IAppVisibility visibility, TimeProvider clock, IAvailabilitySender availability, ICarParkDirectory directory)
+	/// <param name="planner">Plans the alerts before the paid hours.</param>
+	public HandleParkedCommandHandler(ISender sender, ISettingsStore settings, INotifier notifier, IAppVisibility visibility, TimeProvider clock, IAvailabilitySender availability, ICarParkDirectory directory, IMoveCarAlertPlanner planner)
 	{
 		this.sender = sender;
 		this.settings = settings;
@@ -107,6 +115,7 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		this.clock = clock;
 		this.availability = availability;
 		this.directory = directory;
+		this.planner = planner;
 	}
 	#endregion
 
@@ -122,7 +131,9 @@ public sealed class HandleParkedCommandHandler : ICommandHandler<HandleParkedCom
 		var culture = CultureInfo.CurrentUICulture;
 		var headline = DecisionTextFormatter.Headline(decision, culture);
 		var alreadySaved = await settings.GetCarAsync().ConfigureAwait(false) is { } saved && saved.Point == place;
-		await settings.SaveCarAsync(CreateCar(place, headline, accuracyMetres, guess)).ConfigureAwait(false);
+		var car = CreateCar(place, headline, accuracyMetres, guess);
+		await settings.SaveCarAsync(car).ConfigureAwait(false);
+		await planner.PlanAsync(car, decision, cancellationToken).ConfigureAwait(false);
 		if (!alreadySaved && guess is null)
 		{
 			_ = availability.ReportStopConfirmedAsync(place, accuracyMetres);

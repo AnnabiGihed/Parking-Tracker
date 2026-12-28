@@ -26,6 +26,12 @@ public sealed class AndroidNotifier : INotifier
 	}
 
 	/// <inheritdoc />
+	public async Task<bool> ArePaidHoursAlertsAllowedAsync(CancellationToken cancellationToken = default)
+	{
+		return await AreAllowedAsync(cancellationToken).ConfigureAwait(false) && ParkingNotifications.IsPaidHoursChannelOn(Platform.AppContext);
+	}
+
+	/// <inheritdoc />
 	public async Task<bool> RequestPermissionAsync(CancellationToken cancellationToken = default)
 	{
 		if (await AreAllowedAsync(cancellationToken).ConfigureAwait(false))

@@ -1,5 +1,6 @@
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
@@ -39,7 +40,7 @@ public sealed class AccountDataResetTests : IDisposable
 
 		notices.Should().Be(1);
 		await ui.PlacesStore.Received().GetPlacesAsync(Arg.Any<CancellationToken>());
-		await ui.Alarms.DidNotReceive().CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.DidNotReceive().CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -54,8 +55,25 @@ public sealed class AccountDataResetTests : IDisposable
 
 		await ui.Reset.ForgetAccountAsync();
 
-		await ui.Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await ui.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 		notices.Should().Be(1);
+	}
+
+	/// <summary>
+	/// Verifies that forgetting the account removes the alerts before the paid hours through the planner, so that a refresh that
+	/// still runs for the old account schedules nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ForgetAccountAsync_ShouldCancelThePaidHoursAlertsBeforeReloading()
+	{
+		await ui.Reset.ForgetAccountAsync();
+
+		Received.InOrder(() =>
+		{
+			_ = ui.Planner.CancelAsync(Arg.Any<CancellationToken>());
+			_ = ui.Planner.RefreshAsync(Arg.Any<CancellationToken>());
+		});
 	}
 
 	/// <summary>
@@ -65,7 +83,7 @@ public sealed class AccountDataResetTests : IDisposable
 	[Fact]
 	public async Task ForgetAccountAsync_WhenTheAlarmsCannotBeCancelled_ShouldStillReload()
 	{
-		ui.Alarms.CancelAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("alarm service"));
+		ui.Alarms.CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("alarm service"));
 		var notices = 0;
 		ui.ResetNotice.DataReset += (_, _) => notices++;
 
@@ -82,7 +100,7 @@ public sealed class AccountDataResetTests : IDisposable
 	[Fact]
 	public async Task ForgetAccountAsync_WhenTheCallerCancels_ShouldThrow()
 	{
-		ui.Alarms.CancelAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new OperationCanceledException());
+		ui.Alarms.CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>()).ThrowsAsync(new OperationCanceledException());
 
 		var forget = () => ui.Reset.ForgetAccountAsync();
 

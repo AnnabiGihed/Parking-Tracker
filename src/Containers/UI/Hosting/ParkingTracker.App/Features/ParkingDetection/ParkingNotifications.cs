@@ -10,8 +10,8 @@ namespace ParkingTracker.App.Features.ParkingDetection;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : Everything the host knows about the notifications of the app in one place: the three channels (the permanent notice of
-///              the background service, the parking alerts and the timer reminders), the tap that opens the app, and the one way a
+/// Purpose     : Everything the host knows about the notifications of the app in one place: the four channels (the permanent notice of
+///              the background service, the parking alerts, the timer reminders and the alerts before the paid hours), the tap that opens the app, and the one way a
 ///              notification is built and shown. The ids and texts of the permanent notice are those of the background-location
 ///              plugin of the first version, so an update replaces its notice instead of adding a second one.
 /// </summary>
@@ -35,6 +35,11 @@ internal static class ParkingNotifications
 	/// The id of the channel of the timer reminders.
 	/// </summary>
 	public const string TimerChannelId = "parking_timer";
+
+	/// <summary>
+	/// The id of the channel of the alerts before the paid hours, apart so that it can be silenced without losing the timer.
+	/// </summary>
+	public const string PaidHoursChannelId = "parking_paid_hours";
 
 	/// <summary>
 	/// The id of the permanent notice, the one the plugin of the first version used.
@@ -74,7 +79,20 @@ internal static class ParkingNotifications
 
 	#region Public Methods
 	/// <summary>
-	/// Creates the three channels, named in the language in use; creating an existing channel changes nothing but its name, so it is safe
+	/// Tells whether the user left the category of the alerts before the paid hours on. Before Android 8 there are no categories, and
+	/// one that was not created yet cannot be off.
+	/// </summary>
+	/// <param name="context">The context of the app.</param>
+	/// <returns><see langword="false"/> only when the user switched the category off.</returns>
+	public static bool IsPaidHoursChannelOn(Context context)
+	{
+		return !OperatingSystem.IsAndroidVersionAtLeast(26)
+			|| context.GetSystemService(Context.NotificationService) is not NotificationManager manager
+			|| manager.GetNotificationChannel(PaidHoursChannelId)?.Importance != NotificationImportance.None;
+	}
+
+	/// <summary>
+	/// Creates the four channels, named in the language in use; creating an existing channel changes nothing but its name, so it is safe
 	/// to call each time, and calling it after the language changed renames the channels in place without losing the choices the user
 	/// made for them in the settings of the phone.
 	/// </summary>
@@ -93,6 +111,7 @@ internal static class ParkingNotifications
 		manager.CreateNotificationChannel(watch);
 		manager.CreateNotificationChannel(PrivateChannel(AlertsChannelId, NotificationTexts.AlertsChannelName));
 		manager.CreateNotificationChannel(PrivateChannel(TimerChannelId, NotificationTexts.TimerChannelName));
+		manager.CreateNotificationChannel(PrivateChannel(PaidHoursChannelId, NotificationTexts.PaidHoursChannelName));
 	}
 
 	/// <summary>
@@ -126,7 +145,7 @@ internal static class ParkingNotifications
 	/// </summary>
 	/// <param name="context">Any context of the app.</param>
 	/// <param name="id">The id; showing the same id again replaces the notification.</param>
-	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/> or <see cref="TimerChannelId"/>.</param>
+	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/>, <see cref="TimerChannelId"/> or <see cref="PaidHoursChannelId"/>.</param>
 	/// <param name="title">The title.</param>
 	/// <param name="body">The text under the title, shown in full.</param>
 	public static void Show(Context context, int id, string channelId, string title, string body)
@@ -140,7 +159,7 @@ internal static class ParkingNotifications
 	/// </summary>
 	/// <param name="context">Any context of the app.</param>
 	/// <param name="id">The id; showing the same id again replaces the notification.</param>
-	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/> or <see cref="TimerChannelId"/>.</param>
+	/// <param name="channelId">The channel: <see cref="AlertsChannelId"/>, <see cref="TimerChannelId"/> or <see cref="PaidHoursChannelId"/>.</param>
 	/// <param name="title">The title.</param>
 	/// <param name="body">The text under the title, shown in full.</param>
 	public static void ShowWithParkingActions(Context context, int id, string channelId, string title, string body)

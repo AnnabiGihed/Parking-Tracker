@@ -7,7 +7,7 @@ namespace ParkingTracker.ViewModels.Features.Language;
 /// Date        : 12-2026
 /// Purpose     : What only the phone can do when the language changes while the app runs (ADR-0044, section 3): switch the culture of the
 ///              process, give the notification channels their new names, show the permanent notice again and plan the timer reminders
-///              again. The reload of the screens is not here; the shell does it when <see cref="LanguageViewModel.LanguageApplied"/> is raised.
+///              and the alerts before the paid hours again. The reload of the screens is not here; the shell does it when <see cref="LanguageViewModel.LanguageApplied"/> is raised.
 /// </summary>
 public interface ILanguageApplier
 {

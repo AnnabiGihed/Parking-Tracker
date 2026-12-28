@@ -1,5 +1,6 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
@@ -193,7 +194,7 @@ public sealed class AccountSheetTests : UiTestContext
 
 		await host.WaitForAssertionAsync(() => host.FindAll("#accountId, #accountSignOut").Should().BeEmpty());
 		notices.Should().Be(1);
-		await Alarms.Received(1).CancelAsync(Arg.Any<CancellationToken>());
+		await Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
 	}
 	#endregion
 }

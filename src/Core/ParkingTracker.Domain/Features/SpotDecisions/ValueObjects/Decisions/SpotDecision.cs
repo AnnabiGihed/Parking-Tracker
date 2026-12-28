@@ -18,13 +18,15 @@ namespace ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 /// <param name="TariffRule">The parking rule of the zone, whose tariff the user sees, or <see langword="null"/> when unknown.</param>
 /// <param name="Zone">The street surface and rule the answer is based on, or <see langword="null"/> when none was found.</param>
 /// <param name="ReservedSpace">The reserved space you are standing on, for <see cref="Verdict.Reserved"/>; otherwise <see langword="null"/>.</param>
+/// <param name="PaidHoursVerdict">The verdict that applies during the paid hours, for <see cref="Verdict.FreeNow"/>; otherwise <see langword="null"/>.</param>
 public sealed record SpotDecision(
 	Verdict Verdict,
 	DecisionReason Reason,
 	IReadOnlyList<DecisionReason> Notes,
 	ParkingRule? TariffRule,
 	ZoneReading? Zone,
-	ReservedSpace? ReservedSpace)
+	ReservedSpace? ReservedSpace,
+	Verdict? PaidHoursVerdict = null)
 {
 	#region Properties
 	/// <summary>

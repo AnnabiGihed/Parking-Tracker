@@ -29,6 +29,13 @@
                       StronglyTypedNamespace="ParkingTracker.Application.Resources"
                       StronglyTypedClassName="TimerTexts"
                       PublicClass="true" />
+    <!-- The alerts before the paid hours and the line of the Car tab, written by MoveCarTextFormatter. -->
+    <EmbeddedResource Update="Resources\MoveCarTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)MoveCarTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="MoveCarTexts"
+                      PublicClass="true" />
     <!-- The reasons of a card scan that fails, written by the card scan errors and the card text reading. -->
     <EmbeddedResource Update="Resources\CardScanReasonTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)CardScanReasonTexts.g.cs"

@@ -3,7 +3,7 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : How exactly the phone will deliver the timer reminders that were scheduled.
+/// Purpose     : How exactly the phone will deliver the reminders that were scheduled (timer, or before the paid hours).
 /// </summary>
 public enum AlarmPrecision
 {

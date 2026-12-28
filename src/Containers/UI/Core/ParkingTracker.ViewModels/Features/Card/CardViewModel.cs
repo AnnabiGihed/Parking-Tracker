@@ -2,6 +2,7 @@ using System.Globalization;
 using ParkingTracker.Application.Features.Cards.Abstractions;
 using ParkingTracker.Application.Features.Cards.Queries.ReadCard;
 using ParkingTracker.Application.Features.Cards.Services;
+using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Sectors.Queries.GetMailles;
 using ParkingTracker.Application.Features.Sectors.Queries.GetOfficialListStatus;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -103,6 +104,11 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// Counts the loads of the list of areas, so that an answer for a municipality the user left is dropped.
 	/// </summary>
 	private int mailleSequence;
+
+	/// <summary>
+	/// Refreshes the alerts before the paid hours after the card changed.
+	/// </summary>
+	private readonly IMoveCarAlertPlanner planner;
 	#endregion
 
 	#region Constructors
@@ -114,13 +120,15 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	/// <param name="referenceData">Gives the municipalities and sectors.</param>
 	/// <param name="launcher">Opens the renewal e-mail.</param>
 	/// <param name="clock">Clock for the validity of the card.</param>
-	public CardViewModel(ISender sender, ISettingsStore settings, IReferenceData referenceData, ILinkLauncher launcher, TimeProvider clock)
+	/// <param name="planner">Refreshes the alerts before the paid hours after a save.</param>
+	public CardViewModel(ISender sender, ISettingsStore settings, IReferenceData referenceData, ILinkLauncher launcher, TimeProvider clock, IMoveCarAlertPlanner planner)
 	{
 		this.sender = sender;
 		this.settings = settings;
 		this.referenceData = referenceData;
 		this.launcher = launcher;
 		this.clock = clock;
+		this.planner = planner;
 		Line = CardLinePresenter.Present(null, null, null, null, Today());
 	}
 	#endregion
@@ -458,6 +466,9 @@ public sealed class CardViewModel : ViewModelBase, IDialogViewModel
 	{
 		await RefreshLineAsync().ConfigureAwait(false);
 		CardSaved?.Invoke(this, new ValueEventArgs<bool>(first));
+
+		// The card decides whether an alert before the paid hours is needed (ADR-0056); the dialog does not wait for the network.
+		_ = planner.RefreshAsync();
 	}
 
 	/// <summary>
