@@ -462,11 +462,11 @@ clean_up_keeps_the_jobs_image_of_previous() {
 }
 check "clean_up keeps the jobs image of the previous release and removes an unused one" accept clean_up_keeps_the_jobs_image_of_previous
 
-# A deployment or a rollback with every outside call replaced: the stubs append the arguments of
-# compose to a log, and the log is read back in order. $1 is a list of switches: nogrants (the release has no sql/grants.sql), jobsfails (no heartbeat),
-# nofirewall (the egress firewall is not in place), hasadmin (the new release has the admin site), adminfails (the
-# health check of the admin site fails), rollback (runs `rollback` to the new release instead of `deploy`). The running
-# release is a pre-S6 release whose compose file has only the API.
+# A deployment or a rollback with every outside call replaced: the stubs append the arguments of compose to a log, and
+# the log is read back in order. $1 is a list of switches: nogrants (the release has no sql/grants.sql), jobsfails (no
+# heartbeat), nofirewall (the egress firewall is not in place), hasadmin (the new release has the admin site), adminfails
+# (the health check of the admin site fails), rollback (runs `rollback` to the new release instead of `deploy`). The
+# running release is a pre-S6 release whose compose file has only the API.
 deploy_scenario() {
 	local switches=$1 work status=0
 	work=$(mktemp -d)
@@ -486,7 +486,11 @@ deploy_scenario() {
 		record() { echo "record|$1 $2|" >>"$log"; }
 		ln() { echo "ln|$*|" >>"$log"; }
 		release_of_link() { [[ $1 == current ]] && echo sha-aaaaaaaaaaaa; return 0; }
-		healthy_within_timeout() { echo "health|$2 $3 $4|" >>"$log"; [[ $2 != admin || $switches != *adminfails* ]]; }
+		healthy_within_timeout() {
+			local service=$2 image=$3 url=$4
+			echo "health|$service $image $url|" >>"$log"
+			[[ $service != admin || $switches != *adminfails* ]]
+		}
 		jobs_alive_within_timeout() { [[ $switches != *jobsfails* ]]; }
 		prepare_release() {
 			local dir=$2
@@ -512,7 +516,10 @@ deploy_scenario() {
 			return 0
 		}
 		if [[ $switches == *rollback* ]]; then
-			release_of_link() { if [[ $1 == current ]]; then echo sha-aaaaaaaaaaaa; else echo sha-0123456789ab; fi; }
+			release_of_link() {
+				local link=$1
+				if [[ $link == current ]]; then echo sha-aaaaaaaaaaaa; else echo sha-0123456789ab; fi
+			}
 			prepare_release "" "$RELEASES_DIR/sha-0123456789ab"
 			rollback
 		else
@@ -601,11 +608,11 @@ admin_line_is() {
 	work=$(mktemp -d)
 	root_copy "$work"
 	line=$(bash -c '
-		source "$1/pt-deploy-root"
-		release_services=$2 answers=$3
+		work=$1 release_services=$2 answers=$3
+		source "$work/pt-deploy-root"
 		app_services() { printf "%s\n" $release_services; }
 		curl() { [[ $answers == yes ]]; }
-		admin_status "$1"
+		admin_status "$work"
 	' _ "$work" "$services" "$answers")
 	rm -rf "$work"
 	[[ $line == "$expected" ]]
@@ -621,15 +628,19 @@ health_gate() {
 	root_copy "$work"
 	sed -i 's/^readonly HEALTH_TIMEOUT_SECONDS=.*/readonly HEALTH_TIMEOUT_SECONDS=1/' "$work/pt-deploy-root"
 	bash -c '
-		source "$1/pt-deploy-root"
-		running=$2
-		compose() { echo "container-of-$4"; }
+		work=$1 running=$2
+		source "$work/pt-deploy-root"
+		compose() {
+			local service=$4
+			echo "container-of-$service"
+		}
 		docker() {
-			if [[ $1 == image ]]; then echo id-new; return 0; fi
-			if [[ $4 == container-of-admin ]]; then echo "$running"; else echo id-other; fi
+			local command=$1 container=${4:-}
+			if [[ $command == image ]]; then echo id-new; return 0; fi
+			if [[ $container == container-of-admin ]]; then echo "$running"; else echo id-other; fi
 		}
 		curl() { return 0; }
-		healthy_within_timeout "$1" admin admin@sha256:0 https://admin.example/health/ready
+		healthy_within_timeout "$work" admin admin@sha256:0 https://admin.example/health/ready
 	' _ "$work" "$running" 2>/dev/null || status=$?
 	rm -rf "$work"
 	return "$status"
