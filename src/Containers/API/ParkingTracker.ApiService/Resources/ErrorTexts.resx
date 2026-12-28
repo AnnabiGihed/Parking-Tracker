@@ -436,4 +436,28 @@
     <value>The car is already shared. Stop sharing first.</value>
     <comment>The text of the error with the code CarShare.AlreadyShared, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.MemberCannotShare" xml:space="preserve">
+    <value>You use another person's car, so you cannot share one. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.MemberCannotShare, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyMember" xml:space="preserve">
+    <value>You already use another person's car. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.AlreadyMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnerCannotJoin" xml:space="preserve">
+    <value>You share your own car. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.OwnerCannotJoin, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CarStillSaved" xml:space="preserve">
+    <value>Your own car is still saved. Delete it, then enter the code again.</value>
+    <comment>The text of the error with the code CarShare.CarStillSaved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.SwitchedOff" xml:space="preserve">
+    <value>Sharing a car is not available.</value>
+    <comment>The text of the error with the code CarShare.SwitchedOff, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.NotMember" xml:space="preserve">
+    <value>You do not use another person's car.</value>
+    <comment>The text of the error with the code CarShare.NotMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

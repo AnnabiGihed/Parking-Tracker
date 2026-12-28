@@ -436,4 +436,28 @@
     <value>De auto wordt al gedeeld. Stop eerst met delen.</value>
     <comment>The text of the error with the code CarShare.AlreadyShared, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.MemberCannotShare" xml:space="preserve">
+    <value>U gebruikt de auto van iemand anders en kunt er dus geen delen. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.MemberCannotShare, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyMember" xml:space="preserve">
+    <value>U gebruikt al de auto van iemand anders. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.AlreadyMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnerCannotJoin" xml:space="preserve">
+    <value>U deelt uw eigen auto. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.OwnerCannotJoin, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CarStillSaved" xml:space="preserve">
+    <value>Uw eigen auto is nog opgeslagen. Verwijder die en voer de code opnieuw in.</value>
+    <comment>The text of the error with the code CarShare.CarStillSaved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.SwitchedOff" xml:space="preserve">
+    <value>Een auto delen is niet beschikbaar.</value>
+    <comment>The text of the error with the code CarShare.SwitchedOff, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.NotMember" xml:space="preserve">
+    <value>U gebruikt niet de auto van iemand anders.</value>
+    <comment>The text of the error with the code CarShare.NotMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

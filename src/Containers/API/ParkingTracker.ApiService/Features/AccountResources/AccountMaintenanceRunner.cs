@@ -8,7 +8,8 @@ namespace ParkingTracker.ApiService.Features.AccountResources;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : One pass of the account maintenance (ADR-0043): clear the forgotten parking sessions. One instance at a time runs a pass
+/// Purpose     : One pass of the account maintenance (ADR-0043): clear the forgotten parking sessions and delete the expired
+///              codes of shared cars (ADR-0058). One instance at a time runs a pass
 ///              (an advisory lock in the database). It runs in the API host because only that host holds the rights on the account
 ///              tables. The log carries counts only.
 /// </summary>
@@ -46,9 +47,10 @@ public sealed partial class AccountMaintenanceRunner
 	/// <summary>
 	/// Logs the outcome of a pass.
 	/// </summary>
+	/// <param name="deletedShareCodes">The number of expired share codes deleted.</param>
 	/// <param name="clearedSessions">The forgotten sessions cleared.</param>
-	[LoggerMessage(Level = LogLevel.Information, Message = "Account maintenance: {ClearedSessions} sessions cleared")]
-	private partial void LogPass(int clearedSessions);
+	[LoggerMessage(Level = LogLevel.Information, Message = "Account maintenance: {ClearedSessions} sessions cleared, {DeletedShareCodes} expired share codes deleted")]
+	private partial void LogPass(int clearedSessions, int deletedShareCodes);
 
 	/// <summary>
 	/// Logs a pass that was skipped because another instance runs it.
@@ -100,7 +102,7 @@ public sealed partial class AccountMaintenanceRunner
 	private async Task RunPassAsync(CancellationToken cancellationToken)
 	{
 		var cleanedUp = await CleanUpAsync(cancellationToken).ConfigureAwait(false);
-		LogPass(cleanedUp.DeletedSessions);
+		LogPass(cleanedUp.DeletedSessions, cleanedUp.DeletedShareCodes);
 	}
 
 	/// <summary>

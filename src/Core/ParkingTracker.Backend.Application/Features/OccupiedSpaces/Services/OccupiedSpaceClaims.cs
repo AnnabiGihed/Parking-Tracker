@@ -92,6 +92,9 @@ public sealed class OccupiedSpaceClaims : IOccupiedSpaceClaims
 	public Task<IDisposable> EnterAsync(Guid accountId, CancellationToken cancellationToken) => gate.EnterAsync(accountId, cancellationToken);
 
 	/// <inheritdoc />
+	public Task<IDisposable> EnterAsync(Guid firstAccountId, Guid secondAccountId, CancellationToken cancellationToken) => gate.EnterAsync(firstAccountId, secondAccountId, cancellationToken);
+
+	/// <inheritdoc />
 	public async Task<Guid?> HoldAsync(UserAccountId accountId, ParkingSessionDocument session, AccountParkingSession? stored, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(accountId);

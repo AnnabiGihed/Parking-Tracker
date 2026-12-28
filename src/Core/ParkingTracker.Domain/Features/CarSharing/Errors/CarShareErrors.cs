@@ -34,5 +34,35 @@ public static class CarShareErrors
 	/// The car already has a second person.
 	/// </summary>
 	public static readonly Error AlreadyShared = new("CarShare.AlreadyShared", "The car is already shared. Stop sharing first.");
+
+	/// <summary>
+	/// The account is the second person of a car and asked for a code.
+	/// </summary>
+	public static readonly Error MemberCannotShare = new("CarShare.MemberCannotShare", "You use another person's car, so you cannot share one. Stop sharing first.");
+
+	/// <summary>
+	/// The account is the second person of a car and entered another code.
+	/// </summary>
+	public static readonly Error AlreadyMember = new("CarShare.AlreadyMember", "You already use another person's car. Stop sharing first.");
+
+	/// <summary>
+	/// The account shares its car with a second person and entered a code.
+	/// </summary>
+	public static readonly Error OwnerCannotJoin = new("CarShare.OwnerCannotJoin", "You share your own car. Stop sharing first.");
+
+	/// <summary>
+	/// The account entered a valid code while its own car is saved.
+	/// </summary>
+	public static readonly Error CarStillSaved = new("CarShare.CarStillSaved", "Your own car is still saved. Delete it, then enter the code again.");
+
+	/// <summary>
+	/// The shared car is switched off.
+	/// </summary>
+	public static readonly Error SwitchedOff = new("CarShare.SwitchedOff", "Sharing a car is not available.");
+
+	/// <summary>
+	/// Only the second person of a car asks for its answer.
+	/// </summary>
+	public static readonly Error NotMember = new("CarShare.NotMember", "You do not use another person's car.");
 	#endregion
 }

@@ -33,9 +33,45 @@ public sealed class OccupiedSpaceGate : IDisposable
 	/// <returns>The entry; disposing it frees the lock.</returns>
 	public async Task<IDisposable> EnterAsync(Guid accountId, CancellationToken cancellationToken)
 	{
-		var taken = locks[(accountId.GetHashCode() & int.MaxValue) % LockCount];
+		var taken = locks[IndexOf(accountId)];
 		await taken.WaitAsync(cancellationToken).ConfigureAwait(false);
 		return new Entry(taken);
+	}
+
+	/// <summary>
+	/// Waits for the locks of two accounts, for a change that touches both. The locks are taken in the order of their index, so two
+	/// such changes never wait for each other in a circle, and only once when both accounts share one.
+	/// </summary>
+	/// <param name="firstAccountId">The identifier of one account.</param>
+	/// <param name="secondAccountId">The identifier of the other account.</param>
+	/// <param name="cancellationToken">Cancels the waits; a lock already taken is freed.</param>
+	/// <returns>The entry; disposing it frees both locks.</returns>
+	public async Task<IDisposable> EnterAsync(Guid firstAccountId, Guid secondAccountId, CancellationToken cancellationToken)
+	{
+		var first = IndexOf(firstAccountId);
+		var second = IndexOf(secondAccountId);
+		var lower = locks[Math.Min(first, second)];
+		await lower.WaitAsync(cancellationToken).ConfigureAwait(false);
+		if (first == second)
+		{
+			return new Entry(lower);
+		}
+
+		var higher = locks[Math.Max(first, second)];
+		var held = false;
+		try
+		{
+			await higher.WaitAsync(cancellationToken).ConfigureAwait(false);
+			held = true;
+			return new Entry(higher, lower);
+		}
+		finally
+		{
+			if (!held)
+			{
+				_ = lower.Release();
+			}
+		}
 	}
 	#endregion
 
@@ -50,27 +86,36 @@ public sealed class OccupiedSpaceGate : IDisposable
 	}
 	#endregion
 
+	#region Private Helpers
+	/// <summary>
+	/// Gives the lock of an account.
+	/// </summary>
+	/// <param name="accountId">The identifier of the account.</param>
+	/// <returns>The index of the lock.</returns>
+	private static int IndexOf(Guid accountId) => (accountId.GetHashCode() & int.MaxValue) % LockCount;
+	#endregion
+
 	#region Nested Types
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026
-	/// Purpose     : A taken lock, freed once however often it is disposed.
+	/// Purpose     : The taken locks, freed once however often the entry is disposed.
 	/// </summary>
 	private sealed class Entry : IDisposable
 	{
 		#region Fields
 		/// <summary>
-		/// The lock, or <see langword="null"/> once it was freed.
+		/// The locks in the order they are freed, or <see langword="null"/> once they were freed.
 		/// </summary>
-		private SemaphoreSlim? taken;
+		private SemaphoreSlim[]? taken;
 		#endregion
 
 		#region Constructors
 		/// <summary>
 		/// Initializes a new instance of the <see cref="Entry"/> class.
 		/// </summary>
-		/// <param name="taken">The lock that was taken.</param>
-		public Entry(SemaphoreSlim taken)
+		/// <param name="taken">The locks that were taken, the last one first.</param>
+		public Entry(params SemaphoreSlim[] taken)
 		{
 			this.taken = taken;
 		}
@@ -80,7 +125,10 @@ public sealed class OccupiedSpaceGate : IDisposable
 		/// <inheritdoc />
 		public void Dispose()
 		{
-			_ = Interlocked.Exchange(ref taken, null)?.Release();
+			foreach (var held in Interlocked.Exchange(ref taken, null) ?? [])
+			{
+				_ = held.Release();
+			}
 		}
 		#endregion
 	}

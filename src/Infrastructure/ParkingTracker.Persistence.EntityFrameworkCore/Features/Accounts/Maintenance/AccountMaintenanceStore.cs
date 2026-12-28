@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
+using ParkingTracker.Domain.Features.CarSharing.Aggregates;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Shared.Database;
 
 namespace ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Maintenance;
@@ -45,6 +46,14 @@ internal sealed class AccountMaintenanceStore : IAccountMaintenanceStore
 					.SetProperty(session => session.Revision, session => session.Revision + 1)
 					.SetProperty(session => session.UpdatedOn, today),
 				cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<int> DeleteExpiredCarShareCodesAsync(DateTimeOffset now, CancellationToken cancellationToken)
+	{
+		return dbContext.Set<CarShare>()
+			.Where(share => share.CodeExpiresAt <= now)
+			.ExecuteDeleteAsync(cancellationToken);
 	}
 	#endregion
 }

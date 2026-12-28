@@ -9,7 +9,7 @@ namespace ParkingTracker.ApiService.Features.OpenApi;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Gives each problem response of an operation the example that belongs to its status (docs-api-contracts R10): the
-///              refused sign-in on the 401 of <c>createSession</c>, a plain 401 on the others, the refusal of the limit on 429, the lost save on 409,
+///              errors of the shared car on its own operations, the refused sign-in on the 401 of <c>createSession</c>, a plain 401 on the others, the refusal of the limit on 429, the lost save on 409,
 ///              the missing resource on 404, the box with too many rows on 413 of the data endpoints, the body of another media type on 415, the stale data on 503, the refused bounding box or other query value on 400 of the data endpoints, the unknown City document on 400 of its delivery, the failed and the missing precondition on 412 and 428, the resource that cannot be read on 500 and
 ///              the body that is too large on 413.
 /// </summary>
@@ -72,6 +72,18 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		["412"] = new JsonObject { ["type"] = "AccountResource.PreconditionFailed", ["title"] = "Precondition Failed", ["status"] = 412, ["detail"] = "The stored resource is not the one the write is based on." }, // not-user-text: example of the OpenAPI document, English by design
 		["428"] = new JsonObject { ["type"] = "AccountResource.PreconditionRequired", ["title"] = "Precondition Required", ["status"] = 428, ["detail"] = "Send If-Match with the revision, or If-None-Match: * to create." }, // not-user-text: example of the OpenAPI document, English by design
 		["500"] = new JsonObject { ["type"] = "AccountResource.Unreadable", ["title"] = "Internal Server Error", ["status"] = 500 }, // not-user-text: example of the OpenAPI document, English by design
+	};
+
+	/// <summary>
+	/// The examples of the problems of the shared car that name their own error, by operation and status.
+	/// </summary>
+	private static readonly Dictionary<(string Operation, string Status), JsonObject> CarShareByOperation = new()
+	{
+		[("postCarShareCode", "404")] = new JsonObject { ["type"] = "CarShare.SwitchedOff", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "Sharing a car is not available." }, // not-user-text: example of the OpenAPI document, English by design
+		[("postCarShareCode", "409")] = new JsonObject { ["type"] = "CarShare.AlreadyShared", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The car is already shared. Stop sharing first." }, // not-user-text: example of the OpenAPI document, English by design
+		[("postCarShareJoin", "400")] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["Code"] = new JsonArray("The Code field is required.") } }, // not-user-text: example of the OpenAPI document, English by design
+		[("postCarShareJoin", "404")] = new JsonObject { ["type"] = "CarShare.CodeInvalid", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "The code is not valid. Ask for a new one." }, // not-user-text: example of the OpenAPI document, English by design
+		[("postCarShareJoin", "409")] = new JsonObject { ["type"] = "CarShare.CarStillSaved", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "Your own car is still saved. Delete it, then enter the code again." }, // not-user-text: example of the OpenAPI document, English by design
 	};
 
 	/// <summary>
@@ -159,6 +171,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 		if (string.Equals(status, "400", StringComparison.Ordinal) && string.Equals(operationId, CityDocumentsController.OperationId, StringComparison.Ordinal))
 		{
 			return UnknownCityDocument;
+		}
+
+		if (operationId is not null && CarShareByOperation.GetValueOrDefault((operationId, status)) is { } carShareExample)
+		{
+			return carShareExample;
 		}
 
 		if (IsAdminOperation(context))

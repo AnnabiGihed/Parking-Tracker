@@ -1,4 +1,5 @@
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
+using ParkingTracker.Backend.Application.Features.CarSharing.Services;
 using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
@@ -25,6 +26,11 @@ public sealed class DeleteParkingSessionCommandHandler : ICommandHandler<DeleteP
 	/// Frees the occupied space of the car.
 	/// </summary>
 	private readonly IOccupiedSpaceClaims spaces;
+
+	/// <summary>
+	/// Holds the car the account works on.
+	/// </summary>
+	private readonly CarSessionAccess cars;
 	#endregion
 
 	#region Constructors
@@ -33,13 +39,16 @@ public sealed class DeleteParkingSessionCommandHandler : ICommandHandler<DeleteP
 	/// </summary>
 	/// <param name="rows">The rows of the resource.</param>
 	/// <param name="spaces">Frees the occupied space of the car.</param>
+	/// <param name="cars">Holds the car the account works on.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public DeleteParkingSessionCommandHandler(ResourceStore<AccountParkingSession> rows, IOccupiedSpaceClaims spaces)
+	public DeleteParkingSessionCommandHandler(ResourceStore<AccountParkingSession> rows, IOccupiedSpaceClaims spaces, CarSessionAccess cars)
 	{
 		ArgumentNullException.ThrowIfNull(rows);
 		ArgumentNullException.ThrowIfNull(spaces);
+		ArgumentNullException.ThrowIfNull(cars);
 		this.rows = rows;
 		this.spaces = spaces;
+		this.cars = cars;
 	}
 	#endregion
 
@@ -47,18 +56,25 @@ public sealed class DeleteParkingSessionCommandHandler : ICommandHandler<DeleteP
 	/// <inheritdoc />
 	public async Task<Result> Handle(DeleteParkingSessionCommand request, CancellationToken cancellationToken)
 	{
-		using var entry = await spaces.EnterAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
+		var entered = await cars.EnterAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
+		if (entered.IsFailure)
+		{
+			return Result.Failure(entered.Error, entered.ResultExceptionType);
+		}
+
+		using var car = entered.Value;
+		var access = car.Access;
 		var account = await rows.FindAccountAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
 		if (account.IsFailure)
 		{
 			return Result.Failure(account.Error, account.ResultExceptionType);
 		}
 
-		var existing = await rows.FindAsync(account.Value, cancellationToken).ConfigureAwait(false);
+		var existing = await rows.FindAsync(access.CarAccountId, cancellationToken).ConfigureAwait(false);
 
 		// The space is freed before the row becomes a tombstone, because the row holds the identifier of the claim.
-		await spaces.ReleaseAsync(account.Value, cancellationToken).ConfigureAwait(false);
-		var staged = await rows.StageDeleteAsync(existing, request.ExpectedRevision, cancellationToken).ConfigureAwait(false);
+		await spaces.ReleaseAsync(access.CarAccountId, cancellationToken).ConfigureAwait(false);
+		var staged = await rows.StageDeleteAsync(existing, access.ToRowRevision(request.ExpectedRevision), cancellationToken).ConfigureAwait(false);
 		return staged.IsFailure ? staged : await rows.SaveAsync(cancellationToken).ConfigureAwait(false);
 	}
 	#endregion

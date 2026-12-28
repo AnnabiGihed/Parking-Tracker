@@ -36,6 +36,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Server side of the shared car (T20): the endpoints `GET` and `DELETE /api/v1/me/car-share`,
+  `POST /api/v1/me/car-share/code` and `/join`, the setting `CarSharing:Enabled` (off by default) and the optional
+  `carSharing` field of `GET /api/v1/client-config`. While it is on, a second account that enters the code reads and
+  changes the owner's parked car, without the decision; no occupied space is shown for a shared car.
 - A home screen widget for the parked car (T18, ADR-0057): the street without the house number, whether it is free
   there, and until when the timer runs or when the paid hours start. A tap opens the Car tab. It shows clock times,
   is redrawn about every 30 minutes, and is visible to anyone who sees your home screen.

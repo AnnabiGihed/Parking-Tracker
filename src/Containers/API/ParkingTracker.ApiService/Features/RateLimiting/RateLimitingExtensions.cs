@@ -76,6 +76,13 @@ public static class RateLimitingExtensions
 			SegmentsPerWindow = RateLimitSettings.AvailabilitySegmentsPerWindow,
 			QueueLimit = 0,
 		});
+		_ = options.AddPartitionedSlidingWindowLimiter(RateLimitSettings.CarSharePolicyName, AccountKey, static () => new SlidingWindowRateLimiterOptions
+		{
+			PermitLimit = RateLimitSettings.CarSharePermitsPerWindow,
+			Window = RateLimitSettings.CarShareWindow,
+			SegmentsPerWindow = RateLimitSettings.CarShareSegmentsPerWindow,
+			QueueLimit = 0,
+		});
 		AddAccountBucket(options, RateLimitSettings.AdminPolicyName, RateLimitSettings.AdminBurst, RateLimitSettings.AdminTokensPerPeriod, RateLimitSettings.AccountReplenishmentPeriod);
 	}
 

@@ -5,6 +5,7 @@ using ParkingTracker.Domain.Features.Accounts.ValueObjects;
 using ParkingTracker.Domain.Features.CarSharing.Aggregates;
 using ParkingTracker.Domain.Features.CarSharing.ValueObjects;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Maintenance;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CarSharing;
 using ParkingTracker.Testing.PostgreSql;
 using static ParkingTracker.Persistence.EntityFrameworkCore.Tests.Features.Shared.Database.ParkingDataTestSupport;
@@ -179,6 +180,30 @@ public sealed class CarShareRepositoryTests
 	#endregion
 
 	#region Delete Tests
+	/// <summary>
+	/// Verifies that the maintenance deletes a share that holds only an expired code, and keeps open codes and shares with a
+	/// member.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task DeleteExpiredCarShareCodes_ShouldKeepOpenCodesAndMembers()
+	{
+		var database = await CreateMigratedDatabaseAsync();
+		var expired = await SaveAccountAsync(database, 'a');
+		var open = await SaveAccountAsync(database, 'b');
+		var owner = await SaveAccountAsync(database, 'c');
+		var member = await SaveAccountAsync(database, 'd');
+		await SaveShareAsync(database, CarShare.Offer(expired, Hash('1'), Now - CarShare.CodeLifetime));
+		await SaveShareAsync(database, CarShare.Offer(open, Hash('2'), Now));
+		await SaveShareAsync(database, Joined(owner, member));
+
+		await using var context = CreateContext(database.ApiConnectionString);
+		var deleted = await new AccountMaintenanceStore(context).DeleteExpiredCarShareCodesAsync(Now, CancellationToken.None);
+
+		deleted.Should().Be(1);
+		(await context.Set<CarShare>().Select(share => share.Id).ToListAsync()).Should().BeEquivalentTo([open, owner]);
+	}
+
 	/// <summary>
 	/// Verifies that deleting the owner or the member ends the sharing and leaves the other account.
 	/// </summary>
