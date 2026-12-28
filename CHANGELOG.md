@@ -36,6 +36,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- Sharing a car in the app (T20): Account gets the section "Shared car" to show a code, enter one and stop sharing,
+  with a confirmation that says what the other person can see and do. The Car tab shows "Shared car", and the switch
+  for the exact parking space says it is paused. Joining, leaving and the end of a share replace the second person's
+  reminders, and a change that had not reached the server by then is reported as not saved. The section appears only
+  when the server offers sharing or a share is known to the running app.
 - Server side of the shared car (T20): the endpoints `GET` and `DELETE /api/v1/me/car-share`,
   `POST /api/v1/me/car-share/code` and `/join`, the setting `CarSharing:Enabled` (off by default) and the optional
   `carSharing` field of `GET /api/v1/client-config`. While it is on, a second account that enters the code reads and

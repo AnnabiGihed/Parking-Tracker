@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
@@ -148,7 +149,7 @@ public sealed class CarViewModelCarParkTests
 	public async Task SayInCarPark_WriteRefused_ShouldSaySo()
 	{
 		using var ui = await ShowAsync(OnStreet);
-		ui.Settings.SaveCarAsync(Arg.Any<ParkedCar>()).Returns(Task.FromException(new InvalidOperationException("Refused")));
+		ui.Settings.SaveCarAsync(Arg.Any<ParkedCar>()).Returns(Task.FromException<CarSaveOutcome>(new InvalidOperationException("Refused")));
 
 		await ui.Car.SayInCarParkAsync();
 

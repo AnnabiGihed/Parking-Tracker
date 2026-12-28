@@ -1,5 +1,6 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using Radzen.Blazor;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
@@ -347,7 +348,7 @@ public sealed class CarViewTests : UiTestContext
 	[Fact]
 	public async Task Say_CarParkThenStreet_ShouldSwitchTheButtons()
 	{
-		Settings.SaveCarAsync(Arg.Do<ParkedCar>(saved => Settings.GetCarAsync().Returns(saved))).Returns(Task.CompletedTask);
+		Settings.SaveCarAsync(Arg.Do<ParkedCar>(saved => Settings.GetCarAsync().Returns(saved))).Returns(CarSaveOutcome.Saved);
 		var cut = await RenderParkedAsync("Free here", string.Empty);
 		cut.FindAll("#carOnStreet").Should().BeEmpty();
 

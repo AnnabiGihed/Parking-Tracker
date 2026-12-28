@@ -16,6 +16,7 @@ using ParkingTracker.Domain.Features.Cars.ValueObjects.MoveCar;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ViewModels.Features.AccountResources;
+using ParkingTracker.ViewModels.Features.CarSharing;
 using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Navigation;
@@ -174,6 +175,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	private readonly TimerRestorer timers;
 
 	/// <summary>
+	/// The shared car (ADR-0058).
+	/// </summary>
+	private readonly CarShareRoleChange sharing;
+
+	/// <summary>
 	/// Whether the alerts before the paid hours could be shown when last asked, so that the screen does not promise one that cannot.
 	/// </summary>
 	private bool paidHoursAlertsAllowed;
@@ -199,8 +205,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <param name="cardReminders">Plans the card expiry reminders when the app opens and when the network returns.</param>
 	/// <param name="widget">Draws the home screen widget again when the car or the timer changed.</param>
 	/// <param name="timers">Plans the alarms of a car parked later from another phone.</param>
+	/// <param name="sharing">The shared car and what happens when its side changes.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, ICarWidgetUpdater widget, TimerRestorer timers)
+	public CarViewModel(ISettingsStore settings, ILinkLauncher launcher, SpotCheckViewModel spot, ToastViewModel toast, TimeProvider clock, IAlarmScheduler alarms, INotifier notifier, IParkingAlertCoordinator alertCoordinator, IActivityRecognitionPermissions activity, IPendingWriteFlusher flusher, IAvailabilitySender availability, IOccupiedSpaceConsent occupiedSpaceConsent, IMoveCarAlertPlanner planner, ICardExpiryReminderPlanner cardReminders, ICarWidgetUpdater widget, TimerRestorer timers, CarShareRoleChange sharing)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(launcher);
@@ -218,6 +225,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		ArgumentNullException.ThrowIfNull(cardReminders);
 		ArgumentNullException.ThrowIfNull(widget);
 		ArgumentNullException.ThrowIfNull(timers);
+		ArgumentNullException.ThrowIfNull(sharing);
 		this.settings = settings;
 		this.launcher = launcher;
 		this.spot = spot;
@@ -234,12 +242,26 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		this.cardReminders = cardReminders;
 		this.widget = widget;
 		this.timers = timers;
+		this.sharing = sharing;
+		sharing.CarReplaced += OnCarReplaced;
+		sharing.Store.Changed += OnPlanChanged;
+		sharing.Store.ChangeDropped += OnChangeDropped;
 		planner.Changed += OnPlanChanged;
 		refreshTimer = clock.CreateTimer(_ => NotifyChanged(), null, RefreshEvery, RefreshEvery);
 	}
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets a value indicating whether another account uses this car too, or this account uses another's.
+	/// </summary>
+	public bool IsShared => sharing.Store.IsShared;
+
+	/// <summary>
+	/// Gets a value indicating whether sharing matters, so that opening the Car tab reads the car again.
+	/// </summary>
+	public bool IsSharingPossible => sharing.Store.IsSharingPossible;
+
 	/// <summary>
 	/// Gets the saved car, or <see langword="null"/> when none is saved.
 	/// </summary>
@@ -515,7 +537,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task that completes when the values were read.</returns>
 	public async Task LoadAsync()
 	{
+		_ = await sharing.Store.RefreshAsync().ConfigureAwait(false);
 		await ReadAsync().ConfigureAwait(false);
+		await FollowSharedTimerAsync().ConfigureAwait(false);
 		_ = planner.RefreshAsync();
 		_ = cardReminders.RefreshAsync();
 		_ = widget.RefreshAsync();
@@ -536,7 +560,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public async Task HandleNetworkReturnedAsync(CancellationToken cancellationToken = default)
 	{
 		_ = await flusher.FlushAsync(cancellationToken).ConfigureAwait(false);
+		_ = await sharing.Store.RefreshAsync(force: true, cancellationToken).ConfigureAwait(false);
 		await ReadAsync().ConfigureAwait(false);
+		await FollowSharedTimerAsync().ConfigureAwait(false);
 		if (Car is { } car)
 		{
 			await RedecideAsync(car, notify: true).ConfigureAwait(false);
@@ -584,7 +610,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 		}
 
 		var car = new ParkedCar(at, clock.GetLocalNow(), spot.LastHeadline, string.Empty, FreshAccuracyAt(at));
-		await settings.SaveCarAsync(car).ConfigureAwait(false);
+		if (await settings.SaveCarAsync(car).ConfigureAwait(false) == CarSaveOutcome.DroppedBySharing)
+		{
+			return false;
+		}
+
 		Car = car;
 		NotifyChanged();
 		toast.Show(CarTabTexts.ToastCarSaved);
@@ -622,7 +652,10 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 			cancellationToken.ThrowIfCancellationRequested();
 			moved = stored with { Point = space, SpaceConfirmed = true, PlaceKind = ParkingPlaceKind.Street };
-			await settings.SaveCarAsync(moved).ConfigureAwait(false);
+			if (await settings.SaveCarAsync(moved).ConfigureAwait(false) == CarSaveOutcome.DroppedBySharing)
+			{
+				return SpaceMoveOutcome.NotSaved;
+			}
 		}
 		catch (InvalidOperationException)
 		{
@@ -731,6 +764,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			Timer = null;
 		}
 
+		var sharedChanges = sharing.Count;
 		Car = null;
 		NotifyChanged();
 
@@ -749,7 +783,7 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			return;
 		}
 
-		toast.Show(message, UndoDuration, new ToastAction(CarTabTexts.Undo, () => UndoForgetAsync(forgotten, stopped)));
+		toast.Show(message, UndoDuration, new ToastAction(CarTabTexts.Undo, () => sharing.Count == sharedChanges ? UndoForgetAsync(forgotten, stopped) : Task.CompletedTask));
 	}
 
 	/// <summary>
@@ -847,7 +881,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			return false;
 		}
 
-		var precision = await RunTimerAsync(timer).ConfigureAwait(false);
+		if (await RunTimerAsync(timer).ConfigureAwait(false) is not { } precision)
+		{
+			return false;
+		}
+
 		var message = ResourceText.Format(CarTabTexts.TimerSetToast, TimerText.Length(timer.Minutes));
 		if (precision == AlarmPrecision.Inexact)
 		{
@@ -866,7 +904,12 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// <returns>A task that completes when the timer is stopped.</returns>
 	public async Task StopTimerAsync()
 	{
-		await settings.ClearTimerAsync().ConfigureAwait(false);
+		if (await settings.ClearTimerAsync().ConfigureAwait(false) == CarSaveOutcome.DroppedBySharing)
+		{
+			// The reminders are replaced with those of the car of now; cancelling here would remove them again.
+			return;
+		}
+
 		await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
 		Timer = null;
 		NotifyChanged();
@@ -875,6 +918,19 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// While the car is shared, the other phone may have started or changed the timer: this phone's reminders follow it, so that both phones
+	/// ring. A missing timer cancels nothing, because it can be an old or a failed read.
+	/// </summary>
+	/// <returns>A task that completes when done.</returns>
+	private async Task FollowSharedTimerAsync()
+	{
+		if (sharing.Store.IsShared)
+		{
+			_ = await timers.RestoreAsync().ConfigureAwait(false);
+		}
+	}
+
 	/// <summary>
 	/// Shows the car that was parked after the one the driver left, and brings the alarms in line with it.
 	/// </summary>
@@ -939,7 +995,11 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 			}
 
 			var changed = change(stored);
-			await settings.SaveCarAsync(changed).ConfigureAwait(false);
+			if (await settings.SaveCarAsync(changed).ConfigureAwait(false) == CarSaveOutcome.DroppedBySharing)
+			{
+				return null;
+			}
+
 			Car = changed;
 			NotifyChanged();
 			return changed;
@@ -1039,15 +1099,19 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// Replaces the scheduled reminders with those of the timer, saves it and makes it the running timer.
 	/// </summary>
 	/// <param name="timer">The timer to run.</param>
-	/// <returns>A task with how exact the alarms are.</returns>
-	private async Task<AlarmPrecision> RunTimerAsync(ParkingTimer timer)
+	/// <returns>A task with how exact the alarms are, or <see langword="null"/> when the timer was lost because the car of the account changed.</returns>
+	private async Task<AlarmPrecision?> RunTimerAsync(ParkingTimer timer)
 	{
 		// The stored car, because the background service may have saved one that this screen has not read yet; read before the
 		// cancel, so that a request that hangs never leaves the phone without its alarms.
 		var parkedAt = await settings.GetSavedCarTimeWithinLimitAsync(clock).ConfigureAwait(false);
 		await alarms.CancelAsync(ReminderGroup.Timer).ConfigureAwait(false);
 		var precision = await alarms.ScheduleAsync(TimerTextFormatter.Alarms(timer.Plan(clock.GetLocalNow(), Car?.Where ?? string.Empty), CultureInfo.CurrentUICulture, parkedAt)).ConfigureAwait(false);
-		await settings.SaveTimerAsync(timer).ConfigureAwait(false);
+		if (await settings.SaveTimerAsync(timer).ConfigureAwait(false) == CarSaveOutcome.DroppedBySharing)
+		{
+			return null;
+		}
+
 		Timer = timer;
 		NotifyChanged();
 		_ = widget.RefreshAsync();
@@ -1073,13 +1137,17 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 				return;
 			}
 
-			await settings.SaveCarAsync(car).ConfigureAwait(false);
+			if (await settings.SaveCarAsync(car).ConfigureAwait(false) == CarSaveOutcome.DroppedBySharing)
+			{
+				return;
+			}
+
 			Car = car;
 			_ = planner.ReplanAsync(car);
 			_ = widget.RefreshAsync();
 			if (stopped is not null && stopped.Remaining(clock.GetLocalNow()) > TimeSpan.Zero)
 			{
-				await RunTimerAsync(stopped).ConfigureAwait(false);
+				_ = await RunTimerAsync(stopped).ConfigureAwait(false);
 				return;
 			}
 		}
@@ -1096,11 +1164,31 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 
 	#region Event Handlers
 	/// <summary>
-	/// Writes the line about the paid hours again when the plan changed.
+	/// Draws the tab again when the plan of the paid hours or what is known of sharing changed.
 	/// </summary>
-	/// <param name="sender">The planner.</param>
+	/// <param name="sender">The planner or the shared car.</param>
 	/// <param name="e">Nothing.</param>
 	private void OnPlanChanged(object? sender, EventArgs e) => NotifyChanged();
+
+	/// <summary>
+	/// Says that a change was lost because the account got another car.
+	/// </summary>
+	/// <param name="sender">The shared car.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnChangeDropped(object? sender, EventArgs e) => toast.Show(CarShareTexts.ChangeDropped, UndoDuration);
+
+	/// <summary>
+	/// Drops the former car from the screen and loads the car of now.
+	/// </summary>
+	/// <param name="sender">The shared car.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnCarReplaced(object? sender, EventArgs e)
+	{
+		Car = null;
+		Timer = null;
+		NotifyChanged();
+		_ = LoadAsync();
+	}
 	#endregion
 
 	#region IDisposable Implementation
@@ -1108,6 +1196,9 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	public void Dispose()
 	{
 		planner.Changed -= OnPlanChanged;
+		sharing.CarReplaced -= OnCarReplaced;
+		sharing.Store.Changed -= OnPlanChanged;
+		sharing.Store.ChangeDropped -= OnChangeDropped;
 		refreshTimer.Dispose();
 	}
 	#endregion

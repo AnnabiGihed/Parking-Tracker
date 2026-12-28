@@ -11,6 +11,7 @@ using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Reasons;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.MapLayers;
+using ParkingTracker.ViewModels.Resources;
 using ParkingTracker.ViewModels.Tests.Features.Shared.TestDoubles;
 
 namespace ParkingTracker.ViewModels.Tests.Features.Car;
@@ -292,6 +293,76 @@ public sealed class CarViewModelTests
 	}
 	#endregion
 
+	#region Shared Car Tests
+	/// <summary>
+	/// Verifies that a shared car read without a timer cancels no alarm: the read can be old or have failed.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Load_SharedCarWithoutATimer_ShouldCancelNoAlarm()
+	{
+		using var ui = new UiFixture();
+		ui.Settings.GetParkingAsync().Returns(new SavedParking(new ParkedCar(UiFixture.Here, UiFixture.Start, string.Empty, string.Empty), null));
+		ui.Sharing.Store.IsShared.Returns(true);
+
+		await ui.Car.LoadAsync();
+
+		await ui.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that a car the driver saves and that is lost to a change of sharing is not reported as saved.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task SaveHere_DroppedBySharing_ShouldSayNothingWasSaved()
+	{
+		using var ui = new UiFixture();
+		ui.Settings.SaveCarAsync(Arg.Any<ParkedCar>()).Returns(CarSaveOutcome.DroppedBySharing);
+		ui.RaiseFix(ui.FixNow());
+
+		var saved = await ui.Car.SaveHereAsync();
+
+		saved.Should().BeFalse();
+		ui.Car.Car.Should().BeNull();
+		ui.Toast.Message.Should().NotBe(CarTabTexts.ToastCarSaved);
+	}
+
+	/// <summary>
+	/// Verifies that the driver is told when a waiting change was lost.
+	/// </summary>
+	[Fact]
+	public void ChangeDropped_WhenRaised_ShouldShowTheMessage()
+	{
+		using var ui = new UiFixture();
+
+		ui.Sharing.Store.ChangeDropped += Raise.Event();
+
+		ui.Toast.Message.Should().Be(CarShareTexts.ChangeDropped);
+	}
+
+	/// <summary>
+	/// Verifies that "Undo" no longer saves the car once the side of the shared car changed, so that it never reaches another car.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Undo_AfterTheSideChanged_ShouldSaveNothing()
+	{
+		var parked = new ParkedCar(UiFixture.Here, UiFixture.Start, "Free for you here", string.Empty);
+		using var ui = new UiFixture(settings => settings.GetCarAsync().Returns(parked));
+		ui.Settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(CarLeaveOutcome.Removed);
+		await ui.Car.LoadAsync();
+		await ui.Car.ForgetAsync();
+		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
+
+		ui.Sharing.Store.RoleChanged += Raise.Event();
+		ui.Settings.ClearReceivedCalls();
+		await ui.Toast.RunActionAsync();
+
+		await ui.Settings.DidNotReceiveWithAnyArgs().SaveCarAsync(null!);
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Verifies that the widget was asked for and forgets the calls.
@@ -320,7 +391,7 @@ public sealed class CarViewModelTests
 	/// <returns>A task with the car view model, after it read the saved car.</returns>
 	private static async Task<CarViewModel> BuildCarViewModelAsync(UiFixture ui)
 	{
-		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability, ui.OccupiedSpaceConsent, ui.Planner, ui.CardReminders, ui.Widget, new TimerRestorer(ui.Settings, ui.Alarms, ui.Clock));
+		var car = new CarViewModel(ui.Settings, ui.Launcher, ui.Spot, ui.Toast, ui.Clock, ui.Alarms, ui.Notifier, ui.AlertCoordinator, ui.ActivityPermissions, ui.Flusher, ui.Availability, ui.OccupiedSpaceConsent, ui.Planner, ui.CardReminders, ui.Widget, new TimerRestorer(ui.Settings, ui.Alarms, ui.Clock), ui.Sharing);
 		await car.LoadAsync().ConfigureAwait(false);
 		return car;
 	}

@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Shared car</value>
+    <comment>The heading of the section in the Account tab (ADR-0058).</comment>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>Share your parked car with one other person who uses the app.</value>
+    <comment>What sharing is, shown while nothing is shared.</comment>
+  </data>
+  <data name="ShareSees" xml:space="preserve">
+    <value>They will see where your car is parked and when, the address, the parking timer, whether it may stay there and the parking hours. They do not see your parking card, plate, vehicle, name or account.</value>
+    <comment>What the other person will see, shown before the owner shares.</comment>
+  </data>
+  <data name="ShareCan" xml:space="preserve">
+    <value>They can save a new place for the car, change the timer and say that the car left. You then see where they parked.</value>
+    <comment>What the other person can do, shown before the owner shares.</comment>
+  </data>
+  <data name="ShareWorkOut" xml:space="preserve">
+    <value>The answer uses your parking card: from the answers they can work out where your card is valid.</value>
+    <comment>What the other person can work out, shown before the owner shares.</comment>
+  </data>
+  <data name="ShareButton" xml:space="preserve">
+    <value>Share my car</value>
+    <comment>The button that makes a code.</comment>
+  </data>
+  <data name="EnterCodeButton" xml:space="preserve">
+    <value>Enter a code</value>
+    <comment>The button that opens the sheet to join.</comment>
+  </data>
+  <data name="CodeShown" xml:space="preserve">
+    <value>Show this code to the other person. They enter it on their phone.</value>
+    <comment>The text above the code.</comment>
+  </data>
+  <data name="CodeExpires" xml:space="preserve">
+    <value>It works once, until {0}.</value>
+    <comment>When the code stops working; {0} is a time of day.</comment>
+  </data>
+  <data name="CodeExpired" xml:space="preserve">
+    <value>That code has expired. Make a new one.</value>
+    <comment>Shown when the code on screen stopped working.</comment>
+  </data>
+  <data name="CodeLabel" xml:space="preserve">
+    <value>Code</value>
+    <comment>The label of the field for the code.</comment>
+  </data>
+  <data name="EnterTitle" xml:space="preserve">
+    <value>Enter a code</value>
+    <comment>The title of the sheet to join.</comment>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+    <comment>The button after entering a code.</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>The button that closes a sheet without doing anything.</comment>
+  </data>
+  <data name="JoinTitle" xml:space="preserve">
+    <value>Use the shared car?</value>
+    <comment>The title of the confirmation before joining.</comment>
+  </data>
+  <data name="JoinSees" xml:space="preserve">
+    <value>You will see where their car is parked and when, the address, the parking timer, whether it may stay there and the parking hours. You do not see their parking card, plate, vehicle, name or account.</value>
+    <comment>What the joining person will see.</comment>
+  </data>
+  <data name="JoinCan" xml:space="preserve">
+    <value>You can save a new place for the car, change the timer and say that it left. The other person then sees where you parked.</value>
+    <comment>What the joining person can do.</comment>
+  </data>
+  <data name="JoinConfirm" xml:space="preserve">
+    <value>Use this car</value>
+    <comment>The button that joins.</comment>
+  </data>
+  <data name="ClearTitle" xml:space="preserve">
+    <value>You still have a saved car</value>
+    <comment>The title of the second confirmation.</comment>
+  </data>
+  <data name="ClearText" xml:space="preserve">
+    <value>To use the shared car, your own saved car is cleared first, and its timer stops.</value>
+    <comment>What happens to the own car when joining.</comment>
+  </data>
+  <data name="ClearConfirm" xml:space="preserve">
+    <value>Clear my car and continue</value>
+    <comment>The button that clears the own car and joins.</comment>
+  </data>
+  <data name="OwnerText" xml:space="preserve">
+    <value>Another person uses your car. They can see where it is parked, move it, say that it left and change the timer. They do not see your parking card or plate.</value>
+    <comment>Shown to the owner while the car is shared.</comment>
+  </data>
+  <data name="MemberText" xml:space="preserve">
+    <value>You use another person's car. You can see where it is parked, move it, say that it left and change the timer. The other person sees where you park it.</value>
+    <comment>Shown to the second person while the car is shared.</comment>
+  </data>
+  <data name="StopButton" xml:space="preserve">
+    <value>Stop sharing</value>
+    <comment>The button that asks to stop sharing.</comment>
+  </data>
+  <data name="StopTitle" xml:space="preserve">
+    <value>Stop sharing?</value>
+    <comment>The title of the confirmation before stopping.</comment>
+  </data>
+  <data name="StopOwner" xml:space="preserve">
+    <value>The other person can then no longer see your car, move it, say that it left or change its timer. The car stays with you. Your parking card and plate were never shown.</value>
+    <comment>The confirmation the owner reads.</comment>
+  </data>
+  <data name="StopMember" xml:space="preserve">
+    <value>You can then no longer see the car, move it, say that it left or change its timer. The car stays with the person who shared it.</value>
+    <comment>The confirmation the second person reads.</comment>
+  </data>
+  <data name="CarChip" xml:space="preserve">
+    <value>Shared car</value>
+    <comment>The label on the Car tab while the car is shared.</comment>
+  </data>
+  <data name="SpacePaused" xml:space="preserve">
+    <value>Paused while the car is shared: nobody sees its exact space.</value>
+    <comment>The note at the switch that shows the exact parking space.</comment>
+  </data>
+  <data name="CheckAgain" xml:space="preserve">
+    <value>Check again</value>
+    <comment>The button that reads the sharing again.</comment>
+  </data>
+  <data name="NoConnection" xml:space="preserve">
+    <value>No connection. Check it and try again.</value>
+    <comment>A request about sharing could not reach the server.</comment>
+  </data>
+  <data name="CodeInvalid" xml:space="preserve">
+    <value>That code does not work: it is wrong, already used or expired. Ask for a new one.</value>
+    <comment>The server refused the code.</comment>
+  </data>
+  <data name="OwnCode" xml:space="preserve">
+    <value>That is your own code. The other person enters it on their phone.</value>
+    <comment>The entered code is the account's own.</comment>
+  </data>
+  <data name="AlreadyShared" xml:space="preserve">
+    <value>Another person already uses your car. Stop sharing first.</value>
+    <comment>The car is shared already.</comment>
+  </data>
+  <data name="MemberCannotShare" xml:space="preserve">
+    <value>You use another person's car. Stop sharing it first.</value>
+    <comment>A second person cannot share the car.</comment>
+  </data>
+  <data name="AlreadyMember" xml:space="preserve">
+    <value>You already use another person's car. Stop sharing it first.</value>
+    <comment>The account already uses another car.</comment>
+  </data>
+  <data name="OwnerCannotJoin" xml:space="preserve">
+    <value>Another person uses your car. Stop sharing it before you use theirs.</value>
+    <comment>An owner cannot join another car.</comment>
+  </data>
+  <data name="SwitchedOff" xml:space="preserve">
+    <value>Sharing a car is switched off at the moment.</value>
+    <comment>The server has sharing switched off.</comment>
+  </data>
+  <data name="TooManyRequests" xml:space="preserve">
+    <value>Too many tries. Wait a while and try again.</value>
+    <comment>The server asks to wait.</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>The server cannot answer now. Try again later.</value>
+    <comment>The server is not able to answer.</comment>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Sign in again to continue.</value>
+    <comment>The session ended.</comment>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>That did not work. Try again.</value>
+    <comment>Any other failure.</comment>
+  </data>
+  <data name="ClearPending" xml:space="preserve">
+    <value>Your saved car could not be cleared on the server yet. Check your connection and try again.</value>
+    <comment>The own car could not be cleared before joining.</comment>
+  </data>
+  <data name="ClearNewer" xml:space="preserve">
+    <value>A newer car was saved meanwhile, so nothing was cleared and you did not join.</value>
+    <comment>A newer own car appeared before joining.</comment>
+  </data>
+  <data name="ClearedNotJoined" xml:space="preserve">
+    <value>Your own car is no longer saved, and joining did not work. {0}</value>
+    <comment>Joining failed after the own car was cleared; {0} says why.</comment>
+  </data>
+  <data name="ChangeDropped" xml:space="preserve">
+    <value>Sharing changed on another phone, so your last change to the car was not saved. Check the car and save it again.</value>
+    <comment>Shown on the Car tab when a change that waited to be written is dropped because the car of the account changed.</comment>
+  </data>
+</root>

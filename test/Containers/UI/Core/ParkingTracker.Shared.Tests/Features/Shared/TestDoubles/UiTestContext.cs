@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Application.Features.Cards.Services.Expiry;
 using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
@@ -123,6 +124,11 @@ public abstract class UiTestContext : BunitContext
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets the substitute for the server's side of the shared car.
+	/// </summary>
+	protected ICarShareClient CarShares { get; } = Substitute.For<ICarShareClient>();
+
 	/// <summary>
 	/// Gets the substitute for the status bar of the phone, whose <c>Apply</c> calls a test can read.
 	/// </summary>
@@ -343,6 +349,15 @@ public abstract class UiTestContext : BunitContext
 
 	#region Private Helpers
 	/// <summary>
+	/// Registers the server's side of the shared car, which shares nothing.
+	/// </summary>
+	private void AddCarSharingServices()
+	{
+		CarShares.GetAsync(Arg.Any<CancellationToken>()).Returns(new CarShareStatus(CarShareRole.None, null, null));
+		Services.AddSingleton(CarShares);
+	}
+
+	/// <summary>
 	/// Registers the ports of the language: nothing is kept, the account holds no language and accepts every write, the phone offers only
 	/// English, and applying a language does nothing.
 	/// </summary>
@@ -382,6 +397,7 @@ public abstract class UiTestContext : BunitContext
 	/// </summary>
 	private void AddAccountDataServices()
 	{
+		AddCarSharingServices();
 		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(true);
 
 		// The user went through the first-run flow, so the page is shown; a test of the flow says otherwise.

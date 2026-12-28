@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
@@ -515,7 +516,7 @@ public sealed class CarViewModelTimerTests
 		await ui.Car.LoadAsync();
 		await ui.Car.ForgetAsync();
 		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
-		ui.Settings.SaveCarAsync(default!).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("refused")));
+		ui.Settings.SaveCarAsync(default!).ReturnsForAnyArgs(Task.FromException<CarSaveOutcome>(new InvalidOperationException("refused")));
 
 		await ui.Toast.RunActionAsync();
 

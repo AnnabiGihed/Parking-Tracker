@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Gedeelde auto</value>
+    <comment>The heading of the section in the Account tab (ADR-0058).</comment>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>Deel je geparkeerde auto met één andere persoon die de app gebruikt.</value>
+    <comment>What sharing is, shown while nothing is shared.</comment>
+  </data>
+  <data name="ShareSees" xml:space="preserve">
+    <value>Die persoon ziet waar en wanneer je auto geparkeerd is, het adres, de parkeertimer, of de auto er mag blijven en de parkeeruren. Je parkeerkaart, nummerplaat, voertuig, naam en account ziet die persoon niet.</value>
+    <comment>What the other person will see, shown before the owner shares.</comment>
+  </data>
+  <data name="ShareCan" xml:space="preserve">
+    <value>Die persoon kan een nieuwe plaats voor de auto bewaren, de timer aanpassen en zeggen dat de auto vertrokken is. Jij ziet dan waar die persoon geparkeerd heeft.</value>
+    <comment>What the other person can do, shown before the owner shares.</comment>
+  </data>
+  <data name="ShareWorkOut" xml:space="preserve">
+    <value>Het antwoord gebruikt je parkeerkaart: uit de antwoorden kan die persoon afleiden waar je kaart geldig is.</value>
+    <comment>What the other person can work out, shown before the owner shares.</comment>
+  </data>
+  <data name="ShareButton" xml:space="preserve">
+    <value>Mijn auto delen</value>
+    <comment>The button that makes a code.</comment>
+  </data>
+  <data name="EnterCodeButton" xml:space="preserve">
+    <value>Een code invoeren</value>
+    <comment>The button that opens the sheet to join.</comment>
+  </data>
+  <data name="CodeShown" xml:space="preserve">
+    <value>Toon deze code aan de andere persoon. Die voert hem in op de eigen telefoon.</value>
+    <comment>The text above the code.</comment>
+  </data>
+  <data name="CodeExpires" xml:space="preserve">
+    <value>Hij werkt één keer, tot {0}.</value>
+    <comment>When the code stops working; {0} is a time of day.</comment>
+  </data>
+  <data name="CodeExpired" xml:space="preserve">
+    <value>Die code is verlopen. Maak een nieuwe.</value>
+    <comment>Shown when the code on screen stopped working.</comment>
+  </data>
+  <data name="CodeLabel" xml:space="preserve">
+    <value>Code</value>
+    <comment>The label of the field for the code.</comment>
+  </data>
+  <data name="EnterTitle" xml:space="preserve">
+    <value>Een code invoeren</value>
+    <comment>The title of the sheet to join.</comment>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Doorgaan</value>
+    <comment>The button after entering a code.</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Annuleren</value>
+    <comment>The button that closes a sheet without doing anything.</comment>
+  </data>
+  <data name="JoinTitle" xml:space="preserve">
+    <value>De gedeelde auto gebruiken?</value>
+    <comment>The title of the confirmation before joining.</comment>
+  </data>
+  <data name="JoinSees" xml:space="preserve">
+    <value>Je ziet waar en wanneer de auto geparkeerd is, het adres, de parkeertimer, of de auto er mag blijven en de parkeeruren. Parkeerkaart, nummerplaat, voertuig, naam en account van de ander zie je niet.</value>
+    <comment>What the joining person will see.</comment>
+  </data>
+  <data name="JoinCan" xml:space="preserve">
+    <value>Je kunt een nieuwe plaats voor de auto bewaren, de timer aanpassen en zeggen dat de auto vertrokken is. De andere persoon ziet dan waar jij geparkeerd hebt.</value>
+    <comment>What the joining person can do.</comment>
+  </data>
+  <data name="JoinConfirm" xml:space="preserve">
+    <value>Deze auto gebruiken</value>
+    <comment>The button that joins.</comment>
+  </data>
+  <data name="ClearTitle" xml:space="preserve">
+    <value>Je hebt nog een bewaarde auto</value>
+    <comment>The title of the second confirmation.</comment>
+  </data>
+  <data name="ClearText" xml:space="preserve">
+    <value>Om de gedeelde auto te gebruiken wordt je eigen bewaarde auto eerst gewist, en de timer ervan stopt.</value>
+    <comment>What happens to the own car when joining.</comment>
+  </data>
+  <data name="ClearConfirm" xml:space="preserve">
+    <value>Mijn auto wissen en doorgaan</value>
+    <comment>The button that clears the own car and joins.</comment>
+  </data>
+  <data name="OwnerText" xml:space="preserve">
+    <value>Een andere persoon gebruikt je auto. Die kan zien waar hij geparkeerd is, hem verplaatsen, zeggen dat hij vertrokken is en de timer aanpassen. Je parkeerkaart en nummerplaat ziet die persoon niet.</value>
+    <comment>Shown to the owner while the car is shared.</comment>
+  </data>
+  <data name="MemberText" xml:space="preserve">
+    <value>Je gebruikt de auto van een andere persoon. Je kunt zien waar hij geparkeerd is, hem verplaatsen, zeggen dat hij vertrokken is en de timer aanpassen. De andere persoon ziet waar jij hem parkeert.</value>
+    <comment>Shown to the second person while the car is shared.</comment>
+  </data>
+  <data name="StopButton" xml:space="preserve">
+    <value>Delen stoppen</value>
+    <comment>The button that asks to stop sharing.</comment>
+  </data>
+  <data name="StopTitle" xml:space="preserve">
+    <value>Stoppen met delen?</value>
+    <comment>The title of the confirmation before stopping.</comment>
+  </data>
+  <data name="StopOwner" xml:space="preserve">
+    <value>De andere persoon kan je auto dan niet meer zien, verplaatsen, als vertrokken melden of de timer aanpassen. De auto blijft bij jou. Je parkeerkaart en nummerplaat zijn nooit getoond.</value>
+    <comment>The confirmation the owner reads.</comment>
+  </data>
+  <data name="StopMember" xml:space="preserve">
+    <value>Je kunt de auto dan niet meer zien, verplaatsen, als vertrokken melden of de timer aanpassen. De auto blijft bij de persoon die hem deelde.</value>
+    <comment>The confirmation the second person reads.</comment>
+  </data>
+  <data name="CarChip" xml:space="preserve">
+    <value>Gedeelde auto</value>
+    <comment>The label on the Car tab while the car is shared.</comment>
+  </data>
+  <data name="SpacePaused" xml:space="preserve">
+    <value>Gepauzeerd zolang de auto gedeeld is: niemand ziet de exacte plaats.</value>
+    <comment>The note at the switch that shows the exact parking space.</comment>
+  </data>
+  <data name="CheckAgain" xml:space="preserve">
+    <value>Opnieuw controleren</value>
+    <comment>The button that reads the sharing again.</comment>
+  </data>
+  <data name="NoConnection" xml:space="preserve">
+    <value>Geen verbinding. Controleer ze en probeer opnieuw.</value>
+    <comment>A request about sharing could not reach the server.</comment>
+  </data>
+  <data name="CodeInvalid" xml:space="preserve">
+    <value>Die code werkt niet: hij is fout, al gebruikt of verlopen. Vraag een nieuwe.</value>
+    <comment>The server refused the code.</comment>
+  </data>
+  <data name="OwnCode" xml:space="preserve">
+    <value>Dat is je eigen code. De andere persoon voert hem in op de eigen telefoon.</value>
+    <comment>The entered code is the account's own.</comment>
+  </data>
+  <data name="AlreadyShared" xml:space="preserve">
+    <value>Een andere persoon gebruikt je auto al. Stop eerst met delen.</value>
+    <comment>The car is shared already.</comment>
+  </data>
+  <data name="MemberCannotShare" xml:space="preserve">
+    <value>Je gebruikt de auto van een ander. Stop daar eerst mee.</value>
+    <comment>A second person cannot share the car.</comment>
+  </data>
+  <data name="AlreadyMember" xml:space="preserve">
+    <value>Je gebruikt al de auto van een ander. Stop daar eerst mee.</value>
+    <comment>The account already uses another car.</comment>
+  </data>
+  <data name="OwnerCannotJoin" xml:space="preserve">
+    <value>Een andere persoon gebruikt je auto. Stop daarmee voor je die van een ander gebruikt.</value>
+    <comment>An owner cannot join another car.</comment>
+  </data>
+  <data name="SwitchedOff" xml:space="preserve">
+    <value>Een auto delen is op dit moment uitgeschakeld.</value>
+    <comment>The server has sharing switched off.</comment>
+  </data>
+  <data name="TooManyRequests" xml:space="preserve">
+    <value>Te veel pogingen. Wacht even en probeer opnieuw.</value>
+    <comment>The server asks to wait.</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>De server kan nu niet antwoorden. Probeer het later opnieuw.</value>
+    <comment>The server is not able to answer.</comment>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Meld je opnieuw aan om door te gaan.</value>
+    <comment>The session ended.</comment>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Dat is niet gelukt. Probeer opnieuw.</value>
+    <comment>Any other failure.</comment>
+  </data>
+  <data name="ClearPending" xml:space="preserve">
+    <value>Je bewaarde auto kon nog niet op de server gewist worden. Controleer je verbinding en probeer opnieuw.</value>
+    <comment>The own car could not be cleared before joining.</comment>
+  </data>
+  <data name="ClearNewer" xml:space="preserve">
+    <value>Intussen is een nieuwere auto bewaard: er is niets gewist en je gebruikt de gedeelde auto niet.</value>
+    <comment>A newer own car appeared before joining.</comment>
+  </data>
+  <data name="ClearedNotJoined" xml:space="preserve">
+    <value>Je eigen auto is niet meer bewaard, en het aansluiten is niet gelukt. {0}</value>
+    <comment>Joining failed after the own car was cleared; {0} says why.</comment>
+  </data>
+  <data name="ChangeDropped" xml:space="preserve">
+    <value>Het delen is op een andere telefoon gewijzigd, dus je laatste wijziging aan de auto is niet bewaard. Controleer de auto en bewaar hem opnieuw.</value>
+    <comment>Shown on the Car tab when a change that waited to be written is dropped because the car of the account changed.</comment>
+  </data>
+</root>

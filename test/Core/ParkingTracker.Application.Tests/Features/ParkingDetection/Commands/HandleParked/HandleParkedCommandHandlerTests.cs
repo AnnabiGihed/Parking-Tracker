@@ -263,7 +263,7 @@ public sealed class HandleParkedCommandHandlerTests
 		var setup = Build(InZone(Verdict.Free, HourlyRule));
 		var saved = new List<ParkedCar>();
 		setup.Settings.GetCarAsync().Returns(_ => saved.Count == 0 ? null : saved[^1]);
-		setup.Settings.SaveCarAsync(Arg.Do<ParkedCar>(saved.Add)).Returns(Task.CompletedTask);
+		setup.Settings.SaveCarAsync(Arg.Do<ParkedCar>(saved.Add)).Returns(CarSaveOutcome.Saved);
 		setup.Notifier.NotifyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
 			_ => Task.FromException(new InvalidOperationException("Notification service down")),
 			_ => Task.CompletedTask);

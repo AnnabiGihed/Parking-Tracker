@@ -50,8 +50,9 @@ public interface ISettingsStore
 	/// Saves the position of the parked car, replacing the saved one.
 	/// </summary>
 	/// <param name="car">The car to keep.</param>
-	/// <returns>A task that completes when the car is saved.</returns>
-	Task SaveCarAsync(ParkedCar car);
+	/// <returns>A task with what became of the change.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="car"/> is <see langword="null"/>.</exception>
+	Task<CarSaveOutcome> SaveCarAsync(ParkedCar car);
 
 	/// <summary>
 	/// Reads the car and the timer together.
@@ -88,14 +89,15 @@ public interface ISettingsStore
 	/// Saves the parking timer, replacing the saved one.
 	/// </summary>
 	/// <param name="timer">The timer to keep.</param>
-	/// <returns>A task that completes when the timer is saved.</returns>
-	Task SaveTimerAsync(ParkingTimer timer);
+	/// <returns>A task with what became of the change.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="timer"/> is <see langword="null"/>.</exception>
+	Task<CarSaveOutcome> SaveTimerAsync(ParkingTimer timer);
 
 	/// <summary>
 	/// Forgets the parking timer.
 	/// </summary>
-	/// <returns>A task that completes when the timer is forgotten.</returns>
-	Task ClearTimerAsync();
+	/// <returns>A task with what became of the change.</returns>
+	Task<CarSaveOutcome> ClearTimerAsync();
 
 	/// <summary>
 	/// Tells whether the parking alerts are on.

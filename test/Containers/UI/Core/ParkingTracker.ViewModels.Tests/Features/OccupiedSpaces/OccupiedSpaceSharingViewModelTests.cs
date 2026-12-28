@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -18,6 +19,11 @@ namespace ParkingTracker.ViewModels.Tests.Features.OccupiedSpaces;
 public sealed class OccupiedSpaceSharingViewModelTests : IDisposable
 {
 	#region Fields
+	/// <summary>
+	/// The shared car, not shared unless a test says so.
+	/// </summary>
+	private readonly ICarShareStore shares = Substitute.For<ICarShareStore>();
+
 	/// <summary>
 	/// The consent of the account.
 	/// </summary>
@@ -56,11 +62,25 @@ public sealed class OccupiedSpaceSharingViewModelTests : IDisposable
 		consent.IsOn.Returns(false);
 		consent.GiveAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		consent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
-		sharing = new OccupiedSpaceSharingViewModel(consent, config, alerts, activity);
+		sharing = new OccupiedSpaceSharingViewModel(consent, config, alerts, activity, shares);
 	}
 	#endregion
 
 	#region Tests
+	/// <summary>
+	/// Verifies that the switch says it is paused while the car is shared, and not otherwise.
+	/// </summary>
+	/// <param name="shared">Whether the car is shared.</param>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void IsPaused_WhenTheCarIsShared_ShouldFollowIt(bool shared)
+	{
+		shares.IsShared.Returns(shared);
+
+		sharing.IsPaused.Should().Be(shared);
+	}
+
 	/// <summary>
 	/// Verifies that switching on only opens the sheet, and that the confirmation gives the consent and closes it.
 	/// </summary>

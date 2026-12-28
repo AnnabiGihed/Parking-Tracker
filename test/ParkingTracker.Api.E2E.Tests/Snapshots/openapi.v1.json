@@ -6832,6 +6832,10 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "shareKey": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

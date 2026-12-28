@@ -41,9 +41,28 @@ internal sealed class ResourceSlot<TValue>
 	/// The moment the server last confirmed the copy.
 	/// </summary>
 	private DateTimeOffset confirmedAt;
+
+	/// <summary>
+	/// Counts the times the value was forgotten.
+	/// </summary>
+	private int epoch;
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets a number that changes each time the value is forgotten, so that work started before can see that it belongs to it no more.
+	/// </summary>
+	public int Epoch
+	{
+		get
+		{
+			lock (gate)
+			{
+				return epoch;
+			}
+		}
+	}
+
 	/// <summary>
 	/// Gets a value indicating whether the slot holds an answer, including "none".
 	/// </summary>
@@ -128,6 +147,7 @@ internal sealed class ResourceSlot<TValue>
 			value = default;
 			isLoaded = false;
 			confirmedAt = default;
+			epoch++;
 		}
 	}
 
@@ -162,8 +182,16 @@ internal sealed class ResourceSlot<TValue>
 			return Result.Success();
 		}
 
-		var held = Revision;
-		var answer = await read(held).ConfigureAwait(false);
+		int asked;
+		Result<ResourceRead<TDocument>> answer;
+		do
+		{
+			// An answer to what was asked before the value was forgotten belongs to it no more, so it is asked again.
+			asked = Epoch;
+			answer = await read(Revision).ConfigureAwait(false);
+		}
+		while (asked != Epoch);
+
 		if (answer.IsFailure)
 		{
 			return IsLoaded ? Result.Success() : Result.Failure(answer.Error);

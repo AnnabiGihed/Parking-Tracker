@@ -48,7 +48,7 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	public Task<ParkedCar?> GetCarAsync() => Task.FromResult<ParkedCar?>(null);
 
 	/// <inheritdoc />
-	public Task SaveCarAsync(ParkedCar car) => throw ReadOnly();
+	public Task<CarSaveOutcome> SaveCarAsync(ParkedCar car) => throw ReadOnly();
 
 	/// <inheritdoc />
 	public Task<SavedParking> GetParkingAsync() => Task.FromResult(default(SavedParking));
@@ -63,10 +63,10 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	public Task<ParkingTimer?> GetTimerAsync() => Task.FromResult<ParkingTimer?>(null);
 
 	/// <inheritdoc />
-	public Task SaveTimerAsync(ParkingTimer timer) => throw ReadOnly();
+	public Task<CarSaveOutcome> SaveTimerAsync(ParkingTimer timer) => throw ReadOnly();
 
 	/// <inheritdoc />
-	public Task ClearTimerAsync() => throw ReadOnly();
+	public Task<CarSaveOutcome> ClearTimerAsync() => throw ReadOnly();
 
 	/// <inheritdoc />
 	public Task<bool> GetAlertsEnabledAsync() => Task.FromResult(false);

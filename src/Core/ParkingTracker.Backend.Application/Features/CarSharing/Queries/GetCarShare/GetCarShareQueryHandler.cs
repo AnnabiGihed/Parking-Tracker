@@ -1,3 +1,4 @@
+using System.Globalization;
 using ParkingTracker.Backend.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Contracts.Features.CarSharing;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
@@ -55,7 +56,7 @@ public sealed class GetCarShareQueryHandler : IQueryHandler<GetCarShareQuery, Ca
 
 		if (share.MemberId is not null)
 		{
-			return new CarShareResponse(share.MemberId == accountId ? CarShareRoles.Member : CarShareRoles.Owner, share.JoinedOn, null);
+			return new CarShareResponse(share.MemberId == accountId ? CarShareRoles.Member : CarShareRoles.Owner, share.JoinedOn, null, share.RevisionBase?.ToString(CultureInfo.InvariantCulture));
 		}
 
 		return new CarShareResponse(CarShareRoles.None, null, share.HasOpenCode(clock.GetUtcNow()) ? share.CodeExpiresAt : null);

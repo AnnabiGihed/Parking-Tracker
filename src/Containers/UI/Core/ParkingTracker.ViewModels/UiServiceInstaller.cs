@@ -1,11 +1,13 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.ViewModels.Features.Account;
 using ParkingTracker.ViewModels.Features.Appearance;
 using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Card;
+using ParkingTracker.ViewModels.Features.CarSharing;
 using ParkingTracker.ViewModels.Features.FirstRun;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.MapLayers;
@@ -52,6 +54,11 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<NearestSpotViewModel>();
 		services.AddScoped<SpotCheckViewModel>();
 		services.AddScoped<SearchViewModel>();
+
+		// Singletons: the store of the parked car, outside the Blazor scope, must see the same side of a shared car as the screens.
+		services.TryAddSingleton<ICarShareStore, CarShareStore>();
+		services.TryAddSingleton<CarShareRoleChange>();
+		services.AddScoped<CarShareViewModel>();
 		services.AddScoped<CarViewModel>();
 		services.AddScoped<SpaceChoiceViewModel>();
 		services.AddScoped<PlacesViewModel>();

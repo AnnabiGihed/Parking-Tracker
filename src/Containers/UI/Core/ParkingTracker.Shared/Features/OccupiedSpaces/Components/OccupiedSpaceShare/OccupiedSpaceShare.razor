@@ -11,6 +11,10 @@
             <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Span" class="muted small">@OccupiedSpaceTexts.ShareHint</RadzenText>
         </RadzenStack>
     </RadzenStack>
+    @if (ViewModel.IsPaused)
+    {
+        <RadzenText id="occupiedSpacePaused" TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@CarShareTexts.SpacePaused</RadzenText>
+    }
     @if (!string.IsNullOrEmpty(ViewModel.ErrorText) && !ViewModel.IsOpen)
     {
         <RadzenAlert id="occupiedSpaceShareError" class="account-error" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.ErrorText</RadzenAlert>

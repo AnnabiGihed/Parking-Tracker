@@ -126,6 +126,32 @@ public sealed class CarShareEndpointTests
 	}
 
 	/// <summary>
+	/// Verifies that both sides get the same opaque key of a share, a later share another one, and no share none.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ShareKey_AcrossTwoShares_ShouldBeTheSameForBothAndNewForTheSecond()
+	{
+		await using var harness = await StartAsync();
+		var owner = (await harness.SignInAsync("owner")).AccessToken;
+		var member = (await harness.SignInAsync("member")).AccessToken;
+		var before = await RoleAsync(harness, owner);
+		var joined = await SendAsync(harness, HttpMethod.Post, JoinRoute, member, new JoinCarShareRequest(await CodeAsync(harness, owner)));
+		var first = (await joined.Content.ReadFromJsonAsync<CarShareResponse>())!.ShareKey;
+		var ownerKey = (await RoleAsync(harness, owner)).ShareKey;
+		var memberKey = (await RoleAsync(harness, member)).ShareKey;
+		_ = (await SendAsync(harness, HttpMethod.Delete, ShareRoute, member)).EnsureSuccessStatusCode();
+		await JoinAsync(harness, owner, member);
+		var second = (await RoleAsync(harness, member)).ShareKey;
+
+		before.ShareKey.Should().BeNull();
+		first.Should().NotBeNullOrEmpty();
+		ownerKey.Should().Be(first);
+		memberKey.Should().Be(first);
+		second.Should().NotBeNullOrEmpty().And.NotBe(first);
+	}
+
+	/// <summary>
 	/// Verifies that equal stored revisions of the two cars give neither a false 304 nor an accepted If-Match, after the join and
 	/// after the share ended.
 	/// </summary>

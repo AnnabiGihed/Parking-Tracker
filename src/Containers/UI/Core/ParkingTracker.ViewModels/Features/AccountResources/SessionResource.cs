@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
@@ -47,6 +48,11 @@ internal sealed partial class SessionResource : IDisposable
 	private readonly TimeProvider clock;
 
 	/// <summary>
+	/// The side of the shared car, or <see langword="null"/> where nothing is shared.
+	/// </summary>
+	private readonly ICarShareStore? shares;
+
+	/// <summary>
 	/// The log.
 	/// </summary>
 	private readonly ILogger<SessionResource> logger;
@@ -85,6 +91,31 @@ internal sealed partial class SessionResource : IDisposable
 	/// How the latest delete ended. Guarded by <see cref="gate"/>.
 	/// </summary>
 	private CarLeaveOutcome deleteOutcome;
+
+	/// <summary>
+	/// Whether a write is on its way to the server.
+	/// </summary>
+	private volatile bool sending;
+
+	/// <summary>
+	/// Whether the car of the account changed while a write was on its way; its answer says whether it was lost.
+	/// </summary>
+	private volatile bool swappedWhileSending;
+
+	/// <summary>
+	/// Counts the changes that were lost because the car of the account changed.
+	/// </summary>
+	private int dropped;
+
+	/// <summary>
+	/// Counts the times the account got another car, so that a change that waited for its turn is not made on the other one.
+	/// </summary>
+	private int swaps;
+
+	/// <summary>
+	/// How often the car was given up for another car or account. A write that the server refused for good does not count.
+	/// </summary>
+	private int replacements;
 	#endregion
 
 	#region Constructors
@@ -94,8 +125,9 @@ internal sealed partial class SessionResource : IDisposable
 	/// <param name="client">The port of the session.</param>
 	/// <param name="clock">The clock.</param>
 	/// <param name="logger">The log.</param>
-	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public SessionResource(IParkingSessionClient client, TimeProvider clock, ILogger<SessionResource> logger)
+	/// <param name="shares">The side of the shared car, or <see langword="null"/> where nothing is shared.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="client"/>, <paramref name="clock"/> or <paramref name="logger"/> is <see langword="null"/>.</exception>
+	public SessionResource(IParkingSessionClient client, TimeProvider clock, ILogger<SessionResource> logger, ICarShareStore? shares = null)
 	{
 		ArgumentNullException.ThrowIfNull(client);
 		ArgumentNullException.ThrowIfNull(clock);
@@ -103,6 +135,11 @@ internal sealed partial class SessionResource : IDisposable
 		this.client = client;
 		this.clock = clock;
 		this.logger = logger;
+		this.shares = shares;
+		if (shares is not null)
+		{
+			shares.RoleChanging += OnCarSwapping;
+		}
 	}
 	#endregion
 
@@ -197,8 +234,9 @@ internal sealed partial class SessionResource : IDisposable
 	/// </summary>
 	/// <param name="car">The car.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>A task that completes when the change is in memory and the write was tried.</returns>
-	public Task ChangeAsync(ParkedCar car, CancellationToken cancellationToken = default)
+	/// <returns>A task with what became of the change, once it is in memory and the write was tried.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="car"/> is <see langword="null"/>.</exception>
+	public Task<CarSaveOutcome> ChangeAsync(ParkedCar car, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(car);
 		return ChangeAsync(state => new SessionState(car, state.Timer is { } timer && timer.End > car.Time ? timer : null), car, cancellationToken);
@@ -209,8 +247,8 @@ internal sealed partial class SessionResource : IDisposable
 	/// </summary>
 	/// <param name="timer">The timer, or <see langword="null"/> to stop it.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>A task that completes when the change is in memory and the write was tried.</returns>
-	public Task ChangeAsync(ParkingTimer? timer, CancellationToken cancellationToken = default)
+	/// <returns>A task with what became of the change, once it is in memory and the write was tried.</returns>
+	public Task<CarSaveOutcome> ChangeAsync(ParkingTimer? timer, CancellationToken cancellationToken = default)
 	{
 		return ChangeAsync(state => state with { Timer = timer }, savedCar: null, cancellationToken);
 	}
@@ -225,10 +263,18 @@ internal sealed partial class SessionResource : IDisposable
 	public async Task<CarLeaveOutcome> LeaveAsync(ParkedCar expected, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(expected);
+
+		// Another car or account from here on, also while this waits, makes the car that was to be left somebody else's: it is not removed.
+		var replacementsBefore = Volatile.Read(ref replacements);
 		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
 			_ = await FlushLockedAsync(cancellationToken).ConfigureAwait(false);
+			if (replacementsBefore != Volatile.Read(ref replacements))
+			{
+				return CarLeaveOutcome.AlreadyGone;
+			}
+
 			var held = slot.Value?.Car;
 			if (held?.IsParkedAfter(expected.Time) == true)
 			{
@@ -245,7 +291,12 @@ internal sealed partial class SessionResource : IDisposable
 			deleteOutcome = CarLeaveOutcome.Removed;
 			slot.Set(slot.Revision, SessionState.Empty, clock.GetUtcNow());
 			pending = PendingWrite.Delete;
-			_ = await FlushLockedAsync(cancellationToken).ConfigureAwait(false);
+			_ = await FlushLockedAsync(cancellationToken, immediate: true).ConfigureAwait(false);
+			if (replacementsBefore != Volatile.Read(ref replacements))
+			{
+				return CarLeaveOutcome.AlreadyGone;
+			}
+
 			return pending == PendingWrite.Delete ? CarLeaveOutcome.Pending : deleteOutcome;
 		}
 		finally
@@ -277,6 +328,7 @@ internal sealed partial class SessionResource : IDisposable
 	/// </summary>
 	public void Forget()
 	{
+		_ = Interlocked.Increment(ref replacements);
 		pending = PendingWrite.None;
 		slot.Forget();
 	}
@@ -286,11 +338,49 @@ internal sealed partial class SessionResource : IDisposable
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		if (shares is not null)
+		{
+			shares.RoleChanging -= OnCarSwapping;
+		}
+
 		gate.Dispose();
 	}
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Drops what is held, and what still waits to be written, when the account gets another car: it belongs to the former one and is never
+	/// written to the other. A car or timer that was lost so is reported; a leave that is dropped needs no word.
+	/// </summary>
+	/// <param name="sender">The side of the shared car.</param>
+	/// <param name="e">Nothing.</param>
+	private void OnCarSwapping(object? sender, EventArgs e)
+	{
+		_ = Interlocked.Increment(ref swaps);
+		if (pending == PendingWrite.Write)
+		{
+			if (sending)
+			{
+				swappedWhileSending = true;
+			}
+			else
+			{
+				ReportDropped();
+			}
+		}
+
+		Forget();
+	}
+
+	/// <summary>
+	/// Counts a lost change and tells the screens.
+	/// </summary>
+	private void ReportDropped()
+	{
+		_ = Interlocked.Increment(ref dropped);
+		shares?.ReportDroppedChange();
+	}
+
 	/// <summary>
 	/// Changes the state in memory and, when it holds a car, marks the write that is owed and tries it once. Without a car a timer
 	/// stays in memory only, and an owed delete stays owed.
@@ -298,12 +388,27 @@ internal sealed partial class SessionResource : IDisposable
 	/// <param name="change">Builds the new state from the current one.</param>
 	/// <param name="savedCar">The car the change saves, or <see langword="null"/> when it changes the timer only.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>A task that completes when the write was tried.</returns>
-	private async Task ChangeAsync(Func<SessionState, SessionState> change, ParkedCar? savedCar, CancellationToken cancellationToken)
+	/// <returns>A task with what became of the change.</returns>
+	private async Task<CarSaveOutcome> ChangeAsync(Func<SessionState, SessionState> change, ParkedCar? savedCar, CancellationToken cancellationToken)
 	{
+		var swapsBefore = Volatile.Read(ref swaps);
+		var droppedBefore = Volatile.Read(ref dropped);
 		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
+			// The change was meant for the car the account had when it was asked. A sign-out is no such change of car.
+			if (swapsBefore != Volatile.Read(ref swaps))
+			{
+				// One message for everything that was lost, also when the write that found the change already reported it.
+				if (droppedBefore == Volatile.Read(ref dropped))
+				{
+					ReportDropped();
+				}
+
+				return CarSaveOutcome.DroppedBySharing;
+			}
+
+			var lost = Volatile.Read(ref dropped);
 			var before = slot.Value ?? SessionState.Empty;
 			var after = change(before);
 			if (after.Car is not null)
@@ -314,7 +419,8 @@ internal sealed partial class SessionResource : IDisposable
 
 			slot.Set(slot.Revision, after, clock.GetUtcNow());
 
-			_ = await FlushLockedAsync(cancellationToken).ConfigureAwait(false);
+			_ = await FlushLockedAsync(cancellationToken, immediate: true).ConfigureAwait(false);
+			return lost == Volatile.Read(ref dropped) ? CarSaveOutcome.Saved : CarSaveOutcome.DroppedBySharing;
 		}
 		finally
 		{
@@ -345,11 +451,23 @@ internal sealed partial class SessionResource : IDisposable
 	/// Writes the pending change; the caller holds <see cref="gate"/>.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <param name="immediate">Whether the change was just made, so that a fresh side of the shared car is enough for a known revision.</param>
 	/// <returns>A task with <see langword="true"/> when nothing is pending afterwards.</returns>
-	private async Task<bool> FlushLockedAsync(CancellationToken cancellationToken)
+	private async Task<bool> FlushLockedAsync(CancellationToken cancellationToken, bool immediate = false)
 	{
 		for (var attempt = 0; attempt <= MaximumConflictRetries && pending != PendingWrite.None; attempt++)
 		{
+			// A write that waited, or that creates a car, first makes sure of the side it is written from.
+			if (!await IsSideKnownAsync(force: !immediate || slot.Revision is null, cancellationToken).ConfigureAwait(false))
+			{
+				break;
+			}
+
+			if (pending == PendingWrite.None)
+			{
+				break;
+			}
+
 			var done = pending == PendingWrite.Write
 				? await WriteAsync(cancellationToken).ConfigureAwait(false)
 				: await DeleteAsync(cancellationToken).ConfigureAwait(false);
@@ -360,6 +478,28 @@ internal sealed partial class SessionResource : IDisposable
 		}
 
 		return pending == PendingWrite.None;
+	}
+
+	/// <summary>
+	/// Reads the side of the shared car where sharing matters; a change of side forgets what was to be written.
+	/// </summary>
+	/// <param name="force">Whether to read even a fresh side.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with <see langword="false"/> when the side could not be read, so that nothing is written yet.</returns>
+	private async Task<bool> IsSideKnownAsync(bool force, CancellationToken cancellationToken)
+	{
+		if (shares is not { IsSharingPossible: true })
+		{
+			return true;
+		}
+
+		var read = await shares.RefreshAsync(force && shares.IsShared, cancellationToken).ConfigureAwait(false);
+		if (read.IsFailure)
+		{
+			LogPending(logger, read.Error.Code);
+		}
+
+		return read.IsSuccess;
 	}
 
 	/// <summary>
@@ -376,7 +516,13 @@ internal sealed partial class SessionResource : IDisposable
 			return Step.Done;
 		}
 
-		var put = await client.PutAsync(ToDocument(state.Car, state.Timer), slot.Revision, cancellationToken).ConfigureAwait(false);
+		var epoch = slot.Epoch;
+		var put = await SendAsync(ToDocument(state.Car, state.Timer), cancellationToken).ConfigureAwait(false);
+		if (epoch != slot.Epoch)
+		{
+			return Step.Done;
+		}
+
 		if (put.IsFailure)
 		{
 			LogPending(logger, put.Error.Code);
@@ -390,10 +536,43 @@ internal sealed partial class SessionResource : IDisposable
 				pending = PendingWrite.None;
 				return Step.Done;
 			case ResourceWriteOutcome.Stale:
-				return await ResolveConflictAsync(state.Car, cancellationToken).ConfigureAwait(false);
+				return await IsSameSideAsync(epoch, cancellationToken).ConfigureAwait(false) switch
+				{
+					true => await ResolveConflictAsync(state.Car, cancellationToken).ConfigureAwait(false),
+					false => Step.Done,
+					null => Step.Wait,
+				};
 			default:
 				Drop(put.Value.Status);
 				return Step.Done;
+		}
+	}
+
+	/// <summary>
+	/// Sends a write, and reports it as lost when the account got another car on the way and the server did not take it.
+	/// </summary>
+	/// <param name="document">The session to write.</param>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task with the answer.</returns>
+	private async Task<Result<ResourceWrite>> SendAsync(ParkingSessionDocument document, CancellationToken cancellationToken)
+	{
+		swappedWhileSending = false;
+		sending = true;
+		var taken = false;
+		try
+		{
+			var put = await client.PutAsync(document, slot.Revision, cancellationToken).ConfigureAwait(false);
+			taken = put.IsSuccess && put.Value.Outcome == ResourceWriteOutcome.Saved;
+			return put;
+		}
+		finally
+		{
+			// Also when the send is cancelled: a later change of car must still see the write as waiting.
+			sending = false;
+			if (swappedWhileSending && !taken)
+			{
+				ReportDropped();
+			}
 		}
 	}
 
@@ -406,32 +585,16 @@ internal sealed partial class SessionResource : IDisposable
 	{
 		if (slot.Revision is not { } revision)
 		{
-			var read = await client.GetAsync(null, cancellationToken).ConfigureAwait(false);
-			if (read.IsFailure)
-			{
-				LogPending(logger, read.Error.Code);
-				return Step.Wait;
-			}
-
-			if (read.Value.Outcome != ResourceReadOutcome.Found)
-			{
-				deleteOutcome = serverHeldCar ? CarLeaveOutcome.AlreadyGone : CarLeaveOutcome.Removed;
-				pending = PendingWrite.None;
-				return Step.Done;
-			}
-
-			if (ToCar(read.Value.Document!).IsParkedAfter(leftParkedAt))
-			{
-				deleteOutcome = CarLeaveOutcome.NewerCar;
-				Adopt(read.Value.Revision, read.Value.Document!);
-				return Step.Done;
-			}
-
-			slot.Set(read.Value.Revision, slot.Value, clock.GetUtcNow());
-			return Step.Retry;
+			return await ReadBeforeDeleteAsync(cancellationToken).ConfigureAwait(false);
 		}
 
+		var epoch = slot.Epoch;
 		var deleted = await client.DeleteAsync(revision, cancellationToken).ConfigureAwait(false);
+		if (epoch != slot.Epoch)
+		{
+			return Step.Done;
+		}
+
 		if (deleted.IsFailure)
 		{
 			LogPending(logger, deleted.Error.Code);
@@ -445,6 +608,12 @@ internal sealed partial class SessionResource : IDisposable
 				pending = PendingWrite.None;
 				return Step.Done;
 			case ResourceWriteOutcome.Stale:
+				var same = await IsSameSideAsync(epoch, cancellationToken).ConfigureAwait(false);
+				if (same != true)
+				{
+					return same is null ? Step.Wait : Step.Done;
+				}
+
 				slot.Set(null, slot.Value, clock.GetUtcNow());
 				return Step.Retry;
 			default:
@@ -456,6 +625,61 @@ internal sealed partial class SessionResource : IDisposable
 	}
 
 	/// <summary>
+	/// After a refused write, reads the side of the shared car: the refusal is how a share the other person ended shows.
+	/// </summary>
+	/// <param name="epoch">The epoch of the refused write.</param>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with whether the side is still the same, or <see langword="null"/> when it could not be read.</returns>
+	private async Task<bool?> IsSameSideAsync(int epoch, CancellationToken cancellationToken)
+	{
+		if (shares is not { IsSharingPossible: true })
+		{
+			return true;
+		}
+
+		var read = await shares.RefreshAsync(force: true, cancellationToken).ConfigureAwait(false);
+		return read.IsSuccess ? epoch == slot.Epoch : null;
+	}
+
+	/// <summary>
+	/// Reads the server's session before deleting it, when its revision is not known: a car parked later than the one that was left stays.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>What to do next.</returns>
+	private async Task<Step> ReadBeforeDeleteAsync(CancellationToken cancellationToken)
+	{
+		var epoch = slot.Epoch;
+		var read = await client.GetAsync(null, cancellationToken).ConfigureAwait(false);
+		if (epoch != slot.Epoch)
+		{
+			return Step.Done;
+		}
+
+		if (read.IsFailure)
+		{
+			LogPending(logger, read.Error.Code);
+			return Step.Wait;
+		}
+
+		if (read.Value.Outcome != ResourceReadOutcome.Found)
+		{
+			deleteOutcome = serverHeldCar ? CarLeaveOutcome.AlreadyGone : CarLeaveOutcome.Removed;
+			pending = PendingWrite.None;
+			return Step.Done;
+		}
+
+		if (ToCar(read.Value.Document!).IsParkedAfter(leftParkedAt))
+		{
+			deleteOutcome = CarLeaveOutcome.NewerCar;
+			Adopt(read.Value.Revision, read.Value.Document!);
+			return Step.Done;
+		}
+
+		slot.Set(read.Value.Revision, slot.Value, clock.GetUtcNow());
+		return Step.Retry;
+	}
+
+	/// <summary>
 	/// Reads the server's session after a <c>412</c> and decides between the two: the newer <c>parkedAt</c> wins. An edit of a car and a
 	/// change of the timer are dropped when the server holds no car or another parking; the timer alone is put on the server's car.
 	/// </summary>
@@ -464,7 +688,13 @@ internal sealed partial class SessionResource : IDisposable
 	/// <returns>What to do next.</returns>
 	private async Task<Step> ResolveConflictAsync(ParkedCar ours, CancellationToken cancellationToken)
 	{
+		var epoch = slot.Epoch;
 		var read = await client.GetAsync(null, cancellationToken).ConfigureAwait(false);
+		if (epoch != slot.Epoch)
+		{
+			return Step.Done;
+		}
+
 		if (read.IsFailure)
 		{
 			LogPending(logger, read.Error.Code);

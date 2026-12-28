@@ -51,6 +51,7 @@ else
         </ul>
         @if (ViewModel.IsAvailable && ViewModel.IsSignedIn)
         {
+            <CarShareSection />
             <AvailabilityShare />
             <OccupiedSpaceShare />
             <ul id="accountActions" class="rows">

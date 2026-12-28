@@ -8,6 +8,10 @@
     </div>;
 }
 <section id="carView" class="tab-view" aria-label="@CarTabTexts.CarAreaLabel">
+    @if (ViewModel.IsShared)
+    {
+        <p><span id="carShared" class="chip">@CarShareTexts.CarChip</span></p>
+    }
     @if (ViewModel.Car is null)
     {
         <div id="carEmpty" class="empty-state">

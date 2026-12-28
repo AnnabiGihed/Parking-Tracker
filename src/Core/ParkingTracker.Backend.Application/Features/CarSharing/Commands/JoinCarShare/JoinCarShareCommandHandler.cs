@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.CarSharing.Abstractions;
@@ -139,7 +140,7 @@ public sealed class JoinCarShareCommandHandler : ICommandHandler<JoinCarShareCom
 				: Result.Failure<CarShareResponse>(save.Error, save.ResultExceptionType);
 		}
 
-		return new CarShareResponse(CarShareRoles.Member, share.JoinedOn, null);
+		return new CarShareResponse(CarShareRoles.Member, share.JoinedOn, null, share.RevisionBase?.ToString(CultureInfo.InvariantCulture));
 	}
 	#endregion
 
