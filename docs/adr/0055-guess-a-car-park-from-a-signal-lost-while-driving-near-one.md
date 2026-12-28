@@ -1,6 +1,6 @@
 # ADR-0055: Guess a car park from a signal lost while driving near one
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Deciders: Gihed Annabi
 - Supersedes: ADR-0033 (in part: the place that is saved for a parking in a car park), ADR-0046 (in part: the 150 m
