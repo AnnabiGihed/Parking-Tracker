@@ -28,6 +28,10 @@
     <value>Je bent niet aangemeld.</value>
     <comment>The message when a call needs a session and there is none.</comment>
   </data>
+  <data name="SessionChanged" xml:space="preserve">
+    <value>Het account is intussen gewijzigd. Probeer opnieuw.</value>
+    <comment>The message when another account signed in while a request of the previous one was running.</comment>
+  </data>
   <data name="Network" xml:space="preserve">
     <value>De server kon niet worden bereikt. Controleer je verbinding en probeer opnieuw.</value>
     <comment>The message when the server could not be reached or the connection broke.</comment>

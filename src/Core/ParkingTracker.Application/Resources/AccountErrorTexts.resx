@@ -28,6 +28,10 @@
     <value>You are not signed in.</value>
     <comment>The message when a call needs a session and there is none.</comment>
   </data>
+  <data name="SessionChanged" xml:space="preserve">
+    <value>The account changed while this was running. Try again.</value>
+    <comment>The message when another account signed in while a request of the previous one was running.</comment>
+  </data>
   <data name="Network" xml:space="preserve">
     <value>The server could not be reached. Check your connection and try again.</value>
     <comment>The message when the server could not be reached or the connection broke.</comment>

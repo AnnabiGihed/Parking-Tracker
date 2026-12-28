@@ -189,14 +189,20 @@ sha-<12>`, and `pt-deploy-root` then:
 1. starts PostgreSQL, applies `sql/roles.sql`, dumps the database to `backups/pre-deploy` (the last 5 are kept), runs
    the migrator and applies `sql/grants.sql` (the per-table rights of each role, in one transaction); a failure here
    leaves the running release as it was;
-1. starts the new API and jobs host (`--remove-orphans`), polls `/health/ready` through the shared Caddy for 90 seconds,
-   checking that the running container is the pulled image, then waits up to 90 seconds until the jobs container runs
-   the pulled image and its Hangfire server, named after the release, has sent a heartbeat;
+1. starts the new API, jobs host and admin web app (`--remove-orphans`), polls `/health/ready` of the API through the
+   shared Caddy for 90 seconds, checking that the running container is the pulled image, and does the same for the admin
+   web app when the release has one; then waits up to 90 seconds until the jobs container runs the pulled image and its
+   Hangfire server, named after the release, has sent a heartbeat;
 1. moves the `current` and `previous` links and appends to `releases.log`; when a service does not start or a gate
    fails, starts the running release's services again and exits with code 3.
 
 Deploying the release that already runs is refused, except as a drill. Exit codes: 0 deployed, 1 failed, 2 refused,
-3 rolled back after the health gate or the jobs gate.
+3 rolled back after the health gate (API or admin web app) or the jobs gate.
+
+A deployment never replaces the installed `pt-deploy-root`. After a merge that changes `deploy/server/pt-deploy-root`,
+copy the merged `deploy/` folder and `parking-deploy.pub` to the server and run
+`sudo bash ~/deploy/server/provision.sh --deploy-key ~/parking-deploy.pub`. The check of the admin web app (T14) works
+from then on.
 
 The release with the account resources (ADR-0043, migration `AddAccountResources`) needs no manual step: the migrator
 adds the three tables and the columns (the fourth, `account_vehicles`, comes with `AddAccountVehicles`), then
@@ -251,8 +257,10 @@ ssh -i parking-deploy parking-deploy@api.parking.pivotsoftwares.com rollback
 ```
 
 `status` also prints the Hangfire servers with their last heartbeat (Brussels time) and the last run of the `heartbeat`
-job, and an `egress:` line that says whether the firewall is in place. `rollback` starts the previous release's services
-and swaps the `current` and `previous` links; run it again to go forward.
+job, an `admin:` line that says whether the admin web app answers, and an `egress:` line that says whether the firewall
+is in place. `rollback` starts the previous release's services and swaps the `current` and `previous` links; run it
+again to go forward. It exits with code 1 when the API, the admin web app or the jobs host of that release is not
+healthy in time, and says which one.
 
 ## Jobs host
 

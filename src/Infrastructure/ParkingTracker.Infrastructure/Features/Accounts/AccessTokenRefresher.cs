@@ -10,7 +10,9 @@ namespace ParkingTracker.Infrastructure.Features.Accounts;
 ///              result, so the single-use refresh token is spent once. The access token is renewed shortly before it expires, or when the API
 ///              refused it. A refresh that the API rejects (401) deletes the tokens, which is one of two ways the app signs out by itself; a
 ///              network error or a server error keeps the tokens, and an access token that is still valid is used meanwhile. An access
-///              token the API refuses right after a refresh ends the session as well (<see cref="EndSessionAsync"/>).
+///              token the API refuses right after a refresh ends the session as well (<see cref="EndSessionAsync"/>). A sign-in and a
+///              sign-out write the tokens here too, so a refresh of the old session cannot overwrite the new one, and a request that began
+///              before a sign-in never gets a token of the account that signed in (<see cref="SessionVersion"/>).
 /// </summary>
 internal sealed class AccessTokenRefresher : IDisposable
 {
@@ -41,6 +43,19 @@ internal sealed class AccessTokenRefresher : IDisposable
 	/// The clock that tells when an access token expires.
 	/// </summary>
 	private readonly TimeProvider clock;
+
+	/// <summary>
+	/// The number of sign-ins since the app started; read outside the gate, written under it.
+	/// </summary>
+	private long sessionVersion;
+	#endregion
+
+	#region Properties
+	/// <summary>
+	/// Gets the version of the session. It changes at every sign-in and stays the same when the tokens are refreshed; a request reads it when it
+	/// starts and passes it back, so that it is only ever sent as the account it was made for.
+	/// </summary>
+	internal long SessionVersion => Interlocked.Read(ref sessionVersion);
 	#endregion
 
 	#region Constructors
@@ -69,19 +84,62 @@ internal sealed class AccessTokenRefresher : IDisposable
 
 	#region Internal Methods
 	/// <summary>
+	/// Saves the tokens of a sign-in as the new session. Waits for a running refresh of the old session, whose result it replaces.
+	/// </summary>
+	/// <param name="tokens">The tokens of the account that signed in.</param>
+	/// <param name="cancellationToken">Cancels the wait and the save.</param>
+	/// <returns>A task that completes when the tokens are saved.</returns>
+	internal async Task StartSessionAsync(SessionTokens tokens, CancellationToken cancellationToken)
+	{
+		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
+		{
+			// Before the save: a request that starts between the two waits at the gate and must count as part of the new session.
+			_ = Interlocked.Increment(ref sessionVersion);
+			await store.SaveAsync(tokens, cancellationToken).ConfigureAwait(false);
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
+
+	/// <summary>
+	/// Deletes the tokens when the user signs out or deletes the account. Waits for a running refresh, which would otherwise save them again.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the wait and the delete.</param>
+	/// <returns>A task that completes when the tokens are gone.</returns>
+	internal async Task ForgetSessionAsync(CancellationToken cancellationToken)
+	{
+		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
+		{
+			await store.ClearAsync(cancellationToken).ConfigureAwait(false);
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
+
+	/// <summary>
 	/// Gets an access token for a request, refreshing it first when it is about to expire.
 	/// </summary>
+	/// <param name="requestVersion">The <see cref="SessionVersion"/> when the request started.</param>
 	/// <param name="cancellationToken">Cancels the wait and the refresh.</param>
-	/// <returns>A task with the token, or a failure: <see cref="AccountErrors.NotSignedInCode"/> when there is no session, a network or server failure when the refresh could not be made and the token had already expired.</returns>
-	internal Task<Result<string>> GetAccessTokenAsync(CancellationToken cancellationToken) => EnsureAsync(rejectedAccessToken: null, cancellationToken);
+	/// <returns>A task with the token, or a failure: <see cref="AccountErrors.NotSignedInCode"/> when there is no session, <see cref="AccountErrors.SessionChangedCode"/> when another sign-in replaced it, a network or server failure when the refresh could not be made and the token had already expired.</returns>
+	internal Task<Result<string>> GetAccessTokenAsync(long requestVersion, CancellationToken cancellationToken) =>
+		EnsureAsync(requestVersion, rejectedAccessToken: null, cancellationToken);
 
 	/// <summary>
 	/// Gets a new access token after the API refused one. When another caller already replaced it, that one is returned and no second refresh is made.
 	/// </summary>
+	/// <param name="requestVersion">The <see cref="SessionVersion"/> when the request started.</param>
 	/// <param name="rejectedAccessToken">The access token the API refused.</param>
 	/// <param name="cancellationToken">Cancels the wait and the refresh.</param>
 	/// <returns>A task with the token, or a failure as for <see cref="GetAccessTokenAsync"/>.</returns>
-	internal Task<Result<string>> RefreshAfterRejectionAsync(string rejectedAccessToken, CancellationToken cancellationToken) => EnsureAsync(rejectedAccessToken, cancellationToken);
+	internal Task<Result<string>> RefreshAfterRejectionAsync(long requestVersion, string rejectedAccessToken, CancellationToken cancellationToken) =>
+		EnsureAsync(requestVersion, rejectedAccessToken, cancellationToken);
 
 	/// <summary>
 	/// Deletes the tokens after the API refused an access token that had just been refreshed, which no refresh can fix. Nothing is deleted
@@ -112,10 +170,11 @@ internal sealed class AccessTokenRefresher : IDisposable
 	/// <summary>
 	/// Returns a usable access token, refreshing under the gate when there is none.
 	/// </summary>
+	/// <param name="requestVersion">The <see cref="SessionVersion"/> when the request started.</param>
 	/// <param name="rejectedAccessToken">The token the API refused, or <see langword="null"/> when none was.</param>
 	/// <param name="cancellationToken">Cancels the wait and the refresh.</param>
 	/// <returns>A task with the token, or a failure.</returns>
-	private async Task<Result<string>> EnsureAsync(string? rejectedAccessToken, CancellationToken cancellationToken)
+	private async Task<Result<string>> EnsureAsync(long requestVersion, string? rejectedAccessToken, CancellationToken cancellationToken)
 	{
 		await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
@@ -124,6 +183,11 @@ internal sealed class AccessTokenRefresher : IDisposable
 			if (tokens is null)
 			{
 				return Result.Failure<string>(AccountErrors.NotSignedIn());
+			}
+
+			if (requestVersion != SessionVersion)
+			{
+				return Result.Failure<string>(AccountErrors.SessionChanged());
 			}
 
 			var now = clock.GetUtcNow();

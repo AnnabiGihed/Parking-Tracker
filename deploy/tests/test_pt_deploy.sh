@@ -462,9 +462,10 @@ clean_up_keeps_the_jobs_image_of_previous() {
 }
 check "clean_up keeps the jobs image of the previous release and removes an unused one" accept clean_up_keeps_the_jobs_image_of_previous
 
-# A deployment with every outside call replaced: the stubs append the arguments of compose to a log, and the log is read
-# back in order. $1 is a list of switches: nogrants (the release has no sql/grants.sql), jobsfails (no heartbeat),
-# nofirewall (the egress firewall is not in place). The
+# A deployment or a rollback with every outside call replaced: the stubs append the arguments of compose to a log, and
+# the log is read back in order. $1 is a list of switches: nogrants (the release has no sql/grants.sql), jobsfails (no
+# heartbeat), nofirewall (the egress firewall is not in place), hasadmin (the new release has the admin site), adminfails
+# (the health check of the admin site fails), rollback (runs `rollback` to the new release instead of `deploy`). The
 # running release is a pre-S6 release whose compose file has only the API.
 deploy_scenario() {
 	local switches=$1 work status=0
@@ -485,26 +486,45 @@ deploy_scenario() {
 		record() { echo "record|$1 $2|" >>"$log"; }
 		ln() { echo "ln|$*|" >>"$log"; }
 		release_of_link() { [[ $1 == current ]] && echo sha-aaaaaaaaaaaa; return 0; }
-		healthy_within_timeout() { return 0; }
+		healthy_within_timeout() {
+			local service=$2 image=$3 url=$4
+			echo "health|$service $image $url|" >>"$log"
+			[[ $service != admin || $switches != *adminfails* ]]
+		}
 		jobs_alive_within_timeout() { [[ $switches != *jobsfails* ]]; }
 		prepare_release() {
 			local dir=$2
 			mkdir -p "$dir/sql"
 			echo "ROLES_SQL" >"$dir/sql/roles.sql"
 			[[ $switches == *nogrants* ]] || echo "GRANTS_SQL" >"$dir/sql/grants.sql"
-			printf "API_IMAGE=api@sha256:0\nJOBS_IMAGE=jobs@sha256:0\nMIGRATOR_IMAGE=m@sha256:0\n" >"$dir/.env"
+			printf "API_IMAGE=api@sha256:0\nJOBS_IMAGE=jobs@sha256:0\nADMIN_IMAGE=admin@sha256:0\nMIGRATOR_IMAGE=m@sha256:0\n" >"$dir/.env"
 		}
 		compose() {
 			local dir=$1
 			shift
 			echo "compose|$*|" >>"$log"
 			if [[ $1 == config && $2 == --services ]]; then
-				if [[ $dir == *sha-aaaaaaaaaaaa ]]; then printf "postgres\napi\n"; else printf "postgres\napi\njobs\n"; fi
+				if [[ $dir == *sha-aaaaaaaaaaaa ]]; then
+					printf "postgres\napi\n"
+				elif [[ $switches == *hasadmin* ]]; then
+					printf "postgres\napi\njobs\nadmin\n"
+				else
+					printf "postgres\napi\njobs\n"
+				fi
 			fi
 			if [[ " $* " == *" -f - "* ]]; then echo "stdin|$(cat)|" >>"$log"; fi
 			return 0
 		}
-		deploy sha-0123456789ab force
+		if [[ $switches == *rollback* ]]; then
+			release_of_link() {
+				local link=$1
+				if [[ $link == current ]]; then echo sha-aaaaaaaaaaaa; else echo sha-0123456789ab; fi
+			}
+			prepare_release "" "$RELEASES_DIR/sha-0123456789ab"
+			rollback
+		else
+			deploy sha-0123456789ab force
+		fi
 	' _ "$work" "$switches" 2>"$work/stderr.log" >/dev/null
 	status=$?
 	DEPLOY_LOG=$work/compose.log
@@ -549,6 +569,86 @@ deploy_with_a_failed_jobs_gate() {
 		"up -d --no-deps --remove-orphans api jobs|" "up -d --no-deps --remove-orphans api|" "record|rolled-back"
 }
 check "a failed jobs gate falls back to the earlier release with --remove-orphans and exits 3" accept deploy_with_a_failed_jobs_gate
+
+deploy_with_a_healthy_admin_site() {
+	deploy_scenario "hasadmin"
+	((DEPLOY_STATUS == 0)) && log_in_order "$DEPLOY_LOG" "health|api api@sha256:0 https://api." \
+		"health|admin admin@sha256:0 https://admin." "record|deployed"
+}
+check "a release with an admin site is live only after that site answered with its own image" accept deploy_with_a_healthy_admin_site
+
+deploy_with_a_failed_admin_site() {
+	deploy_scenario "hasadmin adminfails"
+	((DEPLOY_STATUS == 3)) && grep -q "admin site" "$DEPLOY_STDERR" && ! grep -q "record|deployed" "$DEPLOY_LOG" &&
+		log_in_order "$DEPLOY_LOG" "--remove-orphans api jobs admin|" "--remove-orphans api|" "record|rolled-back"
+}
+check "an admin site that does not start falls back to the earlier release and exits 3" accept deploy_with_a_failed_admin_site
+
+deploy_without_an_admin_site() {
+	deploy_scenario "adminfails"
+	((DEPLOY_STATUS == 0)) && ! grep -q "health|admin" "$DEPLOY_LOG"
+}
+check "a release from before the admin site deploys without that check" accept deploy_without_an_admin_site
+
+rollback_with_a_failed_admin_site() {
+	deploy_scenario "rollback hasadmin adminfails"
+	((DEPLOY_STATUS == 1)) && grep -q "admin site" "$DEPLOY_STDERR"
+}
+check "a rollback to a release whose admin site does not start exits 1 and says so" accept rollback_with_a_failed_admin_site
+
+rollback_with_a_healthy_admin_site() {
+	deploy_scenario "rollback hasadmin"
+	((DEPLOY_STATUS == 0)) && grep -q "health|admin admin@sha256:0 https://admin." "$DEPLOY_LOG"
+}
+check "a rollback checks the admin site and exits 0 when it answers" accept rollback_with_a_healthy_admin_site
+
+# The admin line of `status`: the services of the release, whether the site answers and the expected line.
+admin_line_is() {
+	local release_services=$1 answers=$2 expected=$3 work line
+	work=$(mktemp -d)
+	root_copy "$work"
+	line=$(bash -c '
+		work=$1 release_services=$2 answers=$3
+		source "$work/pt-deploy-root"
+		app_services() { printf "%s\n" $release_services; }
+		curl() { [[ $answers == yes ]]; }
+		admin_status "$work"
+	' _ "$work" "$release_services" "$answers")
+	rm -rf "$work"
+	[[ $line == "$expected" ]]
+}
+check "status says that the admin site answers" accept admin_line_is "api admin" yes "admin:    ready"
+check "status says that the admin site does not answer" accept admin_line_is "api admin" no "admin:    not ready"
+check "status says that an older release has no admin site" accept admin_line_is "api" no "admin:    no admin site in this release"
+
+# The real gate: a stubbed Docker and curl, with a timeout short enough for a test.
+health_gate() {
+	local running=$1 work status=0
+	work=$(mktemp -d)
+	root_copy "$work"
+	sed -i 's/^readonly HEALTH_TIMEOUT_SECONDS=.*/readonly HEALTH_TIMEOUT_SECONDS=1/' "$work/pt-deploy-root"
+	bash -c '
+		work=$1 running=$2
+		source "$work/pt-deploy-root"
+		compose() {
+			local service=$4
+			echo "container-of-$service"
+		}
+		docker() {
+			local command=$1 container=${4:-}
+			if [[ $command == image ]]; then echo id-new; return 0; fi
+			if [[ $container == container-of-admin ]]; then echo "$running"; else echo id-other; fi
+		}
+		curl() { return 0; }
+		healthy_within_timeout "$work" admin admin@sha256:0 https://admin.example/health/ready
+	' _ "$work" "$running" 2>/dev/null || status=$?
+	rm -rf "$work"
+	return "$status"
+}
+health_gate_with_the_new_image() { health_gate id-new; }
+health_gate_with_the_old_image() { health_gate id-old; }
+check "the health gate reads the container of the service it was asked for" accept health_gate_with_the_new_image
+check "the health gate refuses a site that answers from another image" refuse health_gate_with_the_old_image
 
 deploy_without_the_egress_firewall() {
 	deploy_scenario "nofirewall"

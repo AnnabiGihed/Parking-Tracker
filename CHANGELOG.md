@@ -584,6 +584,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- A request that was running while another account signed in on the phone could be sent again as that account, for
+  example with the previous account's profile. A request now stays with the session that started it, and a late token
+  refresh of the previous session no longer replaces the new one (T14).
+- A late answer of the address search no longer moves the pin, opens the list or shows an error after you changed the
+  text, picked another address or place, or started another action on the map (T14).
+- A deployment or a rollback no longer reports success when the admin site did not start: `pt-deploy-root` checks its
+  image and `/health/ready` like those of the API, and `status` shows an `admin:` line. The server uses the new check
+  after `provision.sh` ran once (T14).
 - The server reads the City of Brussels sector documents once a month instead of about 54 downloads a day, and trusts
   the last succeeded check for 45 days instead of 14 (ADR-0052). The City's website has refused the server since
   17 December 2026; the answers in the City now continue until 30 January 2027 without a new check. A changed document

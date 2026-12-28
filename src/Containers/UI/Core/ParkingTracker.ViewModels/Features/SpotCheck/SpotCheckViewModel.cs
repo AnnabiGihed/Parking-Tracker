@@ -426,7 +426,13 @@ public sealed class SpotCheckViewModel : ViewModelBase, IDisposable
 	{
 		if (IsTracking)
 		{
+			var pinBefore = Pin;
 			await StopTrackingAsync(checker.LifetimeToken).ConfigureAwait(false);
+			if (Pin != pinBefore)
+			{
+				// The user dropped the pin elsewhere while the tracker was stopping; that newer choice stays.
+				return;
+			}
 		}
 
 		ViewRequested?.Invoke(this, new ValueEventArgs<MapViewRequest>(new MapViewRequest(point, FirstFixZoom)));

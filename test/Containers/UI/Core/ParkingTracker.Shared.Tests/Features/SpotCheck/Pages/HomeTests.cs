@@ -1,7 +1,10 @@
 using Bunit;
 using NSubstitute;
+using ParkingTracker.Application.Features.AddressSearch.Queries.SearchAddress;
+using ParkingTracker.Application.Features.SpotDecisions.Queries.FindFreeSpots;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects;
 using ParkingTracker.Domain.Features.SpotDecisions.ValueObjects.Decisions;
 using Radzen.Blazor;
 using ParkingTracker.Shared.Features.MapLayers.Components;
@@ -14,6 +17,8 @@ using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.SpotCheck;
+using ParkingTracker.ViewModels.Features.SpotCheck.Search;
+using Pivot.Framework.Domain.Shared;
 
 namespace ParkingTracker.Shared.Tests.Features.SpotCheck.Pages;
 
@@ -310,6 +315,55 @@ public sealed class HomeTests : UiTestContext
 		await cut.WaitForAssertionAsync(() => cut.Find("#tabCar").GetAttribute("aria-selected").Should().Be("true"));
 		cut.Find("#carView").Should().NotBeNull();
 		_ = Settings.Received(1).SaveCarAsync(Arg.Any<ParkingTracker.Domain.Features.Cars.ValueObjects.ParkedCar>());
+	}
+
+	/// <summary>
+	/// Verifies that another action on the map drops a running address search: its request is cancelled, so its answer cannot move the map.
+	/// </summary>
+	/// <param name="action">What the user does while the search runs.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("drag")]
+	[InlineData("track")]
+	[InlineData("find")]
+	[InlineData("car")]
+	public async Task RunningSearch_AnotherActionOnTheMap_ShouldBeCancelled(string action)
+	{
+		SetUpMap();
+		AnswerChecks(SpotDecision.Create(Verdict.Free, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
+		var cut = Render<Home>();
+		var map = cut.FindComponent<MapView>();
+		await cut.InvokeAsync(() => map.Instance.OnMapClickAsync(50.83, 4.36));
+		await cut.WaitForAssertionAsync(() => cut.FindAll("#parkedHere").Should().ContainSingle());
+		await cut.Find("#parkedHere").ClickAsync();
+		var requestToken = CancellationToken.None;
+		Sender.Send(Arg.Any<SearchAddressQuery>(), Arg.Any<CancellationToken>()).Returns(call =>
+		{
+			requestToken = call.Arg<CancellationToken>();
+			return new TaskCompletionSource<Result<SearchAddressResponse>>().Task.WaitAsync(requestToken);
+		});
+		Sender.Send(Arg.Any<FindFreeSpotsQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<IReadOnlyList<FreeSpot>>(new Error("Search.Timeout", "offline")));
+		var search = Resolve<SearchViewModel>();
+		search.Text = "Example street";
+		var searching = search.SubmitAsync();
+		requestToken.IsCancellationRequested.Should().BeFalse();
+
+		await cut.InvokeAsync(() => action switch
+		{
+			"drag" => map.Instance.OnPinMovedAsync(50.84, 4.37),
+			"track" => cut.Find("#trackBtn").ClickAsync(),
+			"find" => cut.Find("#findBtn").ClickAsync(),
+			_ => ShowCar(),
+		});
+
+		requestToken.IsCancellationRequested.Should().BeTrue();
+		await searching;
+
+		Task ShowCar()
+		{
+			Resolve<CarViewModel>().ShowOnMap();
+			return Task.CompletedTask;
+		}
 	}
 
 	/// <summary>

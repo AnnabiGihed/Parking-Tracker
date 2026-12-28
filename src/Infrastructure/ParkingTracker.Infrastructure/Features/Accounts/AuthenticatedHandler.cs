@@ -15,7 +15,9 @@ namespace ParkingTracker.Infrastructure.Features.Accounts;
 ///              <see cref="TokenRefreshException"/>, which the client reports with the reason. When the retry is refused as well, no
 ///              refresh can fix the session and the tokens are deleted, so that the app asks for a sign-in. A request with a body is retried only
 ///              when the body fits in <see cref="MaxRetryBodyBytes"/>: it is buffered before the first send and copied into the retry.
-///              A larger body, or one that cannot be read twice, is sent once and its 401 is returned as it is.
+///              A larger body, or one that cannot be read twice, is sent once and its 401 is returned as it is. A request is only ever sent
+///              as the account that was signed in when it started: when another sign-in came in between it is not sent (again), and its 401
+///              is reported as a <see cref="TokenRefreshException"/>, because a 401 would make the app sign the new account out.
 /// </summary>
 internal sealed partial class AuthenticatedHandler : DelegatingHandler
 {
@@ -59,7 +61,8 @@ internal sealed partial class AuthenticatedHandler : DelegatingHandler
 	protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(request);
-		var first = await refresher.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+		var version = refresher.SessionVersion;
+		var first = await refresher.GetAccessTokenAsync(version, cancellationToken).ConfigureAwait(false);
 		if (first.IsFailure)
 		{
 			return Unauthorized(request, first.Error);
@@ -68,13 +71,19 @@ internal sealed partial class AuthenticatedHandler : DelegatingHandler
 		using var retry = await CloneForRetryAsync(request, cancellationToken).ConfigureAwait(false);
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", first.Value);
 		var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-		if (response.StatusCode != HttpStatusCode.Unauthorized || retry is null)
+		if (response.StatusCode != HttpStatusCode.Unauthorized)
 		{
 			return response;
 		}
 
+		if (retry is null)
+		{
+			ThrowIfSessionChanged(version, response);
+			return response;
+		}
+
 		response.Dispose();
-		var second = await refresher.RefreshAfterRejectionAsync(first.Value, cancellationToken).ConfigureAwait(false);
+		var second = await refresher.RefreshAfterRejectionAsync(version, first.Value, cancellationToken).ConfigureAwait(false);
 		if (second.IsFailure)
 		{
 			return Unauthorized(request, second.Error);
@@ -86,6 +95,7 @@ internal sealed partial class AuthenticatedHandler : DelegatingHandler
 		{
 			// A token that was just refreshed is refused too: no refresh can fix this session, so the user signs in again (mandatory sign-in).
 			await EndSessionAsync(second.Value, cancellationToken).ConfigureAwait(false);
+			ThrowIfSessionChanged(version, retried);
 		}
 
 		return retried;
@@ -93,6 +103,23 @@ internal sealed partial class AuthenticatedHandler : DelegatingHandler
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Keeps a 401 of an earlier session from being read as the end of the present one.
+	/// </summary>
+	/// <param name="requestVersion">The version of the session when the request started.</param>
+	/// <param name="refused">The 401 answer, disposed when the exception is thrown.</param>
+	/// <exception cref="TokenRefreshException">Thrown when another sign-in replaced the session of the request.</exception>
+	private void ThrowIfSessionChanged(long requestVersion, HttpResponseMessage refused)
+	{
+		if (refresher.SessionVersion == requestVersion)
+		{
+			return;
+		}
+
+		refused.Dispose();
+		throw new TokenRefreshException(AccountErrors.SessionChanged());
+	}
+
 	/// <summary>
 	/// Ends the session after a refused fresh token. A secure storage that cannot be written is logged and the 401 is still returned, so
 	/// the caller sees the refusal and not an exception from the pipeline.

@@ -35,6 +35,11 @@ public static class AccountErrors
 	public const string NotSignedInCode = "Account.NotSignedIn";
 
 	/// <summary>
+	/// Another sign-in replaced the session while the request was running, so the request was not sent as the new account; the new session is kept.
+	/// </summary>
+	public const string SessionChangedCode = "Account.SessionChanged";
+
+	/// <summary>
 	/// The server could not be reached, or the connection broke; the session is kept.
 	/// </summary>
 	public const string NetworkCode = "Account.Network";
@@ -100,6 +105,12 @@ public static class AccountErrors
 	/// </summary>
 	/// <returns>The error with the code <see cref="NotSignedInCode"/>.</returns>
 	public static Error NotSignedIn() => new(NotSignedInCode, AccountErrorTexts.NotSignedIn);
+
+	/// <summary>
+	/// Builds the failure for a request whose session was replaced by another sign-in.
+	/// </summary>
+	/// <returns>The error with the code <see cref="SessionChangedCode"/>.</returns>
+	public static Error SessionChanged() => new(SessionChangedCode, AccountErrorTexts.SessionChanged);
 
 	/// <summary>
 	/// Builds the failure for a server that could not be reached.
