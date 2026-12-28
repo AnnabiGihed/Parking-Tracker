@@ -8,7 +8,6 @@ using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects.Runs;
 using ParkingTracker.Infrastructure.Upstream.Features.Shared.Http;
 using ParkingTracker.RefreshJobs.Features.Hosting;
 using ParkingTracker.RefreshJobs.Features.Refresh;
-using ParkingTracker.RefreshJobs.Features.Scheduling;
 using ParkingTracker.Testing.PostgreSql;
 using Pivot.Framework.Domain.Shared;
 
@@ -27,7 +26,22 @@ internal sealed class PipelineHost : IAsyncDisposable
 	/// <summary>
 	/// A schedule that never matches (31 February), so that no recurring job fires during a test.
 	/// </summary>
-	private const string NeverCron = "0 0 31 2 *";
+	public const string NeverCron = "0 0 31 2 *";
+
+	/// <summary>
+	/// Gives every schedule of a coverage area <see cref="NeverCron"/> at the moment it is stored. The host creates the areas and registers
+	/// their jobs while it starts, so a change after the start would leave the real schedules active for a moment, and a test that
+	/// starts on the minute of such a job would see it run too.
+	/// </summary>
+	private const string NeverFireSql = $$"""
+		CREATE FUNCTION never_fire() RETURNS trigger LANGUAGE plpgsql AS $body$
+		BEGIN
+			NEW."Schedules" := COALESCE((SELECT jsonb_object_agg(key, jsonb_set(value, '{Cron}', '"{{NeverCron}}"')) FROM jsonb_each(NEW."Schedules")), NEW."Schedules");
+			RETURN NEW;
+		END
+		$body$;
+		CREATE TRIGGER never_fire BEFORE INSERT OR UPDATE ON coverage_areas FOR EACH ROW EXECUTE FUNCTION never_fire();
+		""";
 	#endregion
 
 	#region Fields
@@ -88,14 +102,16 @@ internal sealed class PipelineHost : IAsyncDisposable
 				options.HeartbeatCron = NeverCron;
 				options.CleanupCron = NeverCron;
 				options.AvailabilitySegmentsCron = NeverCron;
+				options.AvailabilityCleanupCron = NeverCron;
+				options.OccupiedSpacesCleanupCron = NeverCron;
 			});
 			services.Replace(ServiceDescriptor.Singleton(new SourceTimeouts(TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(30))));
 			_ = services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(() => upstream);
 			configure?.Invoke(services);
 		}).ConfigureAwait(false);
+
+		await prepared.ExecuteAsync(NeverFireSql).ConfigureAwait(false);
 		await prepared.StartAsync().ConfigureAwait(false);
-		await prepared.ExecuteAsync($"UPDATE coverage_areas SET \"Schedules\" = (SELECT jsonb_object_agg(key, jsonb_set(value, '{{Cron}}', '\"{NeverCron}\"')) FROM jsonb_each(\"Schedules\"))").ConfigureAwait(false);
-		_ = await prepared.Host.Services.GetRequiredService<RecurringJobSynchronizer>().SynchronizeAsync(CancellationToken.None).ConfigureAwait(false);
 		return new PipelineHost(prepared, upstream);
 	}
 	#endregion
