@@ -11,6 +11,8 @@ namespace ParkingTracker.AdminWeb.Features.Authentication.Tokens;
 ///              access token near its end, or refused by the API, takes the lock of the session, looks again, and refreshes only when
 ///              nobody renewed the token meanwhile: two concurrent calls make one refresh. A refresh the API refuses ends the session
 ///              and drops its entry; a refresh that fails for the network keeps it, so the next call tries again with the same token.
+///              A refresh that has started does not end with the page that needed it: the API has then spent the refresh token, so the
+///              new tokens must reach the session even when nobody waits for them any more.
 /// </summary>
 public sealed class AdminTokenBroker : IAdminTokenBroker
 {
@@ -88,11 +90,27 @@ public sealed class AdminTokenBroker : IAdminTokenBroker
 	/// <param name="session">The session.</param>
 	/// <param name="staleAccessToken">The access token the caller found expired or refused.</param>
 	/// <param name="visitorAddress">The address of the visitor.</param>
-	/// <param name="cancellationToken">A token to cancel the call.</param>
+	/// <param name="cancellationToken">Cancels the wait; a refresh that has started runs to its end.</param>
 	/// <returns>The access token to use, or the failure.</returns>
 	private async Task<Result<string>> RefreshAsync(string sessionId, AdminSession session, string staleAccessToken, string? visitorAddress, CancellationToken cancellationToken)
 	{
 		await session.RefreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+		// This task owns the lock from here and releases it when it ends, which can be after the caller stopped waiting.
+		return await RefreshAndReleaseGateAsync(sessionId, session, staleAccessToken, visitorAddress).WaitAsync(cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Refreshes unless the stale token has been replaced, and releases the lock the caller took. It takes no cancellation token on
+	/// purpose; the time limit of the HTTP client ends a call the API does not answer.
+	/// </summary>
+	/// <param name="sessionId">The session id.</param>
+	/// <param name="session">The session, whose lock the caller holds.</param>
+	/// <param name="staleAccessToken">The access token the caller found expired or refused.</param>
+	/// <param name="visitorAddress">The address of the visitor.</param>
+	/// <returns>The access token to use, or the failure.</returns>
+	private async Task<Result<string>> RefreshAndReleaseGateAsync(string sessionId, AdminSession session, string staleAccessToken, string? visitorAddress)
+	{
 		try
 		{
 			var current = session.Tokens;
@@ -101,7 +119,7 @@ public sealed class AdminTokenBroker : IAdminTokenBroker
 				return Result.Success(current.AccessToken);
 			}
 
-			var renewed = await api.RefreshAsync(current.RefreshToken, visitorAddress, cancellationToken).ConfigureAwait(false);
+			var renewed = await api.RefreshAsync(current.RefreshToken, visitorAddress, CancellationToken.None).ConfigureAwait(false);
 			if (renewed.IsFailure)
 			{
 				return Fail(sessionId, renewed.Error);
@@ -117,20 +135,22 @@ public sealed class AdminTokenBroker : IAdminTokenBroker
 	}
 
 	/// <summary>
-	/// Turns the failure of a refresh into the failure of the call; a refusal ends the session.
+	/// Turns the failure of a refresh into the failure of the call. Only a refusal ends the session: after any other failure, such as a
+	/// refresh the API could not save (409) or too many requests (429), the refresh token stays valid and the next call tries again.
+	/// The caller asked for something else than a refresh, so it hears that the API is unavailable and not, for example, "conflict".
 	/// </summary>
 	/// <param name="sessionId">The session id.</param>
 	/// <param name="error">The error of the refresh.</param>
 	/// <returns>The failure.</returns>
 	private Result<string> Fail(string sessionId, Error error)
 	{
-		if (!string.Equals(error.Code, AdminApiErrors.UnavailableCode, StringComparison.Ordinal))
+		if (string.Equals(error.Code, AdminApiErrors.RefusedCode, StringComparison.Ordinal))
 		{
 			store.Remove(sessionId);
 			return SignedOut();
 		}
 
-		return Result.Failure<string>(error);
+		return Result.Failure<string>(AdminApiErrors.Unavailable());
 	}
 
 	/// <summary>

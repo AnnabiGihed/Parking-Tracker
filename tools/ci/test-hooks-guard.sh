@@ -28,7 +28,8 @@ mapfile -t assemblies < <(find "$1" -name 'ParkingTracker*.dll' -type f | sort)
 # The name as a pattern for its UTF-16LE form: every character followed by any byte (the zero byte), so that this script
 # holds no text that matches itself in a build output.
 utf16_pattern() {
-  printf '%s' "$1" | sed 's/./&./g'
+  local name="$1"
+  printf '%s' "$name" | sed 's/./&./g'
 }
 
 found=0

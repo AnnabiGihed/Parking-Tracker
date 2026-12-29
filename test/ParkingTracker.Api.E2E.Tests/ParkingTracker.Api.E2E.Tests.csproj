@@ -45,4 +45,10 @@
     <None Update="Snapshots\openapi.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Finds the root of the repository; shared by link between the test projects that read its files. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\RepositoryRoot.cs" Link="RepositoryRoot.cs" />
+    <Using Include="ParkingTracker.TestSupport" />
+  </ItemGroup>
+
 </Project>

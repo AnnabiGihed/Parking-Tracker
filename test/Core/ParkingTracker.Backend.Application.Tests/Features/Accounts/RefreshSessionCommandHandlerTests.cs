@@ -108,6 +108,27 @@ public sealed class RefreshSessionCommandHandlerTests
 	}
 	#endregion
 
+	#region Repeat Tests
+	/// <summary>
+	/// Verifies that the token of a lost answer is accepted again: the unused successor is revoked, the answer has new tokens, and the
+	/// log has the reason code without the token.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_TokenOfALostAnswer_ShouldRotateAgainAndLogTheRepeat()
+	{
+		var account = AccountHolding(Presented, out _);
+		var lost = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
+
+		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
+
+		result.IsSuccess.Should().BeTrue();
+		result.Value.RefreshToken.Should().NotBe(lost.Value.RefreshToken);
+		account.Sessions.Single(session => session.Revoked).TokenHash.Value.Should().Be(RandomToken.Hash(lost.Value.RefreshToken));
+		logger.Lines.Should().ContainSingle().Which.Should().Be("Information: Refresh token accepted again: refresh.repeated").And.NotContain(Presented);
+	}
+	#endregion
+
 	#region Refusal Tests
 	/// <summary>
 	/// Verifies that a token that was rotated before revokes its family, saves that revocation before refusing, and issues nothing.
@@ -117,7 +138,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	public async Task Handle_ReusedToken_ShouldSaveTheRevocationAndRefuse()
 	{
 		var account = AccountHolding(Presented, out _);
-		_ = account.Rotate(RefreshTokenHash.Create(RandomToken.Hash(Presented)).Value, RefreshTokenHash.Create(new string('c', 64)).Value, clock.GetUtcNow());
+		ExchangeTwice(account);
 
 		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
 
@@ -137,7 +158,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	{
 		var account = AccountHolding(Presented, out var first);
 		var presentedHash = RefreshTokenHash.Create(RandomToken.Hash(Presented)).Value;
-		_ = account.Rotate(presentedHash, RefreshTokenHash.Create(new string('c', 64)).Value, clock.GetUtcNow());
+		ExchangeTwice(account);
 		_ = accounts.ReloadByRefreshTokenHashAsync(presentedHash, Arg.Any<CancellationToken>()).Returns(account);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
 			.Returns(Task.FromResult(Result.Failure(new Error("Persistence.Concurrency", "lost"), ResultExceptionType.Conflict)), Task.FromResult(Result.Success()));
@@ -160,7 +181,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	{
 		var account = AccountHolding(Presented, out _);
 		var presentedHash = RefreshTokenHash.Create(RandomToken.Hash(Presented)).Value;
-		_ = account.Rotate(presentedHash, RefreshTokenHash.Create(new string('c', 64)).Value, clock.GetUtcNow());
+		ExchangeTwice(account);
 		_ = accounts.ReloadByRefreshTokenHashAsync(presentedHash, Arg.Any<CancellationToken>()).Returns(account);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Concurrency", "lost"), ResultExceptionType.Conflict)));
 
@@ -185,7 +206,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	{
 		var account = AccountHolding(Presented, out _);
 		var presentedHash = RefreshTokenHash.Create(RandomToken.Hash(Presented)).Value;
-		_ = account.Rotate(presentedHash, RefreshTokenHash.Create(new string('c', 64)).Value, clock.GetUtcNow());
+		ExchangeTwice(account);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Concurrency", "lost"), ResultExceptionType.Conflict)));
 		_ = accounts.ReloadByRefreshTokenHashAsync(presentedHash, Arg.Any<CancellationToken>()).Returns<Task<UserAccount?>>(_ => throw new InvalidOperationException("secret detail of the database"));
 
@@ -207,8 +228,7 @@ public sealed class RefreshSessionCommandHandlerTests
 	public async Task Handle_ReusedTokenAndTheAccountIsGoneOnReload_ShouldRefuseWithoutASecondSave()
 	{
 		var account = AccountHolding(Presented, out _);
-		var presentedHash = RefreshTokenHash.Create(RandomToken.Hash(Presented)).Value;
-		_ = account.Rotate(presentedHash, RefreshTokenHash.Create(new string('c', 64)).Value, clock.GetUtcNow());
+		ExchangeTwice(account);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Concurrency", "lost"), ResultExceptionType.Conflict)));
 
 		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
@@ -286,14 +306,16 @@ public sealed class RefreshSessionCommandHandlerTests
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Handle_SaveLosesTheRace_ShouldRefuseAndIssueNothing()
+	public async Task Handle_SaveLosesTheRace_ShouldAnswerConflictAndIssueNothing()
 	{
 		_ = AccountHolding(Presented, out _);
 		_ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Failure(new Error("Persistence.Concurrency", "lost"), ResultExceptionType.Conflict)));
 
 		var result = await Handler().Handle(new RefreshSessionCommand(Presented), CancellationToken.None);
 
-		AssertRefused(result, RefreshFailureReason.SaveFailed);
+		result.Error.Should().Be(SessionErrors.RefreshUnsaved);
+		result.ResultExceptionType.Should().Be(ResultExceptionType.Conflict, "a client deletes its tokens after a refusal, and these are still good");
+		logger.Lines.Should().ContainSingle().Which.Should().Be("Warning: Refresh refused: save.failed").And.NotContain(Presented);
 		issuer.DidNotReceiveWithAnyArgs().Issue(default!, Guid.Empty, default, default);
 	}
 	#endregion
@@ -319,6 +341,17 @@ public sealed class RefreshSessionCommandHandlerTests
 		session = account.StartSession(hash, clock.GetUtcNow(), adminSession);
 		_ = accounts.FindByRefreshTokenHashAsync(hash, Arg.Any<CancellationToken>()).Returns(account);
 		return account;
+	}
+
+	/// <summary>
+	/// Exchanges the presented token and then its successor, so that presenting the first one again is a reuse.
+	/// </summary>
+	/// <param name="account">The account that holds the presented token.</param>
+	private void ExchangeTwice(UserAccount account)
+	{
+		var successor = RefreshTokenHash.Create(new string('c', 64)).Value;
+		_ = account.Rotate(RefreshTokenHash.Create(RandomToken.Hash(Presented)).Value, successor, clock.GetUtcNow());
+		_ = account.Rotate(successor, RefreshTokenHash.Create(new string('d', 64)).Value, clock.GetUtcNow());
 	}
 
 	/// <summary>

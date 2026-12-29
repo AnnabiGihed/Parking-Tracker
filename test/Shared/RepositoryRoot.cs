@@ -1,13 +1,14 @@
 using System.Runtime.CompilerServices;
 
-namespace ParkingTracker.Architecture.Tests;
+namespace ParkingTracker.TestSupport;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
 /// Purpose     : Finds the root of the repository from the folder the tests run in, by looking up for the solution file.
+///              The test projects that read files of the repository share this file by link.
 /// </summary>
-public static class RepositoryRoot
+internal static class RepositoryRoot
 {
 	#region Public Methods
 	/// <summary>

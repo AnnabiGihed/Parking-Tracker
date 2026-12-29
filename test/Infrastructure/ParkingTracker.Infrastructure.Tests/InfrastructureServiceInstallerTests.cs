@@ -9,7 +9,8 @@ namespace ParkingTracker.Infrastructure.Tests;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="InfrastructureServiceInstaller"/> and <see cref="AssemblyReference"/>:
-///              the installer completes against an empty assembly and rejects missing arguments.
+///              the installer completes against an empty assembly, keeps the City download from following redirects and rejects
+///              missing arguments.
 /// </summary>
 public sealed class InfrastructureServiceInstallerTests
 {
@@ -50,6 +51,26 @@ public sealed class InfrastructureServiceInstallerTests
 
 		first.Should().BeSameAs(provider.GetRequiredService<IReferenceData>());
 		first.Should().BeOfType<ApiReferenceData>();
+	}
+
+	/// <summary>
+	/// Verifies that the client that reads the City's website follows no redirect, so a document only ever comes from the address the
+	/// app knows.
+	/// </summary>
+	[Fact]
+	public void Install_CityWebsiteClient_ShouldFollowNoRedirect()
+	{
+		var services = new ServiceCollection();
+		new InfrastructureServiceInstaller().Install(services, EmptyConfiguration());
+		using var provider = services.BuildServiceProvider(validateScopes: true);
+
+		var handler = provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(CityDocumentsCourier.CityClientName);
+		while (handler is DelegatingHandler outer)
+		{
+			handler = outer.InnerHandler!; // The factory always ends the chain with the primary handler.
+		}
+
+		handler.Should().BeOfType<HttpClientHandler>().Which.AllowAutoRedirect.Should().BeFalse();
 	}
 
 	/// <summary>

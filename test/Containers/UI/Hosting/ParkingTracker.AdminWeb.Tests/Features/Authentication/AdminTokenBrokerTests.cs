@@ -109,6 +109,30 @@ public sealed class AdminTokenBrokerTests
 	}
 
 	/// <summary>
+	/// Verifies that a refresh goes on when the page that needed it is closed: the caller stops waiting at once, and the new tokens still
+	/// reach the session, because the API has already spent the old refresh token.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task GetAccessToken_CallerCancelledDuringTheRefresh_ShouldStillKeepTheNewTokens()
+	{
+		var release = new TaskCompletionSource<Result<SessionResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+		api.RefreshAsync("refresh-1", Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(call => release.Task.WaitAsync(call.Arg<CancellationToken>()));
+		clock.Advance(TimeSpan.FromMinutes(15));
+		using var page = new CancellationTokenSource();
+
+		var closed = broker.GetAccessTokenAsync(sessionId, null, page.Token);
+		await page.CancelAsync();
+		var waiting = () => closed;
+		await waiting.Should().ThrowAsync<OperationCanceledException>();
+		release.SetResult(Result.Success(new SessionResponse("access-2", clock.GetUtcNow().AddMinutes(15), "refresh-2")));
+		var next = await broker.GetAccessTokenAsync(sessionId, null, CancellationToken.None);
+
+		next.Value.Should().Be("access-2");
+		await api.Received(1).RefreshAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
 	/// Verifies that the API refusing the refresh ends the session in the store and signs the caller out.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -139,6 +163,29 @@ public sealed class AdminTokenBrokerTests
 
 		result.Error.Code.Should().Be(AdminApiErrors.UnavailableCode);
 		store.TryGet(sessionId, out _).Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a refresh the API could not save (409) or limited (429) keeps the session, because the refresh token is still
+	/// valid, and that the next call succeeds with it.
+	/// </summary>
+	/// <param name="code">The error code of the failed refresh.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(AdminApiErrors.ConflictCode)]
+	[InlineData(AdminApiErrors.TooManyRequestsCode)]
+	public async Task GetAccessToken_RefreshFailedWithoutRefusal_ShouldKeepTheSessionAndRetry(string code)
+	{
+		api.RefreshAsync("refresh-1", Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
+			AdminApiErrors.Failure<SessionResponse>(new Error(code, "The refresh failed.")),
+			Result.Success(new SessionResponse("access-2", clock.GetUtcNow().AddMinutes(30), "refresh-2")));
+		clock.Advance(TimeSpan.FromMinutes(15));
+
+		var failed = await broker.GetAccessTokenAsync(sessionId, null, CancellationToken.None);
+		var retried = await broker.GetAccessTokenAsync(sessionId, null, CancellationToken.None);
+
+		failed.Error.Code.Should().Be(AdminApiErrors.UnavailableCode);
+		retried.Value.Should().Be("access-2");
 	}
 
 	/// <summary>

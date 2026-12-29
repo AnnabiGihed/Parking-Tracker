@@ -54,7 +54,8 @@ find_backend_run() {
 
 # Prints the conclusion of the deploy job of a run (latest attempt), or "none" when the run has no such job.
 deploy_conclusion() {
-  gh_api "the jobs of backend run $1" "repos/${GH_REPO}/actions/runs/$1/jobs?filter=latest" \
+  local run_id="$1"
+  gh_api "the jobs of backend run $run_id" "repos/${GH_REPO}/actions/runs/${run_id}/jobs?filter=latest" \
     --jq ".jobs | map(select(.name == \"${DEPLOY_JOB}\")) | .[0].conclusion // \"none\""
 }
 

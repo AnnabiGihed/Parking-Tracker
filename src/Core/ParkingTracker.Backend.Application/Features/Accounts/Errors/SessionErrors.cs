@@ -5,8 +5,9 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Errors;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The errors of the sign-in, the refresh and the account read. The sign-in and the refresh have one error for every cause, so the answer tells a
-///              caller nothing about which check failed; the cause goes to the log as a reason code.
+/// Purpose     : The errors of the sign-in, the refresh and the account read. The sign-in and the refresh have one error for every refusal, so the answer tells a
+///              caller nothing about which check failed; the cause goes to the log as a reason code. A refresh that could not be saved
+///              is no refusal and has an error of its own, so the client keeps its token and tries again.
 /// </summary>
 public static class SessionErrors
 {
@@ -20,6 +21,12 @@ public static class SessionErrors
 	/// The refresh was refused, whatever the reason.
 	/// </summary>
 	public static readonly Error RefreshFailed = new("Session.Refresh.Failed", "The session could not be refreshed.");
+
+	/// <summary>
+	/// The refresh was valid but could not be saved, for example because another request changed the account first; the token stays
+	/// usable.
+	/// </summary>
+	public static readonly Error RefreshUnsaved = new("Session.Refresh.Unsaved", "The session could not be refreshed now; try again.");
 
 	/// <summary>
 	/// The access token names no device session, so there is no device to sign out.

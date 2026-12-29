@@ -60,3 +60,4 @@
 | 56 | [Plan the alerts before the paid hours on the phone](0056-plan-the-alerts-before-the-paid-hours-on-the-phone.md) | Accepted |
 | 57 | [Show the parked car in a home screen widget](0057-show-the-parked-car-in-a-home-screen-widget.md) | Accepted |
 | 58 | [Share one parked car between two accounts through a link](0058-share-one-parked-car-between-two-accounts-through-a-link.md) | Accepted |
+| 59 | [Accept the last refresh token again after a lost answer](0059-accept-the-last-refresh-token-again-after-a-lost-answer.md) | Proposed |

@@ -37,10 +37,12 @@ def norm(s):
 
 def house_key(h, high=False):
     m = re.match(r"^(\d+)\s*([a-z]?)", h.strip().lower())
-    n, l = int(m.group(1)), m.group(2)
+    n, letter = int(m.group(1)), m.group(2)
     if n >= 999:
         return END
-    return n * 100 + (ord(l) - 96 if l else (99 if high else 0))
+    if letter:
+        return n * 100 + ord(letter) - 96
+    return n * 100 + (99 if high else 0)
 
 
 def parse_rule(raw, empty_means_all):
@@ -51,13 +53,13 @@ def parse_rule(raw, empty_means_all):
     if s.startswith("hors"):
         return ()
     out = []
-    for part in re.split(r"\s+et\s+|,", s):
+    for part in " ".join(s.split()).replace(" et ", ",").split(","):
         part = part.strip()
-        m = re.match(r"^(\S+)\s*(?:à|a)\s*fin", part)
+        m = re.match(r"^(\d+[a-z]?)\s*[àa]\s*fin", part)
         if m:
             out.append((house_key(m.group(1)), END))
             continue
-        m = re.match(r"^(\S+?)\s*-\s*(\S+)$", part)
+        m = re.match(r"^([^\s-]+)\s*-\s*(\S+)$", part)
         if m:
             out.append((house_key(m.group(1)), house_key(m.group(2), True)))
             continue
@@ -133,6 +135,16 @@ def official_sector():
     return rows
 
 
+def number_pairs(cells):
+    """Turn the numbers of one side into (low, high) keys; some rows are written backwards, for example 76 → 40."""
+    pairs = []
+    for first, last in zip(cells[::2], cells[1::2]):
+        if house_key(first) > house_key(last):
+            first, last = last, first
+        pairs.append((house_key(first), house_key(last, True)))
+    return pairs
+
+
 def official_tolerance():
     """Ixelles-side table: columns are odd-from, odd-to, even-from, even-to (by position)."""
     text = pdf_text(TOLERANCE_PDF)
@@ -145,19 +157,10 @@ def official_tolerance():
             continue
         name = re.split(r"\s{2,}", line.strip())[1]
         tail = line[m.end():]
-        nums = [(x.start(), x.group()) for x in re.finditer(r"\S+", tail)]
-        odd, even = [], []
-        for pos, val in nums:
-            (odd if pos < 28 else even).append(val)
-        key = norm(name)
-        prev = rows.get(key, (name, [], []))
-        for side, vals in ((prev[1], odd), (prev[2], even)):
-            for a, b in zip(vals[::2], vals[1::2]):
-                lo, hi = sorted([house_key(a), house_key(b, True)], key=lambda k: k)
-                if house_key(a) > house_key(b):  # written backwards, e.g. 76 → 40
-                    lo, hi = house_key(b), house_key(a, True)
-                side.append((lo, hi))
-        rows[key] = prev
+        cells = [(x.start(), x.group()) for x in re.finditer(r"\S+", tail)]
+        _, odd, even = rows.setdefault(norm(name), (name, [], []))
+        odd.extend(number_pairs([text for position, text in cells if position < 28]))
+        even.extend(number_pairs([text for position, text in cells if position >= 28]))
     return {k: (v[0], tuple(sorted(v[1])), tuple(sorted(v[2]))) for k, v in rows.items()}
 
 
@@ -210,6 +213,8 @@ def compare(label, official, app):
 
 
 def main():
+    # The street names and the result line need UTF-8, which is not the default of a redirected Windows console.
+    sys.stdout.reconfigure(encoding="utf-8")
     louise = load_data()
     base, tol = app_tables(louise)
     errors = compare("Sector Louise", official_sector(), base)

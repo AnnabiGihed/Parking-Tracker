@@ -22,7 +22,7 @@ export const START_BUDGET_MS = 300;
 export const STARTS_PER_RUN = 6;
 export const ROUNDS = 2;
 const DEFAULT_PACKAGE = 'be.parkingtracker.app';
-const PACKAGE_PATTERN = /^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/;
+const PACKAGE_PATTERN = /^[a-zA-Z]\w*(\.[a-zA-Z]\w*)+$/;
 
 // The middle value of a list of numbers, or the mean of the two middle values for an even count.
 export function median(values) {

@@ -56,14 +56,7 @@ public sealed class ClientConfigProductionSettingsTests
 	/// <returns>The bound settings.</returns>
 	private static ClientConfigOptions Read()
 	{
-		var root = new DirectoryInfo(AppContext.BaseDirectory);
-		while (root is not null && !File.Exists(Path.Combine(root.FullName, RelativePath)))
-		{
-			root = root.Parent;
-		}
-
-		root.Should().NotBeNull("the repository holds " + RelativePath);
-		var configuration = new ConfigurationBuilder().AddJsonFile(Path.Combine(root.FullName, RelativePath)).Build();
+		var configuration = new ConfigurationBuilder().AddJsonFile(Path.Combine(RepositoryRoot.Find(), RelativePath)).Build();
 		return configuration.GetSection(ClientConfigOptions.SectionName).Get<ClientConfigOptions>()!;
 	}
 	#endregion

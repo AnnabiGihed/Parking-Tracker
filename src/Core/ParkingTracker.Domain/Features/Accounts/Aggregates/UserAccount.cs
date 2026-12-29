@@ -9,7 +9,9 @@ namespace ParkingTracker.Domain.Features.Accounts.Aggregates;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : The account of one signed-in user, known only by the keyed hash of the Google subject, with the refresh-token
-///              sessions of the devices. A refresh token is used once; reusing a rotated one revokes its whole family. A family
+///              sessions of the devices. A refresh token is used once; reusing a rotated one revokes its whole family. One repeat is
+///              accepted (ADR-0059): the last exchanged token of a driver's family, while the token it was exchanged for was never
+///              presented, because the answer that carried that token can be lost on the way to the phone. A family
 ///              lasts 90 days at most and ends after 30 days without a refresh. Every behaviour takes the current moment, so the
 ///              aggregate holds no clock; a revocation that must stay after a failure (the reuse) is on the aggregate for the
 ///              caller to save. It dispatches no domain event.
@@ -31,6 +33,14 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 	/// The most devices an account is signed in on at once; a sixth sign-in ends the oldest family.
 	/// </summary>
 	public const int MaximumActiveFamilies = 5;
+	#endregion
+
+	#region Static Instances
+	/// <summary>
+	/// The least time between two exchanges of a family, so that their order is certain even when the server's clock steps back. It is
+	/// longer than the microsecond the database keeps.
+	/// </summary>
+	private static readonly TimeSpan ExchangeStep = TimeSpan.FromMilliseconds(1);
 	#endregion
 
 	#region Fields
@@ -123,8 +133,9 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 	}
 
 	/// <summary>
-	/// Exchanges a refresh token for the next one of its family. Presenting a token that was exchanged before revokes the whole
-	/// family, and that revocation stays on the account for the caller to save.
+	/// Exchanges a refresh token for the next one of its family. The last exchanged token of a family may be presented again while its
+	/// successor was never presented: the successor is revoked and a new one is issued. Any other token that was exchanged or replaced
+	/// revokes the whole family, and that revocation stays on the account for the caller to save.
 	/// </summary>
 	/// <param name="presentedHash">The hash of the refresh token the client presented.</param>
 	/// <param name="newHash">The hash of the refresh token handed out instead.</param>
@@ -142,16 +153,16 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 			return Result.Failure<DeviceSession>(AccountErrors.SessionNotFound, ResultExceptionType.NotFound);
 		}
 
-		if (presented.Revoked)
-		{
-			return Result.Failure<DeviceSession>(AccountErrors.SessionRevoked, ResultExceptionType.AuthenticationRequired);
-		}
-
-		if (presented.RotatedOn is not null)
+		if (IsReuse(presented, moment))
 		{
 			RevokeFamily(presented.FamilyId);
 			Version++;
 			return Result.Failure<DeviceSession>(AccountErrors.RefreshTokenReused, ResultExceptionType.AuthenticationRequired);
+		}
+
+		if (presented.Revoked)
+		{
+			return Result.Failure<DeviceSession>(AccountErrors.SessionRevoked, ResultExceptionType.AuthenticationRequired);
 		}
 
 		if (presented.IsExpiredAt(moment, SlidingLifetimeDays))
@@ -159,12 +170,25 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 			return Result.Failure<DeviceSession>(AccountErrors.SessionExpired, ResultExceptionType.AuthenticationRequired);
 		}
 
-		presented.MarkRotated(moment);
+		RevokeUnusedSuccessorOf(presented);
+		presented.MarkRotated(NextExchangeOf(presented.FamilyId, moment));
 		var next = DeviceSession.Issue(presented.FamilyId, newHash, TodayOf(moment), presented.AbsoluteExpiryUtc, presented.AdminSession);
 		sessions.Add(next);
 		LastSeenOn = TodayOf(moment);
 		Version++;
 		return next;
+	}
+
+	/// <summary>
+	/// Tells whether a refresh token was exchanged before, so that presenting it now is a repeat or a reuse.
+	/// </summary>
+	/// <param name="tokenHash">The hash of the refresh token.</param>
+	/// <returns><see langword="true"/> when the account holds the token and it was exchanged.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="tokenHash"/> is <see langword="null"/>.</exception>
+	public bool WasExchanged(RefreshTokenHash tokenHash)
+	{
+		ArgumentNullException.ThrowIfNull(tokenHash);
+		return FindByToken(tokenHash)?.RotatedOn is not null;
 	}
 
 	/// <summary>
@@ -213,6 +237,60 @@ public sealed class UserAccount : LightweightAggregateRoot<UserAccountId>
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Tells whether presenting a token is a reuse: it was exchanged and may not be repeated, or it was replaced by a repeat while the
+	/// rest of its family lives on. A token of a family that is revoked as a whole is no reuse, only revoked.
+	/// </summary>
+	/// <param name="presented">The session of the presented token.</param>
+	/// <param name="moment">The current moment, in UTC.</param>
+	/// <returns><see langword="true"/> when the family must be revoked.</returns>
+	private bool IsReuse(DeviceSession presented, DateTimeOffset moment)
+	{
+		return presented.Revoked
+			? sessions.Exists(session => session.FamilyId == presented.FamilyId && !session.Revoked)
+			: presented.RotatedOn is not null && !CanRepeat(presented, moment);
+	}
+
+	/// <summary>
+	/// Tells whether an exchanged token may be presented once more: it is no admin session, it has not expired, it is the last token of
+	/// its family that was exchanged, and the family still holds the unused token it was exchanged for.
+	/// </summary>
+	/// <param name="presented">The session of the presented token, exchanged and not revoked.</param>
+	/// <param name="moment">The current moment, in UTC.</param>
+	/// <returns><see langword="true"/> when the repeat is accepted.</returns>
+	private bool CanRepeat(DeviceSession presented, DateTimeOffset moment)
+	{
+		var others = sessions.Where(session => session.FamilyId == presented.FamilyId && session != presented).ToList();
+		return !presented.AdminSession
+			&& !presented.IsExpiredAt(moment, SlidingLifetimeDays)
+			&& others.TrueForAll(session => session.RotatedOn is null || session.RotatedOn < presented.RotatedOn)
+			&& others.Exists(session => session is { RotatedOn: null, Revoked: false });
+	}
+
+	/// <summary>
+	/// Revokes the unused token a repeated token was exchanged for before; a token that is exchanged for the first time has none.
+	/// </summary>
+	/// <param name="presented">The session of the presented token.</param>
+	private void RevokeUnusedSuccessorOf(DeviceSession presented)
+	{
+		foreach (var successor in sessions.Where(session => session.FamilyId == presented.FamilyId && session != presented && session.RotatedOn is null))
+		{
+			successor.Revoke();
+		}
+	}
+
+	/// <summary>
+	/// Reads the moment to record for an exchange: now, or one step after the family's last exchange when the clock is not past it.
+	/// </summary>
+	/// <param name="familyId">The family of the token.</param>
+	/// <param name="moment">The current moment, in UTC.</param>
+	/// <returns>A moment after every earlier exchange of the family.</returns>
+	private DateTimeOffset NextExchangeOf(Guid familyId, DateTimeOffset moment)
+	{
+		var earliest = sessions.Where(session => session.FamilyId == familyId).Max(session => session.RotatedOn) + ExchangeStep;
+		return earliest > moment ? earliest.Value : moment;
+	}
+
 	/// <summary>
 	/// Revokes the family of a session, or tells that there is none.
 	/// </summary>

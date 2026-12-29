@@ -7,7 +7,7 @@ namespace ParkingTracker.Domain.Features.Accounts.Aggregates;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : One issued refresh token of an account. A token is used once: rotating it sets <see cref="RotatedOn"/> and issues a
-///              new session in the same family, so presenting the old token again is a reuse. It is a child of
+///              new session in the same family, so presenting the old token again is a repeat or a reuse. It is a child of
 ///              <see cref="UserAccount"/>, which decides when a session may rotate, expire or be revoked.
 /// </summary>
 public sealed class DeviceSession : Entity<DeviceSessionId>
@@ -34,12 +34,14 @@ public sealed class DeviceSession : Entity<DeviceSessionId>
 	public DateTimeOffset AbsoluteExpiryUtc { get; private set; }
 
 	/// <summary>
-	/// Gets when the token was used to obtain the next one, or <see langword="null"/> while it is unused.
+	/// Gets when the token was last used to obtain the next one, or <see langword="null"/> while it is unused. Within a family no two
+	/// tokens share a value, and a later exchange always has a later one.
 	/// </summary>
 	public DateTimeOffset? RotatedOn { get; private set; }
 
 	/// <summary>
-	/// Gets a value indicating whether the session was revoked, by a sign-out or by the reuse of a token of its family.
+	/// Gets a value indicating whether the session was revoked, by a sign-out, by the reuse of a token of its family or because a
+	/// repeat of the token before it replaced it.
 	/// </summary>
 	public bool Revoked { get; private set; }
 

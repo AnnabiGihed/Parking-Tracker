@@ -181,6 +181,7 @@ public sealed class UserAccountRepositoryTests
 		account.StartSession(Token('1'), Start, adminSession: false);
 		account.StartSession(Token('7'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
+		account.Rotate(Token('2'), Token('4'), Start.AddDays(1));
 		await using (var write = CreateContext(database.OwnerConnectionString))
 		{
 			await new UserAccountRepository(write).AddAsync(account);
@@ -196,10 +197,39 @@ public sealed class UserAccountRepositoryTests
 
 		await using var read = CreateContext(database.OwnerConnectionString);
 		var result = (await new UserAccountRepository(read).FindByIdAsync(account.Id))!;
-		result.Sessions.Should().HaveCount(3);
+		result.Sessions.Should().HaveCount(4);
 		result.Sessions.Where(session => session.TokenHash != Token('7')).Should().OnlyContain(session => session.Revoked);
 		result.Sessions.Single(session => session.TokenHash == Token('7')).Revoked.Should().BeFalse();
 		result.ActiveSessionCount(Start.AddDays(2)).Should().Be(1);
+	}
+
+	/// <summary>
+	/// Verifies that a repeat of the last exchanged token and the first use of its successor cannot both be saved, so the family never
+	/// has two live tokens.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Rotate_RepeatRacingTheSuccessor_ShouldFailTheSecondSave()
+	{
+		var database = await CreateMigratedDatabaseAsync();
+		var id = await SaveNewAccountAsync(database, 'a', '1');
+		await using (var write = CreateContext(database.OwnerConnectionString))
+		{
+			(await new UserAccountRepository(write).FindByIdAsync(id))!.Rotate(Token('1'), Token('2'), Start.AddDays(1)).IsSuccess.Should().BeTrue();
+			await write.SaveChangesAsync();
+		}
+
+		await using var repeat = CreateContext(database.OwnerConnectionString);
+		await using var successor = CreateContext(database.OwnerConnectionString);
+		var repeating = (await new UserAccountRepository(repeat).FindByIdAsync(id))!;
+		var continuing = (await new UserAccountRepository(successor).FindByIdAsync(id))!;
+		repeating.Rotate(Token('1'), Token('3'), Start.AddDays(2)).IsSuccess.Should().BeTrue();
+		continuing.Rotate(Token('2'), Token('4'), Start.AddDays(2)).IsSuccess.Should().BeTrue();
+		await repeat.SaveChangesAsync();
+
+		var act = async () => await successor.SaveChangesAsync().ConfigureAwait(false);
+
+		await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
 	}
 
 	/// <summary>

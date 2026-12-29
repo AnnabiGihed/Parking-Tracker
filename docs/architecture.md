@@ -7,9 +7,8 @@ built.
 The app now targets .NET 11 with Pivot.Framework 3.2.0. The .NET 10 references below describe the original MAUI
 migration. See the [current build requirements](../README.md#build-test-and-docs).
 
-A proposed next version (a parking data service, Google sign-in, an admin web app and a local database) is described
-in [architecture-v2.md](architecture-v2.md). Until its ADRs are accepted and built, this page stays the description of
-the running app.
+The version that runs now, with the parking data service, Google sign-in and the admin web app, is described in
+[architecture-v2.md](architecture-v2.md). Where the two pages differ, that page applies.
 
 ## 1. Scope and inputs
 

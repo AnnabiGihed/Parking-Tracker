@@ -105,7 +105,7 @@ public sealed class SegmentKeyStabilityTests
 	private static List<ZoneSurface> RecordedSurfaces()
 	{
 		var surfaces = new Dictionary<string, ZoneSurface>(StringComparer.Ordinal);
-		foreach (var file in Directory.EnumerateFiles(FixturesDirectory(), "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+		foreach (var file in Directory.EnumerateFiles(Path.Combine(RepositoryRoot.Find(), FixtureFolder), "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
 		{
 			using var document = JsonDocument.Parse(File.ReadAllText(file));
 			if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("url", out var url) || url.GetString()?.Contains("regulation_zones", StringComparison.Ordinal) != true || !document.RootElement.TryGetProperty("body", out var body) || body.ValueKind != JsonValueKind.Object)
@@ -146,25 +146,6 @@ public sealed class SegmentKeyStabilityTests
 			.Select(rings => (IReadOnlyList<IReadOnlyList<MercatorPoint>>)[.. rings.Select(ring => (IReadOnlyList<MercatorPoint>)[.. ring.Select(point => new MercatorPoint(point.X + units, point.Y))])])
 			.ToList();
 		return new ZoneSurface(null, surface.FrenchName, surface.DutchName, surface.Municipality, surface.ColourCode, surface.ZoneCode, new SurfaceShape(polygons));
-	}
-
-	/// <summary>
-	/// Looks for the folder of the recorded scenarios above the test output.
-	/// </summary>
-	/// <returns>The full path of the folder.</returns>
-	/// <exception cref="DirectoryNotFoundException">The folder was not found above the test output.</exception>
-	private static string FixturesDirectory()
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var candidate = Path.Combine(directory.FullName, FixtureFolder);
-			if (Directory.Exists(candidate))
-			{
-				return candidate;
-			}
-		}
-
-		throw new DirectoryNotFoundException($"{FixtureFolder} was not found above {AppContext.BaseDirectory}.");
 	}
 	#endregion
 }

@@ -47,7 +47,7 @@ public sealed class ReferenceDataFixtureTests
 			new(AreaCode.Region, SourceKind.LowEmissionZoneRules, PublishedAt, FreshnessStatus.Fresh),
 		};
 		var expected = JsonSerializer.Serialize(ReferenceDataMapper.ToResponse(data, published), Options);
-		var path = Path.Combine(RepositoryRoot(), "test", "fixtures", "reference-data", "reference-data.json");
+		var path = Path.Combine(RepositoryRoot.Find(), "test", "fixtures", "reference-data", "reference-data.json");
 
 		if (string.Equals(Environment.GetEnvironmentVariable("PT_UPDATE_FIXTURES"), "1", StringComparison.Ordinal))
 		{
@@ -56,23 +56,6 @@ public sealed class ReferenceDataFixtureTests
 
 		File.Exists(path).Should().BeTrue("the fixture is committed; write it with PT_UPDATE_FIXTURES=1");
 		(await File.ReadAllTextAsync(path)).Should().Be(expected);
-	}
-	#endregion
-
-	#region Private Helpers
-	/// <summary>
-	/// Finds the root of the repository from the folder of the test assembly.
-	/// </summary>
-	/// <returns>The path of the root.</returns>
-	private static string RepositoryRoot()
-	{
-		var directory = new DirectoryInfo(AppContext.BaseDirectory);
-		while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "ParkingTracker.slnx")))
-		{
-			directory = directory.Parent;
-		}
-
-		return directory?.FullName ?? throw new InvalidOperationException("The root of the repository was not found.");
 	}
 	#endregion
 }

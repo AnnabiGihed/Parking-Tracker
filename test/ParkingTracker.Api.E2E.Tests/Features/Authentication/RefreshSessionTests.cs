@@ -105,7 +105,7 @@ public sealed class RefreshSessionTests
 
 	#region Reuse Tests
 	/// <summary>
-	/// Verifies that presenting a rotated token again is refused, revokes the whole family so that the new token and the old one both
+	/// Verifies that presenting a rotated token whose successor was used is refused, revokes the whole family so that the new token and the old one both
 	/// fail afterwards, keeps that revocation although the answer is a refusal, and leaves another family of the account alone.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -115,7 +115,8 @@ public sealed class RefreshSessionTests
 		await using var harness = await SignInHarness.StartAsync(server);
 		var device = await harness.SignInAsync(Subject);
 		var otherDevice = await harness.SignInAsync(Subject);
-		var next = await harness.RefreshSucceedingAsync(device.RefreshToken);
+		var used = await harness.RefreshSucceedingAsync(device.RefreshToken);
+		var next = await harness.RefreshSucceedingAsync(used.RefreshToken);
 
 		var reuse = await harness.RefreshAsync(device.RefreshToken);
 
@@ -129,6 +130,28 @@ public sealed class RefreshSessionTests
 		revokedFamilies.Should().ContainSingle("the revocation was saved although the answer was a refusal");
 		sessions.Where(session => session.FamilyId == revokedFamilies[0]).Should().OnlyContain(session => session.Revoked);
 		sessions.Where(session => session.FamilyId != revokedFamilies[0]).Should().OnlyContain(session => !session.Revoked);
+	}
+	#endregion
+
+	#region Lost Answer Tests
+	/// <summary>
+	/// Verifies that a device that never got the answer of a refresh stays signed in: the same token is accepted again, the tokens of
+	/// the second answer work, and the refresh token of the lost answer ends the family when it appears after all.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Refresh_AfterALostAnswer_ShouldKeepTheDeviceSignedIn()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		var device = await harness.SignInAsync(Subject);
+		var lost = await harness.RefreshSucceedingAsync(device.RefreshToken);
+
+		var received = await harness.RefreshSucceedingAsync(device.RefreshToken);
+
+		(await harness.GetMeAsync(received.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+		harness.Factory.Log.Lines.Should().Contain(line => line.Contains("Refresh token accepted again: refresh.repeated", StringComparison.Ordinal));
+		(await harness.RefreshAsync(lost.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+		(await harness.RefreshAsync(received.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "two parties held tokens of the family");
 	}
 	#endregion
 
@@ -264,7 +287,8 @@ public sealed class RefreshSessionTests
 		var clock = new AdjustableClock();
 		await using var harness = await SignInHarness.StartAsync(server, configureServices: UseClock(clock));
 		var reused = await harness.SignInAsync(Subject);
-		_ = await harness.RefreshSucceedingAsync(reused.RefreshToken);
+		var used = await harness.RefreshSucceedingAsync(reused.RefreshToken);
+		_ = await harness.RefreshSucceedingAsync(used.RefreshToken);
 		var revoked = await harness.SignInAsync(Subject);
 		(await harness.SignOutAsync(revoked.AccessToken)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 		var expired = await harness.SignInAsync(Subject);
@@ -289,7 +313,7 @@ public sealed class RefreshSessionTests
 	#region Concurrency Tests
 	/// <summary>
 	/// Verifies that two requests that present the same token at the same moment, both having loaded the account before either
-	/// saves, end with exactly one success: the loser fails on the concurrency tokens and is refused, and the family has exactly
+	/// saves, end with exactly one success: the loser fails on the concurrency tokens and gets a conflict, so that it keeps its token, and the family has exactly
 	/// one live token.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
@@ -303,7 +327,7 @@ public sealed class RefreshSessionTests
 		var responses = await Task.WhenAll(harness.RefreshAsync(tokens.RefreshToken), harness.RefreshAsync(tokens.RefreshToken));
 
 		responses.Count(response => response.StatusCode == HttpStatusCode.OK).Should().Be(1);
-		responses.Count(response => response.StatusCode == HttpStatusCode.Unauthorized).Should().Be(1);
+		responses.Count(response => response.StatusCode == HttpStatusCode.Conflict).Should().Be(1);
 		await using var context = harness.OpenContext();
 		var sessions = await context.Set<DeviceSession>().ToListAsync();
 		sessions.Should().HaveCount(2, "the loser's new session was rolled back with its save");

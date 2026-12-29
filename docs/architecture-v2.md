@@ -752,7 +752,7 @@ domain services over them. Aggregates appear where something has identity and a 
 | `CoverageArea` (`AggregateRoot<CoverageAreaId>`) | `AreaCode`, `AreaKind` (Municipality, Region), `MunicipalityProfile` (names, `MunicipalityKind`, UrbIS code, prefixes, lims; municipalities only), `RefreshSchedule` per job kind, child entities `PublishedDataset` (one per `SourceKind`) | One published dataset per source; the required source set follows the kind; a new dataset is accepted only within the `PublicationGuard` of the current one; `VerifiedAtUtc` only moves forward; freshness is computed, never stored | `CoverageAreaScheduleChangedDomainEvent`, `RefreshRequestedDomainEvent`, `DatasetPublishedDomainEvent`, `DatasetVerifiedUnchangedDomainEvent`, `DatasetRejectedDomainEvent`, `OfficialListChangedDomainEvent` |
 | `RefreshRun` (`AuditableAggregateRoot<RefreshRunId>`) | area code, `RunTrigger` (Scheduled, Manual, Retry), attempt number, `ScheduledForDate`, status, `RunPeriod`, child entities `SourceFetch` (source, requests, rows, bytes, duration, `StepOutcome`, `FailureCode`, message, snapshot ID) | Status machine (diagram below); a run finishes once; `Succeeded` needs every required source published or verified unchanged; a failed step carries a code; durations come from the injected `TimeProvider` | `RefreshRunStartedDomainEvent`, `RefreshRunSucceededDomainEvent`, `RefreshRunFailedDomainEvent` |
 | `DatasetSnapshot` (`LightweightAggregateRoot<DatasetSnapshotId>`) | area, source, fetched at, `ContentHash`, row count, `SnapshotStatus` | Staged rows are immutable; only the `CoverageArea` decides publication, the snapshot records it | none |
-| `UserAccount` (`AggregateRoot<UserAccountId>`) | `SubjectHash`, created on (day), last seen on (day), child entities `DeviceSession` (family ID, refresh token hash, created, last used day, absolute expiry, revoked) | One account per subject hash; at most 5 active sessions (the oldest is revoked); a refresh token is used once, and reuse of a rotated token revokes its whole family; last seen is rounded to the day; erasure deletes the account and its sessions (hard delete, no soft delete) | none dispatched (sign-in, refresh and erasure finish in their command) |
+| `UserAccount` (`AggregateRoot<UserAccountId>`) | `SubjectHash`, created on (day), last seen on (day), child entities `DeviceSession` (family ID, refresh token hash, created, last used day, absolute expiry, revoked) | One account per subject hash; at most 5 active sessions (the oldest is revoked); a refresh token is used once, apart from a repeat after a lost answer (ADR-0059), and any other reuse of a rotated token revokes its whole family; last seen is rounded to the day; erasure deletes the account and its sessions (hard delete, no soft delete) | none dispatched (sign-in, refresh and erasure finish in their command) |
 
 The snapshot rows (`zone_surfaces`, `reserved_spaces`, `sector_mailles`, `address_points`, `parking_rules`, `works`,
 `car_parks`, `charging_points`, `official_documents`, `area_outlines`) are not aggregate state. They are immutable facts
@@ -904,13 +904,13 @@ parity tests touch is renamed or reshaped.
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | monthly | 45 days (ADR-0052) | `OfficialListStatus.Unverified`; City answers stop |
-| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors`, `VehicleMakes` and `LowEmissionZoneRules` (T17), seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list and the low-emission zone rules null |
+| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors`, `VehicleMakes` and `LowEmissionZoneRules` (T17), seeded from files of the persistence project at the jobs host's start and published again by a later seed, an admin or, for `CitySectors`, the monthly job `refresh:city-sectors` | on change; the City sectors monthly (ADR-0052) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list and the low-emission zone rules null |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
 | Address suggestions while typing (Photon, ADR-0041) | Phone, live, only the typed text, from 3 characters after 300 ms | live | n/a | nothing shown; the search still works |
 | Position, GPS accuracy, connectivity | Phone | live | ±25 m, 15 s (unchanged) | CAN'T VERIFY (unchanged) |
-| Card, places, parked car, timer | Phone only (3.8) | user edits | n/a | n/a |
+| Card, places, vehicle, parked car, timer | API, encrypted per account (ADR-0043); the phone holds a copy in memory | user edits, read again when the app opens | n/a | The app says that it could not load or save them |
 | Account, sessions | API | at sign-in and refresh | n/a | n/a |
 
 Every data response carries `freshness`: one entry per dataset used (`areaCode`, `source`, `verifiedAt`, `status`). A
@@ -1039,8 +1039,10 @@ erDiagram
     }
 ```
 
-`DEVICE_SESSIONS` holds one row per issued refresh token. A token whose row has `RotatedOn` set has been used, so
-presenting it again is a reuse and revokes the family. `SIGN_IN_CHALLENGES` holds the nonces of 6.1 as
+`DEVICE_SESSIONS` holds one row per issued refresh token. A token whose row has `RotatedOn` set has been used.
+Presenting it again is a repeat after a lost answer or a reuse that revokes the family (6.1, ADR-0059). A future
+clean-up of this table must delete whole families only: without the newer rows, an old token would look like the last
+one. `SIGN_IN_CHALLENGES` holds the nonces of 6.1 as
 hashes (ADR-0051): a nonce is consumed atomically with one `DELETE` after the Google token is verified, and expired rows
 are purged when a challenge is created. The hashes are in the database, not in memory, so a restart during a sign-in
 does not lose them.
@@ -1126,7 +1128,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`); a make that is neither `other` nor a published vehicle make is `400` with the problem type `Vehicle.Make.Unknown` (5.10). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
-| `POST /sessions/refresh` | anonymous (holder of a refresh token), rate-limited per IP, a policy of its own: 30 per minute | body: refresh token; answer as `POST /sessions`; one generic `401` for an unknown, revoked, expired or reused token, and a reuse revokes the family |
+| `POST /sessions/refresh` | anonymous (holder of a refresh token), rate-limited per IP, a policy of its own: 30 per minute | body: refresh token; answer as `POST /sessions`; one generic `401` for an unknown, revoked, expired or reused token, and a reuse revokes the family; `409` when the refresh could not be saved, and the token stays valid |
 | `DELETE /sessions/current` | signed-in user | sign-out: revokes the session family named in the `sid` claim of the access token (`204`, also when it is gone); access tokens already issued work until they expire |
 | `GET /me` | signed-in user | account ID, created on, last seen on, active session count |
 | `DELETE /me` | signed-in user | erasure (`204`, also when the account is gone), see 6.1; the old access token then fails on `GET /me` with `401` |
@@ -2032,7 +2034,10 @@ sequenceDiagram
 
 - The foreground service refreshes tokens without UI through `POST /sessions/refresh`, so the background parking alert
   keeps working.
-- A refresh token is single use. Presenting a rotated token again revokes the whole family and forces a new sign-in.
+- A refresh token is single use, with one exception for an answer that never reached the phone
+  ([ADR-0059](adr/0059-accept-the-last-refresh-token-again-after-a-lost-answer.md)): the last rotated token is accepted
+  again while its successor was never used, and the unused successor is revoked. Any other rotated or replaced token
+  revokes the whole family and forces a new sign-in. An admin session has no exception.
 - The phone runs one refresh at a time. A refresh that has started does not stop with the request that needed it: the
   request can stop waiting, but the call (30 seconds at most) and the save of the new tokens run to their end, because
   the token on the phone may already be spent. A sign-in and a sign-out wait for it, so they have the last word.
@@ -2523,6 +2528,7 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0056](adr/0056-plan-the-alerts-before-the-paid-hours-on-the-phone.md) (Accepted, 2026-12-28) | The phone plans the alerts before the paid hours from its own decision; the server sends nothing | A car parked outside paid hours gets a fine when they start, and the server has no push messages |
 | [0057](adr/0057-show-the-parked-car-in-a-home-screen-widget.md) (Accepted, 2026-12-28) | A home screen widget shows the street, the status and the time, drawn from the same decision as the app | A driver should not have to open the app, and anyone who sees the home screen can read it |
 | [0058](adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md) (Accepted, 2026-12-29) | A second account uses the owner's parked car through a link, and the server computes its answer with the owner's card; the setting is off | Two people use one car, and the second may not see the card or the plate |
+| [0059](adr/0059-accept-the-last-refresh-token-again-after-a-lost-answer.md) (Proposed, 2026-12-29) | The last rotated refresh token of a driver is accepted again while its successor was never used, so a lost answer no longer signs the driver out | Drivers lose their connection in the places where they park, and the use of the successor tells a repeat from a theft better than a clock |
 
 ## 9. Staged plan
 

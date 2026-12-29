@@ -1,19 +1,20 @@
-# Draft privacy notice text: widget and shared car
+# Approved privacy notice text: widget and shared car
 
-**Not published.** This is a draft for you, the controller, to approve.
+**Approved, not published yet.** The controller approved this text on 2026-12-29.
 
-This page holds the text to add to the [privacy notice](../../deploy/site/privacy-notice.html) for the home screen
+This page holds the text that was added to the [privacy notice](../../deploy/site/privacy-notice.html) for the home screen
 widget and the shared car ([ADR-0058](../adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md)).
 
 - Date: 2026-12-29
 - Controller: Gihed Annabi
-- Status: draft for the controller's decision; not published, not reviewed by a lawyer
+- Status: approved by the controller and added to `deploy/site/privacy-notice.html`; not published, not reviewed by a
+  lawyer
 
 The shared car stays switched off until its part is published. The runbook describes how to switch it on.
 
 ## Text for the widget
 
-Add to "What stays on your phone":
+Added to "What stays on your phone":
 
 > If you add the Parking Tracker widget to your home screen, it shows the street of your parked car without the house
 > number, whether you may park there and until when. Anyone who can see your home screen can read it. Android keeps the
@@ -21,7 +22,7 @@ Add to "What stays on your phone":
 
 ## Text for the shared car
 
-Add this section after "Showing your exact parking space":
+This section comes after "Showing your exact parking space":
 
 > **Sharing your car with one other person (only if you both set it up)**
 >
@@ -51,7 +52,7 @@ Add this section after "Showing your exact parking space":
 > - **How long.** The link stays until one of you stops sharing, or an account is deleted by you or after 24 months without
 >   any use. Server backups may keep the link for up to 6 months.
 
-Also change these parts:
+These parts change too:
 
 | Part of the notice | Change |
 | --- | --- |
@@ -61,8 +62,9 @@ Also change these parts:
 
 ## Decisions for the controller
 
-1. Confirm the legal basis. The draft uses the performance of the service that both people asked for.
-1. Confirm that a person who shares may see where the other person parks, and that both are told so before they start.
-1. The published notice (dated 24 December 2026) says that the phone stores "the timer reminders you set". It does not
-   name the reminders before the paid hours start or before the parking card expires, which also stay on the phone.
+1. Approved on 2026-12-29: the legal basis is the performance of the service that both people asked for.
+1. Approved on 2026-12-29: a person who shares may see where the other person parks, and both are told so before they
+   start.
+1. Open: the notice says that the phone stores "the timer reminders you set". It does not name the reminders before
+   the paid hours start or before the parking card expires, which also stay on the phone.
    Decide whether to add them. The app plans no reminder for the low-emission zone.
