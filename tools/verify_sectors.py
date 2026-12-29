@@ -159,8 +159,8 @@ def official_tolerance():
         tail = line[m.end():]
         cells = [(x.start(), x.group()) for x in re.finditer(r"\S+", tail)]
         _, odd, even = rows.setdefault(norm(name), (name, [], []))
-        odd += number_pairs([text for position, text in cells if position < 28])
-        even += number_pairs([text for position, text in cells if position >= 28])
+        odd.extend(number_pairs([text for position, text in cells if position < 28]))
+        even.extend(number_pairs([text for position, text in cells if position >= 28]))
     return {k: (v[0], tuple(sorted(v[1])), tuple(sorted(v[2]))) for k, v in rows.items()}
 
 
