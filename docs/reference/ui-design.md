@@ -258,6 +258,11 @@ button and "Later" as a text button.
     timer, then shows "Car cleared and timer stopped." (or "Car cleared." without a timer) with "Undo"
     (`#toastAction`) for 8 seconds. Undo saves the car back and, when the timer has not ended, schedules its alarms
     again without a message.
+- **Shared car** (ADR-0058). While the car is shared, the car tab carries the chip "Shared car". For the second person,
+  a line under the address (`#carSharedDetail`) holds the cautions, the parking hours rule and the paid hours, and the
+  verdict on the screen and in the alerts is the server's answer: "Free here", never "Free for you here". Without an
+  answer it says "Could not check the shared car. Follow the signs.", never free. The second person gets no hint about
+  the nearest free spot.
 - **14. No car saved** (empty state). An icon, "Save where you park", "The app saves your car by itself when you stop
   driving. You can also save it now.", "My car is here" (`#carHere`, primary) with "Uses your position now." under it,
   and the alerts row.
@@ -309,6 +314,14 @@ a space nearby, an automatic offer shows nothing and `#carSpace` says why.
   check on the current one), Privacy and data, then "Sign out" (`#signOut`) and "Delete account" (`#deleteAccount`) as
   destructive text rows. The confirmation of the deletion and of a sign-out with
   changes that are not saved stay in the account sheet.
+  The section "Shared car" (`#carShareSection`, ADR-0058) shows while sharing is switched on or
+  the running app already knows of a share. Without
+  a share it says what the other person sees and can do, with "Share my car" (the code `#carShareCode` and the time it
+  works until) and "Enter a code". "Enter a code" asks for the code, says what you will see and can do ("Use this car"),
+  and, when you still have a saved car, asks "Clear my car and continue". With a share it says who can do what and offers
+  "Stop sharing", which asks once more. When the app cannot read the side, "Check again" is offered. While the car is
+  shared, the exact space switch says "Paused while the car is shared: nobody sees its exact space." The texts live in
+  `CarShareTexts.resx`, in English, French and Dutch.
   With a saved vehicle, the Vehicle row has a note on the Brussels low-emission zone (LEZ), in words with a tone:
   "LEZ: allowed" or "LEZ: allowed until" and the day (`free`), "LEZ: not allowed" (`pay`), "LEZ: depends, check the details"
   (`check`) and "LEZ: cannot tell" (`unknown`).

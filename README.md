@@ -53,6 +53,9 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Car park or street**: the app says when the car is probably in a public car park, and you can correct it.
 - **My car** (🚗): save where you parked, tap the exact parking space on the map, see it again, walk back with Google
   Maps.
+- **Shared car** (switched off until its privacy notice is published): two accounts use one parked car. The second
+  person sees the place, the timer and whether the car may stay, never your card or plate
+  ([ADR-0058](docs/adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md)).
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car
   is, checks the spot and notifies you ("Free for you here", "Paid parking" with the price and the nearest free
   spot, "Reserved space"…) even when the app isn't on screen. It runs as a foreground location service with a small

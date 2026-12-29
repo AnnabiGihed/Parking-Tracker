@@ -653,6 +653,13 @@ stays on the phone:
   snooze (`pt.permSnooze`), the welcome mark (`pt.welcomeSeen`) and the language (`pt.language`), plus the marker
   `pt.leftoverRemoved` of the deletion below.
 
+**Shared car** (ADR-0058). One account can let a second account use its parked car. The server keeps the link in
+`car_shares`, which goes with either account when it is deleted. Four `/me/car-share` routes make and end the link,
+and `GET /me/parking-session/answer` gives the second person the answer, decided by the engine in the API (133 MiB
+after 200 answers with a small data set, limit 224 MB). On the phone, `ICarShareStore` holds the side in memory and
+`ICarDecider` chooses between that answer and the decision on the phone. The rules are in
+[architecture-v2.md](architecture-v2.md) 5.17.
+
 **Leftover data of earlier releases.** The migration of the Capacitor data (ADR-0004, ADR-0008) and the device database
 (ADR-0026) are removed with their code. `LeftoverDataCleanup` runs once at the first start of this release, in the
 background (`HostApplication`), and deletes the device database and its journal files, `pt.dbKey`, the old keys of the

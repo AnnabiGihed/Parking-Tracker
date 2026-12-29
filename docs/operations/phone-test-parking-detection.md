@@ -112,6 +112,36 @@ after each change to parking detection (ADR-0033). It takes one normal day plus 
     Expected: the widget is filled again and then shows Dutch.
 39. **No connection.** Switch on flight mode, restart the phone and wait for the widget to update.
     Expected: "Open the app to check", never "free".
+40. **Share and join (ADR-0058).** Checks 40 to 50 need two phones (A and B), two accounts, the same new release on
+    both and `CarSharing:Enabled` on ([runbook](runbook.md#switch-the-shared-car-on)). A is the phone of the person who
+    shares. Save a parking card on A, and turn on parking alerts on both. After a change on one phone, wait 30 seconds
+    and open the Car tab on the other.
+    Save a car on B. On A, in Account, under "Shared car", tap "Share my car". On B, tap "Enter a code", type the code,
+    and confirm.
+    Expected: B asks "Clear my car and continue", then both show who can do what. The Car tab of both has the chip
+    "Shared car", and B shows A's car.
+41. **Used code.** On B, stop sharing, then enter the same code again.
+    Expected: "That code does not work". Share again with a new code for the next checks.
+42. **Move.** Park the car elsewhere with B and walk away.
+    Expected: B saves the place and notifies you. A shows the new place and its own verdict for it.
+43. **I left.** On A, tap "I left, clear my car".
+    Expected: B shows no car. Save a car on B, and A shows it.
+44. **Timer.** Set a timer on B, then change it on A.
+    Expected: each phone shows the other's timer at its next refresh. A timer stopped on one phone can still ring on the
+    other.
+45. **Answer against the owner's phone.** Park in a place where A's card makes parking free, and in a paid place.
+    Expected: A says "Free for you here" where B says "Free here". Both agree on free or pay, and B shows no card
+    number, plate or reason.
+46. **Driving another vehicle.** With B, ride a bus or another car that starts away from the shared car, and get out.
+    Expected: the shared car keeps its place. At most "Did you park the shared car?", never a save by itself.
+47. **No connection.** On B, switch on flight mode and open the Car tab.
+    Expected: "Could not check the shared car. Follow the signs." or "can't verify", never free.
+48. **Stop by the second person.** Tap "Stop sharing" on B and confirm.
+    Expected: B no longer shows A's car. A keeps it and shows no chip.
+49. **Stop by the owner.** Share again, then tap "Stop sharing" on A.
+    Expected: B no longer shows the car after its next refresh.
+50. **Language.** While the car is shared, switch B to Dutch, then to French.
+    Expected: the chip, the Account section, the answer and new notifications are in that language.
 
 ## If a check fails
 

@@ -149,6 +149,9 @@ need an app release; the contract follows the value objects, so a value object c
 
 ADR: [0009](adr/0009-add-a-parking-data-service-and-keep-the-decision-on-the-phone.md).
 
+One exception exists since ADR-0058: the server decides for the second person of a shared car, because only the server
+may read the owner's card (5.17).
+
 ### 3.3 Versioned snapshots, publication guard and fail-closed freshness
 
 **Decision:** the API stores every parking dataset as an immutable snapshot per coverage area and source, published
@@ -587,7 +590,7 @@ flowchart TB
 
     subgraph vps[Shared OVH VPS-1, Docker Compose project parking-tracker]
         caddy[Shared Caddy<br/>TLS, reverse proxy<br/>api, admin and apex host names]
-        api[ParkingTracker.ApiService<br/>ASP.NET Core + Pivot Containers.API<br/>REST v1, token exchange, outbox writes]
+        api[ParkingTracker.ApiService<br/>ASP.NET Core + Pivot Containers.API<br/>REST v1, token exchange, outbox writes,<br/>decision engine for a shared car]
         jobs[ParkingTracker.RefreshJobs<br/>Hangfire server<br/>refresh per area, outbox drain]
         web[ParkingTracker.AdminWeb<br/>Blazor Server + Radzen<br/>allow-listed admins, job dashboard]
         mig[Migrator<br/>EF Core migration bundle<br/>one-shot per deployment]
@@ -930,6 +933,8 @@ erDiagram
     DATASET_SNAPSHOTS ||--o{ ZONE_SURFACES : contains
     PUBLISHED_DATASETS }o--|| DATASET_SNAPSHOTS : "points to"
     USER_ACCOUNTS ||--o{ DEVICE_SESSIONS : holds
+    USER_ACCOUNTS ||--o| CAR_SHARES : "owns a shared car"
+    USER_ACCOUNTS |o--o| CAR_SHARES : "is the second person of"
     COVERAGE_AREAS {
         uuid Id PK "CoverageAreaId (StronglyTypedGuidId)"
         text Code UK "AreaCode (VO)"
@@ -1008,6 +1013,14 @@ erDiagram
         timestamptz AbsoluteExpiryUtc "90 days after sign-in"
         timestamptz RotatedOn "null until the token is rotated"
         bool Revoked "reuse or sign-out"
+    }
+    CAR_SHARES {
+        uuid owner_account_id PK "UserAccountId, cascade"
+        uuid member_account_id UK "UserAccountId, null until joined, cascade"
+        text code_hash UK "ShareCodeHash (VO), null without an open code"
+        timestamptz code_expires_at "15 minutes after the code was made"
+        bigint revision_base "random, set with the second person"
+        date joined_on "day precision"
     }
     SIGN_IN_CHALLENGES {
         text Nonce PK "SHA-256 of the nonce, single use"
@@ -1106,6 +1119,10 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
 | `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
 | `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session. From T11 the car carries `spaceConfirmed` (5.16), from T12 `placeKind` (5.12) |
+| `GET /me/car-share` (ADR-0058) | signed-in driver, rate limit `profile` | `{role, joinedOn, codeExpiresAt, shareKey}`: role `None`, `Owner` or `Member`; `shareKey` is opaque and set only with a second person; nothing about the other account; while `CarSharing:Enabled` is off, only the owner still sees the share and the second person gets `None`; `Cache-Control: no-store` |
+| `POST /me/car-share/code`, `POST /me/car-share/join` (ADR-0058) | signed-in driver, rate limit `car-share` (10 per hour and account, both together) | `{code, expiresAt}`, and for a join with `{code}` the new role; `404` `CarShare.SwitchedOff` or `CarShare.CodeInvalid`; `409` for the own code, an existing share or an own car that is still saved |
+| `DELETE /me/car-share` (ADR-0058) | signed-in driver, rate limit `profile` | ends the share or removes the open code, `204`, also when there was none and while the setting is off |
+| `GET /me/parking-session/answer` (ADR-0058) | second person of a car, rate limit `profile` | `{parkedAt, decidedAt, verdict, paidHoursVerdict, rule, cautions}` with the owner's card; `404` `CarShare.NotMember` or `ParkingSession.NotFound`; `503` `CarShare.AnswerUnavailable` when the car kept changing or the data gives no answer |
 | `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`); a make that is neither `other` nor a published vehicle make is `400` with the problem type `Vehicle.Make.Unknown` (5.10). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
@@ -1946,6 +1963,44 @@ box of the view when the map stops moving and every 60 seconds while the app is 
 or an account change removes the points, because an old red point is worse than none. They are drawn on a canvas of their
 own above the white points. The layers sheet explains that a white point means no information, not a free space.
 
+### 5.17 Shared car (ADR-0058)
+
+One account (the owner) lets a second account use its parked car. `car_shares` (migration `AddCarShares`) holds the
+link; only `pt_api` has rights on it. `CarSharing:Enabled` switches the feature (off by default).
+
+**Server.** For the second person, the `/me/parking-session` routes read and write the owner's car. `CarAccessResolver`
+resolves the link before and again inside the lock of the car, so a change that started under another link is refused.
+The second person gets the session without its stored decision, and revisions raised by a random base, so that a
+revision of one car never matches another. While a car is shared, no occupied space is claimed for it (5.16). Joining
+releases the space of the owner. The daily maintenance pass deletes expired codes.
+
+**Answer.** `PublishedDecisionEngine` (project `ParkingTracker.Infrastructure.PublishedDecisions`, shared adapters with
+the shadow comparison) runs the decision engine in the API over the published data, with the owner's card. It is
+registered only while the setting is on. The Release image used 133 MiB after 200 answers with a small data set
+(101 MiB without the engine), within its 224 MB.
+
+```mermaid
+sequenceDiagram
+    participant M as Phone of the second person
+    participant API as API
+    participant DB as PostgreSQL
+    M->>API: PUT /me/parking-session (new place)
+    API->>DB: write the owner's car, inside its lock
+    M->>API: GET /me/parking-session/answer
+    API->>DB: read the link, the owner's car and card
+    API->>API: decide with the published data
+    API->>DB: read again: same link and revision
+    API-->>M: verdict, hours, cautions (no card, plate or reasons)
+```
+
+**Phone.** `CarShareStore` holds the side in memory, fresh for 30 seconds. The car is another one only for a change to
+or from the second person's side (the role or `shareKey` differs); the phone then forgets the former car, replaces the
+reminders and drops a waiting change, which it reports. `CarDecider` asks the server for the second person and decides
+on the phone for everyone else. It never uses the answer of another car, and without an answer it says that the car was
+not checked, never that it is free. A phone that has not read its side works as without sharing, but never sends what it
+started then to another person's car, and does not announce as free what only its own card makes free. While the car is
+shared, a phone saves or clears it by itself only when the trip started at the car.
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -2007,7 +2062,9 @@ sequenceDiagram
 ```
 
 **Account erasure** (`DELETE /api/v1/me`, the app's own endpoint): one command deletes the `UserAccount` and its
-sessions (hard delete) and writes the subject hash to `ERASURE_LOG`, in one transaction. The app then wipes its local
+sessions (hard delete) and writes the subject hash to `ERASURE_LOG`, in one transaction. Its account resources and its
+rows in `car_shares`, as owner or as second person, go with it by cascade. A car that the second person saved belongs to
+the owner and stays. The app then wipes its local
 database, the key and the tokens. The Google account itself is not touched; the privacy notice tells the user how to
 remove the app's access in their Google account settings. Backups keep an erased account at most 6 months (7.5);
 after a restore, the restore step of the runbook first exports `ERASURE_LOG` from the live database and applies it to
@@ -2050,6 +2107,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | Home, work, favourite places | Account resource on the server, encrypted coordinates (ADR-0043) | Shortcuts (R5); follow the account | Until deleted or erasure; backups 6 months |
 | Vehicle profile | Account resource on the server, plate and fields encrypted (ADR-0032, ADR-0043) | Suggestions for charging and low-emission zones; follows the account | Until deleted or erasure; backups 6 months |
 | Parked car position and timer | Account resource on the server, encrypted coordinates (ADR-0043) | Parked-car tab, reminders; follows the account | Until the user clears it or the account is erased; the parked car is also cleared after 30 days without a write |
+| Shared car link (`car_shares`) | API database; the two account identifiers and the day of joining, or the hash and end time of an open code | The service that both people ask for (ADR-0058); the second person sees the parked car of the owner | Until one of them stops sharing or an account is erased; a code for 15 minutes, deleted by the daily pass; backups 6 months |
 | Preferences: language, appearance, navigation app, map layers, the layer of recently freed spots, the consent to share availability with its day and notice version | Account preferences, plain columns (the language is read on every request, so it is not encrypted) | Answer in the user's language, restore the settings, and prove the consent (ADR-0045) | Until erasure; withdrawing the consent keeps the day and the version as its record |
 | Occupied parking spaces (`occupied_spaces`) | API database; a random number, the position of a published space and an end time, with no account; the number is repeated inside the encrypted parked car | Red points for every signed-in user, only with a separate consent (ADR-0054) | Until the car is cleared, the consent withdrawn, sign-out or erasure; at the latest 72 hours after the last save, rounded up to the hour, plus at most one hour for the cleanup job; backups 6 months |
 | Spot availability counters (`availability_counts`) | API database; per street segment and 10-minute bucket, with no account, no position and no time of the driver | Segments where a spot was freed recently (ADR-0045) | 24 hours plus at most one hour for the cleanup job; daily totals of events 30 days |
@@ -2459,6 +2517,9 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0053](adr/0053-let-the-admins-phone-deliver-the-city-documents.md) (Accepted, 2026-12-23) | The phone of an account on the admin allow-list delivers the City documents when the server cannot read the City's website | The City refuses the server, and only an account we already trust may supply what decides a sector answer |
 | [0054](adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md) (Accepted, 2026-12-23) | The confirmed space of a driver who gives a separate consent is shown to every signed-in user, without an account in the table; supersedes ADR-0045 in part | The owner wants the map to show exactly which space is taken, also when one driver shares |
 | [0055](adr/0055-guess-a-car-park-from-a-signal-lost-while-driving-near-one.md) (Accepted, 2026-12-23) | A signal lost while driving near a published car park means that the car is probably inside; the driver can correct it; supersedes ADR-0033 and ADR-0046 in part | The owner wants the app to tell a car park from the street, and a wrong guess must not hide the rules |
+| [0056](adr/0056-plan-the-alerts-before-the-paid-hours-on-the-phone.md) (Accepted, 2026-12-28) | The phone plans the alerts before the paid hours from its own decision; the server sends nothing | A car parked outside paid hours gets a fine when they start, and the server has no push messages |
+| [0057](adr/0057-show-the-parked-car-in-a-home-screen-widget.md) (Proposed, 2026-12-28) | A home screen widget shows the street, the status and the time, drawn from the same decision as the app | A driver should not have to open the app, and anyone who sees the home screen can read it |
+| [0058](adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md) (Proposed, 2026-12-29) | A second account uses the owner's parked car through a link, and the server computes its answer with the owner's card; the setting is off | Two people use one car, and the second may not see the card or the plate |
 
 ## 9. Staged plan
 
