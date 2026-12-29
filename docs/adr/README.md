@@ -58,5 +58,5 @@
 | 54 | [Show the exact space of a consenting driver's car to signed-in users](0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md) | Accepted |
 | 55 | [Guess a car park from a signal lost while driving near one](0055-guess-a-car-park-from-a-signal-lost-while-driving-near-one.md) | Accepted |
 | 56 | [Plan the alerts before the paid hours on the phone](0056-plan-the-alerts-before-the-paid-hours-on-the-phone.md) | Accepted |
-| 57 | [Show the parked car in a home screen widget](0057-show-the-parked-car-in-a-home-screen-widget.md) | Proposed |
-| 58 | [Share one parked car between two accounts through a link](0058-share-one-parked-car-between-two-accounts-through-a-link.md) | Proposed |
+| 57 | [Show the parked car in a home screen widget](0057-show-the-parked-car-in-a-home-screen-widget.md) | Accepted |
+| 58 | [Share one parked car between two accounts through a link](0058-share-one-parked-car-between-two-accounts-through-a-link.md) | Accepted |
