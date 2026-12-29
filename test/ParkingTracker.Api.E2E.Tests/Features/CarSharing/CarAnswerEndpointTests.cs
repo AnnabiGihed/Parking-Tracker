@@ -47,6 +47,11 @@ public sealed class CarAnswerEndpointTests
 	/// The last day of the owner's card.
 	/// </summary>
 	private const string LastDay = "2031-07-19";
+
+	/// <summary>
+	/// The recorded scenario of a place where the owner's card does not apply and no reserved space is near enough to decide.
+	/// </summary>
+	private const string PaidScenario = "chatelain-city-card-pays";
 	#endregion
 
 	#region Fields
@@ -76,7 +81,7 @@ public sealed class CarAnswerEndpointTests
 	[Fact]
 	public async Task Answer_Member_ShouldGetAVerdictAndNothingOfTheCard()
 	{
-		var scenario = ParityScenario.NamesOfKind("decide").Select(row => ParityScenario.Load((string)row[0])).First(found => string.Equals(found.Expected.GetProperty("status").GetString(), "pay", StringComparison.Ordinal) && string.Equals(found.Card?.Municipality, "bruxelles", StringComparison.Ordinal));
+		var scenario = ParityScenario.Load(PaidScenario);
 		await using var harness = await StartAsync();
 		var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
 		await using (seeder.ConfigureAwait(false))
