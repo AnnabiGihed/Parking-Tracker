@@ -18,9 +18,10 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Commands.RefreshS
 ///              flag is stored with the family, ADR-0038).
 ///              The reuse of a rotated token revokes its whole family in the domain; that revocation is saved before the refusal, so
 ///              it stays. Two requests that present the same token race on the concurrency tokens of the session and the account:
-///              the loser fails to save and is refused, so a token never has two successors. Every refusal is the same
-///              <see cref="SessionErrors.RefreshFailed"/>, answered as an authentication failure; the cause is logged as a reason
-///              code and never with the token.
+///              the loser fails to save, so a token never has two successors. It gets <see cref="SessionErrors.RefreshUnsaved"/>, a
+///              conflict and no refusal: a client deletes its tokens after a refusal, and here they are still good. Every refusal is the
+///              same <see cref="SessionErrors.RefreshFailed"/>, answered as an authentication failure; the cause is logged as a reason
+///              code and never with the token. A repeat of the last token after a lost answer is accepted and logged (ADR-0059).
 /// </summary>
 public sealed partial class RefreshSessionCommandHandler : ICommandHandler<RefreshSessionCommand, RefreshSessionResponse>
 {
@@ -112,6 +113,7 @@ public sealed partial class RefreshSessionCommandHandler : ICommandHandler<Refre
 		}
 
 		var now = clock.GetUtcNow();
+		var repeated = account.WasExchanged(presented.Value);
 		var rotation = account.Rotate(presented.Value, nextHash.Value, now);
 		if (rotation.IsFailure)
 		{
@@ -121,7 +123,13 @@ public sealed partial class RefreshSessionCommandHandler : ICommandHandler<Refre
 		var save = await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 		if (save.IsFailure)
 		{
-			return Refuse(RefreshFailureReason.SaveFailed);
+			LogRefused(logger, RefreshFailureReason.SaveFailed);
+			return Result.Failure<RefreshSessionResponse>(SessionErrors.RefreshUnsaved, ResultExceptionType.Conflict);
+		}
+
+		if (repeated)
+		{
+			LogRepeated(logger, RefreshFailureReason.TokenRepeated);
 		}
 
 		var accessToken = tokenIssuer.Issue(account.Id, rotation.Value.FamilyId, rotation.Value.AdminSession, now);
@@ -223,6 +231,14 @@ public sealed partial class RefreshSessionCommandHandler : ICommandHandler<Refre
 	/// <param name="reason">The reason code.</param>
 	[LoggerMessage(Level = LogLevel.Warning, Message = "Refresh refused: {Reason}")]
 	private static partial void LogRefused(ILogger logger, string reason);
+
+	/// <summary>
+	/// Writes the log line of an accepted repeat.
+	/// </summary>
+	/// <param name="logger">The log.</param>
+	/// <param name="reason">The reason code.</param>
+	[LoggerMessage(Level = LogLevel.Information, Message = "Refresh token accepted again: {Reason}")]
+	private static partial void LogRepeated(ILogger logger, string reason);
 
 	/// <summary>
 	/// Writes the log line of a revocation that could not be saved.

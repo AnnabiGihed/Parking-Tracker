@@ -178,7 +178,8 @@ public sealed class UserAccountTests
 	}
 
 	/// <summary>
-	/// Verifies that reusing a rotated token revokes its whole family, including the newest token, but not another family.
+	/// Verifies that reusing a rotated token whose successor was used revokes its whole family, including the newest token, but not
+	/// another family.
 	/// </summary>
 	[Fact]
 	public void Rotate_ReusedToken_ShouldRevokeItsFamilyOnly()
@@ -187,15 +188,17 @@ public sealed class UserAccountTests
 		var first = account.StartSession(Token('1'), Start, adminSession: false);
 		var other = account.StartSession(Token('7'), Start, adminSession: false);
 		var second = account.Rotate(Token('1'), Token('2'), Start.AddDays(1)).Value;
+		var third = account.Rotate(Token('2'), Token('3'), Start.AddDays(1)).Value;
 
-		var result = account.Rotate(Token('1'), Token('3'), Start.AddDays(2));
+		var result = account.Rotate(Token('1'), Token('4'), Start.AddDays(2));
 
 		result.Error.Should().Be(AccountErrors.RefreshTokenReused);
 		result.ResultExceptionType.Should().Be(ResultExceptionType.AuthenticationRequired);
 		first.Revoked.Should().BeTrue();
 		second.Revoked.Should().BeTrue();
+		third.Revoked.Should().BeTrue();
 		other.Revoked.Should().BeFalse();
-		account.Sessions.Should().HaveCount(3);
+		account.Sessions.Should().HaveCount(4);
 		account.ActiveSessionCount(Start.AddDays(2)).Should().Be(1);
 	}
 
@@ -208,12 +211,141 @@ public sealed class UserAccountTests
 		var account = UserAccount.Create(Subject(), Start);
 		account.StartSession(Token('1'), Start, adminSession: false);
 		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
+		account.Rotate(Token('2'), Token('3'), Start.AddDays(1));
+		account.Rotate(Token('1'), Token('4'), Start.AddDays(2));
+
+		var result = account.Rotate(Token('3'), Token('5'), Start.AddDays(3));
+
+		result.Error.Should().Be(AccountErrors.SessionRevoked);
+		result.ResultExceptionType.Should().Be(ResultExceptionType.AuthenticationRequired);
+	}
+
+	/// <summary>
+	/// Verifies that the last exchanged token is accepted again, and more than once, while its successor was never used: each time the
+	/// unused successor is revoked, one live token remains, and the family keeps its absolute expiry.
+	/// </summary>
+	[Fact]
+	public void Rotate_AnswerLostTwice_ShouldIssueANewSuccessorEachTime()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		var first = account.StartSession(Token('1'), Start, adminSession: false);
+		var lost = account.Rotate(Token('1'), Token('2'), Start.AddDays(1)).Value;
+
+		var lostAgain = account.Rotate(Token('1'), Token('3'), Start.AddDays(2));
+		var received = account.Rotate(Token('1'), Token('4'), Start.AddDays(3));
+
+		lostAgain.IsSuccess.Should().BeTrue();
+		received.IsSuccess.Should().BeTrue();
+		lost.Revoked.Should().BeTrue();
+		lostAgain.Value.Revoked.Should().BeTrue();
+		first.Revoked.Should().BeFalse();
+		first.RotatedOn.Should().Be(Start.AddDays(3));
+		received.Value.AbsoluteExpiryUtc.Should().Be(first.AbsoluteExpiryUtc);
+		account.ActiveSessionCount(Start.AddDays(3)).Should().Be(1);
+		account.Rotate(Token('4'), Token('5'), Start.AddDays(4)).IsSuccess.Should().BeTrue();
+	}
+
+	/// <summary>
+	/// Verifies that a token a repeat replaced revokes the family when it appears after all: two parties then hold tokens of it.
+	/// </summary>
+	[Fact]
+	public void Rotate_ReplacedTokenAfterARepeat_ShouldRevokeTheFamily()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
 		account.Rotate(Token('1'), Token('3'), Start.AddDays(2));
 
 		var result = account.Rotate(Token('2'), Token('4'), Start.AddDays(3));
 
-		result.Error.Should().Be(AccountErrors.SessionRevoked);
-		result.ResultExceptionType.Should().Be(ResultExceptionType.AuthenticationRequired);
+		result.Error.Should().Be(AccountErrors.RefreshTokenReused);
+		account.Sessions.Should().OnlyContain(session => session.Revoked);
+	}
+
+	/// <summary>
+	/// Verifies that a token older than the last exchanged one stays a reuse, also when the clock stood still or stepped back between
+	/// the exchanges.
+	/// </summary>
+	/// <param name="clockStepSeconds">How far the clock moved between the two exchanges.</param>
+	[Theory]
+	[InlineData(60)]
+	[InlineData(0)]
+	[InlineData(-60)]
+	public void Rotate_GrandparentToken_ShouldRevokeTheFamilyWhateverTheClockDid(int clockStepSeconds)
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
+		account.Rotate(Token('2'), Token('3'), Start.AddDays(1).AddSeconds(clockStepSeconds));
+
+		var result = account.Rotate(Token('1'), Token('4'), Start.AddDays(1).AddSeconds(clockStepSeconds));
+
+		result.Error.Should().Be(AccountErrors.RefreshTokenReused);
+		account.Sessions.Should().OnlyContain(session => session.Revoked);
+	}
+
+	/// <summary>
+	/// Verifies that an admin session gets no repeat: its exchanged token is a reuse at once.
+	/// </summary>
+	[Fact]
+	public void Rotate_RepeatInAnAdminSession_ShouldRevokeTheFamily()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		account.StartSession(Token('1'), Start, adminSession: true);
+		account.Rotate(Token('1'), Token('2'), Start.AddMinutes(1));
+
+		var result = account.Rotate(Token('1'), Token('3'), Start.AddMinutes(2));
+
+		result.Error.Should().Be(AccountErrors.RefreshTokenReused);
+		account.Sessions.Should().OnlyContain(session => session.Revoked);
+	}
+
+	/// <summary>
+	/// Verifies that an exchanged token past its sliding expiry is a reuse and no repeat.
+	/// </summary>
+	[Fact]
+	public void Rotate_RepeatAfterTheSlidingExpiry_ShouldRevokeTheFamily()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.Rotate(Token('1'), Token('2'), Start.AddDays(20));
+
+		var result = account.Rotate(Token('1'), Token('3'), Start.AddDays(UserAccount.SlidingLifetimeDays + 1));
+
+		result.Error.Should().Be(AccountErrors.RefreshTokenReused);
+		account.Sessions.Should().OnlyContain(session => session.Revoked);
+	}
+
+	/// <summary>
+	/// Verifies that a sign-out after a repeat ends the whole family, and that its tokens are then revoked and no reuse.
+	/// </summary>
+	[Fact]
+	public void EndFamilyOf_AfterARepeat_ShouldRevokeEveryToken()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
+		account.Rotate(Token('1'), Token('3'), Start.AddDays(2));
+
+		account.EndFamilyOf(Token('3')).IsSuccess.Should().BeTrue();
+
+		account.Sessions.Should().OnlyContain(session => session.Revoked);
+		account.Rotate(Token('1'), Token('4'), Start.AddDays(3)).Error.Should().Be(AccountErrors.SessionRevoked);
+	}
+
+	/// <summary>
+	/// Verifies that only a token that was exchanged is reported as such, not an unused or an unknown one.
+	/// </summary>
+	[Fact]
+	public void WasExchanged_EachKindOfToken_ShouldBeTrueForTheExchangedOneOnly()
+	{
+		var account = UserAccount.Create(Subject(), Start);
+		account.StartSession(Token('1'), Start, adminSession: false);
+		account.Rotate(Token('1'), Token('2'), Start.AddDays(1));
+
+		account.WasExchanged(Token('1')).Should().BeTrue();
+		account.WasExchanged(Token('2')).Should().BeFalse();
+		account.WasExchanged(Token('9')).Should().BeFalse();
 	}
 
 	/// <summary>

@@ -3,7 +3,7 @@ namespace ParkingTracker.Backend.Application.Features.Accounts.Errors;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
-/// Purpose     : The reason codes of a refused refresh. They go to the log only, never to the caller, and never carry the refresh
+/// Purpose     : The reason codes of a refresh that was refused or that needs a look. They go to the log only, never to the caller, and never carry the refresh
 ///              token or anything of the account.
 /// </summary>
 public static class RefreshFailureReason
@@ -33,6 +33,12 @@ public static class RefreshFailureReason
 	/// A token that was exchanged before was presented again, so its family was revoked.
 	/// </summary>
 	public const string TokenReused = "refresh.reused";
+
+	/// <summary>
+	/// The last exchanged token was presented again before its successor was used, and that was accepted (ADR-0059). One line now and
+	/// then is a lost answer; many for one address are worth a look.
+	/// </summary>
+	public const string TokenRepeated = "refresh.repeated";
 
 	/// <summary>
 	/// The rotation or the revocation could not be saved, for example because a second request rotated the same token first.

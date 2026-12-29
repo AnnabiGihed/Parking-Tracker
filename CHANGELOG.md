@@ -436,6 +436,7 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Changed
 
+- The privacy notice explains the home screen widget and the shared car (T23). It applies once it is published.
 - The app has a new icon (T13): a map pin with the P and a green check, in place of the plain P. On Android 13 and later
   it follows the colours of the phone when themed icons are on.
 - The saved place of a detected parking is now worked out from several position readings taken while the car stood
@@ -554,6 +555,7 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Removed
 
+- The two old APKs in the folder `apk` of the repository (T23): the GitHub releases hold the published ones.
 - The setting `Authentication:Google:ValidIssuers` of the API: only the two issuer names of Google are accepted, and a
   configured value is ignored (ADR-0051).
 - The `account_profiles` table and the copy of a profile on first access are removed (ADR-0043, follow-up B, release 2).
@@ -621,6 +623,14 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The app stays signed in when the answer of a token refresh gets lost, for example in a car park (T23, ADR-0059): the
+  server accepts the last refresh token again while the one it sent was never used. Any other reuse still ends the
+  session, and an admin session keeps the strict rule.
+- `POST /api/v1/sessions/refresh` answers `409` instead of `401` when a valid refresh could not be saved, so the app
+  keeps its tokens and tries again (T23).
+- The admin site no longer signs the admin out when a page is closed while its tokens are being renewed, or when the
+  server could not save the renewal or limits the requests (T23).
+- The round buttons on the map no longer animate a press when the phone asks for reduced motion (T23).
 - The home screen widget gives a busy phone up to 1 second, instead of 100 ms, to work out the street before it shows
   that there is no answer (T22).
 - The app no longer signs you out because a request was cancelled, or reached its own time limit, while it was renewing

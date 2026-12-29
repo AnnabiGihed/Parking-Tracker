@@ -97,16 +97,17 @@ public sealed class SessionsController : ApiController
 	/// </summary>
 	/// <param name="request">The body with the refresh token.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
-	/// <returns>200 with the new tokens, or 401 for every refusal.</returns>
+	/// <returns>200 with the new tokens, 401 for every refusal, or 409 when the refresh could not be saved and can be tried again.</returns>
 	[HttpPost("refresh")]
 	[RequestSizeLimit(MaximumRefreshBodyBytes)]
 	[EnableRateLimiting(RateLimitSettings.RefreshPolicyName)]
 	[EndpointName("refreshSession")]
 	[EndpointSummary("Refresh a session")]
-	[EndpointDescription("Exchanges the single-use refresh token for a new access token (15 minutes) and the next refresh token; the presented token is spent. Presenting a token that was already exchanged revokes the whole family of the device, and the device must sign in again. An unknown, revoked or expired token (30 days unused, 90 days in all) is refused. Every refusal is the same 401 answer without a cause; the cause is only logged. Limited to 30 refresh requests per minute per client address, apart from the sign-in limit.")]
+	[EndpointDescription("Exchanges the single-use refresh token for a new access token (15 minutes) and the next refresh token; the presented token is spent. When the answer was lost, the token may be presented again as long as the token it was exchanged for was never used; admin sessions do not have this. Presenting any other exchanged token revokes the whole family of the device, and the device must sign in again. An unknown, revoked or expired token (30 days unused, 90 days in all) is refused. Every refusal is the same 401 answer without a cause; the cause is only logged. A 409 means that the refresh could not be saved because another request came first: the presented token is still valid, so try again. Limited to 30 refresh requests per minute per client address, apart from the sign-in limit.")]
 	[ProducesResponseType<SessionResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status413PayloadTooLarge, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
 	public async Task<IActionResult> Refresh([FromBody] RefreshSessionRequest request, CancellationToken cancellationToken)

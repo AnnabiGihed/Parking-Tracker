@@ -5407,7 +5407,7 @@
           "Sessions"
         ],
         "summary": "Refresh a session",
-        "description": "Exchanges the single-use refresh token for a new access token (15 minutes) and the next refresh token; the presented token is spent. Presenting a token that was already exchanged revokes the whole family of the device, and the device must sign in again. An unknown, revoked or expired token (30 days unused, 90 days in all) is refused. Every refusal is the same 401 answer without a cause; the cause is only logged. Limited to 30 refresh requests per minute per client address, apart from the sign-in limit.",
+        "description": "Exchanges the single-use refresh token for a new access token (15 minutes) and the next refresh token; the presented token is spent. When the answer was lost, the token may be presented again as long as the token it was exchanged for was never used; admin sessions do not have this. Presenting any other exchanged token revokes the whole family of the device, and the device must sign in again. An unknown, revoked or expired token (30 days unused, 90 days in all) is refused. Every refusal is the same 401 answer without a cause; the cause is only logged. A 409 means that the refresh could not be saved because another request came first: the presented token is still valid, so try again. Limited to 30 refresh requests per minute per client address, apart from the sign-in limit.",
         "operationId": "refreshSession",
         "requestBody": {
           "content": {
@@ -5471,6 +5471,22 @@
                   "title": "Unauthorized",
                   "status": 401,
                   "detail": "The session could not be refreshed."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "Session.Refresh.Unsaved",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The session could not be refreshed now; try again."
                 }
               }
             }

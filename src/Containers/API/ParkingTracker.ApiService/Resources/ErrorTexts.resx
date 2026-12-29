@@ -240,6 +240,10 @@
     <value>The session could not be refreshed.</value>
     <comment>The text of the error with the code Session.Refresh.Failed, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Session.Refresh.Unsaved" xml:space="preserve">
+    <value>The session could not be refreshed now; try again.</value>
+    <comment>The text of the error with the code Session.Refresh.Unsaved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Session.Unknown" xml:space="preserve">
     <value>The access token names no session.</value>
     <comment>The text of the error with the code Session.Unknown, sent as the detail of a problem answer in the language of the request.</comment>

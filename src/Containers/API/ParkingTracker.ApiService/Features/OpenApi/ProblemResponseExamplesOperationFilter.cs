@@ -9,7 +9,7 @@ namespace ParkingTracker.ApiService.Features.OpenApi;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Gives each problem response of an operation the example that belongs to its status (docs-api-contracts R10): the
-///              errors of the shared car on its own operations, the refused sign-in on the 401 of <c>createSession</c>, a plain 401 on the others, the refusal of the limit on 429, the lost save on 409,
+///              errors of the shared car on its own operations, the refresh that could not be saved on its 409, the refused sign-in on the 401 of <c>createSession</c>, a plain 401 on the others, the refusal of the limit on 429, the lost save on 409,
 ///              the missing resource on 404, the box with too many rows on 413 of the data endpoints, the body of another media type on 415, the stale data on 503, the refused bounding box or other query value on 400 of the data endpoints, the unknown City document on 400 of its delivery, the failed and the missing precondition on 412 and 428, the resource that cannot be read on 500 and
 ///              the body that is too large on 413.
 /// </summary>
@@ -75,10 +75,11 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 	};
 
 	/// <summary>
-	/// The examples of the problems of the shared car that name their own error, by operation and status.
+	/// The examples of the problems that name an error of their own, of the refresh and of the shared car, by operation and status.
 	/// </summary>
-	private static readonly Dictionary<(string Operation, string Status), JsonObject> CarShareByOperation = new()
+	private static readonly Dictionary<(string Operation, string Status), JsonObject> ByOperation = new()
 	{
+		[(RefreshOperationId, "409")] = new JsonObject { ["type"] = "Session.Refresh.Unsaved", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The session could not be refreshed now; try again." }, // not-user-text: example of the OpenAPI document, English by design
 		[("postCarShareCode", "404")] = new JsonObject { ["type"] = "CarShare.SwitchedOff", ["title"] = "Not Found", ["status"] = 404, ["detail"] = "Sharing a car is not available." }, // not-user-text: example of the OpenAPI document, English by design
 		[("postCarShareCode", "409")] = new JsonObject { ["type"] = "CarShare.AlreadyShared", ["title"] = "Conflict", ["status"] = 409, ["detail"] = "The car is already shared. Stop sharing first." }, // not-user-text: example of the OpenAPI document, English by design
 		[("postCarShareJoin", "400")] = new JsonObject { ["type"] = "https://tools.ietf.org/html/rfc9110#section-15.5.1", ["title"] = "One or more validation errors occurred.", ["status"] = 400, ["errors"] = new JsonObject { ["Code"] = new JsonArray("The Code field is required.") } }, // not-user-text: example of the OpenAPI document, English by design
@@ -175,9 +176,9 @@ public sealed class ProblemResponseExamplesOperationFilter : IOperationFilter
 			return UnknownCityDocument;
 		}
 
-		if (operationId is not null && CarShareByOperation.GetValueOrDefault((operationId, status)) is { } carShareExample)
+		if (operationId is not null && ByOperation.GetValueOrDefault((operationId, status)) is { } ownExample)
 		{
-			return carShareExample;
+			return ownExample;
 		}
 
 		if (IsAdminOperation(context))

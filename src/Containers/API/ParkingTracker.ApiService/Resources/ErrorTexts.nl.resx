@@ -240,6 +240,10 @@
     <value>De sessie kon niet worden vernieuwd.</value>
     <comment>The text of the error with the code Session.Refresh.Failed, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="Session.Refresh.Unsaved" xml:space="preserve">
+    <value>De sessie kon nu niet worden vernieuwd; probeer het opnieuw.</value>
+    <comment>The text of the error with the code Session.Refresh.Unsaved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
   <data name="Session.Unknown" xml:space="preserve">
     <value>Het toegangstoken verwijst naar geen enkele sessie.</value>
     <comment>The text of the error with the code Session.Unknown, sent as the detail of a problem answer in the language of the request.</comment>
