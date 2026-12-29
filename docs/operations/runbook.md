@@ -733,9 +733,9 @@ off already applies the migration `AddCarShares` and the rights of `pt_api` on `
 
 Do the steps in this order.
 
-1. Approve the [draft notice text](privacy-notice-draft.md), add it to `deploy/site/privacy-notice.html` with a new
-   date, and merge. A merge alone does not publish it: copy the merged `deploy/` folder and `parking-deploy.pub` to the
-   server and run `sudo bash ~/deploy/server/provision.sh --deploy-key ~/parking-deploy.pub`.
+1. Publish the privacy notice. The [approved text](privacy-notice-draft.md) is in `deploy/site/privacy-notice.html`;
+   set its date to the day of publication and merge. A merge alone does not publish it: copy the merged `deploy/`
+   folder and `parking-deploy.pub` to the server and run `sudo bash ~/deploy/server/provision.sh --deploy-key ~/parking-deploy.pub`.
 2. Check that the live page carries the new section and its date:
 
    ```bash
@@ -1013,9 +1013,13 @@ drivers sign in again; the owner re-enters the admin allow-list, and the run his
   in one transaction. The old access token then gets `401` from `GET /api/v1/me`. The same Google account can sign in
   again and gets a new account; the log only serves to apply the erasure after a restore.
 - A refresh refused because its token was used before revokes the whole device family, and the log carries
-  `Refresh refused: refresh.reused`; other reasons are `refresh.unknown`, `refresh.revoked`, `refresh.expired`,
-  `refresh.malformed` and `save.failed` (a second request won the race for the same token). The answer is always the
-  same `401`.
+  `Refresh refused: refresh.reused`; other reasons are `refresh.unknown`, `refresh.revoked`, `refresh.expired` and
+  `refresh.malformed`. The answer is always the same `401`.
+- `Refresh refused: save.failed` means that the refresh could not be saved, mostly because a second request came first.
+  The answer is `409`, and the phone keeps its token and tries again.
+- `Refresh token accepted again: refresh.repeated` means that a phone never got the answer of its last refresh
+  ([ADR-0059](../adr/0059-accept-the-last-refresh-token-again-after-a-lost-answer.md)). One line now and then is
+  normal. Many lines in a short time can mean a network problem or a stolen token.
 
 ## Check the phone release by hand
 
