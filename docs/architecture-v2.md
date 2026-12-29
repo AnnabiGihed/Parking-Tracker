@@ -2033,6 +2033,9 @@ sequenceDiagram
 - The foreground service refreshes tokens without UI through `POST /sessions/refresh`, so the background parking alert
   keeps working.
 - A refresh token is single use. Presenting a rotated token again revokes the whole family and forces a new sign-in.
+- The phone runs one refresh at a time. A refresh that has started does not stop with the request that needed it: the
+  request can stop waiting, but the call (30 seconds at most) and the save of the new tokens run to their end, because
+  the token on the phone may already be spent. A sign-in and a sign-out wait for it, so they have the last word.
 - Sign-out (`DELETE /sessions/current`) revokes the family and clears Credential Manager's state on the phone.
 - The login runs in Google's own UI, never inside the `BlazorWebView`, as Google requires.
 

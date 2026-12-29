@@ -363,7 +363,7 @@ public sealed class AuthenticatedHandlerTests
 		var store = new InMemorySessionTokenStore();
 		store.Seed(new SessionTokens("access-new", Start.AddMinutes(10), "refresh-new"));
 		using var services = new ServiceCollection().AddHttpClient().BuildServiceProvider();
-		using var refresher = new AccessTokenRefresher(services.GetRequiredService<IHttpClientFactory>(), store, new FakeTimeProvider(Start));
+		using var refresher = new AccessTokenRefresher(services.GetRequiredService<IHttpClientFactory>(), store, new FakeTimeProvider(Start), NullLogger<AccessTokenRefresher>.Instance);
 
 		await refresher.EndSessionAsync("access-old", CancellationToken.None);
 		store.Current.Should().NotBeNull();

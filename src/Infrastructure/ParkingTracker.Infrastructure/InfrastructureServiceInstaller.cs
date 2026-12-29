@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
@@ -81,7 +82,8 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddSingleton(provider => new AccessTokenRefresher(
 			provider.GetRequiredService<IHttpClientFactory>(),
 			provider.GetRequiredService<ISessionTokenStore>(),
-			provider.GetRequiredService<TimeProvider>()));
+			provider.GetRequiredService<TimeProvider>(),
+			provider.GetRequiredService<ILogger<AccessTokenRefresher>>()));
 		services.AddTransient<AuthenticatedHandler>();
 
 		// Every client of our own API says which language the app shows, so that the error texts come in it (ADR-0044). The upstream

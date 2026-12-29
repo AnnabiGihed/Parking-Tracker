@@ -623,6 +623,9 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 - The home screen widget gives a busy phone up to 1 second, instead of 100 ms, to work out the street before it shows
   that there is no answer (T22).
+- The app no longer signs you out because a request was cancelled, or reached its own time limit, while it was renewing
+  the sign-in. The renewal now finishes and saves the new tokens even when that request has stopped waiting; before, the
+  phone could keep a refresh token that the server had already replaced and no longer accepted (T21).
 - "I left" and drive-away detection no longer remove a car that was parked again since from another phone of the same
   account, and a timer or a change of the car's space or kind of place made on a phone with an old screen no longer
   brings back a car that was cleared (T20).

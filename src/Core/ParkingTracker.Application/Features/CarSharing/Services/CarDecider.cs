@@ -145,8 +145,9 @@ public sealed class CarDecider : ICarDecider
 	private static bool IsFreeByCard(SpotDecision decision) => decision.Verdict == Verdict.Free && decision.Reason.Code != ReasonCode.FreeZone;
 
 	/// <summary>
-	/// Waits for a request for at most <see cref="ReadLimit"/>. The request is left running when it takes longer: cancelling it could cut a
-	/// renewal of the sign-in in half and sign the phone out. A later failure of it is observed, so that it is not reported as unhandled.
+	/// Waits for a request for at most <see cref="ReadLimit"/>. The request is left running when it takes longer, so that a
+	/// configuration or a side of the car that arrives late is known to the next decision. A later failure of it is observed, so that it is
+	/// not reported as unhandled.
 	/// </summary>
 	/// <param name="request">The request.</param>
 	/// <param name="cancellationToken">Cancels the wait.</param>
