@@ -10,6 +10,10 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ## [Unreleased]
 
+## [1.0.330] - 2026-12-29
+
+This section covers every release after 1.0.21, up to and including 1.0.330.
+
 ### Breaking changes
 
 - The data source modes `Upstream` and `ApiWithUpstreamFallback` are removed (ADR-0043, follow-up A). Every phone reads
