@@ -10,6 +10,11 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ## [Unreleased]
 
+### Breaking changes
+
+- An app older than `1.0.330` must be updated from 31 December 2026: `GET /client-config` answers this minimum from
+  that day (UTC) and `1.0.203` until then. The shared car needs it, because an older app doesn't know sharing (T23).
+
 ## [1.0.330] - 2026-12-29
 
 This section covers every release after 1.0.21, up to and including 1.0.330.
