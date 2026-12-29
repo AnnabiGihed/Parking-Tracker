@@ -175,7 +175,8 @@ session the app shows only the sign-in screen, and an empty `GoogleWebClientId` 
 The sign-in screen offers Google sign-in. The account sheet offers account details, sign-out and account deletion
 with confirmation. Access and refresh
 tokens are saved in encrypted storage, with the refresh token written first. Requests refresh an expiring access token
-or retry once after a 401.
+or retry once after a 401. A refresh that has started also finishes and saves its tokens when the request that needed
+it is cancelled.
 A refused refresh clears the session; network and server failures keep it. Sign-out clears the phone's session even
 when the API cannot be reached. Account deletion clears it only after the API confirms success; it does not erase
 parking cards or other data kept locally on the phone.

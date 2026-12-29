@@ -35,6 +35,16 @@ internal sealed class InMemorySessionTokenStore : ISessionTokenStore
 	public bool FailClears { get; set; }
 
 	/// <summary>
+	/// Gets or sets what happens before the tokens are read, for example the cancel of the request that reads them.
+	/// </summary>
+	public Action? BeforeRead { get; set; }
+
+	/// <summary>
+	/// Gets or sets what happens when a save begins, for example the cancel of the request that saves.
+	/// </summary>
+	public Action? BeforeSave { get; set; }
+
+	/// <summary>
 	/// Gets the saved tokens, or <see langword="null"/> when nobody is signed in.
 	/// </summary>
 	public SessionTokens? Current => Volatile.Read(ref current);
@@ -55,11 +65,17 @@ internal sealed class InMemorySessionTokenStore : ISessionTokenStore
 
 	#region ISessionTokenStore Implementation
 	/// <inheritdoc />
-	public Task<SessionTokens?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+	public Task<SessionTokens?> GetAsync(CancellationToken cancellationToken = default)
+	{
+		BeforeRead?.Invoke();
+		return Task.FromResult(Current);
+	}
 
 	/// <inheritdoc />
 	public Task SaveAsync(SessionTokens tokens, CancellationToken cancellationToken = default)
 	{
+		BeforeSave?.Invoke();
+		cancellationToken.ThrowIfCancellationRequested();
 		Volatile.Write(ref current, tokens);
 		SessionChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
