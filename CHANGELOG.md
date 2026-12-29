@@ -621,6 +621,8 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- The home screen widget gives a busy phone up to 1 second, instead of 100 ms, to work out the street before it shows
+  that there is no answer (T22).
 - "I left" and drive-away detection no longer remove a car that was parked again since from another phone of the same
   account, and a timer or a change of the car's space or kind of place made on a phone with an old screen no longer
   brings back a car that was cleared (T20).

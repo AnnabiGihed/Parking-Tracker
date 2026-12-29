@@ -12,9 +12,10 @@ public static partial class CarWidgetStreet
 {
 	#region Constants
 	/// <summary>
-	/// The longest a pattern may run on one text.
+	/// The longest a pattern may run on one text. A busy phone can pause the app for more than 100 ms, and a pattern that runs out of
+	/// time leaves the widget without an answer.
 	/// </summary>
-	private const int TimeoutMilliseconds = 100;
+	private const int TimeoutMilliseconds = 1000;
 
 	/// <summary>
 	/// The shortest text that is taken for a street.
