@@ -112,6 +112,12 @@ public sealed class HandleDroveAwayCommandHandler : ICommandHandler<HandleDroveA
 			return Result.Success(DroveAwayOutcome.StillParked);
 		}
 
+		// Asking for the side can show that the car read above was this account's own and that the shared one is another.
+		if (shared && (await settings.GetCarAsync().ConfigureAwait(false))?.IsParkingOf(car.Time) != true)
+		{
+			return Result.Success(DroveAwayOutcome.StillParked);
+		}
+
 		// The car is cleared last: a failure before it leaves the car saved, so the next fix asks again and the user is still told.
 		await alarms.CancelAsync(ReminderGroup.Timer, cancellationToken).ConfigureAwait(false);
 		var outcome = await settings.LeaveCarAsync(car).ConfigureAwait(false);

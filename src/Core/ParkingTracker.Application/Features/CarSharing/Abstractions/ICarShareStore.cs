@@ -22,6 +22,12 @@ public interface ICarShareStore
 	bool IsSharingPossible { get; }
 
 	/// <summary>
+	/// Gets a value indicating whether the server said a short time ago whether it offers sharing. An app that keeps running for days must
+	/// ask again, or it would miss that sharing was switched on and take another person's car for its own.
+	/// </summary>
+	bool IsOfferFresh { get; }
+
+	/// <summary>
 	/// Gets a value indicating whether two accounts use the car.
 	/// </summary>
 	bool IsShared { get; }
@@ -43,6 +49,14 @@ public interface ICarShareStore
 	/// <param name="cancellationToken">Cancels the requests.</param>
 	/// <returns>A task with the outcome. On success, <see cref="Current"/> is <see langword="null"/> only when sharing does not matter.</returns>
 	Task<Result> LearnAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the status after the server refused a change of the car, also when this phone believes that sharing is not offered: it may
+	/// have been switched on again since the phone last asked.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task with the outcome.</returns>
+	Task<Result> ConfirmAsync(CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Takes over a status the server just gave.

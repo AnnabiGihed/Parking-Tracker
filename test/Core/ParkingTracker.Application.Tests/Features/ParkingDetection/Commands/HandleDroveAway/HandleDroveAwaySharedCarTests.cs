@@ -47,6 +47,11 @@ public sealed class HandleDroveAwaySharedCarTests
 	private CarShareRole? role = CarShareRole.Owner;
 
 	/// <summary>
+	/// When the car that is read after the side was parked; the same car unless a test says otherwise.
+	/// </summary>
+	private DateTimeOffset sharedParkedAt = Saved;
+
+	/// <summary>
 	/// The settings substitute.
 	/// </summary>
 	private readonly ISettingsStore settings = Substitute.For<ISettingsStore>();
@@ -95,6 +100,21 @@ public sealed class HandleDroveAwaySharedCarTests
 	}
 
 	/// <summary>
+	/// Verifies that a departure from the own car does not clear the shared car that takes its place when the phone learns its side.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Handle_CarReplacedWhileAskingTheSide_ShouldLeaveTheSharedCar()
+	{
+		sharedParkedAt = Saved.AddHours(-1);
+
+		var outcome = await HandleAsync(VehicleKind.Car, CarLeaveOutcome.Removed);
+
+		outcome.Should().Be(DroveAwayOutcome.StillParked);
+		await settings.DidNotReceiveWithAnyArgs().LeaveCarAsync(default!);
+	}
+
+	/// <summary>
 	/// Verifies that a departure of a shared car is told and reported only when the server confirmed the removal.
 	/// </summary>
 	/// <param name="left">What became of the car.</param>
@@ -125,7 +145,7 @@ public sealed class HandleDroveAwaySharedCarTests
 	/// <returns>A task with the outcome.</returns>
 	private async Task<DroveAwayOutcome> HandleAsync(VehicleKind vehicle, CarLeaveOutcome left)
 	{
-		settings.GetCarAsync().Returns(new ParkedCar(Spot, Saved, string.Empty, string.Empty, 8));
+		settings.GetCarAsync().Returns(new ParkedCar(Spot, Saved, string.Empty, string.Empty, 8), new ParkedCar(Spot, sharedParkedAt, string.Empty, string.Empty, 8));
 		settings.LeaveCarAsync(Arg.Any<ParkedCar>()).Returns(left);
 		var alarms = Substitute.For<IAlarmScheduler>();
 		var setup = new SharedCarSetup(role, settings, Substitute.For<ISender>(), TimeProvider.System);

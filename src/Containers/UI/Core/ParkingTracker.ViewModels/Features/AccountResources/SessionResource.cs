@@ -701,19 +701,20 @@ internal sealed partial class SessionResource : IDisposable
 	}
 
 	/// <summary>
-	/// After a refused write, reads the side of the shared car: the refusal is how a share the other person ended shows.
+	/// Reads the side of the shared car after a refused write, and before a car is deleted that this phone did not know: a refusal is how
+	/// a share that the other person ended shows, or sharing that was switched on again while this app kept running.
 	/// </summary>
-	/// <param name="epoch">The epoch of the refused write.</param>
+	/// <param name="epoch">The epoch of the write or the delete.</param>
 	/// <param name="cancellationToken">Cancels the read.</param>
 	/// <returns>A task with whether the side is still the same, or <see langword="null"/> when it could not be read.</returns>
 	private async Task<bool?> IsSameSideAsync(int epoch, CancellationToken cancellationToken)
 	{
-		if (shares is not { IsSharingPossible: true })
+		if (shares is null)
 		{
 			return true;
 		}
 
-		var read = await shares.RefreshAsync(force: true, cancellationToken).ConfigureAwait(false);
+		var read = await shares.ConfirmAsync(cancellationToken).ConfigureAwait(false);
 		if (read.IsFailure)
 		{
 			return null;
@@ -726,6 +727,7 @@ internal sealed partial class SessionResource : IDisposable
 
 	/// <summary>
 	/// Reads the server's session before deleting it, when its revision is not known: a car parked later than the one that was left stays.
+	/// It also reads the side of the shared car, and deletes nothing when that side changed or cannot be read.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>What to do next.</returns>
@@ -756,6 +758,13 @@ internal sealed partial class SessionResource : IDisposable
 			deleteOutcome = CarLeaveOutcome.NewerCar;
 			Adopt(read.Value.Revision, read.Value.Document!);
 			return Step.Done;
+		}
+
+		// With the revision just read the server would refuse nothing, so the side is asked for here.
+		var same = await IsSameSideAsync(epoch, cancellationToken).ConfigureAwait(false);
+		if (same != true)
+		{
+			return same is null ? Step.Wait : Step.Done;
 		}
 
 		slot.Set(read.Value.Revision, slot.Value, clock.GetUtcNow());

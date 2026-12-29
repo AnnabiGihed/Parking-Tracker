@@ -69,6 +69,36 @@ public sealed class CarShareStoreTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that what the server offers is fresh for five minutes after it was read, and never before.
+	/// </summary>
+	[Fact]
+	public void IsOfferFresh_ShouldEndFiveMinutesAfterTheRead()
+	{
+		config.IsLoaded.Returns(true);
+		store.IsOfferFresh.Should().BeFalse();
+
+		config.Changed += Raise.Event<EventHandler>(config, EventArgs.Empty);
+		store.IsOfferFresh.Should().BeTrue();
+		clock.Advance(CarShareStore.OfferFreshFor);
+
+		store.IsOfferFresh.Should().BeFalse();
+	}
+
+	/// <summary>
+	/// Verifies that a refused change reads the side also while the phone believes that sharing is not offered.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task Confirm_SwitchedOffAndNoShare_ShouldAsk()
+	{
+		client.GetAsync(Arg.Any<CancellationToken>()).Returns(new CarShareStatus(CarShareRole.Member, null, null));
+
+		_ = await store.ConfirmAsync();
+
+		store.IsShared.Should().BeTrue();
+	}
+
+	/// <summary>
 	/// Verifies that a known share is still read after sharing is switched off.
 	/// </summary>
 	/// <returns>A task that completes when the check is done.</returns>

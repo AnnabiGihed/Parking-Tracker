@@ -15,7 +15,19 @@ namespace ParkingTracker.ViewModels.Features.CarSharing;
 /// </summary>
 public sealed class CarShareStore : ICarShareStore, IDisposable
 {
+	#region Static Instances
+	/// <summary>
+	/// How long the answer of the server whether it offers sharing counts as fresh.
+	/// </summary>
+	public static readonly TimeSpan OfferFreshFor = TimeSpan.FromMinutes(5);
+	#endregion
+
 	#region Fields
+	/// <summary>
+	/// When the client configuration was last read.
+	/// </summary>
+	private DateTimeOffset offerReadAt;
+
 	/// <summary>
 	/// The server.
 	/// </summary>
@@ -108,6 +120,18 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 	public bool IsSharingPossible => config.Current.CarSharing || IsShared;
 
 	/// <inheritdoc />
+	public bool IsOfferFresh
+	{
+		get
+		{
+			lock (gate)
+			{
+				return config.IsLoaded && clock.GetUtcNow() - offerReadAt < OfferFreshFor;
+			}
+		}
+	}
+
+	/// <inheritdoc />
 	public bool IsShared => Current?.IsShared == true;
 	#endregion
 
@@ -127,47 +151,11 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 
 	#region ICarShareStore Implementation
 	/// <inheritdoc />
-	public async Task<Result> RefreshAsync(bool force = false, CancellationToken cancellationToken = default)
+	public Task<Result> RefreshAsync(bool force = false, CancellationToken cancellationToken = default)
 	{
-		if (!IsSharingPossible)
-		{
-			return Result.Success();
-		}
-
-		int startedVersion;
-		int startedAccount;
-		lock (gate)
-		{
-			if (!force && current is not null && clock.GetUtcNow() - readAt < ResourceMemory.FreshFor)
-			{
-				return Result.Success();
-			}
-
-			startedVersion = version;
-			startedAccount = account;
-		}
-
-		var answer = await client.GetAsync(cancellationToken).ConfigureAwait(false);
-		lock (gate)
-		{
-			if (startedAccount != account)
-			{
-				return Result.Failure(AccountErrors.SessionChanged());
-			}
-
-			if (answer.IsSuccess && startedVersion != version)
-			{
-				return Result.Success();
-			}
-		}
-
-		if (answer.IsFailure)
-		{
-			return Result.Failure(answer.Error);
-		}
-
-		Apply(answer.Value);
-		return Result.Success();
+		return !IsSharingPossible || (!force && IsFresh())
+			? Task.FromResult(Result.Success())
+			: ReadAsync(cancellationToken);
 	}
 
 	/// <inheritdoc />
@@ -182,6 +170,9 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 			? Result.Failure(AccountErrors.Network())
 			: await RefreshAsync(force: true, cancellationToken).ConfigureAwait(false);
 	}
+
+	/// <inheritdoc />
+	public Task<Result> ConfirmAsync(CancellationToken cancellationToken = default) => ReadAsync(cancellationToken);
 
 	/// <inheritdoc />
 	public void Apply(CarShareStatus status)
@@ -247,6 +238,56 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 
 	#region Private Helpers
 	/// <summary>
+	/// Says whether the known status was read a short time ago.
+	/// </summary>
+	/// <returns>Whether it was.</returns>
+	private bool IsFresh()
+	{
+		lock (gate)
+		{
+			return current is not null && clock.GetUtcNow() - readAt < ResourceMemory.FreshFor;
+		}
+	}
+
+	/// <summary>
+	/// Reads the status from the server and takes it over, unless a newer one arrived meanwhile.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>A task with the outcome.</returns>
+	private async Task<Result> ReadAsync(CancellationToken cancellationToken)
+	{
+		int startedVersion;
+		int startedAccount;
+		lock (gate)
+		{
+			startedVersion = version;
+			startedAccount = account;
+		}
+
+		var answer = await client.GetAsync(cancellationToken).ConfigureAwait(false);
+		lock (gate)
+		{
+			if (startedAccount != account)
+			{
+				return Result.Failure(AccountErrors.SessionChanged());
+			}
+
+			if (answer.IsSuccess && startedVersion != version)
+			{
+				return Result.Success();
+			}
+		}
+
+		if (answer.IsFailure)
+		{
+			return Result.Failure(answer.Error);
+		}
+
+		Apply(answer.Value);
+		return Result.Success();
+	}
+
+	/// <summary>
 	/// Forgets the status of the account that left.
 	/// </summary>
 	/// <param name="sender">The sender.</param>
@@ -266,10 +307,18 @@ public sealed class CarShareStore : ICarShareStore, IDisposable
 	}
 
 	/// <summary>
-	/// Passes on a change of what the server offers.
+	/// Notes that the server said what it offers, and passes it on.
 	/// </summary>
 	/// <param name="sender">The sender.</param>
 	/// <param name="e">No data.</param>
-	private void OnConfigChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+	private void OnConfigChanged(object? sender, EventArgs e)
+	{
+		lock (gate)
+		{
+			offerReadAt = clock.GetUtcNow();
+		}
+
+		Changed?.Invoke(this, EventArgs.Empty);
+	}
 	#endregion
 }

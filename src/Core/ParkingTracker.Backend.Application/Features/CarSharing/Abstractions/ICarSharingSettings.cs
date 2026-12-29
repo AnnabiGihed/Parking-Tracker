@@ -9,8 +9,8 @@ public interface ICarSharingSettings
 {
 	#region Properties
 	/// <summary>
-	/// Gets a value indicating whether a car can be shared. Off, every account works on its own car; a share that exists stays and
-	/// can be stopped.
+	/// Gets a value indicating whether a car can be shared. Off, every account works on its own car; a share that exists stays, only its
+	/// owner sees it, and either of the two can stop it.
 	/// </summary>
 	bool Enabled { get; }
 	#endregion

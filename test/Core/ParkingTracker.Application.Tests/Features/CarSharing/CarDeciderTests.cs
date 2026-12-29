@@ -245,6 +245,25 @@ public sealed class CarDeciderTests
 	}
 
 	/// <summary>
+	/// Verifies that an app that ran since before sharing was switched on learns it before it takes the car for its own, and that a
+	/// fresh answer of the server is not asked for again.
+	/// </summary>
+	/// <param name="isFresh">Whether the server said a short time ago what it offers.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ReadRole_SwitchedOnMeanwhile_ShouldAskOnlyWhenTheOfferIsOld(bool isFresh)
+	{
+		var setup = Build(CarShareRole.None);
+		setup.Store.IsOfferFresh.Returns(isFresh);
+		setup.Config.When(config => config.RefreshAsync(Arg.Any<CancellationToken>())).Do(_ => setup.Store.IsSharingPossible.Returns(true));
+		setup.Store.When(store => store.RefreshAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())).Do(_ => setup.Store.Current.Returns(new CarShareStatus(CarShareRole.Member, null, null)));
+
+		(await setup.Decider.ReadRoleAsync()).Should().Be(isFresh ? CarShareRole.None : CarShareRole.Member);
+	}
+
+	/// <summary>
 	/// Verifies that a signed-out phone has no share, so that everything stays as it is without one.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

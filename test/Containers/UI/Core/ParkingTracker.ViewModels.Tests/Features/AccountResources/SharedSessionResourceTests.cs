@@ -130,6 +130,52 @@ public sealed class SharedSessionResourceTests : IDisposable
 	}
 
 	/// <summary>
+	/// Verifies that a phone that was told of no share while sharing was off, and that kept running until it was on again, never replaces
+	/// or removes the car of the other person: the refused write makes it read its side.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	/// <param name="leaves">Whether the driver leaves rather than parks again.</param>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task RefusedWrite_SharingSwitchedOnAgain_ShouldLeaveTheSharedCarAlone(bool leaves)
+	{
+		config.Current.Returns(ClientConfigSnapshot.Default);
+		shares.Apply(Status(CarShareRole.None));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+		_ = await resource.ChangeAsync(Car(Start));
+		client.ClearReceivedCalls();
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.DeleteAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+
+		_ = leaves ? (object)await resource.LeaveAsync(Car(Start)) : await resource.ChangeAsync(Car(Start.AddHours(1)));
+
+		shares.IsShared.Should().BeTrue();
+		resource.Pending.Should().Be(PendingWrite.None);
+		client.ReceivedCalls().Count(call => call.GetMethodInfo().Name is nameof(IParkingSessionClient.PutAsync) or nameof(IParkingSessionClient.DeleteAsync)).Should().Be(1);
+	}
+
+	/// <summary>
+	/// Verifies that "I left" for a car that was never sent does not delete the car of the other person, although the read of that car
+	/// gives a revision with which the server would refuse nothing.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Leave_UnsentCarAndSharingSwitchedOnAgain_ShouldNotDeleteTheSharedCar()
+	{
+		config.Current.Returns(ClientConfigSnapshot.Default);
+		shares.Apply(Status(CarShareRole.None));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceWrite>(AccountErrors.Network()));
+		_ = await resource.ChangeAsync(Car(Start));
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(7, new ParkingSessionDocument(Start.AddHours(-1), 50.84, 4.35, null, null, null, null))));
+
+		_ = await resource.LeaveAsync(Car(Start));
+
+		shares.IsShared.Should().BeTrue();
+		await client.DidNotReceiveWithAnyArgs().DeleteAsync(default);
+	}
+
+	/// <summary>
 	/// Verifies that the write waits while the configuration cannot be loaded, so that the side cannot be learned.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>

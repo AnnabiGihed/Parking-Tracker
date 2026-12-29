@@ -90,8 +90,9 @@ public sealed class CarDecider : ICarDecider
 	/// <inheritdoc />
 	public async Task<CarShareRole?> ReadRoleAsync(CancellationToken cancellationToken = default)
 	{
-		// A process that was started in the background has not heard from the server yet, and would take sharing for switched off.
-		if (!config.IsLoaded)
+		// A process that was started in the background has not heard from the server yet, and one that has run for a while may have missed
+		// that sharing was switched on. Either would take sharing for switched off.
+		if (!store.IsOfferFresh)
 		{
 			await WithinLimitAsync(config.RefreshAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
 		}

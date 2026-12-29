@@ -45,7 +45,7 @@ public sealed class CarShareController : AccountResourceController
 	[HttpGet]
 	[EndpointName("getCarShare")]
 	[EndpointSummary("Get the own role in a shared car")]
-	[EndpointDescription("Returns the role of the account (None, Owner or Member), the day the second person joined and, for an open code, when it expires. Nothing about the other account is returned. A share is answered also while sharing is switched off. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Returns the role of the account (None, Owner or Member), the day the second person joined and, for an open code, when it expires. Nothing about the other account is returned. While sharing is switched off, only the owner still sees a share; the second person gets None. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<CarShareResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]

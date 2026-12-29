@@ -326,8 +326,8 @@ public sealed class CarShareEndpointTests
 
 	#region Switch Tests
 	/// <summary>
-	/// Verifies that switched off no code or join is taken, a share that exists is ignored by the session but can be seen and
-	/// stopped, and the client configuration says nothing of sharing.
+	/// Verifies that switched off no code or join is taken, a share that exists is ignored by the session, only the owner sees
+	/// it, either can stop it, and the client configuration says nothing of sharing.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -343,12 +343,14 @@ public sealed class CarShareEndpointTests
 		await ProblemAsync(await SendAsync(harness, HttpMethod.Post, JoinRoute, member, new JoinCarShareRequest("AAAA-AAAA")), HttpStatusCode.NotFound, "CarShare.SwitchedOff");
 		await SeedShareAsync(harness, await AccountIdAsync(harness, owner), await AccountIdAsync(harness, member));
 		var read = await SendAsync(harness, HttpMethod.Get, SessionRoute, member);
-		var role = await RoleAsync(harness, member);
+		var memberRole = await RoleAsync(harness, member);
+		var ownerRole = await RoleAsync(harness, owner);
 		var configuration = await (await SendAsync(harness, HttpMethod.Get, "/api/v1/client-config", member)).Content.ReadAsStringAsync();
 		var stopped = await SendAsync(harness, HttpMethod.Delete, ShareRoute, member);
 
 		read.Headers.ETag!.Tag.Should().Be(ownTag);
-		role.Role.Should().Be(CarShareRoles.Member);
+		memberRole.Should().Be(new CarShareResponse(CarShareRoles.None, null, null));
+		ownerRole.Role.Should().Be(CarShareRoles.Owner);
 		configuration.Should().NotContain("carSharing");
 		stopped.StatusCode.Should().Be(HttpStatusCode.NoContent);
 		(await RoleAsync(harness, owner)).Role.Should().Be(CarShareRoles.None);
