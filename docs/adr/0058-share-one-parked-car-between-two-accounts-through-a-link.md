@@ -1,6 +1,6 @@
 # ADR-0058: Share one parked car between two accounts through a link
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-29
 - Deciders: Gihed Annabi
 - Related: [ADR-0043](0043-keep-the-drivers-data-and-the-reference-data-on-the-server.md),

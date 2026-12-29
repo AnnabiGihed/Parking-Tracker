@@ -1,6 +1,6 @@
 # ADR-0057: Show the parked car in a home screen widget
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Deciders: Gihed Annabi
 - Related: ADR-0002, ADR-0043, ADR-0044, ADR-0056
