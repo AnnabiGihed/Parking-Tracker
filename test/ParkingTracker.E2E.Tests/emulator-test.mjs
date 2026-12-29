@@ -50,7 +50,12 @@ const SOURCE_RETRY_PAUSE_MS = 20000;
 const isSourceTimeout = (text) => /timed out/i.test(String(text ?? ''));
 async function withSourceRetry(name, attempt, timedOut) {
   let result;
-  try { result = await attempt(); } catch (e) { if (!isSourceTimeout(e?.message)) throw e; result = { error: e.message }; }
+  try {
+    result = await attempt();
+  } catch (e) {
+    if (!isSourceTimeout(e?.message)) throw e;
+    result = { error: e.message };
+  }
   if (!timedOut(result)) return result;
   console.log(`RETRY ${name}: a live source timed out; trying once more in ${SOURCE_RETRY_PAUSE_MS / 1000} s`);
   await sleep(SOURCE_RETRY_PAUSE_MS);
@@ -292,7 +297,7 @@ async function main() {
     screen = await waitFor(`(() => { const a = ${screenAnswer}; return a && !/timed out/i.test(a) ? a : null; })()`, 90000, () => geo(HOME), 2000) || screen;
   }
   report.screen = screen;
-  const screenOk = !!screen && /^Free with your card/.test(screen);
+  const screenOk = !!screen && screen.startsWith('Free with your card');
   check('Screen shows an answer for my position', screenOk, screenOk ? screen : `${screen || 'nothing shown'}; screen state: ${await screenState()}`);
   screenshot('avenue-louise-216');
 
@@ -525,7 +530,7 @@ const failed = checks.filter((c) => !c.ok);
 const md = [`## Android emulator test (.NET MAUI) — ${failed.length ? '❌ ' + failed.length + ' failed' : '✅ all passed'}`,
   '', `Android ${report.device?.android || '?'} · WebView ${report.device?.webview || '?'}`, '',
   '| Check | Result | Detail |', '|---|---|---|',
-  ...checks.map((c) => `| ${c.name} | ${c.ok ? '✅' : '❌'} | ${String(c.detail || '').replace(/\|/g, '/').slice(0, 300)} |`)].join('\n');
+  ...checks.map((c) => `| ${c.name} | ${c.ok ? '✅' : '❌'} | ${String(c.detail || '').replaceAll('|', '/').slice(0, 300)} |`)].join('\n');
 writeFileSync(join(OUT, 'summary.md'), md + '\n');
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
 console.log('\n' + md);

@@ -321,7 +321,7 @@ public sealed class RdwModelsParserTests
 	/// Parses the recording with the makes of the tests.
 	/// </summary>
 	/// <returns>The result of the parser.</returns>
-	private static RdwModelsParse ParseSample() => Parse(File.ReadAllText(FixturePath(SampleFixture)));
+	private static RdwModelsParse ParseSample() => Parse(File.ReadAllText(Path.Combine(RepositoryRoot.Find(), SampleFixture)));
 
 	/// <summary>
 	/// Parses a body with the makes of the tests and expects it to be accepted.
@@ -354,25 +354,6 @@ public sealed class RdwModelsParserTests
 	private static string Row(string make, string model, string count, string first, string last)
 	{
 		return $"{{\"merk\":\"{make}\",\"handelsbenaming\":\"{model}\",\"n\":\"{count}\",\"first\":\"{first}\",\"last\":\"{last}\"}}";
-	}
-
-	/// <summary>
-	/// Looks for a file of the repository above the test output.
-	/// </summary>
-	/// <param name="relativePath">The path from the repository root.</param>
-	/// <returns>The full path of the file.</returns>
-	private static string FixturePath(string relativePath)
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var candidate = Path.Combine(directory.FullName, relativePath);
-			if (File.Exists(candidate))
-			{
-				return candidate;
-			}
-		}
-
-		throw new FileNotFoundException($"The fixture {relativePath} was not found above {AppContext.BaseDirectory}.");
 	}
 	#endregion
 }

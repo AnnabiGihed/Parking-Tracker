@@ -248,7 +248,7 @@ button, input, select { font: inherit; color: inherit; }
 .banner-details { flex: none; min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0; background: transparent; border: 0; color: currentColor; cursor: pointer; }
 .banner-details:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; border-radius: var(--radius); }
 .banner-retry.rz-button { margin-top: var(--space-3); width: 100%; }
-@media (prefers-reduced-motion: reduce) { .banner { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .banner, .ctrl { transition: none; } }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { display: inline-flex; align-items: center; gap: 5px; font: var(--type-caption); padding: 4px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); overflow-wrap: anywhere; }

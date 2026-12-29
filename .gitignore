@@ -9,6 +9,9 @@ artifacts/
 TestResults/
 .vs/
 
+# APKs downloaded for the emulator test or a manual install; the releases hold the published ones
+apk/
+
 # Emulator and upgrade test reports
 emulator-report/
 upgrade-report/

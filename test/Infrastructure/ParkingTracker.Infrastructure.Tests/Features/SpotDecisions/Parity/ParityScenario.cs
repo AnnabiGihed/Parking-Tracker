@@ -133,7 +133,7 @@ internal sealed class ParityScenario
 	/// <returns>Scenario loaded from the recorded files.</returns>
 	public static ParityScenario Load(string name)
 	{
-		var directory = Path.Combine(FixturesDirectory(), name);
+		var directory = Path.Combine(RepositoryRoot.Find(), FixtureRoot, name);
 		var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "scenario.json")));
 		return new ParityScenario(name, directory, document.RootElement, document);
 	}
@@ -146,25 +146,7 @@ internal sealed class ParityScenario
 	/// <returns>Every recorded scenario.</returns>
 	private static IEnumerable<ParityScenario> All()
 	{
-		return System.IO.Directory.EnumerateDirectories(FixturesDirectory()).Select(path => Load(Path.GetFileName(path)));
-	}
-
-	/// <summary>
-	/// Looks for the fixtures directory above the test output.
-	/// </summary>
-	/// <returns>The path of the fixtures directory.</returns>
-	private static string FixturesDirectory()
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var candidate = Path.Combine(directory.FullName, FixtureRoot);
-			if (System.IO.Directory.Exists(candidate))
-			{
-				return candidate;
-			}
-		}
-
-		throw new DirectoryNotFoundException($"{FixtureRoot} was not found above {AppContext.BaseDirectory}.");
+		return System.IO.Directory.EnumerateDirectories(Path.Combine(RepositoryRoot.Find(), FixtureRoot)).Select(path => Load(Path.GetFileName(path)));
 	}
 
 	/// <summary>

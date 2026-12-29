@@ -86,7 +86,7 @@ public sealed class NominatimClientTests
 	[Fact]
 	public async Task Search_SeveralResults_ShouldBuildLabelAndLocality()
 	{
-		var handler = StubHttpMessageHandler.Always(HttpStatusCode.OK, await File.ReadAllTextAsync(FixturePath(SeveralMatchesFixture)));
+		var handler = StubHttpMessageHandler.Always(HttpStatusCode.OK, await File.ReadAllTextAsync(Path.Combine(RepositoryRoot.Find(), SeveralMatchesFixture)));
 		using var gate = NewGate();
 
 		var result = await NewClient(handler, gate).SearchAsync("Loi", 8, CancellationToken.None);
@@ -233,24 +233,5 @@ public sealed class NominatimClientTests
 	/// <param name="clock">The clock, or <see langword="null"/> for the system clock.</param>
 	/// <returns>The gate.</returns>
 	private static AddressSearchGate NewGate(TimeProvider? clock = null) => new(clock ?? TimeProvider.System);
-
-	/// <summary>
-	/// Looks for a file of the repository above the test output.
-	/// </summary>
-	/// <param name="relativePath">The path from the repository root.</param>
-	/// <returns>The full path of the file.</returns>
-	private static string FixturePath(string relativePath)
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var candidate = Path.Combine(directory.FullName, relativePath);
-			if (File.Exists(candidate))
-			{
-				return candidate;
-			}
-		}
-
-		throw new FileNotFoundException($"{relativePath} was not found above {AppContext.BaseDirectory}.");
-	}
 	#endregion
 }

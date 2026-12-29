@@ -5,7 +5,7 @@ This is the design of the phone app's screens after the redesign decided in
 shared components, every screen with its states, and the order of delivery. Each pull request of the redesign follows
 it. A change to a screen changes this document in the same pull request.
 
-Status: proposed, 2026-12-06. Owner: Gihed Annabi.
+Status: implemented; proposed on 2026-12-06. Owner: Gihed Annabi.
 
 ## 1. Principles
 

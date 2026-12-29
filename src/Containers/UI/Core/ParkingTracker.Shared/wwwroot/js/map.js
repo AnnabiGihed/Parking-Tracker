@@ -108,7 +108,7 @@ function group(name) {
 function signature(items) {
   const text = JSON.stringify(items);
   let hash = 0;
-  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.codePointAt(i)) | 0;
   return `${text.length}:${hash}`;
 }
 

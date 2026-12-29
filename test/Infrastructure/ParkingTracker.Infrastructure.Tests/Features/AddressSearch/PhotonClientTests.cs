@@ -54,7 +54,7 @@ public sealed class PhotonClientTests
 	[Fact]
 	public async Task Suggest_SeveralFeatures_ShouldBuildLabelAndLocalityWithoutDuplicates()
 	{
-		var handler = StubHttpMessageHandler.Always(HttpStatusCode.OK, await File.ReadAllTextAsync(FixturePath(SeveralFeaturesFixture)));
+		var handler = StubHttpMessageHandler.Always(HttpStatusCode.OK, await File.ReadAllTextAsync(Path.Combine(RepositoryRoot.Find(), SeveralFeaturesFixture)));
 
 		var result = await NewClient(handler).SuggestAsync("Loi", 5, CancellationToken.None);
 
@@ -174,25 +174,6 @@ public sealed class PhotonClientTests
 	private static PhotonClient NewClient(StubHttpMessageHandler handler)
 	{
 		return new PhotonClient(new HttpClient(handler), SourceTimeouts.Default);
-	}
-
-	/// <summary>
-	/// Looks for a file of the repository above the test output.
-	/// </summary>
-	/// <param name="relativePath">The path from the repository root.</param>
-	/// <returns>The full path of the file.</returns>
-	private static string FixturePath(string relativePath)
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var candidate = Path.Combine(directory.FullName, relativePath);
-			if (File.Exists(candidate))
-			{
-				return candidate;
-			}
-		}
-
-		throw new FileNotFoundException($"{relativePath} was not found above {AppContext.BaseDirectory}.");
 	}
 	#endregion
 }

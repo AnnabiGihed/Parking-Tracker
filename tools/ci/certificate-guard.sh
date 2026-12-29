@@ -21,13 +21,13 @@ tools="$(build_tools_dir)"
 # Prints the SHA-256 digest of the first signer certificate of an APK. The output is captured first: with pipefail a grep
 # that does not match would end the script silently.
 certificate_digest() {
-  local output line
-  output="$("$tools/apksigner" verify --print-certs "$1" 2>&1)" || {
+  local apk="$1" output line
+  output="$("$tools/apksigner" verify --print-certs "$apk" 2>&1)" || {
     echo "$output" >&2
-    fail "apksigner verify rejected '$1'."
+    fail "apksigner verify rejected '$apk'."
   }
   line="$(printf '%s\n' "$output" | grep -i "certificate SHA-256 digest" | head -n 1 || true)"
-  [[ -n "$line" ]] || fail "apksigner printed no certificate SHA-256 digest for '$1'."
+  [[ -n "$line" ]] || fail "apksigner printed no certificate SHA-256 digest for '$apk'."
   printf '%s\n' "${line##*: }" | tr -d '[:space:]' | tr 'A-F' 'a-f'
 }
 
