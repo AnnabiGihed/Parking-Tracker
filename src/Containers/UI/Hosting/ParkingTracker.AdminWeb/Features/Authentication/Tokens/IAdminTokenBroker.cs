@@ -16,8 +16,8 @@ public interface IAdminTokenBroker
 	/// </summary>
 	/// <param name="sessionId">The session id of the cookie.</param>
 	/// <param name="visitorAddress">The address of the visitor, forwarded to the API on a refresh.</param>
-	/// <param name="cancellationToken">A token to cancel the call.</param>
-	/// <returns>The access token, or <see cref="ParkingTracker.AdminWeb.Features.AdminApi.AdminApiErrors.SignedOutCode"/> when the session is gone or can no longer be renewed.</returns>
+	/// <param name="cancellationToken">Cancels the wait of the caller; a renewal that has started runs to its end.</param>
+	/// <returns>The access token, <see cref="ParkingTracker.AdminWeb.Features.AdminApi.AdminApiErrors.SignedOutCode"/> when the session is gone or the API refused to renew it, or <see cref="ParkingTracker.AdminWeb.Features.AdminApi.AdminApiErrors.UnavailableCode"/> when the renewal failed and can be tried again.</returns>
 	Task<Result<string>> GetAccessTokenAsync(string sessionId, string? visitorAddress, CancellationToken cancellationToken);
 
 	/// <summary>
@@ -26,7 +26,7 @@ public interface IAdminTokenBroker
 	/// <param name="sessionId">The session id of the cookie.</param>
 	/// <param name="rejectedAccessToken">The access token the API refused.</param>
 	/// <param name="visitorAddress">The address of the visitor, forwarded to the API.</param>
-	/// <param name="cancellationToken">A token to cancel the call.</param>
+	/// <param name="cancellationToken">Cancels the wait of the caller; a renewal that has started runs to its end.</param>
 	/// <returns>The new access token, or the failure.</returns>
 	Task<Result<string>> RefreshAfterRejectionAsync(string sessionId, string rejectedAccessToken, string? visitorAddress, CancellationToken cancellationToken);
 	#endregion
