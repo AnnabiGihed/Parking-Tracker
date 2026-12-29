@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The phone's own decision engine over the published data of the server (ADR-0058): the API answers for a shared car with it, and the
+       shadow comparison runs it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\ParkingTracker.Application\ParkingTracker.Application.csproj" />
+    <ProjectReference Include="..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />
+  </ItemGroup>
+
+</Project>

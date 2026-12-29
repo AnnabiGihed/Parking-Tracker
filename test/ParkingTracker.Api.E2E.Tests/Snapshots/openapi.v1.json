@@ -2011,7 +2011,7 @@
           "Client configuration"
         ],
         "summary": "Get the configuration of the phone",
-        "description": "Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. occupiedSpaces is true while drivers can show the exact space of their car to every signed-in user (ADR-0054): the phone offers it and draws the occupied spaces only then. cityDocumentsWanted lists the City documents the server asks this phone to deliver (ADR-0053); it is left out unless the account is on the admin allow-list, the server could not read the City's website and documents are still missing. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the minimum app version in force today (a dated minimum applies from its day, ADR-0043) and the maximum age in seconds of each source. dataSourceMode (always Api) and accountResources (always true, because this server holds the card, places, parking session and preferences of the account) stay only for earlier app versions; the current app ignores them (ADR-0043). availability is true while spot availability is switched on (ADR-0045): the phone sends and shows it only then. occupiedSpaces is true while drivers can show the exact space of their car to every signed-in user (ADR-0054): the phone offers it and draws the occupied spaces only then. carSharing is true while a car can be shared with a second account (ADR-0058) and is left out otherwise. cityDocumentsWanted lists the City documents the server asks this phone to deliver (ADR-0053); it is left out unless the account is on the admin allow-list, the server could not read the City's website and documents are still missing. It is sent with Cache-Control: private, no-cache and Vary: Authorization. Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getClientConfig",
         "responses": {
           "200": {
@@ -3332,7 +3332,7 @@
           "Parking session"
         ],
         "summary": "Get the own parking session",
-        "description": "Returns the parked car of the account with its decision as codes and its timer, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Returns the parked car of the account, or of the shared car it is the second person of (ADR-0058; then without the decision), with its decision as codes and its timer, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "getParkingSession",
         "responses": {
           "200": {
@@ -3419,7 +3419,7 @@
           "Parking session"
         ],
         "summary": "Store the own parking session",
-        "description": "Validates and stores the parked car, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the session; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing session or a write that lost a race is 412. After a 412 read the session again and write only when your parkedAt is newer. The decision holds codes, never a sentence. spaceConfirmed says that the driver confirmed the position as the marked space of the car: while occupied spaces are switched on and the account consents (shareOccupiedSpace), that space is then shown to every signed-in user until the car leaves, for at most 72 hours without news. A position that is no published space, or a missing consent, never fails the write: the car is stored and its space is not shown. placeKind is CarParkGuessed when the app thinks that the car is in a car park, CarParkConfirmed when the driver said so, and null or absent on the street; it never comes together with spaceConfirmed, and such a car takes no space. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Validates and stores the parked car, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the session; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing session or a write that lost a race is 412. After a 412 read the session again and write only when your parkedAt is newer. The decision holds codes, never a sentence. spaceConfirmed says that the driver confirmed the position as the marked space of the car: while occupied spaces are switched on and the account consents (shareOccupiedSpace), that space is then shown to every signed-in user until the car leaves, for at most 72 hours without news. A position that is no published space, or a missing consent, never fails the write: the car is stored and its space is not shown. placeKind is CarParkGuessed when the app thinks that the car is in a car park, CarParkConfirmed when the driver said so, and null or absent on the street; it never comes together with spaceConfirmed, and such a car takes no space. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. A shared car shows no occupied space, and the decision sent by the second person is not kept. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "putParkingSession",
         "requestBody": {
           "content": {
@@ -3558,7 +3558,7 @@
           "Parking session"
         ],
         "summary": "End the own parking session",
-        "description": "Deletes the parked car and its timer when it is at the revision in If-Match. No history is kept, and the occupied space of the car is freed. Without If-Match it is 428, a malformed value is 400, a session that does not exist is 404 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Deletes the parked car and its timer when it is at the revision in If-Match. No history is kept, and the occupied space of the car is freed. Without If-Match it is 428, a malformed value is 400, a session that does not exist is 404 and a revision that is not the stored one is 412. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "deleteParkingSession",
         "responses": {
           "204": {
@@ -3668,13 +3668,115 @@
         ]
       }
     },
+    "/api/v1/me/parking-session/answer": {
+      "get": {
+        "tags": [
+          "Parking session"
+        ],
+        "summary": "Get whether the shared car may stand where it is",
+        "description": "Only for the second person of a shared car (ADR-0058). The server runs the decision of the app on the stored position with the owner's card and returns the verdict, the tariff of the street and cautions (Roadworks, RoadworksUnknown, ReservedSpaceNearby): no reason, nothing from the card and nothing about the owner. An owner without a usable card gets the same answer as one with an expired card. 404 CarShare.NotMember for anyone else and while sharing is switched off, 404 ParkingSession.NotFound when no car is parked, 503 CarShare.AnswerUnavailable when a data source the verdict needs is missing or out of date, or the car keeps changing while it is worked out: try again later. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getParkingSessionAnswer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAnswerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.NotMember",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "You do not use another person's car."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "AccountResource.Unreadable",
+                  "title": "Internal Server Error",
+                  "status": 500
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.AnswerUnavailable",
+                  "title": "Service Unavailable",
+                  "status": 503,
+                  "detail": "The answer for this car cannot be worked out now. Try again later."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/parking-session/timer": {
       "put": {
         "tags": [
           "Parking session"
         ],
         "summary": "Start the timer of the own parking session",
-        "description": "Sets the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. The timer lasts 5 to 1440 minutes and ends after the parking moment. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Sets the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. The timer lasts 5 to 1440 minutes and ends after the parking moment. 404 when no car is parked. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "putParkingTimer",
         "requestBody": {
           "content": {
@@ -3814,7 +3916,7 @@
           "Parking session"
         ],
         "summary": "Stop the timer of the own parking session",
-        "description": "Removes the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.",
+        "description": "Removes the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. 404 when no car is parked. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. Limited per account: 30 requests per minute with a burst of 10.",
         "operationId": "deleteParkingTimer",
         "responses": {
           "200": {
@@ -5023,7 +5125,7 @@
           "Reference data"
         ],
         "summary": "Get the reference data",
-        "description": "Returns the municipalities, the residents' sectors of the City of Brussels, the sectors that carry tolerance agreements and the curated vehicle makes (code and name, without the aliases, which stay on the server; the phone adds Other itself) in one answer, with the moment each list was published (asOf). Reference data does not go stale: no age makes it 503, and the answer says how old it is. It is 503 with the problem type parking-data-stale only when the municipalities, the City sectors or the tolerance sectors were never published. Vehicle makes never published are not an error: vehicleMakes is then empty and asOf.vehicleMakes is null. The strong ETag is the hash of the published snapshots and changes only when a list is published again; the answer is private, no-cache, so send If-None-Match to revalidate (304 with no body). Limited per account: 120 requests per minute with a burst of 30.",
+        "description": "Returns the municipalities, the residents' sectors of the City of Brussels, the sectors that carry tolerance agreements, the curated vehicle makes (code and name, without the aliases, which stay on the server; the phone adds Other itself) and the rules of the Brussels low-emission zone for passenger cars (information, not a legal statement) in one answer, with the moment each list was published (asOf). Reference data does not go stale: no age makes it 503, and the answer says how old it is. It is 503 with the problem type parking-data-stale only when the municipalities, the City sectors or the tolerance sectors were never published. Vehicle makes never published are not an error: vehicleMakes is then empty and asOf.vehicleMakes is null. Low-emission zone rules never published are not an error either: lowEmissionZone and asOf.lowEmissionZone are then null. The strong ETag is the hash of the published snapshots and changes only when a list is published again; the answer is private, no-cache, so send If-None-Match to revalidate (304 with no body). Limited per account: 120 requests per minute with a burst of 30.",
         "operationId": "getReferenceData",
         "responses": {
           "200": {
@@ -5404,6 +5506,351 @@
           }
         },
         "security": []
+      }
+    },
+    "/api/v1/me/car-share": {
+      "get": {
+        "tags": [
+          "Shared car"
+        ],
+        "summary": "Get the own role in a shared car",
+        "description": "Returns the role of the account (None, Owner or Member), the day the second person joined and, for an open code, when it expires. Nothing about the other account is returned. While sharing is switched off, only the owner still sees a share; the second person gets None. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "getCarShare",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarShareResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Shared car"
+        ],
+        "summary": "Stop sharing the car",
+        "description": "Ends the share the account is part of, as owner or as second person, or removes its open code; the parked car stays with the owner. 204 also when there was nothing to end, and also while sharing is switched off; 409 when the share changed while it was being ended. Limited per account: 30 requests per minute with a burst of 10.",
+        "operationId": "deleteCarShare",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "Persistence.Concurrency",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The data changed while it was being saved."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/car-share/code": {
+      "post": {
+        "tags": [
+          "Shared car"
+        ],
+        "summary": "Make a code to share the own car",
+        "description": "Makes a code of eight characters, shown as XXXX-XXXX, that one second account can use once within 15 minutes; an earlier code stops working. The server keeps only its hash, so the code is answered once. 404 while sharing is switched off; 409 when the car already has a second person or the account is the second person of another car. Limited per account: 10 codes and joins per hour together.",
+        "operationId": "postCarShareCode",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarShareCodeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.SwitchedOff",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Sharing a car is not available."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.AlreadyShared",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The car is already shared. Stop sharing first."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/car-share/join": {
+      "post": {
+        "tags": [
+          "Shared car"
+        ],
+        "summary": "Join a shared car with a code",
+        "description": "Makes the account the second person of the car the code belongs to; it then reads and writes that parking session. Case, spaces and the hyphen of the code do not count. 400 without a code; 404 when the code is unknown, used or expired (not told apart), or while sharing is switched off; 409 for the own code, when the account already uses or shares a car, or while its own car is still saved (delete it and join again; the code stays valid). Limited per account: 10 codes and joins per hour together.",
+        "operationId": "postCarShareJoin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCarShareRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCarShareRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCarShareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarShareResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "One or more validation errors occurred.",
+                  "status": 400,
+                  "errors": {
+                    "Code": [
+                      "The Code field is required."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.CodeInvalid",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "The code is not valid. Ask for a new one."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "CarShare.CarStillSaved",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Your own car is still saved. Delete it, then enter the code again."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Payload Too Large",
+                  "status": 413
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "title": "Too many requests",
+                  "status": 429
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/v1/me/vehicle": {
@@ -6217,6 +6664,42 @@
           ]
         }
       },
+      "CarAnswerResponse": {
+        "required": [
+          "cautions",
+          "decidedAt",
+          "parkedAt",
+          "verdict"
+        ],
+        "type": "object",
+        "properties": {
+          "parkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "paidHoursVerdict": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule": {
+            "$ref": "#/components/schemas/ParkingRuleResponse"
+          },
+          "cautions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "CarParkResponse": {
         "required": [
           "address",
@@ -6313,6 +6796,49 @@
             }
           ]
         }
+      },
+      "CarShareCodeResponse": {
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarShareResponse": {
+        "required": [
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "joinedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "codeExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "shareKey": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "CardDocument": {
         "required": [
@@ -6493,6 +7019,7 @@
         "required": [
           "accountResources",
           "availability",
+          "carSharing",
           "dataSourceMode",
           "maximumAges",
           "minimumAppVersion",
@@ -6527,6 +7054,9 @@
             "nullable": true
           },
           "occupiedSpaces": {
+            "type": "boolean"
+          },
+          "carSharing": {
             "type": "boolean"
           }
         },
@@ -6791,6 +7321,18 @@
             }
           ]
         }
+      },
+      "JoinCarShareRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "MailleOptionResponse": {
         "required": [
@@ -7615,6 +8157,11 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "lowEmissionZone": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -7655,6 +8202,9 @@
           },
           "asOf": {
             "$ref": "#/components/schemas/ReferenceDataAsOfResponse"
+          },
+          "lowEmissionZone": {
+            "$ref": "#/components/schemas/ReferenceLowEmissionZoneResponse"
           }
         },
         "additionalProperties": false,
@@ -7715,9 +8265,66 @@
             "municipalities": "2026-12-11T03:00:00+00:00",
             "citySectors": "2026-12-11T03:00:00+00:00",
             "toleranceSectors": "2026-12-11T03:00:00+00:00",
-            "vehicleMakes": "2026-12-11T03:00:00+00:00"
+            "vehicleMakes": "2026-12-11T03:00:00+00:00",
+            "lowEmissionZone": "2026-12-28T03:00:00+00:00"
+          },
+          "lowEmissionZone": {
+            "rulesReadOn": "2026-12-28",
+            "rules": [
+              {
+                "fuelGroup": "Diesel",
+                "step": "Euro6",
+                "allowed": true,
+                "lastAllowedDay": "2027-12-31"
+              }
+            ]
           }
         }
+      },
+      "ReferenceLowEmissionRuleResponse": {
+        "required": [
+          "allowed",
+          "fuelGroup",
+          "step"
+        ],
+        "type": "object",
+        "properties": {
+          "fuelGroup": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "lastAllowedDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferenceLowEmissionZoneResponse": {
+        "required": [
+          "rules",
+          "rulesReadOn"
+        ],
+        "type": "object",
+        "properties": {
+          "rulesReadOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceLowEmissionRuleResponse"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "ReferenceMunicipalityResponse": {
         "required": [
@@ -8405,7 +9012,8 @@
           12,
           13,
           14,
-          15
+          15,
+          16
         ],
         "type": "integer",
         "format": "int32"
@@ -8793,6 +9401,9 @@
     },
     {
       "name": "Sessions"
+    },
+    {
+      "name": "Shared car"
     },
     {
       "name": "Vehicle"

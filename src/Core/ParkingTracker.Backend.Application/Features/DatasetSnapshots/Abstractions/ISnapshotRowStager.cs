@@ -6,6 +6,7 @@ using ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
@@ -165,6 +166,15 @@ public interface ISnapshotRowStager
 	/// <returns>The number of rows written and their hash.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="snapshotId"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
 	Task<StagedRows> StageVehicleMakesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleMakeEntry> rows, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Writes the rules of the Brussels low-emission zone of a snapshot.
+	/// </summary>
+	/// <param name="snapshotId">The snapshot the rows belong to.</param>
+	/// <param name="rows">The rows.</param>
+	/// <param name="cancellationToken">Cancels the write.</param>
+	/// <returns>The number of rows written and their hash.</returns>
+	Task<StagedRows> StageLowEmissionZoneRulesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<LowEmissionRuleEntry> rows, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Writes the car models of a snapshot, in the order the phone shows them: by make, then the most registered first.

@@ -2,6 +2,7 @@ using ParkingTracker.Backend.Application.Features.PublishedData.Models;
 using ParkingTracker.Contracts.Features.ParkingData.OfficialDocuments;
 using ParkingTracker.Contracts.Features.ReferenceData;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
@@ -37,7 +38,9 @@ internal static class ReferenceDataMapper
 				PublishedAt(published, SourceKind.Municipalities),
 				PublishedAt(published, SourceKind.CitySectors),
 				PublishedAt(published, SourceKind.ToleranceSectors),
-				PublishedAtOrNull(published, SourceKind.VehicleMakes)));
+				PublishedAtOrNull(published, SourceKind.VehicleMakes),
+				PublishedAtOrNull(published, SourceKind.LowEmissionZoneRules)),
+			data.LowEmissionZone is { } zone ? ToResponse(zone) : null);
 	}
 	#endregion
 
@@ -65,6 +68,18 @@ internal static class ReferenceDataMapper
 	private static DateTimeOffset? PublishedAtOrNull(IReadOnlyList<FreshnessEntry> published, SourceKind source)
 	{
 		return published.Any(entry => entry.Source == source) ? PublishedAt(published, source) : null;
+	}
+
+	/// <summary>
+	/// Maps the rules of the low-emission zone.
+	/// </summary>
+	/// <param name="zone">The rules.</param>
+	/// <returns>The transport record.</returns>
+	private static ReferenceLowEmissionZoneResponse ToResponse(LowEmissionRules zone)
+	{
+		return new ReferenceLowEmissionZoneResponse(
+			zone.ReadOn,
+			[.. zone.Rules.Select(rule => new ReferenceLowEmissionRuleResponse(rule.FuelGroup.ToString(), rule.Step.ToString(), rule.Allowed, rule.LastAllowedDay))]);
 	}
 
 	/// <summary>

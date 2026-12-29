@@ -12,6 +12,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
@@ -241,6 +242,18 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 	}
 
 	/// <inheritdoc />
+	public Task<StagedRows> StageLowEmissionZoneRulesAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<LowEmissionRuleEntry> rows, CancellationToken cancellationToken = default)
+	{
+		return CopyAsync(
+			"reference_lez_rules",
+			[Text("FuelGroup"), Text("Step"), Flag("Allowed"), Day("LastAllowedDay"), Day("RulesReadOn")],
+			snapshotId,
+			rows,
+			ReferenceRowJson.ToValues,
+			cancellationToken);
+	}
+
+	/// <inheritdoc />
 	public Task<StagedRows> StageVehicleModelsAsync(DatasetSnapshotId snapshotId, IAsyncEnumerable<VehicleModelEntry> rows, CancellationToken cancellationToken = default)
 	{
 		return CopyAsync(
@@ -267,6 +280,20 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 	/// <param name="name">The column name.</param>
 	/// <returns>The column.</returns>
 	private static Column Whole(string name) => new(name, NpgsqlDbType.Integer);
+
+	/// <summary>
+	/// Describes a boolean column.
+	/// </summary>
+	/// <param name="name">The column name.</param>
+	/// <returns>The column.</returns>
+	private static Column Flag(string name) => new(name, NpgsqlDbType.Boolean);
+
+	/// <summary>
+	/// Describes a date column.
+	/// </summary>
+	/// <param name="name">The column name.</param>
+	/// <returns>The column.</returns>
+	private static Column Day(string name) => new(name, NpgsqlDbType.Date);
 
 	/// <summary>
 	/// Describes a decimal column.
@@ -447,6 +474,7 @@ internal sealed class SnapshotRowStager : ISnapshotRowStager
 			bool flag => importer.WriteAsync(flag, type, cancellationToken),
 			decimal amount => importer.WriteAsync(amount, type, cancellationToken),
 			int[] integers => importer.WriteAsync(integers, type, cancellationToken),
+			DateOnly day => importer.WriteAsync(day, type, cancellationToken),
 			Geometry geometry => importer.WriteAsync(geometry, type, cancellationToken),
 			_ => throw new NotSupportedException($"The copy has no form for {value.GetType().Name}."),
 		};

@@ -27,7 +27,7 @@ using ParkingTracker.Domain.Features.Zones.ValueObjects.Works;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
-namespace ParkingTracker.ShadowCompare.Features.Engines;
+namespace ParkingTracker.Infrastructure.PublishedDecisions;
 
 /// <summary>
 /// Author      : Gihed Annabi
@@ -111,6 +111,11 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 	/// The oldest verification time of the data served.
 	/// </summary>
 	private DateTime? oldestVerifiedAtUtc;
+
+	/// <summary>
+	/// The sources that gave no usable rows.
+	/// </summary>
+	private readonly HashSet<string> failedSources = new(StringComparer.Ordinal);
 	#endregion
 
 	#region Constructors
@@ -131,6 +136,11 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 	/// Gets the oldest verification time of the data served so far, or <see langword="null"/> when none was.
 	/// </summary>
 	public DateTime? OldestVerifiedAtUtc => oldestVerifiedAtUtc;
+
+	/// <summary>
+	/// Gets the sources that gave no usable rows, because they are missing or out of date, by their <c>What</c> constant.
+	/// </summary>
+	public IReadOnlyCollection<string> FailedSources => failedSources;
 	#endregion
 
 	#region IParkingBrusselsClient Implementation
@@ -260,6 +270,7 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 	{
 		if (result.IsFailure)
 		{
+			_ = failedSources.Add(what);
 			var code = string.Equals(result.Error.Code, PublishedDataErrors.StaleCode, StringComparison.Ordinal) ? StaleCode : UnavailableCode;
 			var message = string.Equals(code, StaleCode, StringComparison.Ordinal) ? $"{what} out of date" : $"{what} unavailable"; // not-user-text: failure message for the log, never shown
 			return Result.Failure<IReadOnlyList<TRow>>(new Error(code, message));
@@ -268,6 +279,7 @@ public sealed class PublishedDataPorts : IParkingBrusselsClient, IAddressPointsC
 		var answer = result.Value;
 		if (answer.Freshness.Count == 0 || answer.Freshness.Any(entry => entry.Status != FreshnessStatus.Fresh))
 		{
+			_ = failedSources.Add(what);
 			return Result.Failure<IReadOnlyList<TRow>>(new Error(StaleCode, $"{what} out of date"));
 		}
 

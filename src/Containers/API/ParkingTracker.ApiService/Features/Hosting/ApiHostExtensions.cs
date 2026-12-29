@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.OpenApi;
 using ParkingTracker.ApiService.Features.Authentication;
 using ParkingTracker.ApiService.Features.Availability;
+using ParkingTracker.ApiService.Features.CarSharing;
 using ParkingTracker.ApiService.Features.ClientConfig;
 using ParkingTracker.ApiService.Features.Health;
 using ParkingTracker.ApiService.Features.Localization;
@@ -95,6 +96,7 @@ public static class ApiHostExtensions
 		_ = builder.Services.AddParkingClientConfig(builder.Configuration);
 		_ = builder.Services.AddParkingAvailability(builder.Configuration);
 		_ = builder.Services.AddParkingOccupiedSpaces(builder.Configuration);
+		_ = builder.Services.AddParkingCarSharing(builder.Configuration);
 		_ = builder.Services.AddParkingLocalization();
 		_ = builder.Services.AddPivotApiVersioning();
 		_ = builder.Services.AddControllers();

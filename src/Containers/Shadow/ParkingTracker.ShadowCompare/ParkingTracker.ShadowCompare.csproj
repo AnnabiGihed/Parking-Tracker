@@ -10,6 +10,8 @@
     <ProjectReference Include="..\..\..\Core\ParkingTracker.Backend.Application\ParkingTracker.Backend.Application.csproj" />
     <!-- The phone's own engine and its upstream clients: the comparison runs the very code the phone runs. -->
     <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Infrastructure\ParkingTracker.Infrastructure.csproj" />
+    <!-- The engine's ports over the published data, shared with the API (ADR-0058). -->
+    <ProjectReference Include="..\..\..\Infrastructure\ParkingTracker.Infrastructure.PublishedDecisions\ParkingTracker.Infrastructure.PublishedDecisions.csproj" />
   </ItemGroup>
 
 </Project>

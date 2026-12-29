@@ -6,13 +6,13 @@ using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using ParkingTracker.Domain.Features.MapLayers.ValueObjects;
 using ParkingTracker.Domain.Features.Navigation.ValueObjects;
 
-namespace ParkingTracker.ShadowCompare.Features.Engines;
+namespace ParkingTracker.Infrastructure.PublishedDecisions;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : The settings of the engine in the comparison: one fixed card, or none, and nothing else. The engine only reads the card; the
-///              saving members are refused, because the comparison never changes a setting.
+/// Purpose     : The settings of the engine on the server, in the API and in the shadow comparison: one fixed card, or none, and nothing
+///              else. The engine only reads the card; the saving members are refused, because the server's engine never changes a setting.
 /// </summary>
 public sealed class FixedCardSettingsStore : ISettingsStore
 {
@@ -48,19 +48,25 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	public Task<ParkedCar?> GetCarAsync() => Task.FromResult<ParkedCar?>(null);
 
 	/// <inheritdoc />
-	public Task SaveCarAsync(ParkedCar car) => throw ReadOnly();
+	public Task<CarSaveOutcome> SaveCarAsync(ParkedCar car) => throw ReadOnly();
 
 	/// <inheritdoc />
-	public Task ClearCarAsync() => throw ReadOnly();
+	public Task<SavedParking> GetParkingAsync() => Task.FromResult(default(SavedParking));
+
+	/// <inheritdoc />
+	public Task<DateTimeOffset?> GetSavedCarTimeAsync() => Task.FromResult<DateTimeOffset?>(null);
+
+	/// <inheritdoc />
+	public Task<CarLeaveOutcome> LeaveCarAsync(ParkedCar expected) => throw ReadOnly();
 
 	/// <inheritdoc />
 	public Task<ParkingTimer?> GetTimerAsync() => Task.FromResult<ParkingTimer?>(null);
 
 	/// <inheritdoc />
-	public Task SaveTimerAsync(ParkingTimer timer) => throw ReadOnly();
+	public Task<CarSaveOutcome> SaveTimerAsync(ParkingTimer timer) => throw ReadOnly();
 
 	/// <inheritdoc />
-	public Task ClearTimerAsync() => throw ReadOnly();
+	public Task<CarSaveOutcome> ClearTimerAsync() => throw ReadOnly();
 
 	/// <inheritdoc />
 	public Task<bool> GetAlertsEnabledAsync() => Task.FromResult(false);
@@ -104,6 +110,6 @@ public sealed class FixedCardSettingsStore : ISettingsStore
 	/// Makes the exception of a member that would change a setting.
 	/// </summary>
 	/// <returns>The exception.</returns>
-	private static NotSupportedException ReadOnly() => new("The settings of the comparison are fixed."); // not-user-text: diagnostic of the comparison tool, never shown to a driver
+	private static NotSupportedException ReadOnly() => new("The settings of the engine on the server are fixed."); // not-user-text: diagnostic of the comparison tool, never shown to a driver
 	#endregion
 }

@@ -1,11 +1,13 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Tolerances;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Sectors;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes;
@@ -186,6 +188,16 @@ internal static class ReferenceRowJson
 	}
 
 	/// <summary>
+	/// Turns a rule of the low-emission zone into its row values.
+	/// </summary>
+	/// <param name="entry">The rule and the day it was read.</param>
+	/// <returns>The column values, in the order of the columns of <c>reference_lez_rules</c>.</returns>
+	internal static object?[] ToValues(LowEmissionRuleEntry entry)
+	{
+		return [entry.Rule.FuelGroup.ToString(), entry.Rule.Step.ToString(), entry.Rule.Allowed, entry.Rule.LastAllowedDay, entry.ReadOn];
+	}
+
+	/// <summary>
 	/// Turns a vehicle model into its row values.
 	/// </summary>
 	/// <param name="model">The model.</param>
@@ -245,6 +257,18 @@ internal static class ReferenceRowJson
 	internal static VehicleMakeEntry ToVehicleMake(VehicleMakeRow row)
 	{
 		return new VehicleMakeEntry(row.MakeCode, row.Name, ReadTexts(row.Aliases));
+	}
+
+	/// <summary>
+	/// Turns a low-emission zone row back into the rule.
+	/// </summary>
+	/// <param name="row">The row.</param>
+	/// <returns>The rule and the day it was read.</returns>
+	internal static LowEmissionRuleEntry ToLowEmissionRule(LowEmissionRuleRow row)
+	{
+		return new LowEmissionRuleEntry(
+			row.RulesReadOn,
+			new LowEmissionRule(Enum.Parse<LowEmissionFuelGroup>(row.FuelGroup), Enum.Parse<LowEmissionStep>(row.Step), row.Allowed, row.LastAllowedDay));
 	}
 
 	/// <summary>

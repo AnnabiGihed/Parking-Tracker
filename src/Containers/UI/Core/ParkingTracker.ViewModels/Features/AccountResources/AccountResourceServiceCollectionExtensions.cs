@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.SavedPlaces.Abstractions;
@@ -40,7 +41,8 @@ public static class AccountResourceServiceCollectionExtensions
 		services.TryAddSingleton(provider => new SessionResource(
 			provider.GetRequiredService<IParkingSessionClient>(),
 			provider.GetRequiredService<TimeProvider>(),
-			provider.GetRequiredService<ILogger<SessionResource>>()));
+			provider.GetRequiredService<ILogger<SessionResource>>(),
+			provider.GetService<ICarShareStore>()));
 		services.AddSingleton<IPendingWriteFlusher>(provider => (ApiSettingsStore)provider.GetRequiredService<ISettingsStore>());
 		services.AddSingleton<ISettingsStore>(provider => new ApiSettingsStore(
 			provider.GetRequiredService<IKeyValueStorage>(),

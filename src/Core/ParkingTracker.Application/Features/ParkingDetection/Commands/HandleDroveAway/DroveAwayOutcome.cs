@@ -9,7 +9,8 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDr
 public enum DroveAwayOutcome
 {
 	/// <summary>
-	/// No car is saved or the user has not left it; nothing changed.
+	/// No car is saved or the user has not left it; nothing changed. Also returned when the car was already gone or a car parked
+	/// later is saved.
 	/// </summary>
 	StillParked = 0,
 
@@ -22,4 +23,9 @@ public enum DroveAwayOutcome
 	/// The parked state ended and no notification was sent, because the app is on screen; the screen shows a message instead.
 	/// </summary>
 	OnScreen = 2,
+
+	/// <summary>
+	/// The car was cleared and nothing is said: the car is shared and the server has not confirmed it yet.
+	/// </summary>
+	Cleared = 3,
 }

@@ -86,4 +86,9 @@ public enum SourceKind
 	/// the Netherlands (ADR-0048).
 	/// </summary>
 	VehicleModels = 15,
+
+	/// <summary>
+	/// The rules of the Brussels low-emission zone for passenger cars, read from lez.brussels (reference data, ADR-0043).
+	/// </summary>
+	LowEmissionZoneRules = 16,
 }

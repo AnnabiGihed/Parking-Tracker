@@ -1,9 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
-using ParkingTracker.Application.Features.SpotDecisions.Queries.DecideSpot;
 using ParkingTracker.Application.Features.SpotDecisions.Texts;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.MoveCar;
@@ -127,7 +128,16 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 		var call = Interlocked.Increment(ref lastCall);
 		return RunSafelyAsync(async () =>
 		{
-			await RemoveAsync(call, cancellationToken).ConfigureAwait(false);
+			// A car that the server decides about may get no answer now, and then keeps the alerts it has.
+			if (!car.IsInCarPark && await IsAskedAsync(cancellationToken).ConfigureAwait(false))
+			{
+				await RemoveOfOtherCarAsync(call, car, cancellationToken).ConfigureAwait(false);
+			}
+			else
+			{
+				await RemoveAsync(call, cancellationToken).ConfigureAwait(false);
+			}
+
 			var planning = car.IsInCarPark ? MoveCarPlanning.NotNeeded : await DecideAsync(car, cancellationToken).ConfigureAwait(false);
 			await ApplyAsync(call, car, planning, cancellationToken).ConfigureAwait(false);
 		}, cancellationToken);
@@ -203,10 +213,21 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 	private async Task<MoveCarPlanning> DecideAsync(ParkedCar car, CancellationToken cancellationToken)
 	{
 		using var scope = scopes.CreateScope();
-		var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-		var query = new DecideSpotQuery(car.Point.Latitude, car.Point.Longitude, AccuracyOf(car));
-		var decided = await sender.Send(query, cancellationToken).ConfigureAwait(false);
-		return decided.IsSuccess ? MoveCarPlan.From(decided.Value, clock.GetUtcNow()) : MoveCarPlanning.Unknown;
+		var decider = scope.ServiceProvider.GetRequiredService<ICarDecider>();
+		var decided = await decider.DecideAsync(car, AccuracyOf(car), cancellationToken).ConfigureAwait(false);
+		return decided.IsAnswered ? MoveCarPlan.From(decided.Decision, clock.GetUtcNow()) : MoveCarPlanning.Unknown;
+	}
+
+	/// <summary>
+	/// Says whether this phone is the second person's, so that the server is the one to ask.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the read.</param>
+	/// <returns>A task with the answer.</returns>
+	private async Task<bool> IsAskedAsync(CancellationToken cancellationToken)
+	{
+		using var scope = scopes.CreateScope();
+		var decider = scope.ServiceProvider.GetRequiredService<ICarDecider>();
+		return await decider.ReadRoleAsync(cancellationToken).ConfigureAwait(false) == CarShareRole.Member;
 	}
 
 	/// <summary>
@@ -302,7 +323,7 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 			effectiveCall = call;
 			CurrentPlan = null;
 			plannedFor = null;
-			await ReplaceAlarmsAsync(planning.Plan, saved.Where, cancellationToken).ConfigureAwait(false);
+			await ReplaceAlarmsAsync(planning.Plan, saved, cancellationToken).ConfigureAwait(false);
 			if (planning.Plan is { } plan)
 			{
 				CurrentPlan = plan;
@@ -321,11 +342,13 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 	/// Replaces the alarms by those of a plan. An alert that is due keeps its alarm: the phone may deliver it some minutes late.
 	/// </summary>
 	/// <param name="plan">The plan, or <see langword="null"/> when no alert is needed.</param>
-	/// <param name="street">Where the car stands.</param>
+	/// <param name="car">The car the alerts are about.</param>
 	/// <param name="cancellationToken">Cancels the request.</param>
 	/// <returns>A task that completes when the alarms are replaced.</returns>
-	private async Task ReplaceAlarmsAsync(MoveCarPlan? plan, string street, CancellationToken cancellationToken)
+	private async Task ReplaceAlarmsAsync(MoveCarPlan? plan, ParkedCar car, CancellationToken cancellationToken)
 	{
+		// Read before the cancel, so that a request that hangs never leaves the phone without its alarms.
+		var savedAt = plan is null ? null : await settings.GetSavedCarTimeWithinLimitAsync(clock, cancellationToken).ConfigureAwait(false);
 		var now = clock.GetUtcNow();
 		var cancelled = plan?.DueAlertId(now) is { } dueId
 			? alarms.CancelAllButAsync(ReminderGroup.PaidHours, dueId, cancellationToken)
@@ -333,7 +356,8 @@ public sealed partial class MoveCarAlertPlanner : IMoveCarAlertPlanner, IDisposa
 		await cancelled.ConfigureAwait(false);
 		if (plan is not null)
 		{
-			var reminders = MoveCarTextFormatter.Alarms(plan.Reminders(now, street), CultureInfo.CurrentUICulture);
+			var parkedAt = savedAt is { } time && car.IsParkingOf(time) ? car.Time : (DateTimeOffset?)null;
+			var reminders = MoveCarTextFormatter.Alarms(plan.Reminders(now, car.Where), CultureInfo.CurrentUICulture, parkedAt);
 			_ = await alarms.ScheduleAsync(reminders, cancellationToken).ConfigureAwait(false);
 		}
 	}

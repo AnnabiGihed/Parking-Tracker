@@ -5,10 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
 using ParkingTracker.Application.Features.Availability.Models;
+using ParkingTracker.Application.Features.CarSharing.Services;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -121,6 +125,11 @@ public abstract class UiTestContext : BunitContext
 	#endregion
 
 	#region Properties
+	/// <summary>
+	/// Gets the substitute for the server's side of the shared car.
+	/// </summary>
+	protected ICarShareClient CarShares { get; } = Substitute.For<ICarShareClient>();
+
 	/// <summary>
 	/// Gets the substitute for the status bar of the phone, whose <c>Apply</c> calls a test can read.
 	/// </summary>
@@ -341,6 +350,16 @@ public abstract class UiTestContext : BunitContext
 
 	#region Private Helpers
 	/// <summary>
+	/// Registers the server's side of the shared car, which shares nothing.
+	/// </summary>
+	private void AddCarSharingServices()
+	{
+		CarShares.GetAsync(Arg.Any<CancellationToken>()).Returns(new CarShareStatus(CarShareRole.None, null, null));
+		Services.AddSingleton(CarShares);
+		Services.AddTransient<ICarDecider, CarDecider>();
+	}
+
+	/// <summary>
 	/// Registers the ports of the language: nothing is kept, the account holds no language and accepts every write, the phone offers only
 	/// English, and applying a language does nothing.
 	/// </summary>
@@ -363,6 +382,9 @@ public abstract class UiTestContext : BunitContext
 	private void AddDetectionServices()
 	{
 		Services.AddSingleton(Planner);
+		Services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
+		Services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
+		Services.AddSingleton<TimerRestorer>();
 		Services.AddSingleton<DetectionDiagnostics>();
 		Services.AddSingleton(provider => new ParkingWatcher(
 			provider.GetRequiredService<IServiceScopeFactory>(),
@@ -377,6 +399,7 @@ public abstract class UiTestContext : BunitContext
 	/// </summary>
 	private void AddAccountDataServices()
 	{
+		AddCarSharingServices();
 		Session.IsSignedInAsync(Arg.Any<CancellationToken>()).Returns(true);
 
 		// The user went through the first-run flow, so the page is shown; a test of the flow says otherwise.

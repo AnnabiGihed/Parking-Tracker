@@ -8,6 +8,7 @@ using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.FreshnessChecks;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Publication;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Surfaces;
+using ParkingTracker.Infrastructure.PublishedDecisions;
 using ParkingTracker.ShadowCompare.Features.Engines;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;

@@ -218,11 +218,12 @@ public static class OpenEvDataParser
 	}
 
 	/// <summary>
-	/// Treats a zero or negative number as not known.
+	/// Treats a number that is zero, negative or not finite as not known. A source can write "Infinity" as text or a number too large
+	/// for a <see cref="double"/>, and neither says anything about the car.
 	/// </summary>
 	/// <param name="value">The number, or <see langword="null"/>.</param>
-	/// <returns>The number when it is above zero; otherwise <see langword="null"/>.</returns>
-	private static double? Positive(double? value) => value is > 0 ? value : null;
+	/// <returns>The number when it is finite and above zero; otherwise <see langword="null"/>.</returns>
+	private static double? Positive(double? value) => value is { } number && number > 0 && double.IsFinite(number) ? number : null;
 
 	/// <summary>
 	/// Reads a number that must have no fraction, such as a year.

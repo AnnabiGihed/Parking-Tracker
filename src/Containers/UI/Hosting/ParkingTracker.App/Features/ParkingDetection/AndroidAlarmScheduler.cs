@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Provider;
 using Microsoft.Maui.ApplicationModel;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
+using ParkingTracker.Domain.Features.Cards.ValueObjects.Expiry;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.MoveCar;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
 using AndroidUri = Android.Net.Uri;
@@ -33,6 +34,11 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// The ids of the alerts before the paid hours.
 	/// </summary>
 	private static readonly int[] PaidHoursIds = [.. Enumerable.Range(MoveCarPlan.FirstId, MoveCarPlan.IdCount)];
+
+	/// <summary>
+	/// The ids of the card expiry reminders.
+	/// </summary>
+	private static readonly int[] CardExpiryIds = [CardExpiryPlan.MonthBeforeId, CardExpiryPlan.WeekBeforeId, CardExpiryPlan.LastDayId];
 	#endregion
 
 	#region IAlarmScheduler Implementation
@@ -49,7 +55,7 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 		var exact = CanScheduleExact(alarms);
 		foreach (var reminder in reminders)
 		{
-			var pending = BuildPendingIntent(reminder.Id, reminder.Body, reminder.Group);
+			var pending = BuildPendingIntent(reminder);
 			var at = reminder.At.ToUnixTimeMilliseconds();
 			if (exact)
 			{
@@ -107,7 +113,12 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// </summary>
 	/// <param name="group">The group.</param>
 	/// <returns>The ids.</returns>
-	private static int[] IdsOf(ReminderGroup group) => group == ReminderGroup.PaidHours ? PaidHoursIds : TimerIds;
+	private static int[] IdsOf(ReminderGroup group) => group switch
+	{
+		ReminderGroup.PaidHours => PaidHoursIds,
+		ReminderGroup.CardExpiry => CardExpiryIds,
+		_ => TimerIds,
+	};
 
 	/// <summary>
 	/// Cancels the alarms with the given ids. An id without a pending intent has no alarm, so nothing is created for it.
@@ -173,18 +184,21 @@ public sealed class AndroidAlarmScheduler : IAlarmScheduler
 	/// <summary>
 	/// Builds what an alarm sends: a broadcast to the receiver, with the reminder id as request code so that each reminder has its own.
 	/// </summary>
-	/// <param name="id">The id of the reminder.</param>
-	/// <param name="body">The text of the reminder.</param>
-	/// <param name="group">The group of the reminder.</param>
+	/// <param name="reminder">The reminder.</param>
 	/// <returns>The pending intent.</returns>
-	private static PendingIntent BuildPendingIntent(int id, string body, ReminderGroup group)
+	private static PendingIntent BuildPendingIntent(ReminderAlarm reminder)
 	{
 		var context = Platform.AppContext;
 		var intent = new Intent(context, typeof(TimerAlarmReceiver));
-		intent.PutExtra(TimerAlarmReceiver.IdExtra, id);
-		intent.PutExtra(TimerAlarmReceiver.BodyExtra, body);
-		intent.PutExtra(TimerAlarmReceiver.GroupExtra, (int)group);
-		return PendingIntent.GetBroadcast(context, id, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
+		intent.PutExtra(TimerAlarmReceiver.IdExtra, reminder.Id);
+		intent.PutExtra(TimerAlarmReceiver.BodyExtra, reminder.Body);
+		intent.PutExtra(TimerAlarmReceiver.GroupExtra, (int)reminder.Group);
+		if (reminder.CarParkedAt is { } parkedAt)
+		{
+			intent.PutExtra(TimerAlarmReceiver.CarParkedAtExtra, parkedAt.ToUnixTimeMilliseconds());
+		}
+
+		return PendingIntent.GetBroadcast(context, reminder.Id, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
 	}
 	#endregion
 }

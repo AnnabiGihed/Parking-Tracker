@@ -40,4 +40,20 @@
     <value>🚗 Parked: {0}</value>
     <comment>The message on screen when the app noticed a parking. {0} is the headline of the answer, already in the language of the user.</comment>
   </data>
+  <data name="SharedParkedTitle" xml:space="preserve">
+    <value>Did you park the shared car?</value>
+    <comment>The title of the notification after a stop of an unknown vehicle while the car is shared.</comment>
+  </data>
+  <data name="SharedParkedBody" xml:space="preserve">
+    <value>Open the app to save the place.</value>
+    <comment>The text of the notification after a stop of an unknown vehicle while the car is shared.</comment>
+  </data>
+  <data name="NotSavedTitle" xml:space="preserve">
+    <value>Your car was not saved</value>
+    <comment>The title of the notification when a detected car was lost because sharing changed.</comment>
+  </data>
+  <data name="NotSavedBody" xml:space="preserve">
+    <value>Sharing changed on another phone. Check the car and save it again.</value>
+    <comment>The text of the notification when a detected car was lost because sharing changed.</comment>
+  </data>
 </root>

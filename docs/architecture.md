@@ -356,7 +356,7 @@ APIs; the view models and the tests only see the interfaces.
 | `ILinkLauncher` | `Shared/Abstractions` | Opens an address (Waze, Google Maps, payment app, e-mail) outside the app | host, MAUI `Launcher` |
 | `ISettingsStore` | `Shared/Abstractions` | Card, parked car, parking timer, parking alerts switch, layer switches, welcome seen, location banner postponement | host, `SecureStorage` and `Preferences` |
 | `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+), tells whether the "Paid hours" category is on, and shows one parking alert (title, body; a tap opens the app) or the "You drove away" notice (same id, no "Start timer") | host, `NotificationCompat`, channel `parking_alerts` |
-| `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102) and the alerts before the paid hours (ids 4110 to 4237, one per day in turn, planned by `MoveCarAlertPlanner`, ADR-0056), cancels one of the two groups, whole or except an alert that is due, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
+| `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102), the alerts before the paid hours (ids 4110 to 4237, one per day in turn, planned by `MoveCarAlertPlanner`, ADR-0056) and the card expiry reminders (ids 4240 to 4242, 30, 7 and 0 days before the last valid day at 10:00 Brussels time, planned by `CardExpiryReminderPlanner`), cancels one of the three groups, whole or except an alert that is due, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
 | `IParkingWatchService` | `ParkingDetection/Abstractions` | Starts and stops the background service that follows the position for the parking alerts | host, foreground service of type `location` |
 | `ICardTextReader` | `Cards/Abstractions` | Takes or picks a photo of the card and returns the text on it (`Result<string>`); the user leaving the camera is the failure code `CardScan.Cancelled`, a refused camera and picker `CardScan.Unavailable`, a photo that cannot be read `CardScan.Failed` | host, MAUI `MediaPicker` and ML Kit text recognition (Latin, on the device) |
 | `IAppVisibility` | `ParkingDetection/Abstractions` | Says whether the app is on screen, so that a parking alert becomes a message and a check instead of a notification | host, the window events (`Activated`, `Deactivated`, `Stopped`) |
@@ -447,18 +447,42 @@ The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetectio
   restarts it.
 - `AndroidNotifier` (alerts channel, the MAUI `Permissions.PostNotifications` permission), `AndroidAlarmScheduler` plus
   the receiver `TimerAlarmReceiver` (not exported) and `AndroidParkingWatchService`. The receiver picks the channel and
-  the title by `ReminderGroup`: the timer channel with "🅿️ Parking Tracker", or the paid-hours channel with
-  `MoveCarTexts.Title`. After a paid-hours alert it calls `IMoveCarAlertPlanner.RefreshAsync`, which plans the days
-  ahead again (ADR-0056). The alerts, timer and paid-hours channels and their notifications are private on the lock
-  screen, because the text of an alert names the zone and the tariff.
+  the title by `ReminderGroup`: the timer channel with "🅿️ Parking Tracker", the paid-hours channel with
+  `MoveCarTexts.Title`, or the "Resident card" channel (`parking_card_expiry`) with the title of
+  `CardExpiryTexts`. After a paid-hours alert it calls `IMoveCarAlertPlanner.RefreshAsync`, which plans the days
+  ahead again (ADR-0056). The alerts, timer, paid-hours and card channels and their notifications are private on the
+  lock screen: the text of an alert names the zone and the tariff, and that of a reminder the end date of the card.
+- `CardExpiryReminderPlanner` (Application, tested) plans the reminders from the end date of the saved card
+  (`CardExpiryPlan`, Domain) when the app opens or comes back to the front, when the network returns, after a card is
+  saved, after a boot or an update and after a change of language, and removes them at sign-out. A card that cannot be
+  read keeps the planned alarms; no card or no end date removes them. After a save with a reminder ahead the app asks
+  for the notification permission. Two limits: a restart removes the alarms and the card comes from the server, so after
+  a restart without a connection the reminders return when the app is opened; and a reminder that is due today is kept
+  under its id, so an old alarm can stay when the date was changed on another phone and no earlier read succeeded.
+- Two phones of one account (ADR-0043): a change of the timer or an edit of the car never brings back a parking that was
+  cleared or replaced, and leaving a car never removes one parked later. A car reminder carries the car's time only when
+  the server held that car at planning time. When it rings, `ReminderAlarmGuard` reads the car and the timer and stays
+  silent only if the saved car as the app reads it, possibly a recent copy, is gone or replaced by a later one (after
+  a later parking, a timer reminder still shows while a timer is saved); in every doubt the reminder is shown anyway. A
+  return to the app or of the network plans the timer alarms again. Limits: a timer stopped on another phone can still
+  ring on this one; and without a connection the app may still take an old copy of a car that another phone cleared as
+  saved, so a reminder of a timer set then can stay silent.
 - `BootReceiver` (not exported) listens for `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` and
   `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`. It calls `TimerRestorer` (Application, tested), which
-  cancels the timer alarms and schedules those of the saved `pt.timer` that are still ahead,
-  `IMoveCarAlertPlanner.RefreshAsync` for the alerts before the paid hours, and after a boot or an update
+  replaces the timer alarms by those of the saved `pt.timer` that are still ahead (without a saved timer they are left as
+  they are),
+  `IMoveCarAlertPlanner.RefreshAsync` for the alerts before the paid hours,
+  `ICardExpiryReminderPlanner.RefreshAsync` for the card expiry reminders, and after a boot or an update
   `ParkingAlertCoordinator.ApplyAsync`, which starts the alert service when the alerts are on and the location is
   allowed all the time. Android may refuse that start from a boot broadcast; the refusal is logged and the service then
-  starts at the next launch of the app. Both receivers wait at most 8 seconds for the planner (`BroadcastWork`), because
+  starts at the next launch of the app. Both receivers wait at most 8 seconds for the planners (`BroadcastWork`), because
   the system limits how long a broadcast may take.
+- Home screen widget (ADR-0057): `CarWidgetReader` decides what it says and `CarWidgetUpdater` when it is drawn again
+  (both Application, tested). The host implements `IParkedCarWidget` with `AndroidParkedCarWidget` (`RemoteViews`, and
+  one inexact alarm with request code 4310 at the next change). `ParkedCarWidgetProvider` is exported and answers the
+  system's update, placing and removal of widgets; `CarWidgetAlarmReceiver` is not exported. `MauiProgram` creates the
+  updater in every process, so that it follows the session and the plan of the alerts. A tap sends the extra
+  `OPEN_CAR` to `MainActivity`, which hands it to `LaunchRequests`. Android keeps the last drawn text.
 - The manifest declares `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`,
   `SCHEDULE_EXACT_ALARM` and `RECEIVE_BOOT_COMPLETED`; the service and the receivers are declared by their attributes. A
   timer started without exact alarms still runs, with inexact alarms, and the system screen where the user allows exact
@@ -628,6 +652,13 @@ stays on the phone:
 - the device preferences in `Preferences` (file `parkingtracker`): the alerts switch (`pt.bgAlerts`), the permission
   snooze (`pt.permSnooze`), the welcome mark (`pt.welcomeSeen`) and the language (`pt.language`), plus the marker
   `pt.leftoverRemoved` of the deletion below.
+
+**Shared car** (ADR-0058). One account can let a second account use its parked car. The server keeps the link in
+`car_shares`, which goes with either account when it is deleted. Four `/me/car-share` routes make and end the link,
+and `GET /me/parking-session/answer` gives the second person the answer, decided by the engine in the API (133 MiB
+after 200 answers with a small data set, limit 224 MB). On the phone, `ICarShareStore` holds the side in memory and
+`ICarDecider` chooses between that answer and the decision on the phone. The rules are in
+[architecture-v2.md](architecture-v2.md) 5.17.
 
 **Leftover data of earlier releases.** The migration of the Capacitor data (ADR-0004, ADR-0008) and the device database
 (ADR-0026) are removed with their code. `LeftoverDataCleanup` runs once at the first start of this release, in the

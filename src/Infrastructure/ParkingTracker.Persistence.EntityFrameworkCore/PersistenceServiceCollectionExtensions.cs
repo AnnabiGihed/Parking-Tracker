@@ -6,6 +6,7 @@ using ParkingTracker.Backend.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Backend.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Backend.Application.Features.Administration.Abstractions;
 using ParkingTracker.Backend.Application.Features.Availability.Abstractions;
+using ParkingTracker.Backend.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Backend.Application.Features.CityDocuments.Abstractions;
 using ParkingTracker.Backend.Application.Features.CoverageAreas.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
@@ -20,6 +21,7 @@ using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.Preferenc
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Accounts.SignIn;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Administration;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.Availability;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.CarSharing;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CityDocuments;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.CoverageAreas;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots;
@@ -77,6 +79,7 @@ public static class PersistenceServiceCollectionExtensions
 		_ = services.AddScoped<IAccountResourceRepository<AccountPlaces>>(provider => new AccountResourceRepository<AccountPlaces>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountResourceRepository<AccountParkingSession>>(provider => new AccountResourceRepository<AccountParkingSession>(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountResourceRepository<AccountVehicle>>(provider => new AccountResourceRepository<AccountVehicle>(provider.GetRequiredService<ParkingDataDbContext>()));
+		_ = services.AddScoped<ICarShareRepository>(provider => new CarShareRepository(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountMaintenanceLock>(provider => new AccountMaintenanceLock(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<IAccountMaintenanceStore>(provider => new AccountMaintenanceStore(provider.GetRequiredService<ParkingDataDbContext>()));
 		_ = services.AddScoped<ICityDocumentUploads>(provider => new CityDocumentUploadStore(provider.GetRequiredService<ParkingDataDbContext>()));

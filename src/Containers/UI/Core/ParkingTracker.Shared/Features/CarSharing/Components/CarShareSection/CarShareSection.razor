@@ -1,0 +1,72 @@
+@namespace ParkingTracker.Shared.Features.CarSharing.Components
+@inherits ViewModelComponent<CarShareViewModel>
+@using ParkingTracker.Application.Features.CarSharing.Abstractions
+@using ParkingTracker.Shared.Features.Shared.Dialogs
+@using ParkingTracker.ViewModels.Resources
+@if (ViewModel.IsVisible)
+{
+    <RadzenStack id="carShareSection" Gap="0.5rem" class="account-sheet">
+        <RadzenText TextStyle="TextStyle.Body1" TagName="TagName.H2"><b>@CarShareTexts.Title</b></RadzenText>
+        @if (ViewModel.Role == CarShareRole.None)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@CarShareTexts.Intro</RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@CarShareTexts.ShareSees</RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@CarShareTexts.ShareCan</RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@CarShareTexts.ShareWorkOut</RadzenText>
+            @if (ViewModel.Code is { } shownCode)
+            {
+                <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@CarShareTexts.CodeShown</RadzenText>
+                <RadzenText id="carShareCode" TextStyle="TextStyle.H5" TagName="TagName.P">@shownCode</RadzenText>
+                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.P" class="muted small">@ViewModel.CodeExpiresText</RadzenText>
+            }
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">
+                <RadzenButton id="carShareStart" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Text="@CarShareTexts.ShareButton" Disabled="ViewModel.IsBusy" Click="OnShareAsync" />
+                <RadzenButton id="carShareEnter" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@CarShareTexts.EnterCodeButton" Disabled="ViewModel.IsBusy" Click="OnEnter" />
+            </RadzenStack>
+        }
+        else if (ViewModel.Role is CarShareRole.Owner or CarShareRole.Member)
+        {
+            <RadzenText id="carShareWho" TextStyle="TextStyle.Body2" TagName="TagName.P">@(ViewModel.Role == CarShareRole.Owner ? CarShareTexts.OwnerText : CarShareTexts.MemberText)</RadzenText>
+            <RadzenButton id="carShareStop" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Text="@CarShareTexts.StopButton" Disabled="ViewModel.IsBusy" Click="OnAskStop" />
+        }
+        else
+        {
+            <RadzenButton id="carShareCheck" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@CarShareTexts.CheckAgain" Disabled="ViewModel.IsBusy" Click="OnCheckAsync" />
+        }
+        @if (!string.IsNullOrEmpty(ViewModel.ErrorText) && !ViewModel.IsOpen)
+        {
+            <RadzenAlert id="carShareError" class="account-error" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.ErrorText</RadzenAlert>
+        }
+    </RadzenStack>
+}
+<DialogBridge ViewModel="ViewModel" Title="@SheetTitle">
+    <RadzenStack id="carShareSheet" Gap="0.75rem" class="account-sheet">
+        @if (ViewModel.Step == CarShareStep.EnterCode)
+        {
+            <RadzenFormField Text="@CarShareTexts.CodeLabel">
+                <RadzenTextBox id="carShareCodeInput" @bind-Value="typed" MaxLength="12" autocomplete="off" autocapitalize="characters" />
+            </RadzenFormField>
+        }
+        else if (ViewModel.Step == CarShareStep.ConfirmJoin)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@CarShareTexts.JoinSees</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@CarShareTexts.JoinCan</RadzenText>
+        }
+        else if (ViewModel.Step == CarShareStep.ConfirmClearCar)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@CarShareTexts.ClearText</RadzenText>
+        }
+        else if (ViewModel.Step == CarShareStep.ConfirmStop)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" TagName="TagName.P">@(ViewModel.Role == CarShareRole.Member ? CarShareTexts.StopMember : CarShareTexts.StopOwner)</RadzenText>
+        }
+        @if (!string.IsNullOrEmpty(ViewModel.ErrorText))
+        {
+            <RadzenAlert id="carShareSheetError" class="account-error" AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" ShowIcon="false" role="alert">@ViewModel.ErrorText</RadzenAlert>
+        }
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" class="account-actions">
+            <RadzenButton id="carShareCancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Text="@CarShareTexts.Cancel" Disabled="ViewModel.IsBusy" Click="OnCancel" />
+            <RadzenButton id="carShareConfirm" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Primary" Text="@ConfirmText" Disabled="ViewModel.IsBusy" Click="OnConfirmAsync" class="btn-block" />
+        </RadzenStack>
+    </RadzenStack>
+</DialogBridge>

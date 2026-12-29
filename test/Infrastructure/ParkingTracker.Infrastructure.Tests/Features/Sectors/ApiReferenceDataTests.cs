@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Infrastructure.Features.Sectors;
@@ -59,6 +60,49 @@ public sealed class ApiReferenceDataTests
 		var response = StubHttpMessageHandler.Text(HttpStatusCode.OK, Body);
 		response.Headers.ETag = new EntityTagHeaderValue("\"v1\"");
 		return response;
+	}
+	#endregion
+
+	#region Low-Emission Zone Tests
+	/// <summary>
+	/// Verifies that an answer of an earlier server, without the rules, is read and carries none.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_AnswerWithoutZoneRules_ShouldCarryNone()
+	{
+		var data = Create(_ => Found(), out _, out _);
+
+		var read = await data.GetReferenceDataAsync();
+
+		read.Value.LowEmissionZone.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that the rules are mapped and that a row with a fuel group or step this version does not know is left out.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_AnswerWithZoneRules_ShouldLeaveUnknownValuesOut()
+	{
+		const string Zone = """
+			,"lowEmissionZone":{"rulesReadOn":"2026-12-28","rules":[
+			{"fuelGroup":"Diesel","step":"Euro6","allowed":true,"lastAllowedDay":"2027-12-31"},
+			{"fuelGroup":"Petrol","step":"Euro2","allowed":false,"lastAllowedDay":null},
+			{"fuelGroup":"Methanol","step":"Euro6","allowed":true,"lastAllowedDay":null},
+			{"fuelGroup":"Diesel","step":"Euro7","allowed":true,"lastAllowedDay":null},
+			{"fuelGroup":"2","step":"6","allowed":true,"lastAllowedDay":null}]}}
+			""";
+		var body = Body.TrimEnd()[..^1] + Zone;
+		var data = Create(_ => StubHttpMessageHandler.Text(HttpStatusCode.OK, body), out _, out _);
+
+		var read = await data.GetReferenceDataAsync();
+
+		var rules = read.Value.LowEmissionZone!;
+		rules.ReadOn.Should().Be(new DateOnly(2026, 12, 28));
+		rules.Rules.Should().Equal(
+			new LowEmissionRule(LowEmissionFuelGroup.Diesel, LowEmissionStep.Euro6, true, new DateOnly(2027, 12, 31)),
+			new LowEmissionRule(LowEmissionFuelGroup.Petrol, LowEmissionStep.Euro2, false, null));
 	}
 	#endregion
 

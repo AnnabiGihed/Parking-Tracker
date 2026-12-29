@@ -149,6 +149,9 @@ need an app release; the contract follows the value objects, so a value object c
 
 ADR: [0009](adr/0009-add-a-parking-data-service-and-keep-the-decision-on-the-phone.md).
 
+One exception exists since ADR-0058: the server decides for the second person of a shared car, because only the server
+may read the owner's card (5.17).
+
 ### 3.3 Versioned snapshots, publication guard and fail-closed freshness
 
 **Decision:** the API stores every parking dataset as an immutable snapshot per coverage area and source, published
@@ -315,8 +318,9 @@ still holds for mandatory sign-in and for everything outside the profile.
 **Changed by ADR-0043 (accepted 2026-12, built in T7):** the card, places, parking session, preferences and vehicle live
 on the server as account resources, and the phone holds none of them (5.11). The phone keeps only the session tokens in
 the Android keystore, the alarms it scheduled and a few device preferences (language, alerts switch, welcome mark,
-permission snooze). Follow-up A removed the on-device database and the profile sync; a phone with an earlier release
-deletes what is left on its first start (5.8).
+permission snooze). While a home screen widget is placed (ADR-0057), Android also keeps the text that the widget
+shows: the street without house number and the status. Follow-up A removed the on-device database and the profile
+sync; a phone with an earlier release deletes what is left on its first start (5.8).
 
 ### 3.9 API style and versioning
 
@@ -586,7 +590,7 @@ flowchart TB
 
     subgraph vps[Shared OVH VPS-1, Docker Compose project parking-tracker]
         caddy[Shared Caddy<br/>TLS, reverse proxy<br/>api, admin and apex host names]
-        api[ParkingTracker.ApiService<br/>ASP.NET Core + Pivot Containers.API<br/>REST v1, token exchange, outbox writes]
+        api[ParkingTracker.ApiService<br/>ASP.NET Core + Pivot Containers.API<br/>REST v1, token exchange, outbox writes,<br/>decision engine for a shared car]
         jobs[ParkingTracker.RefreshJobs<br/>Hangfire server<br/>refresh per area, outbox drain]
         web[ParkingTracker.AdminWeb<br/>Blazor Server + Radzen<br/>allow-listed admins, job dashboard]
         mig[Migrator<br/>EF Core migration bundle<br/>one-shot per deployment]
@@ -900,7 +904,7 @@ parity tests touch is renamed or reshaped.
 | Car parks, EV charging points | API, region | daily | 7 days (map layers only) | Shown with an "as of" date; never used for a verdict |
 | Municipality outlines (UrbIS `urbadm_mu`) | API, region | daily | 7 days (they change rarely, and a failed night must not block every box) | Municipal box answers stop with `503`, because no box can tell which areas it touches |
 | City of Brussels sector documents (fingerprints) | API, `bruxelles` area | monthly | 45 days (ADR-0052) | `OfficialListStatus.Unverified`; City answers stop |
-| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors` and `VehicleMakes`, seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list |
+| City street lists, tolerance lists, municipalities, vehicle makes (ADR-0043, step 2; R13) | API, region: the sources `Municipalities`, `CitySectors`, `ToleranceSectors`, `VehicleMakes` and `LowEmissionZoneRules` (T17), seeded from files of the persistence project at the jobs host's start and published again only by a later seed or an admin | on change (Python tools, then a new seed) | none: the policy lists 3650 days so the sources never go stale; the answer carries `asOf` | `GET /reference-data` is `503` only when the municipalities or a sector list was never published; the vehicle makes are then an empty list and the low-emission zone rules null |
 | Paid-now evaluation, holidays, Brussels time | Phone, computed | at every check | n/a | n/a |
 | Map tiles (OpenStreetMap), zone WMS image | Phone, live (tile policies forbid proxying without agreement) | live | n/a | map without background |
 | Address search (Nominatim) | Phone, live, only the typed text | live | n/a | "search unavailable" |
@@ -929,6 +933,8 @@ erDiagram
     DATASET_SNAPSHOTS ||--o{ ZONE_SURFACES : contains
     PUBLISHED_DATASETS }o--|| DATASET_SNAPSHOTS : "points to"
     USER_ACCOUNTS ||--o{ DEVICE_SESSIONS : holds
+    USER_ACCOUNTS ||--o| CAR_SHARES : "owns a shared car"
+    USER_ACCOUNTS |o--o| CAR_SHARES : "is the second person of"
     COVERAGE_AREAS {
         uuid Id PK "CoverageAreaId (StronglyTypedGuidId)"
         text Code UK "AreaCode (VO)"
@@ -1008,6 +1014,14 @@ erDiagram
         timestamptz RotatedOn "null until the token is rotated"
         bool Revoked "reuse or sign-out"
     }
+    CAR_SHARES {
+        uuid owner_account_id PK "UserAccountId, cascade"
+        uuid member_account_id UK "UserAccountId, null until joined, cascade"
+        text code_hash UK "ShareCodeHash (VO), null without an open code"
+        timestamptz code_expires_at "15 minutes after the code was made"
+        bigint revision_base "random, set with the second person"
+        date joined_on "day precision"
+    }
     SIGN_IN_CHALLENGES {
         text Nonce PK "SHA-256 of the nonce, single use"
         timestamptz ExpiresAtUtc "short lifetime"
@@ -1075,9 +1089,9 @@ and `dataset_snapshots` (with `DELETE` for the cleanup), appends `source_fetches
 `AddAccountResources` and `AddAccountVehicles`, 5.11) are read and written by `pt_api` only. The reference data tables
 (`reference_municipalities`,
 `reference_city_sectors`, `reference_tolerance_sectors`, migration `AddReferenceData`, ADR-0043, and
-`reference_vehicle_makes`, migration `AddVehicleMakesReference`, R13) are read by `pt_api`
-and
-`pt_shadow`, and `pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors` and
+`reference_vehicle_makes`, migration `AddVehicleMakesReference`, R13, and `reference_lez_rules`, migration
+`AddLowEmissionZoneRules`, T17) are read by `pt_api`, and
+`pt_jobs` may `INSERT` into them and also `SELECT` from `reference_city_sectors` and
 `reference_tolerance_sectors`, because the City documents check reads its list of documents there.
 Each row table has a deferrable snapshot key like the others; the
 nested lists (documents, streets, tolerance agreements, prefixes) are `jsonb` columns of their row. `pt_jobs` owns the
@@ -1105,6 +1119,10 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /me/places` (T7, ADR-0043) | signed-in driver, rate limit `profile` | home, work and favourites with an `ETag`; an account without a row has empty places at revision `0` |
 | `PUT`, `DELETE /me/places/home` and `/work`; `POST /me/places/favourites`; `PUT`, `DELETE /me/places/favourites/{id}` (T7) | signed-in driver, rate limit `profile` | one change applied to the current document; `If-Match` is required (`0` for an account without a row); the server creates the favourite's `id` (`201`); the 51st favourite is `400` `Places.Favourites.TooMany`; an unknown favourite is `404` |
 | `GET`, `PUT`, `DELETE /me/parking-session` and `PUT`, `DELETE /me/parking-session/timer` (T7) | signed-in driver, rate limit `profile` | the parked car (`ParkedAt`, position, accuracy, label), its decision as codes (verdict, reason key, arguments; never a sentence) and its timer; the same preconditions as the card; the timer routes need the revision of the session and answer `404` without a session. From T11 the car carries `spaceConfirmed` (5.16), from T12 `placeKind` (5.12) |
+| `GET /me/car-share` (ADR-0058) | signed-in driver, rate limit `profile` | `{role, joinedOn, codeExpiresAt, shareKey}`: role `None`, `Owner` or `Member`; `shareKey` is opaque and set only with a second person; nothing about the other account; while `CarSharing:Enabled` is off, only the owner still sees the share and the second person gets `None`; `Cache-Control: no-store` |
+| `POST /me/car-share/code`, `POST /me/car-share/join` (ADR-0058) | signed-in driver, rate limit `car-share` (10 per hour and account, both together) | `{code, expiresAt}`, and for a join with `{code}` the new role; `404` `CarShare.SwitchedOff` or `CarShare.CodeInvalid`; `409` for the own code, an existing share or an own car that is still saved |
+| `DELETE /me/car-share` (ADR-0058) | signed-in driver, rate limit `profile` | ends the share or removes the open code, `204`, also when there was none and while the setting is off |
+| `GET /me/parking-session/answer` (ADR-0058) | second person of a car, rate limit `profile` | `{parkedAt, decidedAt, verdict, paidHoursVerdict, rule, cautions}` with the owner's card; `404` `CarShare.NotMember` or `ParkingSession.NotFound`; `503` `CarShare.AnswerUnavailable` when the car kept changing or the data gives no answer |
 | `GET /me/vehicle` and `PUT`, `DELETE /me/vehicle` (T7, ADR-0043) | signed-in driver, rate limit `profile` | the vehicle of `account_vehicles` with a strong `ETag` (its own revision), `304`, `404` without a vehicle. `PUT`: `If-Match` or `If-None-Match: *` (`428`, `400`, `412`); a make that is neither `other` nor a published vehicle make is `400` with the problem type `Vehicle.Make.Unknown` (5.10). `DELETE`: `If-Match`, `204`, and the row stays as a tombstone (5.11). `GET` and `PUT /me/profile` of ADR-0032 no longer exist: the routes were removed with the profile document (5.11) |
 | `POST /sessions/challenges` | anonymous, rate-limited per IP (one bucket of 10 per minute shared with `POST /sessions`) | a one-time nonce, valid 5 minutes |
 | `POST /sessions` | anonymous, rate-limited per IP | body: Google ID token; answer: access token, refresh token, expiry; `401` when the token is invalid |
@@ -1121,7 +1139,7 @@ Errors are ProblemDetails from `ApiController`. Data responses carry `ETag` (has
 | `GET /works?bbox=&at=` | signed-in user | roadworks and events active at `at` |
 | `GET /car-parks?bbox=`, `GET /charging-points?bbox=` | signed-in user | map markers and `asOf` |
 | `GET /official-lists/status` | signed-in user | City document status (Ok, Changed, Unverified) and checked at |
-| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, vehicleMakes, asOf}`: the 19 municipalities, the sectors of the City and of the tolerance agreements as the phone reads them today, and the curated vehicle makes (`code`, `name`, in the order the screens show them, without the aliases and without "other", which the phone adds last), with `asOf` (when each source was published). Strong `ETag` = hash of the published snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when the municipalities or a sector list was never published, never because of age; vehicle makes never published are `200` with an empty `vehicleMakes` and a null `asOf.vehicleMakes` (stable `ETag`, which changes when they are published) |
+| `GET /reference-data` (ADR-0043) | signed-in user, rate limit `data` | `{municipalities, citySectors, toleranceSectors, vehicleMakes, asOf}`: the 19 municipalities, the sectors of the City and of the tolerance agreements as the phone reads them today, and the curated vehicle makes (`code`, `name`, in the order the screens show them, without the aliases and without "other", which the phone adds last), and the low-emission zone rules (`lowEmissionZone`, null while never published, T17), with `asOf` (when each source was published). Strong `ETag` = hash of the published snapshot ids, `Cache-Control: private, no-cache`; `304` for a matching `If-None-Match`; `503` `parking-data-stale` only when the municipalities or a sector list was never published, never because of age; vehicle makes never published are `200` with an empty `vehicleMakes` and a null `asOf.vehicleMakes` (stable `ETag`, which changes when they are published) |
 | `GET /freshness` | signed-in user | every area by source |
 | `GET /areas/snapshot?bbox=` (stage S11) | signed-in user | every decision layer of the box in one answer |
 | `GET /admin/areas`, `PUT /admin/areas/{code}/schedules/{job}` | admin, rate limit `admin` | areas with schedules and freshness; change or pause a schedule |
@@ -1595,6 +1613,13 @@ the makes were never published (before the jobs host has seeded them after a dep
 list and a null `asOf.vehicleMakes`: the form lists only "Other" and `PUT /me/vehicle` refuses other codes. A new make
 is added to `vehicle-makes.json`: the seeder publishes the changed file at the next start of the jobs host.
 
+**Low-emission zone rules (T17).** The rules of the Brussels low-emission zone for passenger cars follow the path of the
+vehicle makes: `lez-rules.json` (source, day read, one row per fuel group and standard step) is published by the seeder,
+at every start, as the source `LowEmissionZoneRules` (16) on the region, in the table `reference_lez_rules` (migration
+`AddLowEmissionZoneRules`). `GET /reference-data` answers them in the optional `lowEmissionZone` with their `asOf`,
+inside the strong `ETag`; they are null while never published. The phone decides with the pure domain service
+`LowEmissionZoneCheck` from the fuel, the emission standard and the Brussels day, and stores nothing.
+
 **Catalogue snapshots.** Three new sources on the `region` area, on the pipeline of
 [ADR-0011](adr/0011-store-upstream-data-as-versioned-snapshots-with-fail-closed-freshness.md): `VehicleRegistrations`
 (11, aggregated EEA rows read from Discodata, EU-wide, 2010 to the latest year), `EvSpecifications` (12, the Open EV
@@ -1700,13 +1725,21 @@ payload cannot be moved to another resource, account or revision. The columns ar
 The phone reads the reference data once from `GET /api/v1/reference-data` (`ApiReferenceData`: strong `ETag`, `304`,
 revalidation after one hour, the copy in memory is kept when a revalidation fails; a failed first load is
 `ReferenceData.Unavailable`). The stores `ApiSettingsStore`, `ApiPlacesStore` and `ApiVehicleStore` serve the card,
-places, vehicle, parked car, timer, map layers, appearance and navigation app from the API behind the existing ports
-and hold them in memory only; they answer from the device stores while `/client-config` does not say
-`accountResources: true`. The parked car is the only edit that works offline: it is one pending write, latest wins,
-retried by the next read or change, and a `412` keeps the session with the newer `parkedAt`. Every other edit without a
-network is refused with "No connection - not saved". `AccountMove` runs once per device and account (section 5.8) and
-`409 profile-moved` on the old profile route, which the server no longer answers (`404`), keeps the edit and shows an
-error; follow-up A removes the profile rounds of the phone.
+places, vehicle, parked car, timer, map layers, appearance and navigation app from the API behind the existing ports and
+hold them in memory only; they answer from the device stores while `/client-config` does not say `accountResources:
+true`. The parked car is the only edit that works offline: it is one pending write, latest wins, retried by the next
+read or change, and a `412` keeps the session with the newer `parkedAt`. A change of the timer or an edit of the car
+never brings back a parking that was cleared or replaced, and leaving a car never removes one parked later. A car
+reminder carries the car's time only when the server held that car at planning time. When it rings, the car and the
+timer are read again, and the reminder is silent only if the saved car as the app reads it, possibly a recent copy, is
+gone or replaced by a later one (after a later parking, a timer reminder still shows while a timer is saved); in every
+doubt it is shown. A return to the app or of the network plans the timer alarms again. Limit: a timer stopped on another
+phone can still ring on this one, because a missing timer cannot be told from one that was not sent yet. Without a
+connection the app may also still take an old copy of a car that another phone cleared as saved, so a reminder of a
+timer set then can stay silent. Every other edit without a network is refused with "No connection - not saved".
+`AccountMove` runs once per device and account (section 5.8) and `409 profile-moved` on the old profile route, which the
+server no longer answers (`404`), keeps the edit and shows an error; follow-up A removes the profile rounds of the
+phone.
 
 Known limit: the pending write of the parked car is held in memory only, because rule R13 allows no driver data on the
 phone. A car parked while the phone is offline is lost if the app is killed before the network returns.
@@ -1930,6 +1963,44 @@ box of the view when the map stops moving and every 60 seconds while the app is 
 or an account change removes the points, because an old red point is worse than none. They are drawn on a canvas of their
 own above the white points. The layers sheet explains that a white point means no information, not a free space.
 
+### 5.17 Shared car (ADR-0058)
+
+One account (the owner) lets a second account use its parked car. `car_shares` (migration `AddCarShares`) holds the
+link; only `pt_api` has rights on it. `CarSharing:Enabled` switches the feature (off by default).
+
+**Server.** For the second person, the `/me/parking-session` routes read and write the owner's car. `CarAccessResolver`
+resolves the link before and again inside the lock of the car, so a change that started under another link is refused.
+The second person gets the session without its stored decision, and revisions raised by a random base, so that a
+revision of one car never matches another. While a car is shared, no occupied space is claimed for it (5.16). Joining
+releases the space of the owner. The daily maintenance pass deletes expired codes.
+
+**Answer.** `PublishedDecisionEngine` (project `ParkingTracker.Infrastructure.PublishedDecisions`, shared adapters with
+the shadow comparison) runs the decision engine in the API over the published data, with the owner's card. It is
+registered only while the setting is on. The Release image used 133 MiB after 200 answers with a small data set
+(101 MiB without the engine), within its 224 MB.
+
+```mermaid
+sequenceDiagram
+    participant M as Phone of the second person
+    participant API as API
+    participant DB as PostgreSQL
+    M->>API: PUT /me/parking-session (new place)
+    API->>DB: write the owner's car, inside its lock
+    M->>API: GET /me/parking-session/answer
+    API->>DB: read the link, the owner's car and card
+    API->>API: decide with the published data
+    API->>DB: read again: same link and revision
+    API-->>M: verdict, hours, cautions (no card, plate or reasons)
+```
+
+**Phone.** `CarShareStore` holds the side in memory, fresh for 30 seconds. The car is another one only for a change to
+or from the second person's side (the role or `shareKey` differs); the phone then forgets the former car, replaces the
+reminders and drops a waiting change, which it reports. `CarDecider` asks the server for the second person and decides
+on the phone for everyone else. It never uses the answer of another car, and without an answer it says that the car was
+not checked, never that it is free. A phone that has not read its side works as without sharing, but never sends what it
+started then to another person's car, and does not announce as free what only its own card makes free. While the car is
+shared, a phone saves or clears it by itself only when the trip started at the car.
+
 ## 6. Cross-cutting concerns
 
 ### 6.1 Authentication flows
@@ -1991,7 +2062,9 @@ sequenceDiagram
 ```
 
 **Account erasure** (`DELETE /api/v1/me`, the app's own endpoint): one command deletes the `UserAccount` and its
-sessions (hard delete) and writes the subject hash to `ERASURE_LOG`, in one transaction. The app then wipes its local
+sessions (hard delete) and writes the subject hash to `ERASURE_LOG`, in one transaction. Its account resources and its
+rows in `car_shares`, as owner or as second person, go with it by cascade. A car that the second person saved belongs to
+the owner and stays. The app then wipes its local
 database, the key and the tokens. The Google account itself is not touched; the privacy notice tells the user how to
 remove the app's access in their Google account settings. Backups keep an erased account at most 6 months (7.5);
 after a restore, the restore step of the runbook first exports `ERASURE_LOG` from the live database and applies it to
@@ -2034,6 +2107,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 | Home, work, favourite places | Account resource on the server, encrypted coordinates (ADR-0043) | Shortcuts (R5); follow the account | Until deleted or erasure; backups 6 months |
 | Vehicle profile | Account resource on the server, plate and fields encrypted (ADR-0032, ADR-0043) | Suggestions for charging and low-emission zones; follows the account | Until deleted or erasure; backups 6 months |
 | Parked car position and timer | Account resource on the server, encrypted coordinates (ADR-0043) | Parked-car tab, reminders; follows the account | Until the user clears it or the account is erased; the parked car is also cleared after 30 days without a write |
+| Shared car link (`car_shares`) | API database; the two account identifiers and the day of joining, or the hash and end time of an open code | The service that both people ask for (ADR-0058); the second person sees the parked car of the owner | Until one of them stops sharing or an account is erased; a code for 15 minutes, deleted by the daily pass; backups 6 months |
 | Preferences: language, appearance, navigation app, map layers, the layer of recently freed spots, the consent to share availability with its day and notice version | Account preferences, plain columns (the language is read on every request, so it is not encrypted) | Answer in the user's language, restore the settings, and prove the consent (ADR-0045) | Until erasure; withdrawing the consent keeps the day and the version as its record |
 | Occupied parking spaces (`occupied_spaces`) | API database; a random number, the position of a published space and an end time, with no account; the number is repeated inside the encrypted parked car | Red points for every signed-in user, only with a separate consent (ADR-0054) | Until the car is cleared, the consent withdrawn, sign-out or erasure; at the latest 72 hours after the last save, rounded up to the hour, plus at most one hour for the cleanup job; backups 6 months |
 | Spot availability counters (`availability_counts`) | API database; per street segment and 10-minute bucket, with no account, no position and no time of the driver | Segments where a spot was freed recently (ADR-0045) | 24 hours plus at most one hour for the cleanup job; daily totals of events 30 days |
@@ -2181,11 +2255,12 @@ right language without a network.
   read waits until the signed-in account is verified as the phone's owner, so a session the API refuses is never ended
   by it. A failure leaves the phone as it is. A change in the sheet is `PUT` first; only on success is it kept,
   applied and the page loaded again. Offline, or when the write fails, nothing changes and the sheet says why.
-- **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the four notification channels again (same
+- **Applying a change.** `AndroidLanguageApplier` sets the cultures, creates the five notification channels again (same
   ids, new names, which Android renames in place), shows the permanent notice again when the service runs, and plans the
-  timer reminders and the alerts before the paid hours again. `MainLayout` then loads the page again (`forceLoad`),
-  which draws every screen in the new language, and sets `<html lang>`. The map starts where it starts after a cold
-  launch. The body of a timer reminder is written in the new language when it is planned again (6.10).
+  timer reminders, the alerts before the paid hours and the card expiry reminders again. `MainLayout` then loads the
+  page again (`forceLoad`), which draws every screen in the new language, and sets `<html lang>`. The map starts where
+  it starts after a cold launch. The body of a timer reminder is written in the new language when it is planned again
+  (6.10).
 - **Texts.** The notification texts are `NotificationTexts.resx` in the host with French and Dutch files; the language
   row and sheet use `LanguageTexts.resx` of the view models. The scanner holds the notification code of the host to the
   rule that no user text is written in code.
@@ -2442,6 +2517,9 @@ ADR-0018, superseded by ADR-0026, and ADR-0026, dated 2026-11-18.
 | [0053](adr/0053-let-the-admins-phone-deliver-the-city-documents.md) (Accepted, 2026-12-23) | The phone of an account on the admin allow-list delivers the City documents when the server cannot read the City's website | The City refuses the server, and only an account we already trust may supply what decides a sector answer |
 | [0054](adr/0054-show-the-exact-space-of-a-consenting-drivers-car-to-signed-in-users.md) (Accepted, 2026-12-23) | The confirmed space of a driver who gives a separate consent is shown to every signed-in user, without an account in the table; supersedes ADR-0045 in part | The owner wants the map to show exactly which space is taken, also when one driver shares |
 | [0055](adr/0055-guess-a-car-park-from-a-signal-lost-while-driving-near-one.md) (Accepted, 2026-12-23) | A signal lost while driving near a published car park means that the car is probably inside; the driver can correct it; supersedes ADR-0033 and ADR-0046 in part | The owner wants the app to tell a car park from the street, and a wrong guess must not hide the rules |
+| [0056](adr/0056-plan-the-alerts-before-the-paid-hours-on-the-phone.md) (Accepted, 2026-12-28) | The phone plans the alerts before the paid hours from its own decision; the server sends nothing | A car parked outside paid hours gets a fine when they start, and the server has no push messages |
+| [0057](adr/0057-show-the-parked-car-in-a-home-screen-widget.md) (Proposed, 2026-12-28) | A home screen widget shows the street, the status and the time, drawn from the same decision as the app | A driver should not have to open the app, and anyone who sees the home screen can read it |
+| [0058](adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md) (Proposed, 2026-12-29) | A second account uses the owner's parked car through a link, and the server computes its answer with the owner's card; the setting is off | Two people use one car, and the second may not see the card or the plate |
 
 ## 9. Staged plan
 

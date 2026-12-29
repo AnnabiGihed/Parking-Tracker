@@ -22,7 +22,7 @@ public sealed class ServerGrantsTests
 	/// <summary>
 	/// The tables that hold accounts and are written by the API.
 	/// </summary>
-	private static readonly string[] AccountTables = ["user_accounts", "device_sessions", "sign_in_challenges", "erasure_log", "account_preferences", "account_cards", "account_places", "account_vehicles", "account_parking_sessions", "occupied_spaces"];
+	private static readonly string[] AccountTables = ["user_accounts", "device_sessions", "sign_in_challenges", "erasure_log", "account_preferences", "account_cards", "account_places", "account_vehicles", "account_parking_sessions", "occupied_spaces", "car_shares"];
 
 	/// <summary>
 	/// The tables that hold parking data and are only read by the API.
@@ -31,7 +31,7 @@ public sealed class ServerGrantsTests
 	[
 		"refresh_runs", "source_fetches",
 		"zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines",
-		"reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors", "reference_vehicle_makes", "reference_vehicle_models",
+		"reference_municipalities", "reference_city_sectors", "reference_tolerance_sectors", "reference_vehicle_makes", "reference_vehicle_models", "reference_lez_rules",
 		"availability_segments",
 	];
 
@@ -92,6 +92,7 @@ public sealed class ServerGrantsTests
 		["reference_tolerance_sectors"] = "INSERT,SELECT",
 		["reference_vehicle_makes"] = "INSERT,SELECT",
 		["reference_vehicle_models"] = "INSERT",
+		["reference_lez_rules"] = "INSERT",
 		["OutboxMessages"] = "INSERT,SELECT,UPDATE",
 		["OutboxMessageConsumers"] = "INSERT,SELECT",
 	};

@@ -53,6 +53,9 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Car park or street**: the app says when the car is probably in a public car park, and you can correct it.
 - **My car** (🚗): save where you parked, tap the exact parking space on the map, see it again, walk back with Google
   Maps.
+- **Shared car** (switched off until its privacy notice is published): two accounts use one parked car. The second
+  person sees the place, the timer and whether the car may stay, never your card or plate
+  ([ADR-0058](docs/adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md)).
 - **Parking alerts** (on by default, switch in 🚗 My car): when you stop after driving, the app saves where the car
   is, checks the spot and notifies you ("Free for you here", "Paid parking" with the price and the nearest free
   spot, "Reserved space"…) even when the app isn't on screen. It runs as a foreground location service with a small
@@ -60,6 +63,11 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
   the phone then tells the app when you start driving, and the GPS runs only during the trip. Without it the app checks
   your position every minute at low power, which costs more battery and misses very short trips.
 - **Paid hours alert**: a notification 30 minutes before the paid hours start where the car is parked, every paid day.
+- **Brussels low-emission zone**: says whether your passenger car may drive in the zone and until when, from rules the
+  server publishes; information only.
+- **Resident card expiry**: a notification 30 and 7 days before the last valid day of your card, and on that day.
+- **Home screen widget**: the street of your parked car, whether it is free there, and the timer or the start of the
+  paid hours.
 - **Parking timer**: notification 10 minutes before the end and at the end; it survives a restart of the phone.
 - **Pay** buttons open 4411 / EasyPark / Seety: paying itself happens in those apps.
 

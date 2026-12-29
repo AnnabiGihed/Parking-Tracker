@@ -220,7 +220,12 @@ public sealed class ContractSchemaFilter : ISchemaFilter
 			}),
 			["toleranceSectors"] = new JsonArray(),
 			["vehicleMakes"] = new JsonArray(new JsonObject { ["code"] = "mercedes-benz", ["name"] = "Mercedes-Benz" }), // not-user-text: example value of the OpenAPI document, a brand name
-			["asOf"] = new JsonObject { ["municipalities"] = "2026-12-11T03:00:00+00:00", ["citySectors"] = "2026-12-11T03:00:00+00:00", ["toleranceSectors"] = "2026-12-11T03:00:00+00:00", ["vehicleMakes"] = "2026-12-11T03:00:00+00:00" },
+			["asOf"] = new JsonObject { ["municipalities"] = "2026-12-11T03:00:00+00:00", ["citySectors"] = "2026-12-11T03:00:00+00:00", ["toleranceSectors"] = "2026-12-11T03:00:00+00:00", ["vehicleMakes"] = "2026-12-11T03:00:00+00:00", ["lowEmissionZone"] = "2026-12-28T03:00:00+00:00" },
+			["lowEmissionZone"] = new JsonObject
+			{
+				["rulesReadOn"] = "2026-12-28",
+				["rules"] = new JsonArray(new JsonObject { ["fuelGroup"] = "Diesel", ["step"] = "Euro6", ["allowed"] = true, ["lastAllowedDay"] = "2027-12-31" }),
+			},
 		},
 		[typeof(AdminScheduleResponse)] = ScheduleExample(),
 		[typeof(AdminAreaResponse)] = AreaExample(),

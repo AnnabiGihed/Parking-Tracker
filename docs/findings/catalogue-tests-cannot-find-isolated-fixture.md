@@ -1,7 +1,8 @@
 # Catalogue tests cannot find their fixture with isolated output
 
 - **Priority** P2
-- **Status** Open as of `8fb7963`
+- **Status** Fixed (T19). The build copies the sample next to the tests, which read it from there. Tests of other
+  fixtures, such as the RDW models and the parity recordings, still search upward and need output inside the checkout.
 
 ## Finding
 
@@ -11,7 +12,7 @@ the fixture. The repository uses this build option to verify changes while anoth
 
 During the worktree review, five fixture tests failed with `FileNotFoundException`. After the sample was
 copied into the temporary build tree, all 147 upstream tests passed. Those counts describe the reviewed
-worktree build. The current branch still uses the same upward directory search.
+worktree build.
 
 ## Proposed fix
 

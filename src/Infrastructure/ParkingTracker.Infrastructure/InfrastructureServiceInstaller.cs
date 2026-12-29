@@ -6,6 +6,7 @@ using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.AddressSearch.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.Sectors.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
@@ -14,6 +15,7 @@ using ParkingTracker.Infrastructure.Features.AccountResources;
 using ParkingTracker.Infrastructure.Features.Accounts;
 using ParkingTracker.Infrastructure.Features.AddressSearch;
 using ParkingTracker.Infrastructure.Features.Availability;
+using ParkingTracker.Infrastructure.Features.CarSharing;
 using ParkingTracker.Infrastructure.Features.OccupiedSpaces;
 using ParkingTracker.Infrastructure.Features.PaidHours;
 using ParkingTracker.Infrastructure.Features.ParkingDataApi;
@@ -94,6 +96,7 @@ public sealed class InfrastructureServiceInstaller : BaseServiceInstaller, IServ
 		services.AddHttpClient<IVehicleClient, VehicleClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IParkingSessionClient, ParkingSessionClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 		services.AddHttpClient<IPlacesClient, PlacesClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
+		services.AddHttpClient<ICarShareClient, CarShareClient>(ConfigureAccountClient).AddHttpMessageHandler<LanguageHeaderHandler>().AddHttpMessageHandler<AuthenticatedHandler>();
 
 		// Spot availability (ADR-0045): the HTTP client adds the sign-in and the language. The sender and the reader are one instance each:
 		// the reader keeps the last answer of a few boxes in memory for the 60 seconds the server allows.

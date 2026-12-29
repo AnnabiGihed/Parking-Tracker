@@ -22,6 +22,16 @@ public interface IOccupiedSpaceClaims
 	Task<IDisposable> EnterAsync(Guid accountId, CancellationToken cancellationToken);
 
 	/// <summary>
+	/// Waits until no other request changes the space or the parked car of either of two accounts, for a change that touches both
+	/// (ADR-0058). Never call the single entry while holding this one: the gate does not let the same request in twice.
+	/// </summary>
+	/// <param name="firstAccountId">The identifier of one account.</param>
+	/// <param name="secondAccountId">The identifier of the other account.</param>
+	/// <param name="cancellationToken">Cancels the waits.</param>
+	/// <returns>The entry; disposing it lets the next requests in.</returns>
+	Task<IDisposable> EnterAsync(Guid firstAccountId, Guid secondAccountId, CancellationToken cancellationToken);
+
+	/// <summary>
 	/// Stages the space of a parking session that is being saved. The space is shown only when the driver confirmed it, consents, and the
 	/// position is a published parking space; otherwise the space held before is freed and the session is saved without one.
 	/// </summary>

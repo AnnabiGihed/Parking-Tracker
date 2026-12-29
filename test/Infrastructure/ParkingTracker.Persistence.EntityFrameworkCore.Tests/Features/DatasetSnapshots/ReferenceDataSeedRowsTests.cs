@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Models;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.Aggregates;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
@@ -132,6 +133,41 @@ public sealed class ReferenceDataSeedRowsTests
 	}
 
 	/// <summary>
+	/// Verifies that the published low-emission zone rules read back as the seed holds them.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LowEmissionZoneRules_SeededAndPublished_ShouldEqualTheFile()
+	{
+		var read = await SeedAndReadAsync();
+
+		read.LowEmissionZoneRules.Rows.Should().Equal(ReferenceSeedReader.ReadLowEmissionZoneRules());
+		read.LowEmissionZoneRules.Sources.Should().ContainSingle();
+	}
+
+	/// <summary>
+	/// Verifies that a changed last day or read day of the rules gives another hash, so the publication sees a new dataset.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LowEmissionZoneRules_Changed_ShouldHashDifferently()
+	{
+		var connection = await ParkingDataTestSupport.CreateMigratedDatabaseAsync(server);
+		var rows = ReferenceSeedReader.ReadLowEmissionZoneRules();
+		var last = rows[^1];
+		var rule = last.Rule with { LastAllowedDay = last.Rule.LastAllowedDay!.Value.AddDays(1) };
+
+		var first = await StageRulesAsync(connection, 1, rows);
+		var second = await StageRulesAsync(connection, 2, rows);
+		var laterDay = await StageRulesAsync(connection, 3, [.. rows.Take(rows.Count - 1), last with { Rule = rule }]);
+		var readLater = await StageRulesAsync(connection, 4, [.. rows.Take(rows.Count - 1), last with { ReadOn = last.ReadOn.AddDays(1) }]);
+
+		second.Should().Be(first);
+		laterDay.ContentHash.Should().NotBe(first.ContentHash);
+		readLater.ContentHash.Should().NotBe(first.ContentHash);
+	}
+
+	/// <summary>
 	/// Verifies that the same seed staged twice gives the same count and hash, and that a changed row gives another hash, which is
 	/// what lets the publication tell an unchanged dataset from a new one.
 	/// </summary>
@@ -153,6 +189,20 @@ public sealed class ReferenceDataSeedRowsTests
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Stages low-emission zone rules into a new snapshot.
+	/// </summary>
+	/// <param name="connection">The connection string.</param>
+	/// <param name="seed">A number that makes the snapshot differ from another's.</param>
+	/// <param name="rows">The rows.</param>
+	/// <returns>The staged rows.</returns>
+	private static async Task<StagedRows> StageRulesAsync(string connection, byte seed, IReadOnlyList<LowEmissionRuleEntry> rows)
+	{
+		var snapshot = await ParkingDataTestSupport.SaveStagedSnapshotAsync(connection, SourceKind.LowEmissionZoneRules, seed, AreaCode.Region).ConfigureAwait(false);
+		using var context = ParkingDataTestSupport.CreateContext(connection);
+		return await new SnapshotRowStager(context).StageLowEmissionZoneRulesAsync(snapshot.Id, ParkingDataRows.Stream(rows)).ConfigureAwait(false);
+	}
+
 	/// <summary>
 	/// Reads an embedded seed file straight from its JSON.
 	/// </summary>
@@ -190,6 +240,7 @@ public sealed class ReferenceDataSeedRowsTests
 		await StageAndPublishAsync(connection, area, SourceKind.CitySectors, 2, (stager, id) => stager.StageCitySectorsAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadCitySectors()))).ConfigureAwait(false);
 		await StageAndPublishAsync(connection, area, SourceKind.ToleranceSectors, 3, (stager, id) => stager.StageToleranceSectorsAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadToleranceSectors()))).ConfigureAwait(false);
 		await StageAndPublishAsync(connection, area, SourceKind.VehicleMakes, 4, (stager, id) => stager.StageVehicleMakesAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadVehicleMakes()))).ConfigureAwait(false);
+		await StageAndPublishAsync(connection, area, SourceKind.LowEmissionZoneRules, 5, (stager, id) => stager.StageLowEmissionZoneRulesAsync(id, ParkingDataRows.Stream(ReferenceSeedReader.ReadLowEmissionZoneRules()))).ConfigureAwait(false);
 		using (var save = ParkingDataTestSupport.CreateContext(connection))
 		{
 			await new CoverageAreaRepository(save).AddAsync(area).ConfigureAwait(false);
@@ -203,7 +254,8 @@ public sealed class ReferenceDataSeedRowsTests
 		var citySectors = await reader.ReadCitySectorsAsync(query).ConfigureAwait(false);
 		var toleranceSectors = await reader.ReadToleranceSectorsAsync(query).ConfigureAwait(false);
 		var vehicleMakes = await reader.ReadVehicleMakesAsync(query).ConfigureAwait(false);
-		return new SeedRead(municipalities, citySectors, toleranceSectors, vehicleMakes);
+		var zoneRules = await reader.ReadLowEmissionZoneRulesAsync(query).ConfigureAwait(false);
+		return new SeedRead(municipalities, citySectors, toleranceSectors, vehicleMakes, zoneRules);
 	}
 
 	/// <summary>
@@ -228,16 +280,18 @@ public sealed class ReferenceDataSeedRowsTests
 	/// <summary>
 	/// Author      : Gihed Annabi
 	/// Date        : 12-2026
-	/// Purpose     : The four reference sources as the published reader gave them back.
+	/// Purpose     : The five reference sources as the published reader gave them back.
 	/// </summary>
 	/// <param name="Municipalities">The municipalities.</param>
 	/// <param name="CitySectors">The City sectors.</param>
 	/// <param name="ToleranceSectors">The tolerance sectors.</param>
 	/// <param name="VehicleMakes">The curated vehicle makes.</param>
+	/// <param name="LowEmissionZoneRules">The low-emission zone rules.</param>
 	private sealed record SeedRead(
 		PublishedRows<Municipality> Municipalities,
 		PublishedRows<SectorDefinition> CitySectors,
 		PublishedRows<SectorDefinition> ToleranceSectors,
-		PublishedRows<VehicleMakeEntry> VehicleMakes);
+		PublishedRows<VehicleMakeEntry> VehicleMakes,
+		PublishedRows<LowEmissionRuleEntry> LowEmissionZoneRules);
 	#endregion
 }

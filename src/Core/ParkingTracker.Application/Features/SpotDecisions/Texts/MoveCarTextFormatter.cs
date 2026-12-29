@@ -47,12 +47,13 @@ public static class MoveCarTextFormatter
 	/// </summary>
 	/// <param name="reminders">The alerts of <see cref="MoveCarPlan.Reminders(DateTimeOffset, string)"/>.</param>
 	/// <param name="culture">The language to write in.</param>
+	/// <param name="carParkedAt">When the car of the alerts was parked, or <see langword="null"/> when the server does not hold that car.</param>
 	/// <returns>The alarms, in the order of the alerts.</returns>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public static IReadOnlyList<ReminderAlarm> Alarms(IReadOnlyList<MoveCarReminder> reminders, CultureInfo culture)
+	public static IReadOnlyList<ReminderAlarm> Alarms(IReadOnlyList<MoveCarReminder> reminders, CultureInfo culture, DateTimeOffset? carParkedAt = null)
 	{
 		ArgumentNullException.ThrowIfNull(reminders);
-		return reminders.Select(reminder => new ReminderAlarm(reminder.Id, reminder.At, Body(reminder, culture), ReminderGroup.PaidHours)).ToList();
+		return reminders.Select(reminder => new ReminderAlarm(reminder.Id, reminder.At, Body(reminder, culture), ReminderGroup.PaidHours, carParkedAt)).ToList();
 	}
 
 	/// <summary>

@@ -1,4 +1,5 @@
 using NSubstitute;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
@@ -515,7 +516,7 @@ public sealed class CarViewModelTimerTests
 		await ui.Car.LoadAsync();
 		await ui.Car.ForgetAsync();
 		ui.Settings.GetCarAsync().Returns((ParkedCar?)null);
-		ui.Settings.SaveCarAsync(default!).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("refused")));
+		ui.Settings.SaveCarAsync(default!).ReturnsForAnyArgs(Task.FromException<CarSaveOutcome>(new InvalidOperationException("refused")));
 
 		await ui.Toast.RunActionAsync();
 
@@ -544,11 +545,11 @@ public sealed class CarViewModelTimerTests
 	}
 
 	/// <summary>
-	/// Verifies that the timer is stopped before the car is cleared, so that a failure cannot leave alarms for a cleared car.
+	/// Verifies that "I left" leaves the car with its timer in one step and cancels the reminders.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Forget_RunningTimer_ShouldCancelTheAlarmsBeforeClearingTheCar()
+	public async Task Forget_RunningTimer_ShouldLeaveTheCarAndCancelTheAlarms()
 	{
 		using var ui = SavedCarFixture();
 		await ui.Car.LoadAsync();
@@ -558,11 +559,61 @@ public sealed class CarViewModelTimerTests
 
 		await ui.Car.ForgetAsync();
 
-		Received.InOrder(() =>
-		{
-			_ = ui.Alarms.CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
-			_ = ui.Settings.ClearCarAsync();
-		});
+		await ui.Settings.Received(1).LeaveCarAsync(Arg.Any<ParkedCar>());
+		await ui.Alarms.Received(1).CancelAsync(ReminderGroup.Timer, Arg.Any<CancellationToken>());
+		ui.Car.Timer.Should().BeNull();
+	}
+
+	/// <summary>
+	/// Verifies that the reminders of the timer carry when the stored car was parked.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task StartTimer_SavedCar_ShouldPutTheCarsTimeInTheAlarms()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		var parked = ui.Car.Car!.Time;
+		ui.Settings.GetSavedCarTimeAsync().Returns(parked);
+
+		await ui.Car.StartTimerAsync();
+
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == parked)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the reminders of a car the server does not hold carry no time, although the screen shows the car.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task StartTimer_CarNotOnTheServer_ShouldPutNoTimeInTheAlarms()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+
+		await ui.Car.StartTimerAsync();
+
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a store that never answers keeps the old alarms until the limit, then plans them without the car's time.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task StartTimer_CarTimeNeverAnswered_ShouldCancelOnlyAfterTheLimitAndPlanWithoutATime()
+	{
+		using var ui = SavedCarFixture();
+		await ui.Car.LoadAsync();
+		ui.Settings.GetSavedCarTimeAsync().Returns(new TaskCompletionSource<DateTimeOffset?>().Task);
+		ui.Alarms.ClearReceivedCalls();
+
+		var started = ui.Car.StartTimerAsync();
+		await ui.Alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		ui.Clock.Advance(TimeSpan.FromSeconds(5));
+		await started;
+
+		await ui.Alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

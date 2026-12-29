@@ -83,6 +83,8 @@ internal static class ReasonSamples
 			ReasonCode.DuringPaidHours => Of(code, Nested(ReasonCode.PayHint)),
 			ReasonCode.NoNeedToPay => Of(code, Nested(ReasonCode.PaidParking), ReasonArgument.Rule(Rule), Nested(ReasonCode.NotOnHolidays), Nested(ReasonCode.StartsAgain, ReasonArgument.Moment(new PaidMoment(3, DayOfWeek.Monday, "09:00")))),
 			ReasonCode.StartsAgain => Of(code, ReasonArgument.Moment(new PaidMoment(3, DayOfWeek.Monday, "09:00"))),
+			ReasonCode.SharedPaidUntil or ReasonCode.SharedAnswerNext => Of(code, ReasonArgument.Moment(new PaidMoment(0, DayOfWeek.Monday, "18:00"))),
+			ReasonCode.SharedAnswer or ReasonCode.SharedRoadworks or ReasonCode.SharedReservedNearby or ReasonCode.SharedNotChecked => Of(code),
 			_ when HasNoArguments(code) => Of(code),
 			_ => throw new ArgumentOutOfRangeException(nameof(code), code, "The code has no sample."),
 		};

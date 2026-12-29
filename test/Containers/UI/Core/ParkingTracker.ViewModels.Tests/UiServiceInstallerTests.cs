@@ -3,9 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using ParkingTracker.Application.Features.Cards.Services.Expiry;
+using ParkingTracker.Application.Features.Cars.Services.Widget;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Application.Features.Availability.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
@@ -48,7 +53,10 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ISettingsStore>());
 		services.AddSingleton(Substitute.For<ILinkLauncher>());
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
+		services.AddSingleton<TimerRestorer>();
 		services.AddSingleton(Substitute.For<IMoveCarAlertPlanner>());
+		services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
+		services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
 		services.AddSingleton(Substitute.For<INotifier>());
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
 		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
@@ -79,7 +87,10 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<ISettingsStore>());
 		services.AddSingleton(Substitute.For<ILinkLauncher>());
 		services.AddSingleton(Substitute.For<IAlarmScheduler>());
+		services.AddSingleton<TimerRestorer>();
 		services.AddSingleton(Substitute.For<IMoveCarAlertPlanner>());
+		services.AddSingleton(Substitute.For<ICardExpiryReminderPlanner>());
+		services.AddSingleton(Substitute.For<ICarWidgetUpdater>());
 		services.AddSingleton(Substitute.For<INotifier>());
 		services.AddSingleton(Substitute.For<IParkingAlertCoordinator>());
 		services.AddSingleton(Substitute.For<IActivityRecognitionPermissions>());
@@ -90,7 +101,7 @@ public sealed class UiServiceInstallerTests
 		services.AddSingleton(Substitute.For<IVehicleModels>());
 		services.AddSingleton(Substitute.For<ISessionClient>());
 		services.AddSingleton(Substitute.For<IGoogleSignIn>());
-		services.AddSingleton(Substitute.For<ISessionTokenStore>());
+		AddSharingPorts(services);
 		services.AddSingleton(Substitute.For<IPreferencesClient>());
 		services.AddSingleton(Substitute.For<IPendingWriteFlusher>());
 		services.AddSingleton(Substitute.For<ILanguageStore>());
@@ -135,6 +146,20 @@ public sealed class UiServiceInstallerTests
 	public void Assembly_Reference_ShouldBeTheViewModelsAssembly()
 	{
 		AssemblyReference.Assembly.GetName().Name.Should().Be("ParkingTracker.ViewModels");
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Registers the ports of the session and of the shared car.
+	/// </summary>
+	/// <param name="services">The services.</param>
+	private static void AddSharingPorts(IServiceCollection services)
+	{
+		services.AddSingleton(Substitute.For<ISessionTokenStore>());
+		services.AddSingleton(Substitute.For<ICarShareClient>());
+		services.AddSingleton(Substitute.For<ICarDecider>());
+		services.AddSingleton(Substitute.For<IClientConfigProvider>());
 	}
 	#endregion
 }

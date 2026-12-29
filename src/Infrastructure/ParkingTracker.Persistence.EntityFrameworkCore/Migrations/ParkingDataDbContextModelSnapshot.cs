@@ -18,7 +18,7 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223210000_AddOccupiedSpaces";
+    public override string LastMigrationId => "20261228174805_AddCarShares";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -303,6 +303,52 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("user_accounts");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Domain.Features.CarSharing.Aggregates.CarShare", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_account_id");
+
+                b.Property<DateTimeOffset?>("CodeExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_expires_at");
+
+                b.Property<string>("CodeHash")
+                    .IsConcurrencyToken()
+                    .HasMaxLength(64)
+                    .HasColumnType("text")
+                    .HasColumnName("code_hash");
+
+                b.Property<DateOnly?>("JoinedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("joined_on");
+
+                b.Property<Guid?>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_account_id");
+
+                b.Property<long?>("RevisionBase")
+                    .HasColumnType("bigint")
+                    .HasColumnName("revision_base");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CodeHash")
+                    .IsUnique();
+
+                b.HasIndex("MemberId")
+                    .IsUnique();
+
+                b.ToTable("car_shares", t =>
+                    {
+                        t.HasCheckConstraint("ck_car_shares_code_with_expiry", "(code_hash IS NULL) = (code_expires_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_car_shares_member_is_not_owner", "member_account_id <> owner_account_id");
+
+                        t.HasCheckConstraint("ck_car_shares_member_with_revision_base", "(member_account_id IS NULL) = (revision_base IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.CoverageArea", b =>
@@ -862,6 +908,36 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("SnapshotId", "Ordinal");
 
                 b.ToTable("reference_city_sectors");
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones.LowEmissionRuleRow", b =>
+            {
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("Allowed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("FuelGroup")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateOnly?>("LastAllowedDay")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("RulesReadOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Step")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("SnapshotId", "Ordinal");
+
+                b.ToTable("reference_lez_rules");
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Municipalities.MunicipalityRow", b =>
@@ -1463,6 +1539,20 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("ParkingTracker.Domain.Features.CarSharing.Aggregates.CarShare", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.Accounts.Aggregates.UserAccount", null)
+                    .WithOne()
+                    .HasForeignKey("ParkingTracker.Domain.Features.CarSharing.Aggregates.CarShare", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("ParkingTracker.Domain.Features.Accounts.Aggregates.UserAccount", null)
+                    .WithOne()
+                    .HasForeignKey("ParkingTracker.Domain.Features.CarSharing.Aggregates.CarShare", "MemberId")
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
         modelBuilder.Entity("ParkingTracker.Domain.Features.CoverageAreas.Aggregates.CoverageArea", b =>
             {
                 b.OwnsOne("Pivot.Framework.Domain.Primitives.AuditInfo", "Audit", b1 =>
@@ -1616,6 +1706,15 @@ partial class ParkingDataDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.CitySectors.CitySectorRow", b =>
+            {
+                b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("SnapshotId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones.LowEmissionRuleRow", b =>
             {
                 b.HasOne("ParkingTracker.Domain.Features.DatasetSnapshots.Aggregates.DatasetSnapshot", null)
                     .WithMany()

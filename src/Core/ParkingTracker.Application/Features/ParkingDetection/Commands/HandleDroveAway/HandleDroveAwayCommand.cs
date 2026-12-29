@@ -13,4 +13,5 @@ namespace ParkingTracker.Application.Features.ParkingDetection.Commands.HandleDr
 /// <param name="VehicleExitedAt">When the latest in-vehicle transition was left, or <see langword="null"/> when it was not.</param>
 /// <param name="LastGoodFix">The last good fix of the phone, or <see langword="null"/> when there is none.</param>
 /// <param name="LastVehicleFix">The last fix at vehicle speed, or <see langword="null"/> when there is none.</param>
-public sealed record HandleDroveAwayCommand(DateTimeOffset VehicleEnteredAt, DateTimeOffset? VehicleExitedAt, GpsFix? LastGoodFix, GpsFix? LastVehicleFix) : ICommand<DroveAwayOutcome>;
+/// <param name="Vehicle">Which vehicle the trip is in; it matters only while the car is shared.</param>
+public sealed record HandleDroveAwayCommand(DateTimeOffset VehicleEnteredAt, DateTimeOffset? VehicleExitedAt, GpsFix? LastGoodFix, GpsFix? LastVehicleFix, VehicleKind Vehicle = VehicleKind.Unknown) : ICommand<DroveAwayOutcome>;

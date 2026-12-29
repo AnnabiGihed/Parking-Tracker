@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using ParkingTracker.Domain.Features.Cars.ValueObjects;
+using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -11,7 +14,7 @@ namespace ParkingTracker.Application.Tests.Features.ParkingDetection.Services;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="TimerRestorer"/>: the alarms of the saved timer are replaced by those still ahead, nothing
-///              is scheduled without a timer or after its end, and the saved timer itself is left alone.
+///              is scheduled without a timer or after its end, and neither the saved timer nor, without one, the alarms are removed.
 /// </summary>
 public sealed class TimerRestorerTests
 {
@@ -87,17 +90,81 @@ public sealed class TimerRestorerTests
 	}
 
 	/// <summary>
-	/// Verifies that nothing is scheduled or cancelled when no timer is saved.
+	/// Verifies that without a saved timer the alarms are kept: a timer without a car, or an unsent one, looks the same.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
-	public async Task Restore_NoTimer_ShouldDoNothing()
+	public async Task Restore_NoTimer_ShouldKeepTheAlarms()
 	{
 		var scheduled = await restorer.RestoreAsync();
 
 		scheduled.Should().BeFalse();
 		await alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
 		await alarms.DidNotReceiveWithAnyArgs().ScheduleAsync(default!);
+	}
+
+	/// <summary>
+	/// Verifies that a timer that cannot be read leaves the alarms as they are.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Restore_TimerUnreadable_ShouldLeaveTheAlarms()
+	{
+		settings.GetTimerAsync().ThrowsAsync(new SavedDataUnreadableException("Unreadable", "Test", isTemporary: true));
+
+		var scheduled = await restorer.RestoreAsync();
+
+		scheduled.Should().BeFalse();
+		await alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that the reminders carry when the car was parked.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Restore_SavedCar_ShouldPutTheCarsTimeInTheAlarms()
+	{
+		settings.GetTimerAsync().Returns(new ParkingTimer(Now.AddMinutes(60), 60));
+		settings.GetSavedCarTimeAsync().Returns(Now);
+
+		await restorer.RestoreAsync();
+
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == Now)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the reminders of a car the server does not hold carry no time, so that they always show.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Restore_CarNotOnTheServer_ShouldPutNoTimeInTheAlarms()
+	{
+		settings.GetTimerAsync().Returns(new ParkingTimer(Now.AddMinutes(60), 60));
+		settings.GetCarAsync().Returns(new ParkedCar(new GeoPoint(50.84, 4.35), Now, "Paid", "Rue"));
+
+		await restorer.RestoreAsync();
+
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a store that never answers keeps the old alarms until the limit, then plans them without the car's time.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Restore_CarTimeNeverAnswered_ShouldCancelOnlyAfterTheLimitAndPlanWithoutATime()
+	{
+		var clock = new FakeTimeProvider(Now);
+		settings.GetTimerAsync().Returns(new ParkingTimer(Now.AddMinutes(60), 60));
+		settings.GetSavedCarTimeAsync().Returns(new TaskCompletionSource<DateTimeOffset?>().Task);
+
+		var restored = new TimerRestorer(settings, alarms, clock).RestoreAsync();
+		await alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		clock.Advance(TimeSpan.FromSeconds(5));
+
+		(await restored).Should().BeTrue();
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

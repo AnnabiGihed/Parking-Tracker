@@ -36,6 +36,20 @@
                       StronglyTypedNamespace="ParkingTracker.Application.Resources"
                       StronglyTypedClassName="MoveCarTexts"
                       PublicClass="true" />
+    <!-- The home screen widget of the parked car, written by CarWidgetTextFormatter. -->
+    <EmbeddedResource Update="Resources\CarWidgetTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CarWidgetTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="CarWidgetTexts"
+                      PublicClass="true" />
+    <!-- The reminders that the residents' card expires, written by CardExpiryTextFormatter. -->
+    <EmbeddedResource Update="Resources\CardExpiryTexts.resx"
+                      StronglyTypedFileName="$(IntermediateOutputPath)CardExpiryTexts.g.cs"
+                      StronglyTypedLanguage="CSharp"
+                      StronglyTypedNamespace="ParkingTracker.Application.Resources"
+                      StronglyTypedClassName="CardExpiryTexts"
+                      PublicClass="true" />
     <!-- The reasons of a card scan that fails, written by the card scan errors and the card text reading. -->
     <EmbeddedResource Update="Resources\CardScanReasonTexts.resx"
                       StronglyTypedFileName="$(IntermediateOutputPath)CardScanReasonTexts.g.cs"

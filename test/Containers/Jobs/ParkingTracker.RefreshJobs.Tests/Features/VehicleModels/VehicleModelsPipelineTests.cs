@@ -83,7 +83,7 @@ public sealed class VehicleModelsPipelineTests
 		(await host.CountAsync("SELECT count(*) FROM reference_vehicle_models WHERE \"MakeCode\" = 'dacia'")).Should().Be(2);
 		upstream.Requested.Should().ContainSingle().Which.Host.Should().Be("opendata.rdw.nl");
 		upstream.Requested[0].AbsolutePath.Should().Be("/resource/m9d7-ebf2.json");
-		(await host.OutboxAsync("DatasetPublished")).Should().Be(5, "the car models and the four reference sets the start seeded");
+		(await host.OutboxAsync("DatasetPublished")).Should().Be(6, "the car models and the five reference sets the start seeded");
 	}
 
 	/// <summary>

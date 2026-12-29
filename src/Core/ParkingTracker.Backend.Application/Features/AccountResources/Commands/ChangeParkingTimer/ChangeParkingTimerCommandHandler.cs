@@ -1,5 +1,6 @@
 using ParkingTracker.Backend.Application.Features.AccountResources.Errors;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
+using ParkingTracker.Backend.Application.Features.CarSharing.Services;
 using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Domain.Features.Accounts.Aggregates;
 using Pivot.Framework.Application.Abstractions.Messaging.Commands;
@@ -21,6 +22,11 @@ public sealed class ChangeParkingTimerCommandHandler : ICommandHandler<ChangePar
 	/// The parking session rows.
 	/// </summary>
 	private readonly ResourceStore<AccountParkingSession> sessions;
+
+	/// <summary>
+	/// Holds the car the account works on.
+	/// </summary>
+	private readonly CarSessionAccess cars;
 	#endregion
 
 	#region Constructors
@@ -28,11 +34,14 @@ public sealed class ChangeParkingTimerCommandHandler : ICommandHandler<ChangePar
 	/// Initializes a new instance of the <see cref="ChangeParkingTimerCommandHandler"/> class.
 	/// </summary>
 	/// <param name="sessions">The parking session rows.</param>
-	/// <exception cref="ArgumentNullException"><paramref name="sessions"/> is <see langword="null"/>.</exception>
-	public ChangeParkingTimerCommandHandler(ResourceStore<AccountParkingSession> sessions)
+	/// <param name="cars">Holds the car the account works on.</param>
+	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+	public ChangeParkingTimerCommandHandler(ResourceStore<AccountParkingSession> sessions, CarSessionAccess cars)
 	{
 		ArgumentNullException.ThrowIfNull(sessions);
+		ArgumentNullException.ThrowIfNull(cars);
 		this.sessions = sessions;
+		this.cars = cars;
 	}
 	#endregion
 
@@ -40,24 +49,33 @@ public sealed class ChangeParkingTimerCommandHandler : ICommandHandler<ChangePar
 	/// <inheritdoc />
 	public async Task<Result<ResourceRevision>> Handle(ChangeParkingTimerCommand request, CancellationToken cancellationToken)
 	{
+		var entered = await cars.EnterAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
+		if (entered.IsFailure)
+		{
+			return Result.Failure<ResourceRevision>(entered.Error, entered.ResultExceptionType);
+		}
+
+		using var car = entered.Value;
+		var access = car.Access;
 		var account = await sessions.FindAccountAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
 		if (account.IsFailure)
 		{
 			return Result.Failure<ResourceRevision>(account.Error, account.ResultExceptionType);
 		}
 
-		var row = await sessions.FindAsync(account.Value, cancellationToken).ConfigureAwait(false);
+		var row = await sessions.FindAsync(access.CarAccountId, cancellationToken).ConfigureAwait(false);
 		if (row is null)
 		{
 			return Result.Failure<ResourceRevision>(AccountResourceErrors.SessionNotFound, ResultExceptionType.NotFound);
 		}
 
-		if (row.Revision != request.ExpectedRevision)
+		var expected = access.ToRowRevision(request.ExpectedRevision);
+		if (row.Revision != expected)
 		{
 			return Result.Failure<ResourceRevision>(AccountResourceErrors.PreconditionFailed, ResultExceptionType.Conflict);
 		}
 
-		var opened = sessions.Open<StoredParkingSession>(account.Value, row);
+		var opened = sessions.Open<StoredParkingSession>(access.CarAccountId, row);
 		if (opened.IsFailure)
 		{
 			return Result.Failure<ResourceRevision>(opened.Error);
@@ -68,14 +86,14 @@ public sealed class ChangeParkingTimerCommandHandler : ICommandHandler<ChangePar
 			return Result.Failure<ResourceRevision>(AccountResourceErrors.TimerNotAfterParked, ResultExceptionType.ValidationError);
 		}
 
-		var staged = await sessions.StageWriteAsync(account.Value, row, ResourceWriteCondition.ForRevision(request.ExpectedRevision), EncryptedAccountResource.DocumentSchemaVersion, opened.Value with { Timer = request.Timer }, cancellationToken).ConfigureAwait(false);
+		var staged = await sessions.StageWriteAsync(access.CarAccountId, row, ResourceWriteCondition.ForRevision(expected), EncryptedAccountResource.DocumentSchemaVersion, opened.Value with { Timer = request.Timer }, cancellationToken).ConfigureAwait(false);
 		if (staged.IsFailure)
 		{
 			return Result.Failure<ResourceRevision>(staged.Error, staged.ResultExceptionType);
 		}
 
 		var save = await sessions.SaveAsync(cancellationToken).ConfigureAwait(false);
-		return save.IsFailure ? Result.Failure<ResourceRevision>(save.Error, save.ResultExceptionType) : new ResourceRevision(staged.Value);
+		return save.IsFailure ? Result.Failure<ResourceRevision>(save.Error, save.ResultExceptionType) : new ResourceRevision(access.ToSeenRevision(staged.Value));
 	}
 	#endregion
 }

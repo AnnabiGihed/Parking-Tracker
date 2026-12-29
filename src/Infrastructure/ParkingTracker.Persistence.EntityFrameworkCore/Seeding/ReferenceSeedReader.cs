@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Globalization;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
@@ -11,9 +13,10 @@ namespace ParkingTracker.Persistence.EntityFrameworkCore.Seeding;
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Reads the four reference data seed files embedded in this assembly (ADR-0043, the one place R13 allows data files:
+/// Purpose     : Reads the five reference data seed files embedded in this assembly (ADR-0043, the one place R13 allows data files:
 ///              seeding) into domain records. The files are the first version of the municipalities, the City sectors, the
-///              tolerance sectors and the curated vehicle makes (ADR-0042); the seeder publishes them once and never again. They hold exactly the shape the phone reads today,
+///              tolerance sectors, the curated vehicle makes (ADR-0042) and the rules of the low-emission zone. The seeder publishes the municipalities and the sectors once; the vehicle makes and
+///              the low-emission zone rules are published again at every start of the jobs host. The files hold the shape the phone reads,
 ///              so a street row is four texts (French name, Dutch name, odd side, even side) and a postcode when there is one. A
 ///              file that is missing or malformed is a defect of the build, not a runtime condition, so it throws.
 /// </summary>
@@ -39,6 +42,11 @@ public static class ReferenceSeedReader
 	/// The file name of the curated vehicle makes.
 	/// </summary>
 	private const string VehicleMakesFile = "vehicle-makes.json";
+
+	/// <summary>
+	/// The file name of the rules of the low-emission zone.
+	/// </summary>
+	private const string LowEmissionZoneRulesFile = "lez-rules.json";
 
 	/// <summary>
 	/// The number of cells of a street row without a postcode.
@@ -98,6 +106,37 @@ public static class ReferenceSeedReader
 	{
 		return Read(VehicleMakesFile, ToVehicleMakes);
 	}
+
+	/// <summary>
+	/// Reads the rules of the Brussels low-emission zone, in file order. Each row carries the day the file was read from the official
+	/// site. A fuel group and step listed twice, or a last day on a step that is not allowed, makes the file invalid.
+	/// </summary>
+	/// <returns>The rows.</returns>
+	/// <exception cref="InvalidDataException">The file is missing or malformed.</exception>
+	public static IReadOnlyList<LowEmissionRuleEntry> ReadLowEmissionZoneRules()
+	{
+		return Read(LowEmissionZoneRulesFile, ToLowEmissionZoneRules);
+	}
+	#endregion
+
+	#region Internal Methods
+	/// <summary>
+	/// Converts the root object of the low-emission zone file.
+	/// </summary>
+	/// <param name="root">The root element.</param>
+	/// <returns>The rows in file order.</returns>
+	/// <exception cref="FormatException">There is no rule, a group and step is listed twice, or a value is unknown or contradicts another.</exception>
+	internal static List<LowEmissionRuleEntry> ToLowEmissionZoneRules(JsonElement root)
+	{
+		var readOn = Day(Text(root, "readOn"));
+		var rows = root.GetProperty("rules").EnumerateArray().Select(element => new LowEmissionRuleEntry(readOn, ToLowEmissionRule(element))).ToList();
+		if (rows.Count == 0 || rows.DistinctBy(row => (row.Rule.FuelGroup, row.Rule.Step)).Count() != rows.Count)
+		{
+			throw new FormatException("The low-emission zone needs rules, one per fuel group and step.");
+		}
+
+		return rows;
+	}
 	#endregion
 
 	#region Private Helpers
@@ -145,6 +184,49 @@ public static class ReferenceSeedReader
 		var resolver = VehicleMakeResolver.Create(makes);
 		return resolver.IsSuccess ? makes : throw new FormatException(resolver.Error.Message);
 	}
+
+	/// <summary>
+	/// Converts a rule element of the low-emission zone.
+	/// </summary>
+	/// <param name="element">The JSON object.</param>
+	/// <returns>The rule.</returns>
+	/// <exception cref="FormatException">A value is unknown, or a step that is not allowed has a last day.</exception>
+	private static LowEmissionRule ToLowEmissionRule(JsonElement element)
+	{
+		var allowed = element.GetProperty("allowed").GetBoolean();
+		var text = OptionalText(element, "lastAllowedDay");
+		if (!allowed && text is not null)
+		{
+			throw new FormatException("A step that is not allowed has no last day.");
+		}
+
+		return new LowEmissionRule(Named<LowEmissionFuelGroup>(element, "fuelGroup"), Named<LowEmissionStep>(element, "step"), allowed, text is null ? null : Day(text));
+	}
+
+	/// <summary>
+	/// Reads a property that names a value of an enumeration.
+	/// </summary>
+	/// <typeparam name="T">The enumeration.</typeparam>
+	/// <param name="element">The JSON object.</param>
+	/// <param name="name">The property name.</param>
+	/// <returns>The value.</returns>
+	/// <exception cref="FormatException">The text is not the name of a value.</exception>
+	private static T Named<T>(JsonElement element, string name)
+		where T : struct, Enum
+	{
+		var text = Text(element, name);
+		return text.Length > 0 && char.IsLetter(text[0]) && Enum.TryParse<T>(text, ignoreCase: false, out var value) && Enum.IsDefined(value)
+			? value
+			: throw new FormatException($"Unknown {name} '{text}'.");
+	}
+
+	/// <summary>
+	/// Reads a day written as <c>yyyy-MM-dd</c>.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <returns>The day.</returns>
+	/// <exception cref="FormatException">The text is not a day.</exception>
+	private static DateOnly Day(string text) => DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
 
 	/// <summary>
 	/// Converts a vehicle make element.

@@ -48,4 +48,8 @@
     <value>Paid hours</value>
     <comment>The name of the notification channel of the alerts before the paid hours start, as the notification settings of the phone show it.</comment>
   </data>
+  <data name="CardExpiryChannelName" xml:space="preserve">
+    <value>Resident card</value>
+    <comment>The name of the notification channel of the card expiry reminders, as the notification settings of the phone show it.</comment>
+  </data>
 </root>

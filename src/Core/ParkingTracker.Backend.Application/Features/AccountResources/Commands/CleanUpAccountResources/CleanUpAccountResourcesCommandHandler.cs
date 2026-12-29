@@ -10,7 +10,7 @@ namespace ParkingTracker.Backend.Application.Features.AccountResources.Commands.
 /// Purpose     : Handles <see cref="CleanUpAccountResourcesCommand"/> (ADR-0043): clears every parking session last written before the
 ///              cut-off, <see cref="RetentionDays"/> days before today. The row stays as a tombstone with a higher revision. A session
 ///              written within that time is kept whatever its age, because a timer lasts one day at most, so one that nobody touched for
-///              30 days has no running timer.
+///              30 days has no running timer. It also deletes the expired codes of shared cars (ADR-0058).
 /// </summary>
 public sealed class CleanUpAccountResourcesCommandHandler : ICommandHandler<CleanUpAccountResourcesCommand, CleanUpAccountResourcesResponse>
 {
@@ -56,7 +56,8 @@ public sealed class CleanUpAccountResourcesCommandHandler : ICommandHandler<Clea
 		var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 		var cutoff = today.AddDays(-RetentionDays);
 		var sessions = await maintenance.ClearStaleParkingSessionsAsync(cutoff, today, cancellationToken).ConfigureAwait(false);
-		return new CleanUpAccountResourcesResponse(sessions);
+		var codes = await maintenance.DeleteExpiredCarShareCodesAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+		return new CleanUpAccountResourcesResponse(sessions, codes);
 	}
 	#endregion
 }

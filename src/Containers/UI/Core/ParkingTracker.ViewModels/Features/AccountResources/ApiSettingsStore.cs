@@ -154,16 +154,30 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	}
 
 	/// <inheritdoc />
-	public async Task SaveCarAsync(ParkedCar car)
+	public async Task<CarSaveOutcome> SaveCarAsync(ParkedCar car)
 	{
 		ArgumentNullException.ThrowIfNull(car);
-		await session.ChangeAsync(car).ConfigureAwait(false);
+		return await session.ChangeAsync(car).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
-	public async Task ClearCarAsync()
+	public async Task<SavedParking> GetParkingAsync()
 	{
-		await session.ClearCarAsync().ConfigureAwait(false);
+		var state = await session.GetAsync().ConfigureAwait(false);
+		return state.IsFailure ? throw Unreadable(state.Error, SavedDataUnreadableException.CarMessage) : new SavedParking(state.Value.Car, state.Value.Timer);
+	}
+
+	/// <inheritdoc />
+	public async Task<DateTimeOffset?> GetSavedCarTimeAsync()
+	{
+		return await session.GetSavedCarTimeAsync().ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
+	public async Task<CarLeaveOutcome> LeaveCarAsync(ParkedCar expected)
+	{
+		ArgumentNullException.ThrowIfNull(expected);
+		return await session.LeaveAsync(expected).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
@@ -174,16 +188,16 @@ internal sealed class ApiSettingsStore : ISettingsStore, IPendingWriteFlusher, I
 	}
 
 	/// <inheritdoc />
-	public async Task SaveTimerAsync(ParkingTimer timer)
+	public async Task<CarSaveOutcome> SaveTimerAsync(ParkingTimer timer)
 	{
 		ArgumentNullException.ThrowIfNull(timer);
-		await session.ChangeAsync(timer).ConfigureAwait(false);
+		return await session.ChangeAsync(timer).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />
-	public async Task ClearTimerAsync()
+	public async Task<CarSaveOutcome> ClearTimerAsync()
 	{
-		await session.ChangeAsync((ParkingTimer?)null).ConfigureAwait(false);
+		return await session.ChangeAsync((ParkingTimer?)null).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc />

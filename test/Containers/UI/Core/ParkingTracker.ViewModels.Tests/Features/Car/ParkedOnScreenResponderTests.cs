@@ -30,7 +30,7 @@ public sealed class ParkedOnScreenResponderTests
 		using var ui = new UiFixture();
 		using var tabs = new ShellViewModel(ui.BackNavigation);
 		ui.AnswerChecks(SpotDecision.Create(Verdict.Pay, DecisionReason.Of(ReasonCode.SectorListUnavailable)));
-		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs);
+		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs, ui.Decider);
 
 		await responder.RespondAsync(new ParkedOnScreenEventArgs("Paid parking", UiFixture.Here, 6));
 
@@ -49,7 +49,7 @@ public sealed class ParkedOnScreenResponderTests
 		using var ui = new UiFixture();
 		using var tabs = new ShellViewModel(ui.BackNavigation);
 		await ui.Spot.StartTrackingAsync();
-		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs);
+		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs, ui.Decider);
 
 		await responder.RespondAsync(new ParkedOnScreenEventArgs("Free for you here", UiFixture.Here, null));
 
@@ -75,7 +75,7 @@ public sealed class ParkedOnScreenResponderTests
 		}
 
 		tabs.Select(AppTab.Car);
-		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs);
+		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs, ui.Decider);
 
 		await responder.RespondAsync(new ParkedOnScreenEventArgs("Paid parking", UiFixture.Here, 6));
 
@@ -92,7 +92,7 @@ public sealed class ParkedOnScreenResponderTests
 	{
 		using var ui = new UiFixture();
 		using var tabs = new ShellViewModel(ui.BackNavigation);
-		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs);
+		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs, ui.Decider);
 
 		var act = () => responder.RespondAsync(null!);
 
@@ -112,7 +112,7 @@ public sealed class ParkedOnScreenResponderTests
 		using var ui = new UiFixture(settings => settings.GetCarAsync().Returns(new ParkedCar(UiFixture.Here, UiFixture.Start, "Paid parking", string.Empty, PlaceKind: ParkingPlaceKind.CarParkGuessed)));
 		using var tabs = new ShellViewModel(ui.BackNavigation);
 		ui.AnswerSpaces(UiFixture.Here);
-		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs);
+		var responder = new ParkedOnScreenResponder(ui.Toast, ui.Car, ui.Spot, ui.SpaceChoice, tabs, ui.Decider);
 
 		await responder.RespondAsync(new ParkedOnScreenEventArgs("Paid parking", UiFixture.Here, 6, new CarParkGuess(loss, null)));
 

@@ -92,6 +92,10 @@
     <value>Voiture effacée et minuteur arrêté.</value>
     <comment>The message after the car was cleared while a timer ran.</comment>
   </data>
+  <data name="CarNotClearedNewer" xml:space="preserve">
+    <value>Un stationnement plus récent est enregistré pour la voiture. Il n’a pas été effacé.</value>
+    <comment>Said after "I left" when the car was parked again since, from another phone, so that nothing was cleared.</comment>
+  </data>
   <data name="CarCleared" xml:space="preserve">
     <value>Voiture effacée.</value>
     <comment>The message after the car was cleared without a timer.</comment>

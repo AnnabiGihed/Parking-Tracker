@@ -1,6 +1,10 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Components;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.ValueObjects.Charging;
 using ParkingTracker.Shared.Features.Shared.Components;
+using ParkingTracker.ViewModels.Features.Shared.Navigation;
 using ParkingTracker.ViewModels.Features.Vehicles;
 
 namespace ParkingTracker.Shared.Features.Vehicles.Components;
@@ -11,11 +15,20 @@ namespace ParkingTracker.Shared.Features.Vehicles.Components;
 /// Purpose     : The My vehicle form (ADR-0031, ui-design.md screen 19): make, model, year, fuel, emission standard and plate and, only
 ///              while the fuel is electric or a plug-in hybrid, the plugs, the battery and the range. Every label sits above its input.
 ///              It hands each change to the <see cref="VehicleViewModel"/>, which holds the values, checks them through the domain and
-///              shows the first broken rule next to the form. It draws no frame of its own: the Account tab pushes it under a back
+///              shows the first broken rule next to the form. Under the emission standard it says whether the vehicle may drive in the
+///              low-emission zone, with a link to the official website. It draws no frame of its own: the Account tab pushes it under a back
 ///              header, and a save or a removal closes it.
 /// </summary>
 public sealed partial class VehicleForm : ViewModelComponent<VehicleViewModel>
 {
+	#region Injected Services
+	/// <summary>
+	/// Gets or sets the port that opens a link outside the app.
+	/// </summary>
+	[Inject]
+	public ILinkLauncher Launcher { get; set; } = null!;
+	#endregion
+
 	#region Lifecycle Methods
 	/// <inheritdoc />
 	protected override Task OnInitializedAsync() => ViewModel.LoadMakesAsync();
@@ -83,6 +96,15 @@ public sealed partial class VehicleForm : ViewModelComponent<VehicleViewModel>
 	/// <param name="vehicle">The view model the form is bound to; not used.</param>
 	/// <returns>A task that completes when the vehicle was saved or the reason it was not was shown.</returns>
 	private Task OnSaveAsync(VehicleViewModel vehicle) => ViewModel.SaveAsync();
+
+	/// <summary>
+	/// Handles the link to the low-emission zone website.
+	/// </summary>
+	/// <returns>A task that completes when the link was handed to the launcher.</returns>
+	private async Task OnOpenLowEmissionZoneAsync()
+	{
+		_ = await Launcher.OpenAsync(NavigationLinks.LowEmissionZone(CultureInfo.CurrentUICulture));
+	}
 
 	/// <summary>
 	/// Handles "Remove".

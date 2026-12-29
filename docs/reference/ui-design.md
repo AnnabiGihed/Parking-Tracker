@@ -258,6 +258,11 @@ button and "Later" as a text button.
     timer, then shows "Car cleared and timer stopped." (or "Car cleared." without a timer) with "Undo"
     (`#toastAction`) for 8 seconds. Undo saves the car back and, when the timer has not ended, schedules its alarms
     again without a message.
+- **Shared car** (ADR-0058). While the car is shared, the car tab carries the chip "Shared car". For the second person,
+  a line under the address (`#carSharedDetail`) holds the cautions, the parking hours rule and the paid hours, and the
+  verdict on the screen and in the alerts is the server's answer: "Free here", never "Free for you here". Without an
+  answer it says "Could not check the shared car. Follow the signs.", never free. The second person gets no hint about
+  the nearest free spot.
 - **14. No car saved** (empty state). An icon, "Save where you park", "The app saves your car by itself when you stop
   driving. You can also save it now.", "My car is here" (`#carHere`, primary) with "Uses your position now." under it,
   and the alerts row.
@@ -309,6 +314,17 @@ a space nearby, an automatic offer shows nothing and `#carSpace` says why.
   check on the current one), Privacy and data, then "Sign out" (`#signOut`) and "Delete account" (`#deleteAccount`) as
   destructive text rows. The confirmation of the deletion and of a sign-out with
   changes that are not saved stay in the account sheet.
+  The section "Shared car" (`#carShareSection`, ADR-0058) shows while sharing is switched on or
+  the running app already knows of a share. Without
+  a share it says what the other person sees and can do, with "Share my car" (the code `#carShareCode` and the time it
+  works until) and "Enter a code". "Enter a code" asks for the code, says what you will see and can do ("Use this car"),
+  and, when you still have a saved car, asks "Clear my car and continue". With a share it says who can do what and offers
+  "Stop sharing", which asks once more. When the app cannot read the side, "Check again" is offered. While the car is
+  shared, the exact space switch says "Paused while the car is shared: nobody sees its exact space." The texts live in
+  `CarShareTexts.resx`, in English, French and Dutch.
+  With a saved vehicle, the Vehicle row has a note on the Brussels low-emission zone (LEZ), in words with a tone:
+  "LEZ: allowed" or "LEZ: allowed until" and the day (`free`), "LEZ: not allowed" (`pay`), "LEZ: depends, check the details"
+  (`check`) and "LEZ: cannot tell" (`unknown`).
   A choice in the language sheet is written to the account first. Only when that worked does the sheet close and the page
   load again in the new language; offline the three choices are disabled and `#languageOffline` says a connection is
   needed, and when the server does not store the language `#languageError` says so and the language stays as it was.
@@ -322,6 +338,10 @@ a space nearby, an automatic offer shows nothing and `#carSpace` says why.
   variant, from the API (a filtering drop-down for makes and models, cards for variants), or "Not in the list" for a
   manual entry. The form then shows the energy, battery and charging prefilled from the variant, and the user confirms
   or edits every value, including the Euro class, which is only a hint ("Check your registration certificate").
+  Under these values, a block headed "Brussels low-emission zone (LEZ)" (`#vehicleLez`) holds one sentence that follows
+  the fuel and the Euro class (`#vehicleLezState`), the day the rules were read with "For information only, not a legal
+  statement" (`#vehicleLezDate`, hidden while the rules are not available) and the button "Check on lez.brussels"
+  (`#vehicleLezLink`), which opens the official website in the language of the app.
   "Save" sends the vehicle to the account; a conflict from another phone reloads it with "Changed on another phone".
   A footnote under the vehicle credits the data sources (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
   Design: [ADR-0042](../adr/0042-keep-the-vehicle-with-the-account-and-pick-it-from-a-server-catalogue.md).

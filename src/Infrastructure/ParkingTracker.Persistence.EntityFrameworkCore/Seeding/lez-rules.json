@@ -1,0 +1,20 @@
+{
+  "source": "https://www.lez.brussels/ (Access criteria, passenger cars M1)",
+  "readOn": "2026-12-28",
+  "rules": [
+    {"fuelGroup": "Diesel", "step": "Euro1", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Diesel", "step": "Euro2", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Diesel", "step": "Euro3", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Diesel", "step": "Euro4", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Diesel", "step": "Euro5", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Diesel", "step": "Euro6", "allowed": true, "lastAllowedDay": "2027-12-31"},
+    {"fuelGroup": "Diesel", "step": "Euro6d", "allowed": true, "lastAllowedDay": "2029-12-31"},
+    {"fuelGroup": "Petrol", "step": "Euro1", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Petrol", "step": "Euro2", "allowed": false, "lastAllowedDay": null},
+    {"fuelGroup": "Petrol", "step": "Euro3", "allowed": true, "lastAllowedDay": "2027-12-31"},
+    {"fuelGroup": "Petrol", "step": "Euro4", "allowed": true, "lastAllowedDay": "2029-12-31"},
+    {"fuelGroup": "Petrol", "step": "Euro5", "allowed": true, "lastAllowedDay": "2029-12-31"},
+    {"fuelGroup": "Petrol", "step": "Euro6", "allowed": true, "lastAllowedDay": "2029-12-31"},
+    {"fuelGroup": "Petrol", "step": "Euro6d", "allowed": true, "lastAllowedDay": "2034-12-31"}
+  ]
+}

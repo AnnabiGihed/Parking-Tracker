@@ -17,4 +17,9 @@ public enum ReminderGroup
 	/// The "move your car" alerts before the paid hours start.
 	/// </summary>
 	PaidHours,
+
+	/// <summary>
+	/// The reminders that the residents' card expires.
+	/// </summary>
+	CardExpiry,
 }

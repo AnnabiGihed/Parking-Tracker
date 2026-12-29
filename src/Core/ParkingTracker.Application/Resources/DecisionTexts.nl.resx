@@ -668,4 +668,36 @@
     <value>Evenement</value>
     <comment>The title of the roadworks note for a traffic event when the source gives none; it is the {0} of the Roadworks note.</comment>
   </data>
+  <data name="SharedAnswer" xml:space="preserve">
+    <value>Dit antwoord is voor de gedeelde auto.</value>
+    <comment>A reason: the answer is about the shared car.</comment>
+  </data>
+  <data name="SharedPaidUntil" xml:space="preserve">
+    <value>Dit antwoord is voor de gedeelde auto. De betaaluren eindigen {0}.</value>
+    <comment>A reason for a shared car during paid hours. {0} is when they end.</comment>
+  </data>
+  <data name="SharedAnswerNext" xml:space="preserve">
+    <value>Dit antwoord is voor de gedeelde auto. De betaaluren beginnen weer {0}.</value>
+    <comment>A reason for a shared car outside paid hours. {0} is when they start again.</comment>
+  </data>
+  <data name="SharedRoadworks" xml:space="preserve">
+    <value>🚧 Werken of een evenement hier. Parkeren kan verboden zijn: kijk naar de borden.</value>
+    <comment>A caution for a shared car: roadworks or an event at its place.</comment>
+  </data>
+  <data name="SharedReservedNearby" xml:space="preserve">
+    <value>⚠️ Er is een voorbehouden plaats vlakbij — parkeer er niet op.</value>
+    <comment>A caution for a shared car: a reserved space near it.</comment>
+  </data>
+  <data name="SharedNotChecked" xml:space="preserve">
+    <value>De gedeelde auto kon niet gecontroleerd worden. Volg de borden.</value>
+    <comment>A reason: the answer about the shared car could not be had.</comment>
+  </data>
+  <data name="Banner_FreeShared" xml:space="preserve">
+    <value>Hier gratis</value>
+    <comment>The title of the verdict Free in the banner for the second person of a shared car, who has no card in play.</comment>
+  </data>
+  <data name="Headline_FreeShared" xml:space="preserve">
+    <value>Hier gratis</value>
+    <comment>The headline of the verdict Free for the second person of a shared car, without 'for you'.</comment>
+  </data>
 </root>

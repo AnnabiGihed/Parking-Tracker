@@ -113,7 +113,7 @@ public sealed class CarViewModelPaidHoursTests
 
 		Received.InOrder(() =>
 		{
-			_ = ui.Settings.ClearCarAsync();
+			_ = ui.Settings.LeaveCarAsync(Arg.Any<ParkedCar>());
 			_ = ui.Planner.CancelAsync(Arg.Any<CancellationToken>());
 		});
 		await ui.Alarms.DidNotReceive().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
@@ -124,7 +124,7 @@ public sealed class CarViewModelPaidHoursTests
 	}
 
 	/// <summary>
-	/// Verifies that a saved card refreshes the alerts.
+	/// Verifies that a saved card refreshes the alerts and the home screen widget.
 	/// </summary>
 	/// <returns>A task that completes when the assertions have run.</returns>
 	[Fact]
@@ -135,6 +135,7 @@ public sealed class CarViewModelPaidHoursTests
 		await ui.Card.AnnounceSavedCardAsync(first: false);
 
 		await ui.Planner.Received(1).RefreshAsync(Arg.Any<CancellationToken>());
+		await ui.Widget.Received(1).RefreshAsync(Arg.Any<CancellationToken>());
 	}
 	#endregion
 

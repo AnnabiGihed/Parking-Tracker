@@ -17,4 +17,14 @@ public enum ParkedDelivery
 	/// No notification was sent, because the app is on screen; the screen shows a message and checks the place itself.
 	/// </summary>
 	OnScreen = 1,
+
+	/// <summary>
+	/// The other phone of a shared car had saved this stop: nothing is saved or told here.
+	/// </summary>
+	SavedByOther = 2,
+
+	/// <summary>
+	/// Nothing was saved.
+	/// </summary>
+	NotSaved = 3,
 }

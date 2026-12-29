@@ -14,6 +14,7 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects.HouseNumbers;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects;
 using ParkingTracker.Domain.Features.Zones.ValueObjects.Addresses;
@@ -33,6 +34,7 @@ using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.R
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.SectorMailles;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.Snapshots;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.ToleranceSectors;
+using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.LowEmissionZones;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleMakes;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.VehicleModels;
 using ParkingTracker.Persistence.EntityFrameworkCore.Features.DatasetSnapshots.Rows.WorkItems;
@@ -195,6 +197,12 @@ internal sealed class PublishedDataReader : IPublishedDataReader
 	public Task<PublishedRows<VehicleMakeEntry>> ReadVehicleMakesAsync(DataQuery query, CancellationToken cancellationToken = default)
 	{
 		return ReadAsync<VehicleMakeRow, VehicleMakeEntry>(SourceKind.VehicleMakes, query, null, ReferenceRowJson.ToVehicleMake, cancellationToken);
+	}
+
+	/// <inheritdoc />
+	public Task<PublishedRows<LowEmissionRuleEntry>> ReadLowEmissionZoneRulesAsync(DataQuery query, CancellationToken cancellationToken = default)
+	{
+		return ReadAsync<LowEmissionRuleRow, LowEmissionRuleEntry>(SourceKind.LowEmissionZoneRules, query, null, ReferenceRowJson.ToLowEmissionRule, cancellationToken);
 	}
 
 	/// <inheritdoc />

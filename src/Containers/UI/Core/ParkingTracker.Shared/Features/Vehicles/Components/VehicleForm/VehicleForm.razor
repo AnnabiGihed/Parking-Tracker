@@ -41,6 +41,15 @@
                                 Value="ViewModel.EuroNorm" ValueChanged="OnEuroNormChanged" AllowClear="false" />
             </RadzenStack>
         }
+        <RadzenStack Gap="0.3rem" class="field" id="vehicleLez">
+            <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" class="small">@VehicleTexts.LowEmissionTitle</RadzenText>
+            <p id="vehicleLezState" role="status">@ViewModel.LowEmissionText</p>
+            @if (!string.IsNullOrEmpty(ViewModel.LowEmissionRulesText))
+            {
+                <p id="vehicleLezDate" class="muted small">@ViewModel.LowEmissionRulesText</p>
+            }
+            <RadzenButton id="vehicleLezLink" ButtonType="ButtonType.Button" Variant="Variant.Text" Text="@VehicleTexts.LowEmissionLink" Click="OnOpenLowEmissionZoneAsync" />
+        </RadzenStack>
         @if (ViewModel.ShowsChargingFields)
         {
             <RadzenStack Gap="0.3rem" class="field" id="vehicleCharging">

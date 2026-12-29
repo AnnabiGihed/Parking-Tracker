@@ -1,7 +1,10 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ParkingTracker.Backend.Application.Features.AccountResources.Services;
 using ParkingTracker.Backend.Application.Features.Accounts.Queries.GetMe;
+using ParkingTracker.Backend.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Backend.Application.Features.CarSharing.Services;
 using ParkingTracker.Backend.Application.Features.CityDocuments.Services;
 using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Backend.Application.Features.OccupiedSpaces.Services;
@@ -40,6 +43,12 @@ public static class BackendApplicationServiceCollectionExtensions
 		_ = services.AddSingleton<OccupiedSpaceGate>();
 		_ = services.AddSingleton<OccupiedSpaceChangeLimit>();
 		_ = services.AddScoped<IOccupiedSpaceClaims, OccupiedSpaceClaims>();
+		_ = services.AddSingleton<CarShareGate>();
+		_ = services.AddScoped<CarAccessResolver>();
+		_ = services.AddScoped<CarSessionAccess>();
+
+		// A host with an engine for the answer of a shared car registers it itself (ADR-0058).
+		services.TryAddScoped<IPublishedDecisionEngine, UnavailableDecisionEngine>();
 		return services;
 	}
 	#endregion

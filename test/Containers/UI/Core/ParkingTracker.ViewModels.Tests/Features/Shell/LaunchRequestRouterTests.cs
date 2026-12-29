@@ -100,6 +100,34 @@ public sealed class LaunchRequestRouterTests
 	}
 	#endregion
 
+	#region Widget Tests
+	/// <summary>
+	/// Verifies that a tap on the home screen widget opens the Car tab without the timer sheet, pending at start or while shown.
+	/// </summary>
+	/// <param name="whileShown">Whether the request comes after the router started.</param>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void CarRequest_ShouldOpenTheCarTabOnce(bool whileShown)
+	{
+		using var ui = new UiFixture();
+		var requests = Substitute.For<ILaunchRequests>();
+		requests.TakeCarRequest().Returns(!whileShown, false);
+		using var tabs = new ShellViewModel(ui.BackNavigation);
+		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+
+		router.Start();
+		if (whileShown)
+		{
+			requests.TakeCarRequest().Returns(true);
+			requests.CarRequested += Raise.Event();
+		}
+
+		tabs.Current.Should().Be(AppTab.Car);
+		ui.Car.IsOpen.Should().BeFalse();
+	}
+	#endregion
+
 	#region Event Tests
 	/// <summary>
 	/// Verifies that a request that arrives while the screen is shown opens the timer, and that a disposed router listens no more.

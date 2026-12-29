@@ -92,6 +92,10 @@
     <value>Car cleared and timer stopped.</value>
     <comment>The message after the car was cleared while a timer ran.</comment>
   </data>
+  <data name="CarNotClearedNewer" xml:space="preserve">
+    <value>A newer parking place is saved for the car. It was not cleared.</value>
+    <comment>Said after "I left" when the car was parked again since, from another phone, so that nothing was cleared.</comment>
+  </data>
   <data name="CarCleared" xml:space="preserve">
     <value>Car cleared.</value>
     <comment>The message after the car was cleared without a timer.</comment>

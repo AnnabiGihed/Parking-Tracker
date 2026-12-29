@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Application.Features.SpotDecisions.Abstractions;
 using ParkingTracker.Application.Features.Vehicles.Abstractions;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.VehicleCatalogue.ValueObjects;
 using ParkingTracker.Domain.Features.Vehicles.Errors;
@@ -117,6 +119,109 @@ public sealed class VehicleViewModelTests
 		vehicle.Model = " Clio ";
 		vehicle.Year = 2019;
 		vehicle.EuroNorm = EuroNorm.Euro6;
+	}
+	#endregion
+
+	#region Low-Emission Zone Tests
+	/// <summary>
+	/// Builds the view model over reference data that publishes the diesel and petrol rules of Euro 5 and Euro 6.
+	/// </summary>
+	/// <param name="stored">The vehicle the store holds, or <see langword="null"/> for none.</param>
+	/// <returns>The view model.</returns>
+	private static VehicleViewModel ArrangeWithZone(VehicleDetails? stored = null)
+	{
+		static LowEmissionRule Rule(LowEmissionFuelGroup group, LowEmissionStep step, int? year) => new(group, step, year is not null, year is { } last ? new DateOnly(last, 12, 31) : null);
+		var rules = new LowEmissionRules(new DateOnly(2026, 12, 28),
+		[
+			Rule(LowEmissionFuelGroup.Diesel, LowEmissionStep.Euro5, null),
+			Rule(LowEmissionFuelGroup.Diesel, LowEmissionStep.Euro6, 2027),
+			Rule(LowEmissionFuelGroup.Diesel, LowEmissionStep.Euro6d, 2029),
+			Rule(LowEmissionFuelGroup.Petrol, LowEmissionStep.Euro5, 2029),
+		]);
+		var referenceData = Substitute.For<IReferenceData>();
+		referenceData.GetReferenceDataAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(PublishedData with { LowEmissionZone = rules }));
+		return Arrange(referenceData, stored).Vehicle;
+	}
+
+	/// <summary>
+	/// Verifies that the line of the form follows the fuel and the standard, in each language.
+	/// </summary>
+	/// <param name="language">The language.</param>
+	/// <param name="allowed">The sentence of a Euro 6 diesel.</param>
+	/// <param name="refused">The sentence of a Euro 5 diesel.</param>
+	/// <param name="depends">The sentence of a Euro 5 hybrid.</param>
+	/// <param name="unknown">The sentence without a standard.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData("en", "Your vehicle may drive in the zone until 31 December 2027.", "Your vehicle may not drive in the zone.", "It depends: check the exact standard and, for a hybrid, the engine fuel", "Cannot tell")]
+	[InlineData("fr", "Votre véhicule peut circuler dans la zone jusqu’au 31 décembre 2027.", "Votre véhicule ne peut pas circuler", "Cela dépend : vérifiez la norme exacte et, pour un hybride, le carburant du moteur", "Impossible à dire")]
+	[InlineData("nl", "Je voertuig mag tot 31 december 2027 in de zone rijden.", "Je voertuig mag niet in de zone rijden.", "Dat hangt ervan af: controleer de exacte norm en, bij een hybride, de brandstof", "Niet te zeggen")]
+	public async Task LowEmissionText_WhenFuelAndStandardChange_ShouldFollowThem(string language, string allowed, string refused, string depends, string unknown)
+	{
+		var previous = CultureInfo.CurrentUICulture;
+		CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+		try
+		{
+			var vehicle = ArrangeWithZone();
+			await vehicle.LoadAsync();
+
+			vehicle.LowEmissionText.Should().StartWith(unknown);
+			vehicle.SelectFuel(FuelType.Diesel);
+			vehicle.EuroNorm = EuroNorm.Euro6;
+			vehicle.LowEmissionText.Should().Be(allowed);
+			vehicle.LowEmissionRulesText.Should().Contain("28");
+			vehicle.EuroNorm = EuroNorm.Euro5;
+			vehicle.LowEmissionText.Should().StartWith(refused);
+			vehicle.SelectFuel(FuelType.Hybrid);
+			vehicle.LowEmissionText.Should().StartWith(depends);
+		}
+		finally
+		{
+			CultureInfo.CurrentUICulture = previous;
+		}
+	}
+
+	/// <summary>
+	/// Verifies the short state and tone of the vehicle row for the saved vehicle, and none while no vehicle is saved.
+	/// </summary>
+	/// <param name="fuel">The fuel of the saved vehicle.</param>
+	/// <param name="euro">The standard of the saved vehicle.</param>
+	/// <param name="text">The expected state.</param>
+	/// <param name="tone">The expected tone.</param>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Theory]
+	[InlineData(FuelType.Diesel, EuroNorm.Euro6, "LEZ: allowed until 31 December 2027", "free")]
+	[InlineData(FuelType.Electric, EuroNorm.Unknown, "LEZ: allowed", "free")]
+	[InlineData(FuelType.Diesel, EuroNorm.Euro5, "LEZ: not allowed", "pay")]
+	[InlineData(FuelType.Hybrid, EuroNorm.Euro5, "LEZ: depends, check the details", "check")]
+	[InlineData(FuelType.Petrol, EuroNorm.Unknown, "LEZ: cannot tell", "unknown")]
+	public async Task LowEmissionRow_SavedVehicle_ShouldShowItsState(FuelType fuel, EuroNorm euro, string text, string tone)
+	{
+		var vehicle = ArrangeWithZone(new VehicleDetails("renault", "Clio", 2020, fuel, euro, null, string.Empty));
+
+		await vehicle.LoadAsync();
+
+		vehicle.LowEmissionRowText.Should().Be(text);
+		vehicle.LowEmissionRowTone.Should().Be(tone);
+	}
+
+	/// <summary>
+	/// Verifies that without a saved vehicle the row has no state, and that without published rules the form cannot tell and shows no date.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task LowEmission_WithoutVehicleAndRules_ShouldShowNoRowStateAndCannotTell()
+	{
+		var (vehicle, _, _) = Arrange();
+
+		await vehicle.LoadAsync();
+		vehicle.SelectFuel(FuelType.Diesel);
+		vehicle.EuroNorm = EuroNorm.Euro6;
+
+		vehicle.LowEmissionRowText.Should().BeNull();
+		vehicle.LowEmissionRowTone.Should().BeNull();
+		vehicle.LowEmissionText.Should().StartWith("Cannot tell");
+		vehicle.LowEmissionRulesText.Should().BeEmpty();
 	}
 	#endregion
 

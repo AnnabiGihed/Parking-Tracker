@@ -3,6 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using ParkingTracker.Application.Features.AccountResources.Abstractions;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
+using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Contracts.Features.AccountResources;
 using ParkingTracker.Domain.Features.Cars.ValueObjects;
 using ParkingTracker.Domain.Features.Cars.ValueObjects.Timers;
@@ -211,13 +212,13 @@ public sealed class SessionResourceTests : IDisposable
 	/// </summary>
 	/// <returns>A task that completes when the check is done.</returns>
 	[Fact]
-	public async Task ClearCarAsync_AfterASave_ShouldDeleteWithTheRevision()
+	public async Task LeaveAsync_AfterASave_ShouldDeleteWithTheRevision()
 	{
 		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(3)));
 		client.DeleteAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(0)));
 		await resource.ChangeAsync(Car(Start));
 
-		await resource.ClearCarAsync();
+		(await resource.LeaveAsync(Car(Start))).Should().Be(CarLeaveOutcome.Removed);
 
 		await client.Received(1).DeleteAsync(3, Arg.Any<CancellationToken>());
 		resource.Pending.Should().Be(PendingWrite.None);
@@ -282,6 +283,241 @@ public sealed class SessionResourceTests : IDisposable
 	}
 	#endregion
 
+	#region Leaving Tests
+	/// <summary>
+	/// Verifies that a late "I left" keeps a car that another phone parked since, and shows it.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task LeaveAsync_ServerHoldsANewerCar_ShouldKeepIt()
+	{
+		await SaveAsync(revision: 3);
+		client.DeleteAsync(3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		ServerHolds(Start.AddMinutes(30), revision: 5);
+
+		var outcome = await resource.LeaveAsync(Car(Start));
+
+		outcome.Should().Be(CarLeaveOutcome.NewerCar);
+		resource.Pending.Should().Be(PendingWrite.None);
+		(await resource.GetAsync()).Value.Car!.Time.Should().Be(Start.AddMinutes(30));
+		await client.Received(1).DeleteAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a car that only changed its revision since is still left, together with its timer.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task LeaveAsync_SameCarOnANewRevision_ShouldDeleteIt()
+	{
+		await SaveAsync(revision: 3);
+		client.DeleteAsync(3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.DeleteAsync(5, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(0)));
+		ServerHolds(Start, revision: 5);
+
+		var outcome = await resource.LeaveAsync(Car(Start));
+
+		outcome.Should().Be(CarLeaveOutcome.Removed);
+		(await resource.GetAsync()).Value.Should().Be(SessionState.Empty);
+	}
+
+	/// <summary>
+	/// Verifies that a car that another phone removed is reported as already gone.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task LeaveAsync_RemovedElsewhere_ShouldSayAlreadyGone()
+	{
+		await SaveAsync(revision: 3);
+		client.DeleteAsync(3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+
+		(await resource.LeaveAsync(Car(Start))).Should().Be(CarLeaveOutcome.AlreadyGone);
+		resource.Pending.Should().Be(PendingWrite.None);
+	}
+
+	/// <summary>
+	/// Verifies that a car parked since, already held in memory, is not deleted.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task LeaveAsync_NewerCarInMemory_ShouldSendNothing()
+	{
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(1)));
+		await resource.ChangeAsync(Car(Start.AddMinutes(30)));
+
+		(await resource.LeaveAsync(Car(Start))).Should().Be(CarLeaveOutcome.NewerCar);
+		await client.DidNotReceiveWithAnyArgs().DeleteAsync(default);
+	}
+
+	/// <summary>
+	/// Verifies that a delete that waited for the network still keeps a car parked meanwhile from another phone.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task LeaveAsync_Offline_ShouldStayPendingAndLaterKeepANewerCar()
+	{
+		await SaveAsync(revision: 3);
+		client.DeleteAsync(3, Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceWrite>(AccountErrors.Network()), Result.Success(ResourceWrite.Stale));
+		ServerHolds(Start.AddMinutes(30), revision: 5);
+
+		(await resource.LeaveAsync(Car(Start))).Should().Be(CarLeaveOutcome.Pending);
+		var flushed = await resource.FlushAsync();
+
+		flushed.Should().BeTrue();
+		(await resource.GetAsync()).Value.Car!.Time.Should().Be(Start.AddMinutes(30));
+		await client.Received(2).DeleteAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+	}
+	#endregion
+
+	#region Timer Edit Tests
+	/// <summary>
+	/// Verifies that a timer set on an old screen does not bring back a car that was cleared on the server.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_TimerForAClearedCar_ShouldNotRestoreTheCar()
+	{
+		await SaveAsync(revision: 3);
+		client.ClearReceivedCalls();
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+
+		await resource.ChangeAsync(ParkingTimer.StartingAt(60, Start));
+
+		resource.Pending.Should().Be(PendingWrite.None);
+		(await resource.GetAsync()).Value.Should().Be(SessionState.Empty);
+		await client.Received(1).PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a timer change goes on the server's copy of the same parking, keeping what another phone changed of the car.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_TimerForTheSameCar_ShouldKeepTheServersCar()
+	{
+		await SaveAsync(revision: 3);
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 5, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(6)));
+		ServerHolds(Start, revision: 5);
+
+		await resource.ChangeAsync(ParkingTimer.StartingAt(60, Start));
+
+		await client.Received(1).PutAsync(Arg.Is<ParkingSessionDocument>(document => document.Latitude > 50.89 && document.Timer != null), 5, Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a timer change for a parking that the server replaced by another, even an older one, is dropped.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_TimerForAnotherParking_ShouldTakeTheServersSession()
+	{
+		await SaveAsync(revision: 3);
+		client.ClearReceivedCalls();
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		ServerHolds(Start.AddMinutes(-30), revision: 5);
+
+		await resource.ChangeAsync(ParkingTimer.StartingAt(60, Start));
+
+		var state = (await resource.GetAsync()).Value;
+		state.Car!.Time.Should().Be(Start.AddMinutes(-30));
+		state.Timer.Should().BeNull();
+		await client.Received(1).PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>());
+	}
+	#endregion
+
+	#region Car Edit Tests
+	/// <summary>
+	/// Verifies that an edit of a car made on an old screen does not bring back a car that was cleared on the server.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_EditOfAClearedCar_ShouldNotRestoreTheCar()
+	{
+		await SaveAsync(revision: 3);
+		client.ClearReceivedCalls();
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+
+		await resource.ChangeAsync(Car(Start) with { SpaceConfirmed = true });
+
+		resource.Pending.Should().Be(PendingWrite.None);
+		(await resource.GetAsync()).Value.Should().Be(SessionState.Empty);
+		await client.Received(1).PutAsync(Arg.Any<ParkingSessionDocument>(), Arg.Any<long?>(), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that an edit of a parking the server still holds is written on its new revision.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_EditOfTheSameParking_ShouldWriteOurCar()
+	{
+		await SaveAsync(revision: 3);
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 5, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(6)));
+		ServerHolds(Start, revision: 5);
+
+		await resource.ChangeAsync(Car(Start) with { SpaceConfirmed = true });
+
+		await client.Received(1).PutAsync(Arg.Is<ParkingSessionDocument>(document => document.SpaceConfirmed && document.Latitude < 50.89), 5, Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that a new parking is created although the car before it was cleared on the server.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_NewParkingAfterAClearElsewhere_ShouldCreateIt()
+	{
+		await SaveAsync(revision: 3);
+		ClearedElsewhere();
+
+		await resource.ChangeAsync(Car(Start.AddMinutes(30)));
+
+		await client.Received(1).PutAsync(Arg.Is<ParkingSessionDocument>(document => document.ParkedAt == Start.AddMinutes(30)), null, Arg.Any<CancellationToken>());
+		(await resource.GetAsync()).Value.Car!.Time.Should().Be(Start.AddMinutes(30));
+	}
+
+	/// <summary>
+	/// Verifies that an undo after leaving creates the car again.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_UndoAfterLeaving_ShouldCreateTheCarAgain()
+	{
+		await SaveAsync(revision: 3);
+		client.DeleteAsync(3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(0)));
+		_ = await resource.LeaveAsync(Car(Start));
+		client.ClearReceivedCalls();
+
+		await resource.ChangeAsync(Car(Start));
+
+		await client.Received(1).PutAsync(Arg.Any<ParkingSessionDocument>(), null, Arg.Any<CancellationToken>());
+		(await resource.GetAsync()).Value.Car!.Time.Should().Be(Start);
+	}
+
+	/// <summary>
+	/// Verifies that an edit of a new parking that never reached the server still creates it, although the car before it was cleared.
+	/// </summary>
+	/// <returns>A task that completes when the check is done.</returns>
+	[Fact]
+	public async Task ChangeAsync_EditOfAPendingNewParking_ShouldStillCreateIt()
+	{
+		await SaveAsync(revision: 3);
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Failure<ResourceWrite>(AccountErrors.Network()));
+		await resource.ChangeAsync(Car(Start.AddMinutes(30)));
+		ClearedElsewhere();
+
+		await resource.ChangeAsync(Car(Start.AddMinutes(30)) with { SpaceConfirmed = true });
+
+		resource.Pending.Should().Be(PendingWrite.None);
+		await client.Received(1).PutAsync(Arg.Is<ParkingSessionDocument>(document => document.SpaceConfirmed), null, Arg.Any<CancellationToken>());
+	}
+	#endregion
+
 	#region Car Park Tests
 	/// <summary>
 	/// Verifies that a car park is told to the server without a confirmed space and is read back.
@@ -330,5 +566,36 @@ public sealed class SessionResourceTests : IDisposable
 	/// <param name="time">When it was parked.</param>
 	/// <returns>The car.</returns>
 	private static ParkedCar Car(DateTimeOffset time) => new(new GeoPoint(50.84, 4.35), time, "Allowed", "Rue");
+
+	/// <summary>
+	/// Saves a car parked at the start, which the server keeps at the given revision.
+	/// </summary>
+	/// <param name="revision">The revision of the answer.</param>
+	/// <returns>A task that completes when the car is saved.</returns>
+	private async Task SaveAsync(long revision)
+	{
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), null, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(revision)));
+		await resource.ChangeAsync(Car(Start)).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Scripts a server whose car another phone cleared: the old revision is stale, there is no session, and a create is accepted.
+	/// </summary>
+	private void ClearedElsewhere()
+	{
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), 3, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Stale));
+		client.PutAsync(Arg.Any<ParkingSessionDocument>(), null, Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceWrite.Saved(7)));
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.NotFound<ParkingSessionDocument>()));
+	}
+
+	/// <summary>
+	/// Scripts the session that the server holds now.
+	/// </summary>
+	/// <param name="parkedAt">When its car was parked.</param>
+	/// <param name="revision">Its revision.</param>
+	private void ServerHolds(DateTimeOffset parkedAt, long revision)
+	{
+		client.GetAsync(Arg.Any<long?>(), Arg.Any<CancellationToken>()).Returns(Result.Success(ResourceReads.Found(revision, new ParkingSessionDocument(parkedAt, 50.9, 4.35, null, null, null, null))));
+	}
 	#endregion
 }

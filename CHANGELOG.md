@@ -36,6 +36,38 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Added
 
+- The shared car for the second person and in detection (T20): their phone asks the server whether the car may stand
+  there and shows "could not check" without an answer. While a car is shared, a phone saves or clears it by itself only
+  after a trip that started at the car, asks "Did you park the shared car?" when it cannot tell, and says nothing about
+  a stop the other phone already saved. A phone that does not yet know its side behaves as without sharing, except that
+  a place only its own card makes free is not announced as free. What it saves, times or clears then never reaches
+  another person's car, and a lost car or timer is reported.
+- Sharing a car in the app (T20): Account gets the section "Shared car" to show a code, enter one and stop sharing,
+  with a confirmation that says what the other person can see and do. The Car tab shows "Shared car", and the switch
+  for the exact parking space says it is paused. Joining, leaving and the end of a share replace the second person's
+  reminders, and a change that had not reached the server by then is reported as not saved. The section appears only
+  when the server offers sharing or a share is known to the running app.
+- Server side of the shared car (T20): the endpoints `GET` and `DELETE /api/v1/me/car-share`,
+  `POST /api/v1/me/car-share/code` and `/join`, the setting `CarSharing:Enabled` (off by default) and the optional
+  `carSharing` field of `GET /api/v1/client-config`. While it is on, a second account that enters the code reads and
+  changes the owner's parked car, without the decision; no occupied space is shown for a shared car.
+  Off again, each account works on its own car.
+- The answer for a shared car (T20): `GET /api/v1/me/parking-session/answer` tells the second person whether the car
+  may stand where it is, decided on the server with the owner's card, without any reason or card detail. It gives no
+  answer while a data source the verdict needs is missing. The server loads the decision engine only while
+  `CarSharing:Enabled` is on.
+- A home screen widget for the parked car (T18, ADR-0057): the street without the house number, whether it is free
+  there, and until when the timer runs or when the paid hours start. A tap opens the Car tab. It shows clock times,
+  is redrawn about every 30 minutes, and is visible to anyone who sees your home screen.
+- Whether your vehicle may drive in the Brussels low-emission zone (LEZ), in the vehicle form and on the vehicle row of
+  the Account tab (T17): allowed (with the last day when one is set), not allowed, depends on details of the
+  registration certificate, or cannot tell, with the day the rules were read and a link to lez.brussels. Passenger cars
+  only; it is information, not a legal statement, and nothing is stored on the phone. English, French and Dutch texts.
+- `GET /api/v1/reference-data` has the new optional fields `lowEmissionZone` and `asOf.lowEmissionZone` with the rules,
+  which the server seeds from a file. Deployments apply the migration `AddLowEmissionZoneRules` and `grants.sql`.
+- A notification that your resident card expires: 30 days before its last valid day, 7 days before and on that day,
+  at 10:00 (T16). It names the last valid day and asks you to renew the card and enter the new dates; it shows no card
+  number, plate or sector. It has its own notification category, "Resident card". English, French and Dutch texts.
 - An alert, "Paid hours start soon", 30 minutes before the paid hours start where your car is parked, every paid day
   until you move or clear the car (T15, ADR-0056). In a blue zone it asks for the parking disc, and where the app
   cannot tell it asks you to check your card. No alert when your card covers the place, in a free zone or in a car
@@ -589,6 +621,12 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 
 ### Fixed
 
+- "I left" and drive-away detection no longer remove a car that was parked again since from another phone of the same
+  account, and a timer or a change of the car's space or kind of place made on a phone with an old screen no longer
+  brings back a car that was cleared (T20).
+- A timer or paid-hours reminder stays silent when the saved car as the app reads it, possibly a recent copy, is gone or
+  replaced by a later one. After a later parking, a timer reminder still rings while a timer is saved. A return to the
+  app plans the reminders of the saved timer again. A timer stopped on another phone can still ring (T20).
 - A request that was running while another account signed in on the phone could be sent again as that account, for
   example with the previous account's profile. A request now stays with the session that started it, and a late token
   refresh of the previous session no longer replaces the new one (T14).

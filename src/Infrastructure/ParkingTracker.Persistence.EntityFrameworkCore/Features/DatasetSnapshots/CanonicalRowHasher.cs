@@ -137,6 +137,10 @@ internal sealed class CanonicalRowHasher : IDisposable
 			case int[] integers:
 				AppendIntegers(integers);
 				break;
+			case DateOnly day:
+				AppendTag('D');
+				AppendInt32(day.DayNumber);
+				break;
 			case Geometry geometry:
 				AppendTag('G');
 				AppendBytes(GeometryWriter.Write(geometry));

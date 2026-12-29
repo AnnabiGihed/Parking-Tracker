@@ -416,4 +416,52 @@
     <value>De inhoud is geen PDF-document.</value>
     <comment>The text of the error with the code CityDocument.Content.NotAPdf, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.CodeHash.Invalid" xml:space="preserve">
+    <value>De hash van een code bestaat uit 64 hexadecimale tekens in kleine letters.</value>
+    <comment>The text of the error with the code CarShare.CodeHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.RevisionBase.Invalid" xml:space="preserve">
+    <value>De revisiebasis is een positief veelvoud van 2147483648.</value>
+    <comment>The text of the error with the code CarShare.RevisionBase.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CodeInvalid" xml:space="preserve">
+    <value>De code is niet geldig. Vraag een nieuwe.</value>
+    <comment>The text of the error with the code CarShare.CodeInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnCode" xml:space="preserve">
+    <value>Dit is uw eigen code. Voer ze in op de andere telefoon.</value>
+    <comment>The text of the error with the code CarShare.OwnCode, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyShared" xml:space="preserve">
+    <value>De auto wordt al gedeeld. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.AlreadyShared, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.MemberCannotShare" xml:space="preserve">
+    <value>U gebruikt de auto van iemand anders en kunt er dus geen delen. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.MemberCannotShare, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyMember" xml:space="preserve">
+    <value>U gebruikt al de auto van iemand anders. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.AlreadyMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnerCannotJoin" xml:space="preserve">
+    <value>U deelt uw eigen auto. Stop eerst met delen.</value>
+    <comment>The text of the error with the code CarShare.OwnerCannotJoin, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CarStillSaved" xml:space="preserve">
+    <value>Uw eigen auto is nog opgeslagen. Verwijder die en voer de code opnieuw in.</value>
+    <comment>The text of the error with the code CarShare.CarStillSaved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.SwitchedOff" xml:space="preserve">
+    <value>Een auto delen is niet beschikbaar.</value>
+    <comment>The text of the error with the code CarShare.SwitchedOff, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.NotMember" xml:space="preserve">
+    <value>U gebruikt niet de auto van iemand anders.</value>
+    <comment>The text of the error with the code CarShare.NotMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AnswerUnavailable" xml:space="preserve">
+    <value>Het antwoord voor deze auto kan nu niet worden bepaald. Probeer het later opnieuw.</value>
+    <comment>The text of the error with the code CarShare.AnswerUnavailable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

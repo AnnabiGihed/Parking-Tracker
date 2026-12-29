@@ -55,6 +55,21 @@ public static class RateLimitSettings
 	public const string AdminPolicyName = "admin";
 
 	/// <summary>
+	/// The policy of the codes and joins of a shared car, by account (ADR-0058).
+	/// </summary>
+	public const string CarSharePolicyName = "car-share";
+
+	/// <summary>
+	/// The codes and joins one account may send per hour.
+	/// </summary>
+	public const int CarSharePermitsPerWindow = 10;
+
+	/// <summary>
+	/// The number of segments the hour of the car-share policy slides in.
+	/// </summary>
+	public const int CarShareSegmentsPerWindow = 6;
+
+	/// <summary>
 	/// The number of segments the hour of the availability policy slides in.
 	/// </summary>
 	public const int AvailabilitySegmentsPerWindow = 6;
@@ -150,6 +165,11 @@ public static class RateLimitSettings
 	/// The window of the availability policy: one hour, in which an account may send <see cref="AvailabilityThresholds.EventsPerAccountPerHour"/> events.
 	/// </summary>
 	public static readonly TimeSpan AvailabilityWindow = TimeSpan.FromHours(1);
+
+	/// <summary>
+	/// The window of the codes and joins of a shared car.
+	/// </summary>
+	public static readonly TimeSpan CarShareWindow = TimeSpan.FromHours(1);
 
 	/// <summary>
 	/// The window of the session policy.

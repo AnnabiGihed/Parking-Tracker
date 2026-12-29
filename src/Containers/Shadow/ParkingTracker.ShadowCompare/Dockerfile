@@ -20,6 +20,7 @@ COPY src/Core/ParkingTracker.Contracts/ParkingTracker.Contracts.csproj src/Core/
 COPY src/Infrastructure/ParkingTracker.Infrastructure.Upstream/ParkingTracker.Infrastructure.Upstream.csproj src/Infrastructure/ParkingTracker.Infrastructure.Upstream/
 COPY src/Core/ParkingTracker.Application/ParkingTracker.Application.csproj src/Core/ParkingTracker.Application/
 COPY src/Infrastructure/ParkingTracker.Infrastructure/ParkingTracker.Infrastructure.csproj src/Infrastructure/ParkingTracker.Infrastructure/
+COPY src/Infrastructure/ParkingTracker.Infrastructure.PublishedDecisions/ParkingTracker.Infrastructure.PublishedDecisions.csproj src/Infrastructure/ParkingTracker.Infrastructure.PublishedDecisions/
 RUN --mount=type=secret,id=github_packages_user,env=GITHUB_PACKAGES_USER \
     --mount=type=secret,id=github_packages_token,env=GITHUB_PACKAGES_TOKEN \
     dotnet restore src/Containers/Shadow/ParkingTracker.ShadowCompare/ParkingTracker.ShadowCompare.csproj
@@ -33,6 +34,7 @@ COPY src/Core/ParkingTracker.Contracts/ src/Core/ParkingTracker.Contracts/
 COPY src/Infrastructure/ParkingTracker.Infrastructure.Upstream/ src/Infrastructure/ParkingTracker.Infrastructure.Upstream/
 COPY src/Core/ParkingTracker.Application/ src/Core/ParkingTracker.Application/
 COPY src/Infrastructure/ParkingTracker.Infrastructure/ src/Infrastructure/ParkingTracker.Infrastructure/
+COPY src/Infrastructure/ParkingTracker.Infrastructure.PublishedDecisions/ src/Infrastructure/ParkingTracker.Infrastructure.PublishedDecisions/
 RUN dotnet publish src/Containers/Shadow/ParkingTracker.ShadowCompare/ParkingTracker.ShadowCompare.csproj \
     --no-restore -c Release -o /app/publish -p:UseAppHost=false
 

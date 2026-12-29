@@ -6,7 +6,9 @@ using ParkingTracker.Backend.Application.Features.AccountResources.Commands.Chan
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.DeleteParkingSession;
 using ParkingTracker.Backend.Application.Features.AccountResources.Commands.SaveParkingSession;
 using ParkingTracker.Backend.Application.Features.AccountResources.Queries.GetParkingSession;
+using ParkingTracker.Backend.Application.Features.CarSharing.Queries.GetCarAnswer;
 using ParkingTracker.Contracts.Features.AccountResources;
+using ParkingTracker.Contracts.Features.CarSharing;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Authentication.Models;
 
@@ -47,7 +49,7 @@ public sealed class ParkingSessionController : AccountResourceController
 	[HttpGet]
 	[EndpointName("getParkingSession")]
 	[EndpointSummary("Get the own parking session")]
-	[EndpointDescription("Returns the parked car of the account with its decision as codes and its timer, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Returns the parked car of the account, or of the shared car it is the second person of (ADR-0058; then without the decision), with its decision as codes and its timer, decrypted. The ETag header is the revision in quotes. An If-None-Match that names the current revision (or *) answers 304 without a body. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<ParkingSessionDocument>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType(StatusCodes.Status304NotModified)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
@@ -65,6 +67,33 @@ public sealed class ParkingSessionController : AccountResourceController
 	}
 
 	/// <summary>
+	/// Says whether the shared car may stand where it is, for its second person.
+	/// </summary>
+	/// <param name="cancellationToken">Cancels the request.</param>
+	/// <returns>200 with the answer, never cached; 401; 404 for anyone but the second person, or without a parked car; 503 when it cannot be worked out now.</returns>
+	[HttpGet("answer")]
+	[EndpointName("getParkingSessionAnswer")]
+	[EndpointSummary("Get whether the shared car may stand where it is")]
+	[EndpointDescription("Only for the second person of a shared car (ADR-0058). The server runs the decision of the app on the stored position with the owner's card and returns the verdict, the tariff of the street and cautions (Roadworks, RoadworksUnknown, ReservedSpaceNearby): no reason, nothing from the card and nothing about the owner. An owner without a usable card gets the same answer as one with an expired card. 404 CarShare.NotMember for anyone else and while sharing is switched off, 404 ParkingSession.NotFound when no car is parked, 503 CarShare.AnswerUnavailable when a data source the verdict needs is missing or out of date, or the car keeps changing while it is worked out: try again later. Limited per account: 30 requests per minute with a burst of 10.")]
+	[ProducesResponseType<CarAnswerResponse>(StatusCodes.Status200OK, "application/json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+	[ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+	public async Task<IActionResult> GetAnswer(CancellationToken cancellationToken)
+	{
+		if (!TryGetAccount(out var accountId))
+		{
+			return Unauthorized();
+		}
+
+		Response.Headers.CacheControl = "no-store";
+		var result = await Sender.Send(new GetCarAnswerQuery(accountId), cancellationToken).ConfigureAwait(false);
+		return result.IsFailure ? AnswerFailure(result) : Ok(result.Value);
+	}
+
+	/// <summary>
 	/// Stores the parking session of the own account, if the write is based on what is stored.
 	/// </summary>
 	/// <param name="session">The parking session.</param>
@@ -74,7 +103,7 @@ public sealed class ParkingSessionController : AccountResourceController
 	[RequestSizeLimit(MaximumBodyBytes)]
 	[EndpointName("putParkingSession")]
 	[EndpointSummary("Store the own parking session")]
-	[EndpointDescription("Validates and stores the parked car, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the session; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing session or a write that lost a race is 412. After a 412 read the session again and write only when your parkedAt is newer. The decision holds codes, never a sentence. spaceConfirmed says that the driver confirmed the position as the marked space of the car: while occupied spaces are switched on and the account consents (shareOccupiedSpace), that space is then shown to every signed-in user until the car leaves, for at most 72 hours without news. A position that is no published space, or a missing consent, never fails the write: the car is stored and its space is not shown. placeKind is CarParkGuessed when the app thinks that the car is in a car park, CarParkConfirmed when the driver said so, and null or absent on the street; it never comes together with spaceConfirmed, and such a car takes no space. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Validates and stores the parked car, encrypted. The write must say what it is based on: If-Match with the revision in quotes to replace that revision, or If-None-Match: * to create the session; neither is 428, a malformed value or both together is 400, and a revision that is not the stored one, a create over an existing session or a write that lost a race is 412. After a 412 read the session again and write only when your parkedAt is newer. The decision holds codes, never a sentence. spaceConfirmed says that the driver confirmed the position as the marked space of the car: while occupied spaces are switched on and the account consents (shareOccupiedSpace), that space is then shown to every signed-in user until the car leaves, for at most 72 hours without news. A position that is no published space, or a missing consent, never fails the write: the car is stored and its space is not shown. placeKind is CarParkGuessed when the app thinks that the car is in a car park, CarParkConfirmed when the driver said so, and null or absent on the street; it never comes together with spaceConfirmed, and such a car takes no space. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. A shared car shows no occupied space, and the decision sent by the second person is not kept. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<ResourceRevisionResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
@@ -107,7 +136,7 @@ public sealed class ParkingSessionController : AccountResourceController
 	[HttpDelete]
 	[EndpointName("deleteParkingSession")]
 	[EndpointSummary("End the own parking session")]
-	[EndpointDescription("Deletes the parked car and its timer when it is at the revision in If-Match. No history is kept, and the occupied space of the car is freed. Without If-Match it is 428, a malformed value is 400, a session that does not exist is 404 and a revision that is not the stored one is 412. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Deletes the parked car and its timer when it is at the revision in If-Match. No history is kept, and the occupied space of the car is freed. Without If-Match it is 428, a malformed value is 400, a session that does not exist is 404 and a revision that is not the stored one is 412. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType(StatusCodes.Status204NoContent)]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
@@ -141,7 +170,7 @@ public sealed class ParkingSessionController : AccountResourceController
 	[HttpPut("timer")]
 	[EndpointName("putParkingTimer")]
 	[EndpointSummary("Start the timer of the own parking session")]
-	[EndpointDescription("Sets the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. The timer lasts 5 to 1440 minutes and ends after the parking moment. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Sets the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. The timer lasts 5 to 1440 minutes and ends after the parking moment. 404 when no car is parked. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<ResourceRevisionResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
@@ -162,7 +191,7 @@ public sealed class ParkingSessionController : AccountResourceController
 	[HttpDelete("timer")]
 	[EndpointName("deleteParkingTimer")]
 	[EndpointSummary("Stop the timer of the own parking session")]
-	[EndpointDescription("Removes the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. 404 when no car is parked. Limited per account: 30 requests per minute with a burst of 10.")]
+	[EndpointDescription("Removes the timer of the stored parking session when the session is at the revision in If-Match; the rest of the session stays. 404 when no car is parked. For the second person of a shared car it works on the car of the owner (ADR-0058); 412 also when the share changed while the request waited. Limited per account: 30 requests per minute with a burst of 10.")]
 	[ProducesResponseType<ResourceRevisionResponse>(StatusCodes.Status200OK, "application/json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
 	[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]

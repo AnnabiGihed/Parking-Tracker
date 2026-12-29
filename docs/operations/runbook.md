@@ -429,6 +429,21 @@ table by hand. When the publication guard refuses the new file (for example a li
 still starts, keeps the published makes and logs the warning "the changed seed was not published"; approve or reject
 the refused snapshot in the admin app.
 
+### The low-emission zone rules
+
+The rules of the Brussels low-emission zone for passenger cars (`reference_lez_rules`, the source
+`LowEmissionZoneRules`) are seeded from `lez-rules.json` of the persistence project. As for the vehicle makes, the
+seeder publishes the file again at every start of the jobs host, so no job reads them from the internet. While they were
+never published, `GET /reference-data` answers a null `lowEmissionZone` and the phone says "cannot tell".
+
+To update the rules, read "Access criteria" on <https://www.lez.brussels/>, edit `lastAllowedDay` and `allowed` of the
+rows, set `readOn` to the day you read the page (the phone shows it), ship the reviewed change and deploy. A step that
+is not allowed has `allowed: false` and `lastAllowedDay: null`. The table and `readOn` are also pinned in the test
+`ReferenceSeedReaderLowEmissionZoneTests`: update it in the same change. A new step or fuel group needs a code change
+first: the phone ignores a value it does not know. When the publication guard refuses the new file, the published rules
+stay and the jobs host logs "the changed seed was not published"; approve or reject the snapshot in the admin app. A
+phone reads new rules the next time the app starts.
+
 ### The car models
 
 The car models (`reference_vehicle_models`, the source `VehicleModels`) come from the Dutch vehicle register (RDW) by
@@ -706,6 +721,56 @@ job the same day.
 
 A driver may report a red point where no car stands. The app probably missed a departure: the point disappears at the
 driver's next parking, or 72 hours after the last save of the car. The table cannot tell whose point it is.
+
+## Shared car
+
+Two accounts can use one parked car
+([ADR-0058](../adr/0058-share-one-parked-car-between-two-accounts-through-a-link.md)). `CarSharing:Enabled` is `false`
+by default and in `appsettings.Production.json` ([configuration](../reference/configuration.md)). A deployment with it
+off already applies the migration `AddCarShares` and the rights of `pt_api` on `car_shares`.
+
+### Switch the shared car on
+
+Do the steps in this order.
+
+1. Approve the [draft notice text](privacy-notice-draft.md), add it to `deploy/site/privacy-notice.html` with a new
+   date, and merge. A merge alone does not publish it: copy the merged `deploy/` folder and `parking-deploy.pub` to the
+   server and run `sudo bash ~/deploy/server/provision.sh --deploy-key ~/parking-deploy.pub`.
+2. Check that the live page carries the new section and its date:
+
+   ```bash
+   curl -sS https://parking.pivotsoftwares.com/privacy | grep -E 'Last updated|Sharing your car'
+   ```
+
+3. Raise the minimum app version, so that no phone of a share runs an app that does not know sharing. Publish a release
+   that has the shared car first. Then, in the `ClientConfig` section of
+   `src/Containers/API/ParkingTracker.ApiService/appsettings.Production.json`, set `LatestAppVersion` and
+   `MinimumAppVersion` to that release (`1.0.<build>`), `PreviousMinimumAppVersion` to the minimum that applies now and
+   `MinimumAppVersionEffectiveOn` to the first UTC day of the new minimum. Merge and deploy, and wait for that day.
+4. Set `CarSharing:Enabled` to `true` in the same file, merge and deploy.
+5. Check with two phones and two accounts. Account shows the section "Shared car" on both. Then run checks 40 and later
+   of the [phone test](phone-test-parking-detection.md).
+6. Check the memory of the API with the command in [Memory](#memory). With a small data set, the Release image used
+   133 MiB after 200 answers, against a limit of 224 MB.
+
+### Switch the shared car off
+
+Set `CarSharing:Enabled` to `false`, merge and deploy. The API then refuses new codes and joins with
+`404 CarShare.SwitchedOff` and does not load the decision engine.
+
+The existing shares stay in `car_shares`:
+
+- Each account works on its own parked car again. A second person who saved no car sees none.
+- The owner sees the share in Account, and can stop it, until the app restarts. After that nobody can stop a share in
+  the app until the setting is on again. Deleting either account removes it.
+- The second person sees no share any more. Their phone goes back to their own car the next time it asks the server.
+- When you switch it on again, the shares work again. The second person's app, if it kept running, notices it when it is
+  opened, when it next detects parking or a departure (the setting it knows counts for 5 minutes), or when the server
+  refuses a change of the car. It drops a change made before that, and says so for a car or a timer.
+- An own car that the second person saved meanwhile stays hidden until the share ends. An occupied space shown meanwhile
+  stays until the next save or its expiry.
+
+A code that was not used expires after 15 minutes. The daily maintenance pass of the API deletes it.
 
 ## The shadow comparison
 

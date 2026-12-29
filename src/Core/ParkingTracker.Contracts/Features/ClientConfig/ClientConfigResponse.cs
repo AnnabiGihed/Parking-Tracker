@@ -16,5 +16,7 @@ namespace ParkingTracker.Contracts.Features.ClientConfig;
 /// <param name="Availability"><see langword="true"/> while the server receives and publishes spot availability (ADR-0045); the phone sends and shows it only then. An answer without the field, from an older server or a kept copy, reads as <see langword="false"/>.</param>
 /// <param name="CityDocumentsWanted">The addresses of the City documents the server asks this phone to deliver (ADR-0053), only for an account on the admin allow-list; left out of the answer, and <see langword="null"/>, when nothing is wanted.</param>
 /// <param name="OccupiedSpaces"><see langword="true"/> while the server takes and shows occupied parking spaces (ADR-0054); the phone offers the sharing and shows the red points only then. An answer without the field reads as <see langword="false"/>.</param>
+/// <param name="CarSharing"><see langword="true"/> while a car can be shared with a second account (ADR-0058); left out of the answer, and read as <see langword="false"/>, otherwise.</param>
 public sealed record ClientConfigResponse(string DataSourceMode, string MinimumAppVersion, IReadOnlyDictionary<string, int> MaximumAges, bool AccountResources = false, bool Availability = false,
-	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? CityDocumentsWanted = null, bool OccupiedSpaces = false);
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? CityDocumentsWanted = null, bool OccupiedSpaces = false,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarSharing = false);

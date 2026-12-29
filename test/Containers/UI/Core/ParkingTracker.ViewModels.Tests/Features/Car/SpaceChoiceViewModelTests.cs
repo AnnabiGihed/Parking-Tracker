@@ -319,7 +319,7 @@ public sealed class SpaceChoiceViewModelTests
 	{
 		using var ui = Parked();
 		await ui.SpaceChoice.OfferAsync();
-		var write = new TaskCompletionSource();
+		var write = new TaskCompletionSource<CarSaveOutcome>();
 		ui.Settings.SaveCarAsync(Arg.Any<ParkedCar>()).Returns(write.Task);
 		var first = ui.SpaceChoice.ConfirmAsync();
 
@@ -327,7 +327,7 @@ public sealed class SpaceChoiceViewModelTests
 		ui.SpaceChoice.Close();
 
 		ui.SpaceChoice.IsActive.Should().BeTrue();
-		write.SetResult();
+		write.SetResult(CarSaveOutcome.Saved);
 		await first;
 		_ = ui.Settings.Received(1).SaveCarAsync(Arg.Any<ParkedCar>());
 		ui.SpaceChoice.IsActive.Should().BeFalse();

@@ -4,6 +4,7 @@ using System.Text.Json;
 using ParkingTracker.Api.E2E.Tests.Features.Authentication;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
@@ -217,6 +218,40 @@ public sealed class ReferenceDataEndpointTests
 		using var body = JsonDocument.Parse(await afterChange.Content.ReadAsStringAsync());
 		body.RootElement.GetProperty("vehicleMakes").EnumerateArray().Should().HaveCount(2);
 		body.RootElement.GetProperty("asOf").GetProperty("vehicleMakes").ValueKind.Should().Be(JsonValueKind.String);
+	}
+	#endregion
+
+	#region Low-Emission Zone Tests
+	/// <summary>
+	/// Verifies that the answer carries no low-emission zone rules while they are unpublished, then the rules and their <c>asOf</c>
+	/// under another entity tag once they are.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Get_WhenTheZoneRulesArePublished_ShouldHoldThemAndChangeTheEntityTag()
+	{
+		await using var harness = await SignInHarness.StartAsync(server);
+		await using var seeder = new ParkingDataSeeder(harness.Database.OwnerConnectionString);
+		var device = await harness.SignInAsync(Subject);
+		await PublishAllAsync(seeder, DateTimeOffset.UtcNow.AddHours(-1));
+		var before = await GetAsync(harness, device.AccessToken, null);
+		var entry = new LowEmissionRuleEntry(new DateOnly(2026, 12, 28), new LowEmissionRule(LowEmissionFuelGroup.Diesel, LowEmissionStep.Euro6, true, new DateOnly(2027, 12, 31)));
+		await seeder.PublishAsync(AreaCode.RegionValue, SourceKind.LowEmissionZoneRules, DateTimeOffset.UtcNow, (stager, id) => stager.StageLowEmissionZoneRulesAsync(id, Stream(entry)));
+
+		var after = await GetAsync(harness, device.AccessToken, before.Headers.ETag!.ToString());
+
+		using var without = JsonDocument.Parse(await before.Content.ReadAsStringAsync());
+		without.RootElement.GetProperty("lowEmissionZone").ValueKind.Should().Be(JsonValueKind.Null);
+		after.StatusCode.Should().Be(HttpStatusCode.OK);
+		using var body = JsonDocument.Parse(await after.Content.ReadAsStringAsync());
+		var zone = body.RootElement.GetProperty("lowEmissionZone");
+		zone.GetProperty("rulesReadOn").GetString().Should().Be("2026-12-28");
+		var rule = zone.GetProperty("rules").EnumerateArray().Should().ContainSingle().Which;
+		rule.GetProperty("fuelGroup").GetString().Should().Be("Diesel");
+		rule.GetProperty("step").GetString().Should().Be("Euro6");
+		rule.GetProperty("allowed").GetBoolean().Should().BeTrue();
+		rule.GetProperty("lastAllowedDay").GetString().Should().Be("2027-12-31");
+		body.RootElement.GetProperty("asOf").GetProperty("lowEmissionZone").ValueKind.Should().Be(JsonValueKind.String);
 	}
 	#endregion
 

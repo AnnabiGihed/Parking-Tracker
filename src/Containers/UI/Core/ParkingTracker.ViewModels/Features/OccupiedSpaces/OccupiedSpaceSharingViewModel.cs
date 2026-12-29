@@ -1,3 +1,4 @@
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
 using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.OccupiedSpaces.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
@@ -39,6 +40,11 @@ public sealed class OccupiedSpaceSharingViewModel : ViewModelBase, IDialogViewMo
 	private readonly IActivityRecognitionPermissions activity;
 
 	/// <summary>
+	/// The shared car (ADR-0058).
+	/// </summary>
+	private readonly ICarShareStore shares;
+
+	/// <summary>
 	/// Whether a read of the consent ended, so that a first read that still runs is not reported as unknown.
 	/// </summary>
 	private bool wasRead;
@@ -52,17 +58,21 @@ public sealed class OccupiedSpaceSharingViewModel : ViewModelBase, IDialogViewMo
 	/// <param name="config">The client configuration, which says whether the server offers the feature.</param>
 	/// <param name="alerts">Says whether the background service that notices a departure runs.</param>
 	/// <param name="activity">The physical activity permission.</param>
+	/// <param name="shares">The shared car.</param>
 	/// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-	public OccupiedSpaceSharingViewModel(IOccupiedSpaceConsent consent, IClientConfigProvider config, IParkingAlertCoordinator alerts, IActivityRecognitionPermissions activity)
+	public OccupiedSpaceSharingViewModel(IOccupiedSpaceConsent consent, IClientConfigProvider config, IParkingAlertCoordinator alerts, IActivityRecognitionPermissions activity, ICarShareStore shares)
 	{
 		ArgumentNullException.ThrowIfNull(consent);
 		ArgumentNullException.ThrowIfNull(config);
 		ArgumentNullException.ThrowIfNull(alerts);
 		ArgumentNullException.ThrowIfNull(activity);
+		ArgumentNullException.ThrowIfNull(shares);
 		this.consent = consent;
 		this.config = config;
 		this.alerts = alerts;
 		this.activity = activity;
+		this.shares = shares;
+		shares.Changed += OnOutsideChanged;
 		consent.Changed += OnOutsideChanged;
 		config.Changed += OnOutsideChanged;
 	}
@@ -89,6 +99,11 @@ public sealed class OccupiedSpaceSharingViewModel : ViewModelBase, IDialogViewMo
 	/// always be switched off.
 	/// </summary>
 	public bool IsVisible => IsOn || config.Current.OccupiedSpaces;
+
+	/// <summary>
+	/// Gets a value indicating whether the car is shared, so that nobody sees its exact space meanwhile.
+	/// </summary>
+	public bool IsPaused => shares.IsShared;
 
 	/// <inheritdoc />
 	public bool IsOpen { get; private set; }
@@ -201,6 +216,7 @@ public sealed class OccupiedSpaceSharingViewModel : ViewModelBase, IDialogViewMo
 	{
 		consent.Changed -= OnOutsideChanged;
 		config.Changed -= OnOutsideChanged;
+		shares.Changed -= OnOutsideChanged;
 	}
 	#endregion
 

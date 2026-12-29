@@ -26,7 +26,8 @@ namespace ParkingTracker.App.Features.Shared;
 ///              vibration. It also keeps the background service of the parking alerts in line with the switch and the permissions
 ///              (when the app opens and when the user comes back), asks for the notification permission a few seconds after the
 ///              start while the alerts are on, and reads the saved car again on a return, because the service saves it while the
-///              app is away. The start and a return also ask the server for the client configuration while signed in, and deliver the City
+///              app is away. After a return and when the network is back, the alarms of the timer are planned again from the
+///              saved timer, which another phone may have changed; without one they are left as they are. The start and a return also ask the server for the client configuration while signed in, and deliver the City
 ///              documents the answer asks for (ADR-0053). A parking found while the
 ///              app is on screen comes here instead of as a notification: it shows a message and checks the place. So does a departure
 ///              from the saved car: it shows a message and reads the saved car, which the handler cleared, again.
@@ -112,6 +113,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public CarViewModel Car { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the restorer of the timer alarms, run after the saved car was read again.
+	/// </summary>
+	[Inject]
+	public TimerRestorer Timers { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the watcher of the background service, which reports a parking found while the app is on screen.
@@ -219,6 +226,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			{
 				// The pending write of the parked car goes to the server, and the headline and the notification are rebuilt (ADR-0043 section 5).
 				await Car.HandleNetworkReturnedAsync().ConfigureAwait(false);
+				await Timers.RestoreAsync().ConfigureAwait(false);
 			}
 		}
 		catch (Exception exception)
@@ -240,6 +248,7 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 			_ = RefreshConfigAsync();
 			await Permission.RefreshAsync().ConfigureAwait(false);
 			await Car.LoadAsync().ConfigureAwait(false);
+			await Timers.RestoreAsync().ConfigureAwait(false);
 			await ActivityPrompt.AskOnceAsync(await Alerts.ApplyAsync().ConfigureAwait(false)).ConfigureAwait(false);
 		}
 		catch (Exception exception)

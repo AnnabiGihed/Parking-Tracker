@@ -3,6 +3,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using ParkingTracker.Application.Features.CarSharing.Abstractions;
+using ParkingTracker.Application.Features.CarSharing.Services;
+using ParkingTracker.Application.Features.ClientConfig.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Abstractions;
 using ParkingTracker.Application.Features.ParkingDetection.Services.MoveCar;
 using ParkingTracker.Application.Features.Shared.Abstractions;
@@ -52,6 +55,16 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 	private readonly IAlarmScheduler alarms = Substitute.For<IAlarmScheduler>();
 
 	/// <summary>
+	/// The side of the shared car; by default sharing is not possible.
+	/// </summary>
+	private readonly ICarShareStore shares = Substitute.For<ICarShareStore>();
+
+	/// <summary>
+	/// The server side of a shared car.
+	/// </summary>
+	private readonly ICarShareClient shareClient = Substitute.For<ICarShareClient>();
+
+	/// <summary>
 	/// The mediator substitute.
 	/// </summary>
 	private readonly ISender sender = Substitute.For<ISender>();
@@ -78,14 +91,89 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 	/// </summary>
 	public MoveCarAlertPlannerTests()
 	{
-		provider = new ServiceCollection().AddSingleton(sender).BuildServiceProvider();
+		provider = new ServiceCollection()
+			.AddSingleton(sender)
+			.AddSingleton<ICarDecider>(new CarDecider(sender, shares, shareClient, Substitute.For<IClientConfigProvider>(), settings, clock))
+			.BuildServiceProvider();
 		planner = new MoveCarAlertPlanner(settings, alarms, provider.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<MoveCarAlertPlanner>.Instance);
 		settings.GetCarAsync().Returns(Car);
+		settings.GetSavedCarTimeAsync().Returns(Car.Time);
 		Answer(Decision(Verdict.Pay));
 	}
 	#endregion
 
+	#region Shared Car Tests
+	/// <summary>
+	/// Verifies that with the side never read the alerts are replaced as without sharing, not kept as the second person's.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task ReplanAsync_SideNeverRead_ShouldReplaceTheAlertsAsWithoutSharing()
+	{
+		await planner.PlanAsync(Car, Decision(Verdict.Pay));
+		shares.IsSharingPossible.Returns(true);
+		sender.Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<SpotDecision>(new Error("x", "y")));
+		alarms.ClearReceivedCalls();
+
+		await planner.ReplanAsync(Car);
+
+		await alarms.Received().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that without an answer of the server the second person's phone keeps the alerts of the car it holds.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshAsync_MemberWithoutAnAnswer_ShouldKeepTheAlertsOfTheCar()
+	{
+		shares.IsSharingPossible.Returns(true);
+		shares.Current.Returns(new CarShareStatus(CarShareRole.Member, null, null, "key"));
+		shares.RefreshAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+		shareClient.GetAnswerAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<CarAnswer>(new Error("x", "y")));
+		await planner.PlanAsync(Car, Decision(Verdict.Pay));
+		alarms.ClearReceivedCalls();
+
+		await planner.RefreshAsync();
+
+		await alarms.DidNotReceive().CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
+		await alarms.DidNotReceiveWithAnyArgs().ScheduleAsync(default!, default);
+		await sender.DidNotReceive().Send(Arg.Any<DecideSpotQuery>(), Arg.Any<CancellationToken>());
+	}
+	#endregion
+
 	#region Plan Tests
+	/// <summary>
+	/// Verifies that a store that never answers keeps the alerts until the limit, then plans them without the car's time.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task RefreshAsync_CarTimeNeverAnswered_ShouldCancelOnlyAfterTheLimitAndPlanWithoutATime()
+	{
+		settings.GetSavedCarTimeAsync().Returns(new TaskCompletionSource<DateTimeOffset?>().Task);
+
+		var refreshed = planner.RefreshAsync();
+		await alarms.DidNotReceiveWithAnyArgs().CancelAsync(default);
+		clock.Advance(TimeSpan.FromSeconds(5));
+		await refreshed;
+
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count > 0 && plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
+	/// Verifies that the alerts of a car the server does not hold carry no time, so that they always show.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task PlanAsync_CarNotOnTheServer_ShouldPutNoTimeInTheAlerts()
+	{
+		settings.GetSavedCarTimeAsync().Returns((DateTimeOffset?)null);
+
+		await planner.PlanAsync(Car, Decision(Verdict.Pay));
+
+		await alarms.Received(1).ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.All(alarm => alarm.CarParkedAt == null)), Arg.Any<CancellationToken>());
+	}
+
 	/// <summary>
 	/// Verifies that planning removes the old alerts, then schedules seven of the paid hours group and announces the plan.
 	/// </summary>
@@ -102,7 +190,7 @@ public sealed class MoveCarAlertPlannerTests : IDisposable
 		{
 			_ = alarms.CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
 			_ = alarms.CancelAsync(ReminderGroup.PaidHours, Arg.Any<CancellationToken>());
-			_ = alarms.ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 7 && plan.All(alarm => alarm.Group == ReminderGroup.PaidHours)), Arg.Any<CancellationToken>());
+			_ = alarms.ScheduleAsync(Arg.Is<IReadOnlyList<ReminderAlarm>>(plan => plan.Count == 7 && plan.All(alarm => alarm.Group == ReminderGroup.PaidHours && alarm.CarParkedAt == Car.Time)), Arg.Any<CancellationToken>());
 		});
 		planner.CurrentPlan!.Kind.Should().Be(MoveCarKind.Pay);
 		changes.Should().BePositive();

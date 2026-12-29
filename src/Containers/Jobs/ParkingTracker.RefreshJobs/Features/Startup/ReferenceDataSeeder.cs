@@ -3,6 +3,7 @@ using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Abstractions;
 using ParkingTracker.Backend.Application.Features.DatasetSnapshots.Commands.PublishDataset;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects;
 using ParkingTracker.Domain.Features.CoverageAreas.ValueObjects.Areas;
+using ParkingTracker.Domain.Features.LowEmissionZones.ValueObjects;
 using ParkingTracker.Domain.Features.RefreshRuns.ValueObjects;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.Municipalities;
 using ParkingTracker.Domain.Features.Sectors.ValueObjects.SectorParts;
@@ -18,8 +19,8 @@ namespace ParkingTracker.RefreshJobs.Features.Startup;
 /// Purpose     : Publishes the reference data seed files (ADR-0043) as the first snapshot of their region source, once. A source that
 ///              has a published snapshot is left alone, whatever its content: a later snapshot, from a reviewed seed version or a
 ///              job, is newer than the seed, and the seeder must never put the old file back over it. The curated vehicle makes are
-///              the one exception (ADR-0048): no job rebuilds them, so the seed file is the only author of that dataset, and it is
-///              published again on every start; an equal file is answered as unchanged, which only moves the verification forward, and a
+///              the exception (ADR-0048), and so are the rules of the low-emission zone: no job rebuilds them, so the seed file is the only
+///              author of those datasets, and they are published again on every start; an equal file is answered as unchanged, which only moves the verification forward, and a
 ///              reviewed change of the file becomes a new snapshot. The publication goes through
 ///              <see cref="PublishDatasetCommand"/> without a run, so the same transaction, guard and verification as any refresh
 ///              apply; the seed is not a refresh and records no step. It runs in the start-up work, before the Hangfire server
@@ -57,8 +58,8 @@ public sealed partial class ReferenceDataSeeder
 
 	#region Public Methods
 	/// <summary>
-	/// Publishes the seed of every reference source that has no published snapshot, and the seed of the vehicle makes whenever its
-	/// content differs from the published one.
+	/// Publishes the seed of every reference source that has no published snapshot, and the seeds of the vehicle makes and of the
+	/// low-emission zone rules whenever their content differs from the published one.
 	/// </summary>
 	/// <param name="cancellationToken">Cancels the seeding.</param>
 	/// <returns>The number of sources that got a new snapshot.</returns>
@@ -114,6 +115,13 @@ public sealed partial class ReferenceDataSeeder
 				ReferenceSeedReader.ReadVehicleMakes(),
 				(stager, id, rows, token) => stager.StageVehicleMakesAsync(id, rows, token)),
 			PublishedAgain: true);
+		yield return new ReferenceSeed(
+			SourceKind.LowEmissionZoneRules,
+			new SeedDownload<LowEmissionRuleEntry>(
+				SourceKind.LowEmissionZoneRules,
+				ReferenceSeedReader.ReadLowEmissionZoneRules(),
+				(stager, id, rows, token) => stager.StageLowEmissionZoneRulesAsync(id, rows, token)),
+			PublishedAgain: true);
 	}
 
 	/// <summary>
@@ -143,7 +151,7 @@ public sealed partial class ReferenceDataSeeder
 			var isAccepted = result.IsSuccess && IsAccepted(seed, result.Value.Outcome);
 			if (!isAccepted && isPublished)
 			{
-				// The published makes still serve every saved vehicle, so a refused new seed (for example a trim the publication guard
+				// The published makes or rules still serve every phone, so a refused new seed (for example a trim the publication guard
 				// stops) must not stop the jobs host; the refused snapshot waits for an approval in the admin app.
 				LogRefused(seed.Source, result.IsFailure ? result.Error.Code : result.Value.Outcome.ToString());
 				return false;

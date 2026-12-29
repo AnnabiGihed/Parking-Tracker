@@ -32,6 +32,15 @@ public sealed partial class CarView : ViewModelComponent<CarViewModel>
 	public SpaceChoiceViewModel SpaceChoice { get; set; } = null!;
 	#endregion
 
+	#region Lifecycle Methods
+	/// <inheritdoc />
+	protected override Task OnInitializedAsync()
+	{
+		// The other person may have moved or cleared the car since it was read; with nothing shared, nothing more is asked.
+		return ViewModel.IsSharingPossible ? ViewModel.LoadAsync() : Task.CompletedTask;
+	}
+	#endregion
+
 	#region Private Helpers
 	/// <summary>
 	/// Gets the CSS class of the ring for the urgency of the timer.

@@ -2,6 +2,7 @@ using Bunit;
 using NSubstitute;
 using ParkingTracker.Application.Features.Accounts.Abstractions;
 using ParkingTracker.Contracts.Features.Accounts;
+using ParkingTracker.Domain.Features.Vehicles.ValueObjects;
 using ParkingTracker.Shared.Features.Account.Components;
 using ParkingTracker.Shared.Tests.Features.Shared.TestDoubles;
 using ParkingTracker.ViewModels.Features.Shared.Navigation;
@@ -48,6 +49,22 @@ public sealed class AccountViewTests : UiTestContext
 	#endregion
 
 	#region Render Tests
+	/// <summary>
+	/// Verifies that the vehicle row says in words whether the saved vehicle may drive in the low-emission zone.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Render_SavedElectricVehicle_ShouldSayItsLowEmissionZoneState()
+	{
+		Vehicles.GetAsync(Arg.Any<CancellationToken>()).Returns(new VehicleDetails("tesla", "Model 3", 2022, FuelType.Electric, EuroNorm.Unknown, null, string.Empty));
+		var cut = await RenderAsync(signedIn: true);
+
+		await cut.InvokeAsync(() => Resolve<VehicleViewModel>().LoadAsync());
+
+		await cut.WaitForAssertionAsync(() => cut.Find("#menuVehicle .row-note").TextContent.Should().Be("LEZ: allowed"));
+		cut.Find("#menuVehicle .row-note").ClassList.Should().Contain("tone-free");
+	}
+
 	/// <summary>
 	/// Verifies that signed out the tab shows the six rows and no account header or action.
 	/// </summary>

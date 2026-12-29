@@ -47,10 +47,10 @@ public sealed class CoverageArea : AggregateRoot<CoverageAreaId>
 	/// The reference data the region publishes outside any refresh job: seeded once, then changed by a reviewed seed version
 	/// (ADR-0043). No run requires them, so a run never waits for them and the freshness reports skip them. The City sectors are not
 	/// here: <see cref="RefreshJob.CitySectors"/> rebuilds them, and neither are the car models, which
-	/// <see cref="RefreshJob.VehicleModels"/> rebuilds. The vehicle makes are published again on every start, so a reviewed change of
-	/// the seed file reaches the server without a refresh job (ADR-0048).
+	/// <see cref="RefreshJob.VehicleModels"/> rebuilds. The vehicle makes and the low-emission zone rules are published again at every
+	/// start of the jobs host, so a reviewed change of their seed files reaches the server without a refresh job (ADR-0048).
 	/// </summary>
-	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.ToleranceSectors, SourceKind.VehicleMakes];
+	private static readonly SourceKind[] RegionReferenceSources = [SourceKind.Municipalities, SourceKind.ToleranceSectors, SourceKind.VehicleMakes, SourceKind.LowEmissionZoneRules];
 	#endregion
 
 	#region Fields

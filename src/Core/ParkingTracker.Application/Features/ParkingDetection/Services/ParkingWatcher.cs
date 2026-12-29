@@ -355,6 +355,8 @@ public sealed partial class ParkingWatcher
 		GpsFix? parked;
 		GpsFix? signalLoss;
 		bool endsRide;
+		VehicleKind vehicle;
+		DateTimeOffset? enteredAt;
 		MobilityStateChangedEventArgs? change = null;
 		lock (gate)
 		{
@@ -373,10 +375,10 @@ public sealed partial class ParkingWatcher
 			}
 
 			// Read before the acknowledgement, which forgets the trip.
-			signalLoss = detector.FindSignalLoss(now);
+			(signalLoss, vehicle, enteredAt) = ReadTrip(now);
 
 			// Acknowledged before the handling, so that a slow answer cannot announce the same stop twice.
-			endsRide = CurrentKind() == VehicleKind.Other;
+			endsRide = vehicle == VehicleKind.Other;
 			detector.AcknowledgeParked(clock.GetUtcNow());
 			vehicleKindFor = null;
 			change = EvaluateState(MobilityTrigger.Look);
@@ -391,11 +393,10 @@ public sealed partial class ParkingWatcher
 			return false;
 		}
 
-		diagnostics.RecordParkingFound();
-		LogParkedFound(logger, parked.AccuracyMetres);
+		RecordFound(parked);
 		try
 		{
-			var handled = await HandleAsync(parked, signalLoss, cancellationToken).ConfigureAwait(false);
+			var handled = await HandleAsync(parked, signalLoss, vehicle, enteredAt, cancellationToken).ConfigureAwait(false);
 			if (handled)
 			{
 				NoteCarSaved(true);
@@ -563,17 +564,36 @@ public sealed partial class ParkingWatcher
 	}
 
 	/// <summary>
+	/// Records that a parking was found.
+	/// </summary>
+	/// <param name="parked">Where the car stands.</param>
+	private void RecordFound(GpsFix parked)
+	{
+		diagnostics.RecordParkingFound();
+		LogParkedFound(logger, parked.AccuracyMetres);
+	}
+
+	/// <summary>
+	/// Reads what is known of the trip that ended. Called under the gate.
+	/// </summary>
+	/// <param name="now">The current moment.</param>
+	/// <returns>Where the signal was lost, which vehicle it was, and when the driver got in.</returns>
+	private (GpsFix? SignalLoss, VehicleKind Vehicle, DateTimeOffset? EnteredAt) ReadTrip(DateTimeOffset now) => (detector.FindSignalLoss(now), CurrentKind(), detector.VehicleEnteredAt);
+
+	/// <summary>
 	/// Sends the command for a stop that was found and tells the screen when the app is on it.
 	/// </summary>
 	/// <param name="parked">Where the car stands.</param>
 	/// <param name="signalLoss">The last good fix before the signal was lost while driving, or <see langword="null"/>.</param>
+	/// <param name="vehicle">Which vehicle the trip was in.</param>
+	/// <param name="enteredAt">When the driver got in, or <see langword="null"/>.</param>
 	/// <param name="cancellationToken">Cancels the handling.</param>
 	/// <returns>A task with <see langword="true"/> when the stop was handled.</returns>
-	private async Task<bool> HandleAsync(GpsFix parked, GpsFix? signalLoss, CancellationToken cancellationToken)
+	private async Task<bool> HandleAsync(GpsFix parked, GpsFix? signalLoss, VehicleKind vehicle, DateTimeOffset? enteredAt, CancellationToken cancellationToken)
 	{
 		using var scope = scopes.CreateScope();
 		var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-		var command = new HandleParkedCommand(parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres, signalLoss);
+		var command = new HandleParkedCommand(parked.Point.Latitude, parked.Point.Longitude, parked.AccuracyMetres, signalLoss, vehicle, enteredAt);
 		var result = await sender.Send(command, cancellationToken).ConfigureAwait(false);
 		if (result.IsFailure)
 		{
@@ -587,7 +607,7 @@ public sealed partial class ParkingWatcher
 			ParkedOnScreen?.Invoke(this, new ParkedOnScreenEventArgs(result.Value.Headline, saved.Point, saved.AccuracyMetres, result.Value.CarPark));
 		}
 
-		return true;
+		return result.Value.Delivery != ParkedDelivery.NotSaved;
 	}
 
 	/// <summary>
@@ -680,7 +700,7 @@ public sealed partial class ParkingWatcher
 			}
 
 			departureAskedAt = good.Time;
-			return new HandleDroveAwayCommand(entered, detector.VehicleExitedAt, good, detector.LastVehicleFix);
+			return new HandleDroveAwayCommand(entered, detector.VehicleExitedAt, good, detector.LastVehicleFix, CurrentKind());
 		}
 	}
 

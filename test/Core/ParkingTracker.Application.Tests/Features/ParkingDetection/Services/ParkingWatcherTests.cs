@@ -136,6 +136,24 @@ public sealed class ParkingWatcherTests : IDisposable
 
 	#region Check Tests
 	/// <summary>
+	/// Verifies that the stop carries the vehicle of the trip and when the driver got in, both read before the trip is forgotten.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task Check_TripOfAnUnclassifiedVehicle_ShouldSendTheVehicleAndTheEntry()
+	{
+		var entered = clock.GetUtcNow();
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, true, entered));
+		Move(120, CarSpeed);
+		watcher.ObserveActivity(new MotionTransition(MotionActivity.InVehicle, false, clock.GetUtcNow()));
+		Move(200, 0);
+
+		await watcher.CheckAsync();
+
+		await sender.Received(1).Send(Arg.Is<HandleParkedCommand>(sent => sent.Vehicle == VehicleKind.Unknown && sent.VehicleEnteredAt == entered), Arg.Any<CancellationToken>());
+	}
+
+	/// <summary>
 	/// Verifies that after a trip and three minutes at the same place the stop is sent once, with the place of the car and the
 	/// accuracy of the fix, however often the watcher looks.
 	/// </summary>
@@ -152,7 +170,7 @@ public sealed class ParkingWatcherTests : IDisposable
 
 		first.Should().BeTrue();
 		second.Should().BeFalse();
-		await sender.Received(1).Send(new HandleParkedCommand(car.Latitude, car.Longitude, Accuracy), Arg.Any<CancellationToken>());
+		await sender.Received(1).Send(Arg.Is<HandleParkedCommand>(sent => sent == new HandleParkedCommand(car.Latitude, car.Longitude, Accuracy, null, sent.Vehicle, sent.VehicleEnteredAt)), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>
@@ -244,7 +262,7 @@ public sealed class ParkingWatcherTests : IDisposable
 
 		(await watcher.CheckAsync()).Should().BeTrue();
 		seen.Should().Be(3);
-		await sender.Received(1).Send(new HandleParkedCommand(car.Latitude, car.Longitude, Accuracy), Arg.Any<CancellationToken>());
+		await sender.Received(1).Send(Arg.Is<HandleParkedCommand>(sent => sent == new HandleParkedCommand(car.Latitude, car.Longitude, Accuracy, null, sent.Vehicle, sent.VehicleEnteredAt)), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

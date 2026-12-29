@@ -160,7 +160,7 @@ public static class DecisionTextFormatter
 	public static string Headline(SpotDecision decision, CultureInfo culture)
 	{
 		ArgumentNullException.ThrowIfNull(decision);
-		return Headline(decision.Verdict, culture);
+		return IsFreeForAnother(decision) ? DecisionTextLookup.Get("Headline_FreeShared", culture) : Headline(decision.Verdict, culture);
 	}
 
 	/// <summary>
@@ -190,7 +190,7 @@ public static class DecisionTextFormatter
 			return string.Format(culture, DecisionTextLookup.Get("Banner_TimeLimitedFor", culture), limit);
 		}
 
-		return DecisionTextLookup.Get($"Banner_{decision.Verdict}", culture);
+		return DecisionTextLookup.Get(IsFreeForAnother(decision) ? "Banner_FreeShared" : $"Banner_{decision.Verdict}", culture);
 	}
 
 	/// <summary>
@@ -411,6 +411,17 @@ public static class DecisionTextFormatter
 	#endregion
 
 	#region Private Helpers
+	/// <summary>
+	/// Says whether the decision tells the second person of a shared car that the car stands free: no card of theirs is in play, so the
+	/// words do not say "for you".
+	/// </summary>
+	/// <param name="decision">The decision.</param>
+	/// <returns>Whether it does.</returns>
+	private static bool IsFreeForAnother(SpotDecision decision)
+	{
+		return decision.Verdict == Verdict.Free && decision.Reason.Code is ReasonCode.SharedAnswer or ReasonCode.SharedAnswerNext or ReasonCode.SharedPaidUntil;
+	}
+
 	/// <summary>
 	/// Builds the text of the span of days a rule applies to.
 	/// </summary>

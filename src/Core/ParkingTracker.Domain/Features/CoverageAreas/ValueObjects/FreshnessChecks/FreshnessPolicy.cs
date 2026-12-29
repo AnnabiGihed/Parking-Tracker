@@ -39,7 +39,7 @@ public sealed class FreshnessPolicy
 	public static readonly TimeSpan MapLayerMaximumAge = TimeSpan.FromDays(7);
 
 	/// <summary>
-	/// The maximum age of the reference data (municipalities, City sectors, tolerance sectors): they change a few times a year and
+	/// The maximum age of the reference data (municipalities, City sectors, tolerance sectors, vehicle makes, low-emission zone rules): they change a few times a year and
 	/// are published from seed files or after a review, so no age makes them stale in practice (ADR-0043). The answer carries
 	/// its <c>asOf</c> instead.
 	/// </summary>
@@ -72,6 +72,7 @@ public sealed class FreshnessPolicy
 		[SourceKind.ToleranceSectors] = ReferenceDataMaximumAge,
 		[SourceKind.VehicleMakes] = ReferenceDataMaximumAge,
 		[SourceKind.VehicleModels] = VehicleModelsMaximumAge,
+		[SourceKind.LowEmissionZoneRules] = ReferenceDataMaximumAge,
 	});
 	#endregion
 

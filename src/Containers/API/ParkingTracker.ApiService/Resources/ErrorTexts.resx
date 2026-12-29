@@ -416,4 +416,52 @@
     <value>The content is not a PDF document.</value>
     <comment>The text of the error with the code CityDocument.Content.NotAPdf, sent as the detail of a problem answer in the language of the request.</comment>
   </data>
+  <data name="CarShare.CodeHash.Invalid" xml:space="preserve">
+    <value>A code hash is 64 lowercase hexadecimal characters.</value>
+    <comment>The text of the error with the code CarShare.CodeHash.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.RevisionBase.Invalid" xml:space="preserve">
+    <value>The revision base is a positive multiple of 2147483648.</value>
+    <comment>The text of the error with the code CarShare.RevisionBase.Invalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CodeInvalid" xml:space="preserve">
+    <value>The code is not valid. Ask for a new one.</value>
+    <comment>The text of the error with the code CarShare.CodeInvalid, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnCode" xml:space="preserve">
+    <value>This is your own code. Enter it on the other phone.</value>
+    <comment>The text of the error with the code CarShare.OwnCode, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyShared" xml:space="preserve">
+    <value>The car is already shared. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.AlreadyShared, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.MemberCannotShare" xml:space="preserve">
+    <value>You use another person's car, so you cannot share one. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.MemberCannotShare, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AlreadyMember" xml:space="preserve">
+    <value>You already use another person's car. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.AlreadyMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.OwnerCannotJoin" xml:space="preserve">
+    <value>You share your own car. Stop sharing first.</value>
+    <comment>The text of the error with the code CarShare.OwnerCannotJoin, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.CarStillSaved" xml:space="preserve">
+    <value>Your own car is still saved. Delete it, then enter the code again.</value>
+    <comment>The text of the error with the code CarShare.CarStillSaved, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.SwitchedOff" xml:space="preserve">
+    <value>Sharing a car is not available.</value>
+    <comment>The text of the error with the code CarShare.SwitchedOff, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.NotMember" xml:space="preserve">
+    <value>You do not use another person's car.</value>
+    <comment>The text of the error with the code CarShare.NotMember, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
+  <data name="CarShare.AnswerUnavailable" xml:space="preserve">
+    <value>The answer for this car cannot be worked out now. Try again later.</value>
+    <comment>The text of the error with the code CarShare.AnswerUnavailable, sent as the detail of a problem answer in the language of the request.</comment>
+  </data>
 </root>

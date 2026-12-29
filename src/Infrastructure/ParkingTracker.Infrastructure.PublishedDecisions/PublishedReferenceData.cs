@@ -5,16 +5,16 @@ using ParkingTracker.Domain.Features.Sectors.ValueObjects;
 using Pivot.Framework.Application.Abstractions.Messaging;
 using Pivot.Framework.Domain.Shared;
 
-namespace ParkingTracker.ShadowCompare.Features.Engines;
+namespace ParkingTracker.Infrastructure.PublishedDecisions;
 
 /// <summary>
 /// Author      : Gihed Annabi
 /// Date        : 12-2026
-/// Purpose     : Gives both engines of the comparison the reference data that the server publishes (ADR-0043), through the same query as
+/// Purpose     : Gives the engine on the server, in the API and in the shadow comparison, the reference data that the server publishes (ADR-0043), through the same query as
 ///              <c>GET /api/v1/reference-data</c>, since the phone no longer ships the files. A source that was never published is a failure,
 ///              never an empty set.
 /// </summary>
-internal sealed class PublishedReferenceData : IReferenceData
+public sealed class PublishedReferenceData : IReferenceData
 {
 	#region Fields
 	/// <summary>

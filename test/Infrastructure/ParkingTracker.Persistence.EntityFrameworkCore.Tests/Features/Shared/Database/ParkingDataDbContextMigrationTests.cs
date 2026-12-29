@@ -50,9 +50,9 @@ public sealed class ParkingDataDbContextMigrationTests
 		await context.Database.MigrateAsync();
 
 		var applied = await context.Database.GetAppliedMigrationsAsync();
-		applied.Should().HaveCount(22);
+		applied.Should().HaveCount(24);
 		applied.First().Should().EndWith("_InitialCreate");
-		applied.Last().Should().EndWith("_AddOccupiedSpaces");
+		applied.Last().Should().EndWith("_AddCarShares");
 		var extensions = await context.Database.SqlQueryRaw<string>("SELECT extname AS \"Value\" FROM pg_extension").ToListAsync();
 		extensions.Should().Contain("postgis");
 	}
@@ -76,7 +76,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await migrator.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddOccupiedSpaces");
+		(await context.Database.GetAppliedMigrationsAsync()).Last().Should().EndWith("_AddCarShares");
 		var tables = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
 		tables.Should().Contain(["coverage_areas", "published_datasets", "refresh_runs", "source_fetches", "dataset_snapshots", "zone_surfaces", "reserved_spaces", "sector_mailles", "address_points", "parking_rules", "works", "car_parks", "charging_points", "official_documents", "area_outlines"]);
 		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
@@ -271,6 +271,32 @@ public sealed class ParkingDataDbContextMigrationTests
 	}
 
 	/// <summary>
+	/// Verifies that AddLowEmissionZoneRules is additive: it adds only the rules table, whose snapshot key is deferrable, and keeps
+	/// the accounts.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddLowEmissionZoneRules_FromTheOccupiedSpacesMigration_ShouldAddOnlyTheRulesTable()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddOccupiedSpaces", StringComparison.Ordinal)));
+		var hash = new string('a', 64);
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({Guid.NewGuid()}, {hash}, '2026-12-28', '2026-12-28', 1)");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddLowEmissionZoneRules", StringComparison.Ordinal)));
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("reference_lez_rules");
+		var deferrable = await context.Database.SqlQueryRaw<bool>("SELECT condeferrable AS \"Value\" FROM pg_constraint WHERE conname = 'FK_reference_lez_rules_dataset_snapshots_SnapshotId'").ToListAsync();
+		deferrable.Should().Equal(true);
+		(await context.Database.SqlQueryRaw<string>("SELECT \"SubjectHash\" AS \"Value\" FROM user_accounts").ToListAsync()).Should().Equal(hash);
+	}
+
+	/// <summary>
 	/// Verifies that AddAvailabilitySegments is additive: it adds only <c>availability_segments</c>, with a GiST index on the geometry
 	/// column and the retirement day, and keeps the accounts.
 	/// </summary>
@@ -364,6 +390,30 @@ public sealed class ParkingDataDbContextMigrationTests
 		gist.Should().Equal("IX_occupied_spaces_position");
 		var consent = await context.Database.SqlQueryRaw<string>("SELECT \"Language\" || '|' || share_occupied_space::text || '|' || coalesce(share_occupied_space_since::text, 'null') || '|' || coalesce(occupied_space_notice_version, 'null') AS \"Value\" FROM account_preferences").ToListAsync();
 		consent.Should().Equal("nl|false|null|null");
+	}
+
+	/// <summary>
+	/// Verifies that AddCarShares is additive: it adds only <c>car_shares</c> and keeps the accounts that exist.
+	/// </summary>
+	/// <returns>A task that completes when the assertions have run.</returns>
+	[Fact]
+	public async Task AddCarShares_FromTheLowEmissionZoneRulesMigration_ShouldAddOnlyTheShareTable()
+	{
+		var database = await server.CreateEmptyDatabaseAsync();
+		await using var context = CreateContext(database.AdminConnectionString);
+		var migrator = context.GetService<IMigrator>();
+		var migrations = context.Database.GetMigrations().ToList();
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddLowEmissionZoneRules", StringComparison.Ordinal)));
+		var account = Guid.NewGuid();
+		await context.Database.ExecuteSqlAsync($"INSERT INTO user_accounts (\"Id\", \"SubjectHash\", \"CreatedOn\", \"LastSeenOn\", \"Version\") VALUES ({account}, {new string('a', 64)}, '2026-12-28', '2026-12-28', 1)");
+		var before = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+
+		await migrator.MigrateAsync(migrations.Single(name => name.EndsWith("_AddCarShares", StringComparison.Ordinal)));
+
+		var after = await context.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname = 'public'").ToListAsync();
+		after.Except(before, StringComparer.Ordinal).Should().BeEquivalentTo("car_shares");
+		before.Except(after, StringComparer.Ordinal).Should().BeEmpty();
+		(await context.Database.SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM user_accounts").ToListAsync()).Should().ContainSingle().Which.Should().Be(1);
 	}
 
 	/// <summary>
@@ -501,7 +551,7 @@ public sealed class ParkingDataDbContextMigrationTests
 
 		await context.Database.MigrateAsync();
 
-		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(22);
+		(await context.Database.GetAppliedMigrationsAsync()).Should().HaveCount(24);
 	}
 
 	/// <summary>
@@ -518,7 +568,7 @@ public sealed class ParkingDataDbContextMigrationTests
 		await using var connection = new NpgsqlConnection(database.ApiConnectionString);
 		await connection.OpenAsync();
 		await using var read = new NpgsqlCommand("SELECT count(*) FROM \"__EFMigrationsHistory\"", connection);
-		(await read.ExecuteScalarAsync()).Should().Be(22L);
+		(await read.ExecuteScalarAsync()).Should().Be(24L);
 		await using var create = new NpgsqlCommand("CREATE TABLE intruder (id int)", connection);
 		var act = async () => await create.ExecuteNonQueryAsync().ConfigureAwait(false);
 		(await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);
