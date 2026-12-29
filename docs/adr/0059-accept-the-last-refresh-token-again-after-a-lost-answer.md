@@ -1,6 +1,6 @@
 # ADR-0059: Accept the last refresh token again after a lost answer
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-29
 - Deciders: Gihed Annabi
 - Supersedes: ADR-0014 (in part: presenting a rotated token always revokes the whole family)
