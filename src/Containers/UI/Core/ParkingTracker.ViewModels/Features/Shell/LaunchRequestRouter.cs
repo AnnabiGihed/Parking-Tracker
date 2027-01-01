@@ -1,4 +1,5 @@
 using ParkingTracker.ViewModels.Features.Car;
+using ParkingTracker.ViewModels.Features.Payment;
 
 namespace ParkingTracker.ViewModels.Features.Shell;
 
@@ -34,6 +35,11 @@ public sealed class LaunchRequestRouter : IDisposable
 	private readonly SpaceChoiceViewModel spaceChoice;
 
 	/// <summary>
+	/// The offer of the timer after a payment, which makes room for the timer sheet.
+	/// </summary>
+	private readonly TimerOfferViewModel timerOffer;
+
+	/// <summary>
 	/// Whether the router listens to the port.
 	/// </summary>
 	private bool started;
@@ -47,14 +53,17 @@ public sealed class LaunchRequestRouter : IDisposable
 	/// <param name="tabs">The tab shell, which shows the Car tab.</param>
 	/// <param name="car">The parked car, whose timer sheet opens.</param>
 	/// <param name="spaceChoice">The choice of the parking space.</param>
+	/// <param name="timerOffer">The offer of the timer after a payment.</param>
 	/// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-	public LaunchRequestRouter(ILaunchRequests requests, ShellViewModel tabs, CarViewModel car, SpaceChoiceViewModel spaceChoice)
+	public LaunchRequestRouter(ILaunchRequests requests, ShellViewModel tabs, CarViewModel car, SpaceChoiceViewModel spaceChoice, TimerOfferViewModel timerOffer)
 	{
 		ArgumentNullException.ThrowIfNull(requests);
 		ArgumentNullException.ThrowIfNull(tabs);
 		ArgumentNullException.ThrowIfNull(car);
 		ArgumentNullException.ThrowIfNull(spaceChoice);
+		ArgumentNullException.ThrowIfNull(timerOffer);
 		this.spaceChoice = spaceChoice;
+		this.timerOffer = timerOffer;
 		this.requests = requests;
 		this.tabs = tabs;
 		this.car = car;
@@ -159,6 +168,7 @@ public sealed class LaunchRequestRouter : IDisposable
 		// The bar of the choice would lie over the Car tab.
 		spaceChoice.Close();
 		tabs.Select(AppTab.Car);
+		timerOffer.Withdraw();
 		car.OpenTimerSheet();
 	}
 	#endregion

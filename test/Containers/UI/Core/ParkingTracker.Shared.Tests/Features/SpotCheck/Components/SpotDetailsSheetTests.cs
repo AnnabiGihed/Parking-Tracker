@@ -53,23 +53,9 @@ public sealed class SpotDetailsSheetTests : UiTestContext
 		host.Find("#detailsWhy").TextContent.Should().Be("The street list of your sector is not available.");
 		host.Find("#detailsTariff").TextContent.Should().Contain("€3,00/h · Mon");
 		host.Find("#detailsNotes .chip.tone-check").TextContent.Should().Be("paid parking");
-		host.FindAll("#detailsPayApps button").Select(button => button.TextContent).Should().Equal("4411", "EasyPark", "Seety");
+		host.FindAll("#detailsPayApps button").Select(button => button.TextContent).Should().Equal("EasyPark", "Seety");
 		host.FindAll("#detailsParkedHere").Should().BeEmpty();
 		host.Find("#liveLine").Should().NotBeNull();
-	}
-
-	/// <summary>
-	/// Verifies that a pay application opens through the launcher.
-	/// </summary>
-	/// <returns>A task that completes when the assertions have run.</returns>
-	[Fact]
-	public async Task PayApp_Tap_ShouldOpenItThroughTheLauncher()
-	{
-		var host = await OpenAsync(InZone(Verdict.Pay));
-
-		await host.FindAll("#detailsPayApps button")[1].ClickAsync();
-
-		await Launcher.Received(1).OpenAsync(new Uri("https://www.easypark.com"), Arg.Any<CancellationToken>());
 	}
 
 	/// <summary>

@@ -14,19 +14,24 @@ public static class NavigationLinks
 {
 	#region Constants
 	/// <summary>
-	/// The address of the 4411 parking application.
-	/// </summary>
-	private const string App4411Address = "https://www.4411.io";
-
-	/// <summary>
-	/// The address of the EasyPark parking application.
+	/// The website of EasyPark.
 	/// </summary>
 	private const string EasyParkAddress = "https://www.easypark.com";
 
 	/// <summary>
-	/// The address of the Seety parking application.
+	/// The website of Seety.
 	/// </summary>
 	private const string SeetyAddress = "https://seety.co";
+
+	/// <summary>
+	/// The package name of the EasyPark application, as on its Google Play page.
+	/// </summary>
+	private const string EasyParkPackage = "net.easypark.android";
+
+	/// <summary>
+	/// The package name of the Seety application, as on its Google Play page.
+	/// </summary>
+	private const string SeetyPackage = "com.sparks";
 
 	/// <summary>
 	/// The official website of the Brussels low-emission zone.
@@ -45,9 +50,8 @@ public static class NavigationLinks
 	/// </summary>
 	public static readonly IReadOnlyList<PayApp> PayApps =
 	[
-		new("4411", new Uri(App4411Address)),
-		new("EasyPark", new Uri(EasyParkAddress)),
-		new("Seety", new Uri(SeetyAddress)),
+		new("EasyPark", EasyParkPackage, new Uri(EasyParkAddress)),
+		new("Seety", SeetyPackage, new Uri(SeetyAddress)),
 	];
 	#endregion
 

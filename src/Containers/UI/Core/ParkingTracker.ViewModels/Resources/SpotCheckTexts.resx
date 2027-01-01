@@ -188,6 +188,18 @@
     <value>Pay with</value>
     <comment>The label before the payment applications in the spot details sheet.</comment>
   </data>
+  <data name="CopyPlate" xml:space="preserve">
+    <value>Copy plate {0}</value>
+    <comment>The button next to the payment applications that copies the saved number plate; {0} is the plate.</comment>
+  </data>
+  <data name="PlateCopied" xml:space="preserve">
+    <value>Plate copied</value>
+    <comment>The message after the number plate was copied, on a phone that does not confirm a copy itself.</comment>
+  </data>
+  <data name="PayAppNotOpened" xml:space="preserve">
+    <value>{0} could not be opened.</value>
+    <comment>The message when the payment application, its store page and its website could not be opened; {0} is the name of the application.</comment>
+  </data>
   <data name="DetailsWatchOut" xml:space="preserve">
     <value>Watch out</value>
     <comment>The heading of the notes in the spot details sheet.</comment>

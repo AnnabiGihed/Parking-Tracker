@@ -421,7 +421,12 @@ public sealed class CarViewModel : ViewModelBase, IDialogViewModel, IDisposable
 	/// Gets a value indicating whether the badge of the Car tab is shown: while a car is saved, or while a timer runs that is not over (an over timer without a car would
 	/// show a red "0:00" beside the empty state).
 	/// </summary>
-	public bool ChipVisible => Car is not null || (Timer is not null && Tone != TimerTone.Over);
+	public bool ChipVisible => Car is not null || IsTimerRunning;
+
+	/// <summary>
+	/// Gets a value indicating whether a timer is set and not over yet.
+	/// </summary>
+	public bool IsTimerRunning => Timer is not null && Tone != TimerTone.Over;
 
 	/// <summary>
 	/// Gets the visible text of the badge: the time left while a timer runs, otherwise empty (the badge is a dot).

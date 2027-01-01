@@ -15,6 +15,22 @@ Releases 1.0.1 to 1.0.11 (the Capacitor app) are listed on the
 - An app older than `1.0.330` must be updated from 31 December 2026: `GET /client-config` answers this minimum from
   that day (UTC) and `1.0.203` until then. The shared car needs it, because an older app doesn't know sharing (T23).
 
+### Added
+
+- "Copy plate" next to the payment buttons copies the plate of your vehicle, or of your card when the vehicle has none.
+  Without a saved plate the button isn't shown (T24).
+- When you come back after opening a payment app, the app offers the parking timer. It never starts by itself: you pick
+  the length and start it (T24).
+
+### Changed
+
+- The payment buttons open the EasyPark or Seety app itself when it is installed, and otherwise its store page or
+  website. A message says so when nothing can be opened (T24).
+
+### Removed
+
+- The 4411 payment button, because 4411 is moving its users to EasyPark city by city (T24).
+
 ## [1.0.330] - 2026-12-29
 
 This section covers every release after 1.0.21, up to and including 1.0.330.

@@ -44,6 +44,7 @@ using ParkingTracker.ViewModels.Features.Card;
 using ParkingTracker.ViewModels.Features.FirstRun;
 using ParkingTracker.ViewModels.Features.Language;
 using ParkingTracker.ViewModels.Features.MapLayers;
+using ParkingTracker.ViewModels.Features.Payment;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Navigation;
@@ -108,6 +109,8 @@ internal sealed class UiFixture : IDisposable
 		Decider = new CarDecider(Sender, Shares, ShareClient, Substitute.For<IClientConfigProvider>(), Settings, Clock);
 		Sharing = new CarShareRoleChange(Shares, Alarms, Planner, new TimerRestorer(Settings, Alarms, Clock), Widget, NullLogger<CarShareRoleChange>.Instance);
 		Car = new CarViewModel(Settings, Launcher, Spot, Toast, Clock, Alarms, Notifier, AlertCoordinator, ActivityPermissions, Flusher, Availability, OccupiedSpaceConsent, Planner, CardReminders, Widget, new TimerRestorer(Settings, Alarms, Clock), Sharing, Decider);
+		Details = new SpotDetailsViewModel(Spot);
+		TimerOffer = new TimerOfferViewModel(Car, Details);
 		Layers = new MapLayersViewModel(Sender, Settings, Network, Launcher, Clock);
 		PlacesStore.GetPlacesAsync(Arg.Any<CancellationToken>()).Returns([]);
 		VehicleStore.GetAsync(Arg.Any<CancellationToken>()).Returns((VehicleDetails?)null);
@@ -231,6 +234,16 @@ internal sealed class UiFixture : IDisposable
 	/// Gets the real view model of the "My car" dialog, which saves the place of the parked car.
 	/// </summary>
 	public CarViewModel Car { get; }
+
+	/// <summary>
+	/// Gets the real view model of the spot details sheet, over <see cref="Spot"/>.
+	/// </summary>
+	public SpotDetailsViewModel Details { get; }
+
+	/// <summary>
+	/// Gets the real view model of the offer of the timer after a payment, over <see cref="Car"/> and <see cref="Details"/>.
+	/// </summary>
+	public TimerOfferViewModel TimerOffer { get; }
 
 	/// <summary>
 	/// Gets the substitute for the alarms that show the timer reminders; it schedules exact alarms.

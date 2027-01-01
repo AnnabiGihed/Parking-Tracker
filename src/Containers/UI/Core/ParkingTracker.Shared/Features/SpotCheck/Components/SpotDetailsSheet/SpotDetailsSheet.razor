@@ -16,13 +16,7 @@
             }
             @if (status.ShowPayApps)
             {
-                <div id="detailsPayApps" class="paylinks">
-                    <span>@SpotCheckTexts.DetailsPayWith</span>
-                    @foreach (var app in NavigationLinks.PayApps)
-                    {
-                        <RadzenButton ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="() => OnPayAppAsync(app)">@app.Name</RadzenButton>
-                    }
-                </div>
+                <PayOptions />
             }
         </section>
         @if (status.Notes.Count > 0)

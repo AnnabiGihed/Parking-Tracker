@@ -102,6 +102,7 @@ public sealed class AppServiceInstaller : IServiceInstaller
 		services.AddSingleton<ILocationTracker, FusedLocationTracker>();
 		services.AddSingleton<ILocationPermissions, MauiLocationPermissions>();
 		services.AddSingleton<ILinkLauncher, MauiLinkLauncher>();
+		services.AddSingleton<ISensitiveClipboard, AndroidSensitiveClipboard>();
 		services.AddSingleton<ICardTextReader, MlKitCardTextReader>();
 
 		// The colours of the status bar follow the colour scheme of the app.

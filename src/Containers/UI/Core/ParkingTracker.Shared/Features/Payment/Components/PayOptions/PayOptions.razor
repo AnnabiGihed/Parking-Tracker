@@ -1,0 +1,14 @@
+@namespace ParkingTracker.Shared.Features.Payment.Components
+@inherits ViewModelComponent<PayAppsViewModel>
+@using ParkingTracker.ViewModels.Resources
+<div id="detailsPayApps" class="paylinks">
+    <span>@SpotCheckTexts.DetailsPayWith</span>
+    @foreach (var app in NavigationLinks.PayApps)
+    {
+        <RadzenButton data-app="@app.Name" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="() => OnPayAppAsync(app)">@app.Name</RadzenButton>
+    }
+    @if (ViewModel.HasPlate)
+    {
+        <RadzenButton id="copyPlate" ButtonStyle="ButtonStyle.Base" Variant="Variant.Outlined" Size="ButtonSize.Small" Click="OnCopyPlateAsync">@ResourceText.Format(SpotCheckTexts.CopyPlate, ViewModel.Plate)</RadzenButton>
+    }
+</div>
