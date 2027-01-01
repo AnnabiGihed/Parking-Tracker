@@ -1,0 +1,11 @@
+@namespace ParkingTracker.Shared.Features.Payment.Components
+@inherits ViewModelComponent<TimerOfferViewModel>
+@using ParkingTracker.Shared.Features.Shared.Dialogs
+@using ParkingTracker.ViewModels.Resources
+<DialogBridge ViewModel="ViewModel" Title="@CarTabTexts.TimerOfferTitle">
+    <RadzenStack Gap="0.75rem" id="timerOffer">
+        <p>@CarTabTexts.TimerOfferText</p>
+        <RadzenButton id="timerOfferAccept" ButtonStyle="ButtonStyle.Primary" class="btn-block" Style="width:100%" Click="OnAccept">@CarTabTexts.TimerOfferAccept</RadzenButton>
+        <RadzenButton id="timerOfferRefuse" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" class="btn-block" Style="width:100%" Click="OnRefuse">@CarTabTexts.TimerOfferRefuse</RadzenButton>
+    </RadzenStack>
+</DialogBridge>

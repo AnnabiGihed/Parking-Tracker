@@ -251,6 +251,11 @@ public abstract class UiTestContext : BunitContext
 	protected ILinkLauncher Launcher { get; } = Substitute.For<ILinkLauncher>();
 
 	/// <summary>
+	/// Gets the substitute for the clipboard, which does not confirm a copy by itself.
+	/// </summary>
+	protected ISensitiveClipboard Clipboard { get; } = Substitute.For<ISensitiveClipboard>();
+
+	/// <summary>
 	/// Gets the reference data substitute.
 	/// </summary>
 	protected IReferenceData ReferenceData { get; } = Substitute.For<IReferenceData>();
@@ -395,7 +400,7 @@ public abstract class UiTestContext : BunitContext
 	}
 
 	/// <summary>
-	/// Registers the notice that tells the stores to forget the account.
+	/// Registers the notice that tells the stores to forget the account, the ports of the account and the clipboard.
 	/// </summary>
 	private void AddAccountDataServices()
 	{
@@ -418,6 +423,7 @@ public abstract class UiTestContext : BunitContext
 		OccupiedSpaceConsent.WithdrawAsync(Arg.Any<CancellationToken>()).Returns(Result.Success());
 		Services.AddSingleton(OccupiedSpaceConsent);
 		Services.AddSingleton(Substitute.For<IAppVisibility>());
+		Services.AddSingleton(Clipboard);
 		AnswerChecks(SpotDecision.CantVerify(DecisionReason.Of(ReasonCode.OffStreet)));
 		AnswerSpaces();
 		Services.AddSingleton<AccountDataResetNotice>();

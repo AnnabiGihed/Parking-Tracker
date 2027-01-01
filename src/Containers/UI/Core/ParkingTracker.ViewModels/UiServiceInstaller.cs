@@ -14,6 +14,7 @@ using ParkingTracker.ViewModels.Features.MapLayers;
 using ParkingTracker.ViewModels.Features.Navigation;
 using ParkingTracker.ViewModels.Features.OccupiedSpaces;
 using ParkingTracker.ViewModels.Features.ParkingDetection;
+using ParkingTracker.ViewModels.Features.Payment;
 using ParkingTracker.ViewModels.Features.Places;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shared.Navigation;
@@ -77,7 +78,6 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<OccupiedSpacesLayerViewModel>();
 		services.AddScoped<OccupiedSpaceSharingViewModel>();
 		services.AddScoped<LayersSheetViewModel>();
-		services.AddScoped<SpotDetailsViewModel>();
 		services.AddScoped<AppearanceViewModel>();
 		services.AddScoped<DetectionDiagnosticsViewModel>();
 
@@ -86,6 +86,20 @@ public sealed class UiServiceInstaller : IServiceInstaller
 		services.AddScoped<ILanguageSync>(provider => provider.GetRequiredService<LanguageViewModel>());
 		services.AddScoped<NavigationAppViewModel>();
 		services.AddScoped<PlaceVerdictsViewModel>();
+		AddSpotDetails(services);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Registers the spot details sheet with its payment buttons and the timer offered after a payment.
+	/// </summary>
+	/// <param name="services">The service collection.</param>
+	private static void AddSpotDetails(IServiceCollection services)
+	{
+		services.AddScoped<SpotDetailsViewModel>();
+		services.AddScoped<TimerOfferViewModel>();
+		services.AddScoped<PayAppsViewModel>();
 	}
 	#endregion
 }

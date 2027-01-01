@@ -409,12 +409,12 @@ product. C contradicts R8.
 **Tab bar, dialog bridge, layers and back button.** The app keeps one route (`/`), because the Leaflet map is a
 singleton that a second route would destroy; the tab bar (described at the end of this section) switches the views over
 it. `DialogBridge` joins an `IDialogViewModel` to `DialogService` (`OpenAsync`/`Close`, and `OnClose` back to the view
-model's `Close`), so view models stay free of Radzen; the sheets of the app (spot details, layers, timer, appearance,
-navigation app) go through `DialogService` as bottom sheets, and `DialogShell` is gone. A sheet that must not be
-dismissed is opened with `Dismissible="false"`: no title bar, close button, mask click, escape key or back button.
-Layers: the layers sheet and the Radzen mask 1500 and dialog 1501 (`radzen-theme.css`), Radzen's popups 2000, the toast
-2100, the map 0. The back button closes the newest open screen: `IBackNavigation` is a singleton stack that the pushed
-views and the bridge register in; `MainPage.OnBackButtonPressed` dispatches `TryGoBack` into Blazor through
+model's `Close`), so view models stay free of Radzen; the sheets of the app (spot details, layers, timer, timer offer,
+appearance, navigation app) go through `DialogService` as bottom sheets, and `DialogShell` is gone. A sheet that must
+not be dismissed is opened with `Dismissible="false"`: no title bar, close button, mask click, escape key or back
+button. Layers: the layers sheet and the Radzen mask 1500 and dialog 1501 (`radzen-theme.css`), Radzen's popups 2000,
+the toast 2100, the map 0. The back button closes the newest open screen: `IBackNavigation` is a singleton stack that
+the pushed views and the bridge register in; `MainPage.OnBackButtonPressed` dispatches `TryGoBack` into Blazor through
 `BlazorWebView.TryDispatchAsync` and leaves the app only when nothing is open.
 
 **Map picker for Home and Work.** Setting a place is a map mode, not a dialog (`PlacePickerViewModel`: Idle, Searching,
@@ -2111,7 +2111,7 @@ or `422`. A family revocation answered with `401`, or a nonce consumed by a fail
 
 | Personal data | Where | Purpose and protection | Retention |
 | --- | --- | --- | --- |
-| Card number, plate | Account resource on the server, encrypted field (ADR-0043); the phone keeps no copy | Card display; follows the account | Until the user deletes it or the account is erased; backups 6 months |
+| Card number, plate | Account resource on the server, encrypted field (ADR-0043); the phone keeps no copy. "Copy plate" puts the plate on the Android clipboard, marked as sensitive, only when the user taps it | Card display; pasting the plate in a payment app; follows the account | Until the user deletes it or the account is erased; backups 6 months |
 | Home, work, favourite places | Account resource on the server, encrypted coordinates (ADR-0043) | Shortcuts (R5); follow the account | Until deleted or erasure; backups 6 months |
 | Vehicle profile | Account resource on the server, plate and fields encrypted (ADR-0032, ADR-0043) | Suggestions for charging and low-emission zones; follows the account | Until deleted or erasure; backups 6 months |
 | Parked car position and timer | Account resource on the server, encrypted coordinates (ADR-0043) | Parked-car tab, reminders; follows the account | Until the user clears it or the account is erased; the parked car is also cleared after 30 days without a write |

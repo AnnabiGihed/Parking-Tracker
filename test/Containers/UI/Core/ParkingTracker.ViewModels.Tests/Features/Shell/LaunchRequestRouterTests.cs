@@ -25,7 +25,7 @@ public sealed class LaunchRequestRouterTests
 		var requests = Substitute.For<ILaunchRequests>();
 		requests.TakeTimerRequest().Returns(true, false);
 		using var tabs = new ShellViewModel(ui.BackNavigation);
-		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
 
 		router.Start();
 
@@ -43,12 +43,43 @@ public sealed class LaunchRequestRouterTests
 		var requests = Substitute.For<ILaunchRequests>();
 		requests.TakeTimerRequest().Returns(false);
 		using var tabs = new ShellViewModel(ui.BackNavigation);
-		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
 
 		router.Start();
 
 		tabs.Current.Should().Be(AppTab.Here);
 		ui.Car.IsOpen.Should().BeFalse();
+	}
+	#endregion
+
+	#region Timer Offer Tests
+	/// <summary>
+	/// Verifies that "Start timer" on the alert leaves only the timer sheet open, whether the offer after a payment is shown already or
+	/// the return to the app comes second.
+	/// </summary>
+	/// <param name="isReturnFirst">Whether the return to the app is handled before the request.</param>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void TimerRequested_AfterAPaymentApp_ShouldLeaveOnlyTheTimerSheetOpen(bool isReturnFirst)
+	{
+		using var ui = new UiFixture();
+		var requests = Substitute.For<ILaunchRequests>();
+		using var tabs = new ShellViewModel(ui.BackNavigation);
+		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
+		router.Start();
+		ui.TimerOffer.ExpectReturn();
+		if (isReturnFirst)
+		{
+			ui.TimerOffer.HandleReturn();
+		}
+
+		requests.TakeTimerRequest().Returns(true);
+		requests.TimerRequested += Raise.Event();
+		ui.TimerOffer.HandleReturn();
+
+		ui.Car.IsOpen.Should().BeTrue();
+		ui.TimerOffer.IsOpen.Should().BeFalse();
 	}
 	#endregion
 
@@ -64,7 +95,7 @@ public sealed class LaunchRequestRouterTests
 		requests.TakeSpaceChoiceRequest().Returns(true, false);
 		using var tabs = new ShellViewModel(ui.BackNavigation);
 		tabs.Select(AppTab.Car);
-		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
 
 		router.Start();
 
@@ -82,7 +113,7 @@ public sealed class LaunchRequestRouterTests
 		using var ui = SavedCarWithSpaces();
 		var requests = Substitute.For<ILaunchRequests>();
 		using var tabs = new ShellViewModel(ui.BackNavigation);
-		var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+		var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
 		router.Start();
 
 		requests.TakeSpaceChoiceRequest().Returns(true);
@@ -114,7 +145,7 @@ public sealed class LaunchRequestRouterTests
 		var requests = Substitute.For<ILaunchRequests>();
 		requests.TakeCarRequest().Returns(!whileShown, false);
 		using var tabs = new ShellViewModel(ui.BackNavigation);
-		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+		using var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
 
 		router.Start();
 		if (whileShown)
@@ -139,7 +170,7 @@ public sealed class LaunchRequestRouterTests
 		var requests = Substitute.For<ILaunchRequests>();
 		requests.TakeTimerRequest().Returns(false);
 		using var tabs = new ShellViewModel(ui.BackNavigation);
-		var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice);
+		var router = new LaunchRequestRouter(requests, tabs, ui.Car, ui.SpaceChoice, ui.TimerOffer);
 		router.Start();
 
 		requests.TakeTimerRequest().Returns(true);

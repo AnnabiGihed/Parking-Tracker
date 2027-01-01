@@ -250,7 +250,7 @@ flowchart TB
     droid -->|parked: ISender.Send<br/>in process| app
     app -->|uses| domain
     infra -->|implements ports| app
-    droid -->|implements device ports<br/>ILocationTracker, ILocationPermissions,<br/>ILinkLauncher, ISettingsStore| app
+    droid -->|implements device ports<br/>ILocationTracker, ILocationPermissions,<br/>ILinkLauncher, ISensitiveClipboard,<br/>ISettingsStore| app
     vm -->|uses device ports| app
     droid -->|reads/writes<br/>ISettingsStore| prefs
 
@@ -277,7 +277,7 @@ src/
     ParkingTracker.Application     Features/SpotDecisions/{Queries,Services,Abstractions}
                                    Features/Sectors/{Queries,Services,Abstractions}
                                    Features/MapLayers/Queries, Features/AddressSearch/{Queries,Abstractions}
-                                   Features/Shared/Abstractions (ISettingsStore, ILinkLauncher, ILocationPermissions)
+                                   Features/Shared/Abstractions (ISettingsStore, ILinkLauncher, ISensitiveClipboard, ILocationPermissions)
   Infrastructure/
     ParkingTracker.Infrastructure  Features/{Zones,PaidHours,Sectors,AddressSearch,Shared/Http,Shared/Parsing}
                                    Data/*.json (embedded resources)
@@ -286,7 +286,7 @@ src/
       Core/
         ParkingTracker.Shared      Razor class library: Features/<Feature>/Pages and Components/<Name>/, Features/Shared/{Layout,Components},
                                    wwwroot/{css,js,lib/leaflet}
-        ParkingTracker.ViewModels  Features/{SpotCheck,Card,Car,MapLayers,Welcome,Shared}: view models and the pure UI rules
+        ParkingTracker.ViewModels  Features/{SpotCheck,Card,Car,Payment,MapLayers,Welcome,Shared}: view models and the pure UI rules
       Hosting/
         ParkingTracker.App         thin .NET MAUI Blazor Hybrid host (net11.0-android only): MauiProgram, AppServiceInstaller,
                                    Features/{Shared,SpotDecisions} (device ports), Platforms/Android, wwwroot/index.html
@@ -352,7 +352,8 @@ APIs; the view models and the tests only see the interfaces.
 | --- | --- | --- | --- |
 | `ILocationTracker` | `SpotDecisions/Abstractions` | Starts and stops high-accuracy fixes (`GpsFix`: position, accuracy, speed or none, time) and reports them and failures as events | host, fused location |
 | `ILocationPermissions` | `Shared/Abstractions` | Reads the foreground and background permission, asks for the foreground one, opens the app's location settings for "Allow all the time" | host |
-| `ILinkLauncher` | `Shared/Abstractions` | Opens an address (Waze, Google Maps, payment app, e-mail) outside the app | host, MAUI `Launcher` |
+| `ILinkLauncher` | `Shared/Abstractions` | Opens an address (Waze, Google Maps, store page, website, e-mail) outside the app, or an installed app by its package name | host, MAUI `Launcher` and the launch intent of the package |
+| `ISensitiveClipboard` | `Shared/Abstractions` | Copies a personal text (the number plate), marked as sensitive so that Android hides it in its preview, and says whether the phone confirms the copy itself (Android 13+) | host, `ClipboardManager` |
 | `ISettingsStore` | `Shared/Abstractions` | Card, parked car, parking timer, parking alerts switch, layer switches, welcome seen, location banner postponement | host, `SecureStorage` and `Preferences` |
 | `INotifier` | `ParkingDetection/Abstractions` | Asks for the notification permission (Android 13+), tells whether the "Paid hours" category is on, and shows one parking alert (title, body; a tap opens the app) or the "You drove away" notice (same id, no "Start timer") | host, `NotificationCompat`, channel `parking_alerts` |
 | `IAlarmScheduler` | `ParkingDetection/Abstractions` | Schedules the timer reminders (10 minutes before the end and at the end; ids 4101 and 4102), the alerts before the paid hours (ids 4110 to 4237, one per day in turn, planned by `MoveCarAlertPlanner`, ADR-0056) and the card expiry reminders (ids 4240 to 4242, 30, 7 and 0 days before the last valid day at 10:00 Brussels time, planned by `CardExpiryReminderPlanner`), cancels one of the three groups, whole or except an alert that is due, says whether exact alarms are allowed and opens the system screen for them | host, `AlarmManager`: `SetExactAndAllowWhileIdle` when `CanScheduleExactAlarms()`, else `SetAndAllowWhileIdle` (result `AlarmPrecision.Inexact`) |
@@ -370,8 +371,8 @@ not decrypt it again.
 The host implements the ports in `Features/<Feature>/` with thin MAUI classes: `FusedLocationTracker` (fused
 location of Google Play services in the foreground, high accuracy, one fix per second, no minimum distance),
 `MauiLocationPermissions`,
-`MauiLinkLauncher`, `ConnectivityNetworkStatus` and `SecureValueStorage` / `PreferencesValueStorage`. Everything that
-can
+`MauiLinkLauncher`, `AndroidSensitiveClipboard`, `ConnectivityNetworkStatus` and
+`SecureValueStorage` / `PreferencesValueStorage`. Everything that can
 be tested without a phone sits in `ParkingTracker.ViewModels`: `SettingsStore` and `SettingsJson` (the JSON of
 `pt.card`, `pt.car`, `pt.layers`, `pt.permSnooze` exactly as `app.js` wrote it; a card without a municipality reads as
 `bruxelles`), the vibration pattern and the test hooks. `PlatformRelay`, a component without markup in the second root
@@ -422,6 +423,15 @@ failure of the camera, the picker or the recognition is `CardScan.Failed` and `C
 `IMAGE_CAPTURE` and `GET_CONTENT` queries; MAUI Essentials brings the file provider the camera writes to. The camera
 and the recognition cannot be driven on a CI emulator, so the emulator test checks the parsing through
 `ptTest.parseCardText`; the rest needs a check with a real card on a phone.
+
+The payment buttons of a paid spot (`PayAppsViewModel`) open EasyPark or Seety by package name, then the store page
+(`market://`), then the website. Nothing is handed to those apps: neither documents a link that fills in a zone, plate
+or duration. The manifest lists both packages and the `market` scheme under `queries`, because Android 11 and later hide
+an undeclared app; `NavigationLinksTests` compares the packages with `NavigationLinks.PayApps`. When one of them opened,
+`TimerOfferViewModel` expects a return: `PlatformRelay` reports it, and the offer replaces the spot details unless a
+timer runs or its sheet is open. "Start timer" on a parking alert withdraws the offer, so that only one dialog is open.
+Accepting opens the timer sheet and starts nothing. The expected return lives in memory only, so it is lost
+when Android closes the app in the meantime.
 
 The parking alerts (ADR-0002) add this to the host, in `Features/ParkingDetection/`:
 

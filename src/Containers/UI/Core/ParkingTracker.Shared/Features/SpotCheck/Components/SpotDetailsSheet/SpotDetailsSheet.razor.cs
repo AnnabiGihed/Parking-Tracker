@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Components;
-using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.Shared.Features.Shared.Components;
 using ParkingTracker.ViewModels.Features.Car;
-using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.Shell;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 
@@ -35,12 +33,6 @@ public sealed partial class SpotDetailsSheet : ViewModelComponent<SpotDetailsVie
 	/// </summary>
 	[Inject]
 	public SpaceChoiceViewModel SpaceChoice { get; set; } = null!;
-
-	/// <summary>
-	/// Gets or sets the launcher that opens a payment application.
-	/// </summary>
-	[Inject]
-	public ILinkLauncher Launcher { get; set; } = null!;
 	#endregion
 
 	#region Event Handlers
@@ -62,16 +54,6 @@ public sealed partial class SpotDetailsSheet : ViewModelComponent<SpotDetailsVie
 				Tabs.Select(AppTab.Here);
 			}
 		}
-	}
-
-	/// <summary>
-	/// Handles a payment application.
-	/// </summary>
-	/// <param name="app">The application to open.</param>
-	/// <returns>A task that completes when the link was handed to the launcher.</returns>
-	private async Task OnPayAppAsync(PayApp app)
-	{
-		await Launcher.OpenAsync(app.Address);
 	}
 	#endregion
 }

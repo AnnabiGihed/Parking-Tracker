@@ -69,7 +69,9 @@ with its unit tests. Documentation: [docs/architecture.md](docs/architecture.md)
 - **Home screen widget**: the street of your parked car, whether it is free there, and the timer or the start of the
   paid hours.
 - **Parking timer**: notification 10 minutes before the end and at the end; it survives a restart of the phone.
-- **Pay** buttons open 4411 / EasyPark / Seety: paying itself happens in those apps.
+- **Pay** buttons open the EasyPark or Seety app, or its store page or website when it isn't installed. You pay, and
+  enter the zone and duration, in that app. "Copy plate" copies your saved number plate so you can paste it there, and
+  when you come back the app offers the parking timer.
 
 ## Install on the phone
 

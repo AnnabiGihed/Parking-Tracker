@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml.Linq;
 using ParkingTracker.Domain.Features.Shared.ValueObjects.Geo;
 using ParkingTracker.ViewModels.Features.Shared.Navigation;
 
@@ -8,7 +9,7 @@ namespace ParkingTracker.ViewModels.Tests.Features.Shared;
 /// Author      : Gihed Annabi
 /// Date        : 11-2026
 /// Purpose     : Unit tests for <see cref="NavigationLinks"/>: the addresses of the first version of the app, the
-///              six-decimal positions, the renewal e-mail and the website of the
+///              payment applications and their packages in the Android manifest, the six-decimal positions, the renewal e-mail and the website of the
 ///              low-emission zone in the language of the screen.
 /// </summary>
 public sealed class NavigationLinksTests
@@ -33,13 +34,37 @@ public sealed class NavigationLinksTests
 	}
 
 	/// <summary>
-	/// Verifies the payment applications and the renewal e-mail without a number.
+	/// Verifies the payment applications: their names, packages, store pages and websites.
 	/// </summary>
 	[Fact]
-	public void Links_PayAppsAndRenewal_ShouldKeepTheAddressesOfTheFirstVersion()
+	public void PayApps_List_ShouldHoldEasyParkAndSeety()
 	{
-		NavigationLinks.PayApps.Select(app => app.Name).Should().Equal("4411", "EasyPark", "Seety");
-		NavigationLinks.PayApps.Select(app => app.Address.Host).Should().Equal("www.4411.io", "www.easypark.com", "seety.co");
+		NavigationLinks.PayApps.Select(app => app.Name).Should().Equal("EasyPark", "Seety");
+		NavigationLinks.PayApps.Select(app => app.StorePage.OriginalString).Should().Equal("market://details?id=net.easypark.android", "market://details?id=com.sparks");
+		NavigationLinks.PayApps.Select(app => app.Website.Host).Should().Equal("www.easypark.com", "seety.co");
+	}
+
+	/// <summary>
+	/// Verifies that the Android manifest declares every payment application, because Android 11 and later hide an undeclared one and
+	/// its button would always open the store.
+	/// </summary>
+	[Fact]
+	public void PayApps_Packages_ShouldBeDeclaredInTheAndroidManifest()
+	{
+		XNamespace android = "http://schemas.android.com/apk/res/android";
+		var manifest = XDocument.Load(Path.Combine(RepositoryRoot(), "src", "Containers", "UI", "Hosting", "ParkingTracker.App", "Platforms", "Android", "AndroidManifest.xml"));
+
+		var declared = manifest.Descendants("queries").Elements("package").Select(package => package.Attribute(android + "name")?.Value);
+
+		declared.Should().BeEquivalentTo(NavigationLinks.PayApps.Select(app => app.PackageName));
+	}
+
+	/// <summary>
+	/// Verifies the renewal e-mail without a number.
+	/// </summary>
+	[Fact]
+	public void Renewal_WithoutNumber_ShouldKeepTheAddressOfTheFirstVersion()
+	{
 		NavigationLinks.Renewal(null).AbsoluteUri.Should().Be("mailto:circulation.dem@brucity.be?subject=Renouvellement%20carte%20riverain%20");
 	}
 
@@ -56,6 +81,23 @@ public sealed class NavigationLinksTests
 	public void LowEmissionZone_Language_ShouldOpenItsPage(string language, string address)
 	{
 		NavigationLinks.LowEmissionZone(CultureInfo.GetCultureInfo(language)).AbsoluteUri.Should().Be(address);
+	}
+	#endregion
+
+	#region Private Helpers
+	/// <summary>
+	/// Finds the root of the repository above the test output.
+	/// </summary>
+	/// <returns>The full path of the folder that holds the solution.</returns>
+	private static string RepositoryRoot()
+	{
+		var folder = new DirectoryInfo(AppContext.BaseDirectory);
+		while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "ParkingTracker.slnx")))
+		{
+			folder = folder.Parent;
+		}
+
+		return folder?.FullName ?? throw new DirectoryNotFoundException("ParkingTracker.slnx was not found above the test output.");
 	}
 	#endregion
 }

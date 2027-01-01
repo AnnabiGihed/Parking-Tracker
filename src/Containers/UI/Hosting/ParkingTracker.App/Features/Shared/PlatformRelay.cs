@@ -10,6 +10,7 @@ using ParkingTracker.Application.Features.Shared.Abstractions;
 using ParkingTracker.ViewModels.Features.Availability;
 using ParkingTracker.ViewModels.Features.Car;
 using ParkingTracker.ViewModels.Features.OccupiedSpaces;
+using ParkingTracker.ViewModels.Features.Payment;
 using ParkingTracker.ViewModels.Features.Shared;
 using ParkingTracker.ViewModels.Features.SpotCheck;
 using ParkingTracker.ViewModels.Features.SpotCheck.Tracking;
@@ -113,6 +114,12 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 	/// </summary>
 	[Inject]
 	public CarViewModel Car { get; set; } = null!;
+
+	/// <summary>
+	/// Gets or sets the offer of the parking timer, shown after a return from a payment application.
+	/// </summary>
+	[Inject]
+	public TimerOfferViewModel TimerOffer { get; set; } = null!;
 
 	/// <summary>
 	/// Gets or sets the restorer of the timer alarms, run after the saved car was read again.
@@ -237,7 +244,8 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 
 	/// <summary>
 	/// Reads the location permission and the saved car again after the user came back to the app, and starts or stops the background
-	/// service of the parking alerts to match, because the user may have allowed the location all the time in the settings.
+	/// service of the parking alerts to match, because the user may have allowed the location all the time in the settings. A return from a
+	/// payment application offers the parking timer.
 	/// </summary>
 	/// <param name="sender">The notifier.</param>
 	/// <param name="e">Nothing.</param>
@@ -246,6 +254,9 @@ public sealed partial class PlatformRelay : ComponentBase, IDisposable
 		try
 		{
 			_ = RefreshConfigAsync();
+
+			// Before the reads below: they can wait for the network, and the user may have opened another sheet by then.
+			TimerOffer.HandleReturn();
 			await Permission.RefreshAsync().ConfigureAwait(false);
 			await Car.LoadAsync().ConfigureAwait(false);
 			await Timers.RestoreAsync().ConfigureAwait(false);

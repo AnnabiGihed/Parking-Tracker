@@ -50,8 +50,11 @@
   <!-- Short pulses when the position becomes covered or not covered. -->
   <uses-permission android:name="android.permission.VIBRATE" />
 
-  <!-- Android 11+: allow opening Waze, Google Maps, payment pages and e-mail links, and see the camera and photo picker apps. -->
+  <!-- Android 11+: allow opening Waze, Google Maps, the payment apps, their store pages and websites and e-mail links, and see the camera and photo picker apps. -->
   <queries>
+    <!-- EasyPark and Seety: the package names of NavigationLinks.PayApps. -->
+    <package android:name="net.easypark.android" />
+    <package android:name="com.sparks" />
     <intent>
       <action android:name="android.media.action.IMAGE_CAPTURE" />
     </intent>
@@ -62,6 +65,10 @@
     <intent>
       <action android:name="android.intent.action.VIEW" />
       <data android:scheme="https" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="market" />
     </intent>
     <intent>
       <action android:name="android.intent.action.SENDTO" />

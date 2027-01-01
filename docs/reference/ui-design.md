@@ -226,7 +226,10 @@ from Account.
 - **8. Check the house number.** Check banner with the numbers the card covers. When the decision carries the ranges,
   the banner text is the answer; there are no "Even" and "Odd" buttons (see section 10, question 2).
 - **9. Spot details** (sheet). Why (the rule in one sentence and the tariff for others), Watch out (chips for delivery
-  bays, disabled spaces, works and events nearby), the sources and the time of the check, and "I parked here".
+  bays, disabled spaces, works and events nearby), the sources and the time of the check, and "I parked here". On a paid
+  spot, Why ends with "Pay with" (`#detailsPayApps`): EasyPark, Seety and, when a plate is saved, "Copy plate" with the
+  plate (`#copyPlate`). After a return from a payment app, a small sheet (`#timerOffer`) asks "Did you pay for
+  parking?" with "Set the timer" (primary, opens the timer sheet) and "Not now" (text). It isn't shown while a timer runs.
 - **10. Search** (sheet, `#searchForm` and `#searchInput`). The search field at the top, the results as rows (no
   verdict chip: a verdict per result would need one check per row, so the spot is checked once it is picked), then the
   recent searches. Picking a result moves the map and checks that spot.

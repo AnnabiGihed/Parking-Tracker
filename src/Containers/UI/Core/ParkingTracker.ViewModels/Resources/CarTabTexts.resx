@@ -120,6 +120,22 @@
     <value>Change the timer</value>
     <comment>The title of the timer sheet while a timer runs.</comment>
   </data>
+  <data name="TimerOfferTitle" xml:space="preserve">
+    <value>Did you pay for parking?</value>
+    <comment>The title of the window that offers the timer after the user comes back from a payment application.</comment>
+  </data>
+  <data name="TimerOfferText" xml:space="preserve">
+    <value>Set a timer to get a reminder before your time is up.</value>
+    <comment>The line of the window that offers the timer.</comment>
+  </data>
+  <data name="TimerOfferAccept" xml:space="preserve">
+    <value>Set the timer</value>
+    <comment>The primary button of the window that offers the timer; it opens the timer sheet.</comment>
+  </data>
+  <data name="TimerOfferRefuse" xml:space="preserve">
+    <value>Not now</value>
+    <comment>The text button that closes the window that offers the timer.</comment>
+  </data>
   <data name="StepLess" xml:space="preserve">
     <value>Shorter</value>
     <comment>The accessible name of the button that takes 15 minutes off the length.</comment>
